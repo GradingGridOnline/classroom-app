@@ -372,8 +372,11 @@ const ScoringModule = {
     if (tool) tool.name = (name || "").trim() || tool.name;
   },
 
+  /** Scratch tools: a quiz opened for editing outside any course (Class Material → Quizzes, a quiz this course doesn't use).
+   *  Found by id like any tool, but never in `tools`, so they are not saved, scored, listed or synced. */
+  scratch: [],
   findTool(toolId) {
-    return this.tools.find((t) => t.id === toolId) || null;
+    return this.tools.find((t) => t.id === toolId) || this.scratch.find((t) => t.id === toolId) || null;
   },
 
   // ----- Progress Tracker (type "table") config -----

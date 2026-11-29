@@ -648,6 +648,39 @@ table.qts-grid .qts-link { cursor:pointer; text-decoration:underline; }
   tbBtn("Save & back to Quizzes", "btn btn-ghost btn-small", () => closeTpl(true));
   tbBtn("Close without saving", "btn btn-ghost btn-small", () => { if (confirm("Close without saving? Changes since your last save will be lost.")) closeTpl(false); });
   if (typeof el !== "undefined" && el.backToCoursesBtn) el.backToCoursesBtn.addEventListener("click", (e) => { if (!tedit) return; e.stopImmediatePropagation(); closeTpl(true); }, true);
+  // ---------- editing a Library quiz without leaving the course (Class Material → Quizzes) ----------
+  /** Loads a Library quiz into a scratch tool (not part of the course): { toolId, testId, hash, name }. */
+  async function scratchOpen(libId) {
+    const item = await fullOf({ courseId: LIB, id: libId });
+    if (!item || !item.quiz) throw new Error("only quizzes and surveys have questions to edit");
+    const test = clone(item); test.quiz = { ...clone(item.quiz), token: null, submissions: [], forms: [] };
+    const toolId = `scratch-${rid()}`;
+    ScoringModule.scratch = ScoringModule.scratch.filter((t) => !(t.config && t.config.tests && t.config.tests.some((x) => x.id === test.id)));
+    ScoringModule.scratch.push({ id: toolId, type: "testbank", name: "Quiz editor", scratch: true, config: { tests: [test] } });
+    ScoringModule.normalizeQuiz(test);
+    return { toolId, testId: test.id, hash: hashOf(test), name: test.name };
+  }
+  const scratchTest = (s) => ScoringModule.findTest(s.toolId, s.testId);
+  /** True when the scratch copy differs from what was loaded (or last saved). */
+  function scratchDirty(s) { const t = scratchTest(s); return !!t && (hashOf(t) !== s.hash || (t.name || "") !== (s.name || "")); }
+  /** Writes the scratch copy to the Library and brings every course using it up to date. Returns a status line. */
+  async function scratchSave(s) {
+    const t = scratchTest(s);
+    if (!t || !t.quiz) throw new Error("the edited copy couldn't be found");
+    await libLoad(true);
+    const item = itemById(s.testId);
+    if (!item) throw new Error("that quiz no longer exists");
+    const c = contentOf(t), h = hashOf(t);
+    if (h !== item.hash) Object.assign(item, { kind: c.kind, settings: c.settings, sections: c.sections, style: c.style, max: c.max, hash: h, rev: item.rev + 1, updatedAt: nowIso() });
+    if (t.name) item.name = t.name;
+    await libSave();
+    const r = await syncPass(item.id);
+    s.hash = h; s.name = t.name;
+    invalidate();
+    return `Saved ✓${r.updated ? ` — ${r.updated} course${r.updated === 1 ? "" : "s"} updated${r.regraded ? ` (${r.regraded} student${r.regraded === 1 ? "" : "s"} re-graded)` : ""}` : ""}`;
+  }
+  function scratchClose(s) { ScoringModule.scratch = ScoringModule.scratch.filter((t) => t.id !== s.toolId); }
+
   async function openTplEditor(row) {
     if (tedit) throw new Error("close the Library item you're editing first");
     const item = await fullOf({ courseId: LIB, id: row.id });
@@ -722,6 +755,6 @@ table.qts-grid .qts-link { cursor:pointer; text-decoration:underline; }
       }
       return section;
     },
-    core: { batch, adoptOrphans, syncWords, rid, clone, LIB, libLoad, libSave, libEnsure, getLib: () => lib, itemById, newItem, useOf, itemTest, loadModel, fullOf, courseAdd, courseRemove, editCourseTest, syncPass, applyUpdate, addToLibrary, openTplEditor, exportMenuItems, menuButton, dialog, isStale, KIND_LABEL, kindKey, hashOf, contentOf, describe, MAX_LIB, toast, qCount },
+    core: { batch, adoptOrphans, syncWords, rid, clone, LIB, libLoad, libSave, libEnsure, getLib: () => lib, itemById, newItem, useOf, itemTest, loadModel, fullOf, courseAdd, courseRemove, editCourseTest, syncPass, applyUpdate, addToLibrary, openTplEditor, scratchOpen, scratchSave, scratchDirty, scratchClose, exportMenuItems, menuButton, dialog, isStale, KIND_LABEL, kindKey, hashOf, contentOf, describe, MAX_LIB, toast, qCount },
   };
 })();

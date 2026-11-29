@@ -554,6 +554,8 @@
   // ---------- shared editor header ----------
   // ---------- the quiz page: one page per quiz with three steps (Questions · Give it · Results) ----------
   const isTmpCourse = () => String(ScoringModule.currentCourseId || "").startsWith("tmpledit-");
+  /** Editing a quiz with no students: the old hidden-course editor, or a scratch copy (ScoringModule.scratch). */
+  const noStudents = (tool) => isTmpCourse() || !!(tool && tool.scratch);
   const openQrWindow = (url) => window.open(`presqr.html?k=quiz&u=${encodeURIComponent(url)}${window.qrCourseQuery ? window.qrCourseQuery() : ""}`, "ggo-quiz-qr", "width=480,height=620");
   const hasManualScores = (itemId) => Object.keys(ScoringModule.records || {}).some((k) => k.endsWith(`|${itemId}`) && String(ScoringModule.records[k]).trim() !== "");
 
@@ -632,7 +634,7 @@
     const ex = exportItems(test, quiz);
     if (ex.length) { const sp = h("span"); sp.style.flex = "1"; row.append(sp, menuButton("Export", "#4a5568", ex)); }
     top.appendChild(row);
-    if (isTmpCourse()) return top; // editing with no students: questions only
+    if (noStudents(tool)) return top; // editing with no students: questions only
     if (!isSurveyKind(quiz.kind)) top.appendChild(countsToward(tool, container, test));
     const steps = h("div", "level-tab-row qz-steps");
     const students = new Set(quiz.submissions.map((x) => x.sid)).size, open = quiz.forms.filter((f) => f.open).length;
@@ -2791,13 +2793,13 @@
     const view = viewOf.get(tool.id);
     if (view === "review") { resultMode.set(testId, "edit"); return renderResults(tool, container, testId); }
     if (view === "results") return renderResults(tool, container, testId);
-    if (view === "give" && !isTmpCourse()) return renderGive(tool, container, testId);
+    if (view === "give" && !noStudents(tool)) return renderGive(tool, container, testId);
     return renderEditor(tool, container, testId);
   }
   window.QuizPage = {
     /** Shows a quiz's page in `container` at step `view` ("build" | "give" | "results"); back() runs when the page is left. */
     mount(container, toolId, testId, view, back) {
-      const tool = ScoringModule.tools.find((x) => x.id === toolId);
+      const tool = ScoringModule.findTool(toolId);
       if (!tool || !ScoringModule.quizOf(toolId, testId)) throw new Error("that quiz isn't in this course");
       editing.set(toolId, testId); viewOf.set(toolId, view || "build");
       if (view === "results") resultMode.set(testId, "view");
@@ -2816,7 +2818,7 @@
     unmount(container, toolId) { hosts.delete(container); if (toolId && shownElsewhere.get(toolId) === container) { shownElsewhere.delete(toolId); editing.delete(toolId); } },
     /** The "Counts toward: …  Change…" line; onChange() runs after the items are changed. */
     countsLine(toolId, testId, onChange) {
-      const tool = ScoringModule.tools.find((x) => x.id === toolId), test = ScoringModule.findTest(toolId, testId);
+      const tool = ScoringModule.findTool(toolId), test = ScoringModule.findTest(toolId, testId);
       const box = h("div"); hosts.set(box, { draw: onChange, back: onChange });
       return countsToward(tool, box, test);
     },

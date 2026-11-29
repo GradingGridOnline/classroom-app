@@ -60,8 +60,7 @@
   async function editQuiz(item, uses) {
     const here = uses.find((u) => u.courseId === live());
     if (here) { openEditor(here.toolId, here.id); return ""; }
-    await core().openTplEditor({ id: item.id });
-    return "";
+    return openPage(item, "build");
   }
   /** Tick the courses that should use this quiz. Unticking a course removes the quiz (and its answers) from it. */
   async function useInCourses(item, uses, model) {
@@ -155,9 +154,28 @@
   async function openPage(item, view) {
     let here = hereOf(item.id);
     if (!here && view !== "build") { await useHere(item); model = null; here = hereOf(item.id); }
-    if (!here) { await core().openTplEditor({ id: item.id }); return ""; } // edit with no students (not used in this course)
+    if (!here) { // not used in this course: edit a copy with no students, right here
+      const sc = await core().scratchOpen(item.id);
+      sel = item.id; page = { libId: item.id, view: "build", scratch: sc };
+      return null;
+    }
     sel = item.id; page = { libId: item.id, view };
     return null;
+  }
+  /** Leaves a quiz's page. A copy being edited outside the course asks whether to save changes first. */
+  async function leavePage(host) {
+    const sc = page && page.scratch;
+    if (sc) {
+      if (core().scratchDirty(sc)) {
+        if (confirm(`Save your changes to “${sc.name || "this quiz"}” before closing?\n\nOK saves them (every course using the quiz gets them). Cancel closes without saving.`)) {
+          try { note = await core().scratchSave(sc); model = null; } catch (e) { say(`Couldn't save: ${e.message}`); return false; }
+        }
+      }
+      core().scratchClose(sc);
+    }
+    page = null;
+    await draw(host, !!model);
+    return true;
   }
 
   // ---------- drawing: the pad ----------
@@ -227,7 +245,7 @@
       const x = mk("button", `jr-pad-bar${padCtl === k ? " on" : ""}`); x.type = "button";
       x.setAttribute("role", "tab"); x.setAttribute("aria-selected", String(padCtl === k));
       x.append(mk("i"), mk("span", "", label));
-      x.addEventListener("click", () => { padCtl = k; page = null; try { localStorage.setItem("ggo-quiz-pad-ctl", k); } catch (e) {} draw(host, true); });
+      x.addEventListener("click", async () => { padCtl = k; try { localStorage.setItem("ggo-quiz-pad-ctl", k); } catch (e) {} if (page) await leavePage(host); else draw(host, true); });
       bars.appendChild(x);
     });
     foot.append(mk("span", "", "Link"), bars, mk("span", "", open ? `Quiz ${shown.findIndex((x) => x.it.id === open.id) + 1} of ${shown.length}` : `${shown.length} quizzes`));
@@ -296,7 +314,7 @@
     } else {
       body.appendChild(mk("p", "hint", "Not used in this course yet. Giving it here adds it to this course (its questions stay shared with every course that uses it)."));
       steps.append(b("Use in this course", act(host, async () => { await useHere(it); return `“${it.name}” added to this course.`; }), "btn btn-primary"),
-        step("1", "Questions", "build"), step("2", "Give it", "give"));
+        step("1", "Edit questions", "build"), step("2", "Give it", "give"));
     }
     body.appendChild(steps);
     const used = mk("div", "cmq-used"); used.appendChild(mk("strong", "", "Used in: "));
@@ -331,7 +349,7 @@
 
   async function draw(host, keepModel) {
     const c = core();
-    if (!page && hostEl) { const old = hostEl.querySelector(".cmq-page"); if (old && window.QuizPage) QuizPage.unmount(old, (ScoringModule.tools.find((t) => t.type === "testbank") || {}).id); } // left a quiz's page
+    if (!page && hostEl) { const old = hostEl.querySelector(".cmq-page"); if (old && window.QuizPage) { const t = ScoringModule.tools.find((x) => x.type === "testbank"); QuizPage.unmount(old, t && t.id); } } // left a quiz's page
     if (!c) { host.textContent = "The quiz engine isn't loaded."; return; }
     hostEl = host;
     if (busy) { pendingHost = host; return; } // drawn into the newest host once the current load finishes
@@ -378,10 +396,25 @@
     if (page && open) {
       const det = mk("div", "jr-pad-detail");
       const pageBox = mk("div", "jr-pad-detbody cmq-page"); // the quiz page has its own "◂ Quizzes" back button and title
+      const sc = page.scratch;
+      if (sc) { // a quiz this course doesn't use: its questions, edited with no students
+        const ban = mk("div", "cmq-scratch");
+        ban.appendChild(mk("strong", "", `Editing “${open.it.name}” — not used in this course`));
+        ban.appendChild(mk("p", "hint", "No students here. Saving puts your changes in every course that uses this quiz and re-grades the answers already given (a course whose QR code is open gets them when it closes)."));
+        const bst = mk("span", "result");
+        const bar = mk("div", "cmq-row");
+        bar.append(
+          b("Save", async () => { bst.textContent = "Saving…"; try { bst.textContent = await core().scratchSave(sc); model = null; } catch (e) { bst.textContent = `Couldn't save: ${e.message}`; } }, "btn btn-primary btn-small"),
+          b("Save & close", async () => { try { note = await core().scratchSave(sc); model = null; core().scratchClose(sc); page = null; draw(host); } catch (e) { bst.textContent = `Couldn't save: ${e.message}`; } }, "btn btn-ghost btn-small"),
+          b("Close without saving", () => { if (core().scratchDirty(sc) && !confirm("Close without saving? Your changes will be lost.")) return; core().scratchClose(sc); page = null; draw(host, true); }, "btn btn-ghost btn-small"),
+          bst);
+        ban.appendChild(bar);
+        det.appendChild(ban);
+      }
       det.append(pageBox); screen.appendChild(det);
-      const h = hereOf(page.libId);
+      const h = sc ? { toolId: sc.toolId, id: sc.testId } : hereOf(page.libId);
       requestAnimationFrame(() => {
-        try { QuizPage.mount(pageBox, h.toolId, h.id, page.view, () => { page = null; draw(host, true); }); }
+        try { QuizPage.mount(pageBox, h.toolId, h.id, page.view, () => { if (page) leavePage(host); }); }
         catch (e) { pageBox.textContent = `Couldn't open the quiz: ${e.message}`; }
       });
     } else {
@@ -517,6 +550,9 @@
 .cmq-step-n { display:inline-grid; place-items:center; width:20px; height:20px; border-radius:50%; background:color-mix(in srgb, currentColor 18%, transparent); font-size:.75rem; font-weight:700; }
 .cmq-used { margin:0 0 12px; font-size:.88rem; }
 .cmq-row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:4px 0 10px; }
+.cmq-scratch { margin:12px 16px 0; padding:10px 14px; border:2px solid #c2571a; border-radius:8px; background:color-mix(in srgb, #c2571a 14%, var(--card)); }
+.cmq-scratch p { margin:4px 0 6px; }
+[data-theme="tron-legacy"] .cmq-scratch { border-radius:0; border-color:#ff9f1c; background:rgba(255,159,28,.08); box-shadow:0 0 14px rgba(255,159,28,.25); }
 .cmq-chip { display:inline-block; font-size:.78rem; padding:1px 8px; margin:2px 4px 2px 0; border:1px solid var(--line); border-radius:10px; white-space:nowrap; }
 .cmq-chip.cmq-here { border-color:var(--green); font-weight:700; }
 table.cmq-stats { border-collapse:collapse; width:100%; font-size:.88rem; }
