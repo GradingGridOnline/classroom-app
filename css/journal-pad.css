@@ -1,0 +1,136 @@
+/* ===== Tron: Legacy — the teaching journal's data pad, "data feed" style =====
+   Only the journal data pad (#journal-panel .jr-bookwrap) — the rest of the Tron: Legacy theme is
+   unchanged. Styled after a HUD data-feed screen: pure black screens, monospace type, a thick top rule
+   with a double rule under each small uppercase label, filled label chips, amber category bars, thin
+   row dividers and large light digits. The pad's glow, frame brackets and motion stay as they were.
+   Rules start with :root[data-theme="tron-legacy"] #journal-panel so they win over the pad's base
+   styles (injected by js/journalui.js). */
+
+:root[data-theme="tron-legacy"] #journal-panel {
+  --feed-cyan: #00e1ff;
+  --feed-amber: #ffc21a;
+  --feed-green: #5be38a;
+  --feed-dim: rgba(0, 225, 255, 0.28);
+  --feed-mono: "Share Tech Mono", ui-monospace, monospace;
+  --feed-glow: 0 0 10px rgba(0, 225, 255, 0.55);
+}
+
+/* ----- the slab: black, same frame brackets and glow ----- */
+:root[data-theme="tron-legacy"] #journal-panel .jr-bookwrap {
+  --c: var(--feed-cyan);
+  font-family: var(--feed-mono);
+  background:
+    linear-gradient(var(--c),var(--c)) left top / var(--k) 2px, linear-gradient(var(--c),var(--c)) left top / 2px var(--k),
+    linear-gradient(var(--c),var(--c)) right top / var(--k) 2px, linear-gradient(var(--c),var(--c)) right top / 2px var(--k),
+    linear-gradient(var(--c),var(--c)) left bottom / var(--k) 2px, linear-gradient(var(--c),var(--c)) left bottom / 2px var(--k),
+    linear-gradient(var(--c),var(--c)) right bottom / var(--k) 2px, linear-gradient(var(--c),var(--c)) right bottom / 2px var(--k),
+    #000;
+  background-repeat: no-repeat;
+  background-origin: border-box;
+  box-shadow: 0 0 0 5px #000, 0 0 0 6px rgba(0, 225, 255, 0.25), 0 0 34px rgba(0, 225, 255, 0.22), inset 0 0 40px rgba(0, 225, 255, 0.05);
+}
+:root[data-theme="tron-legacy"] #journal-panel :is(.jr-stage-head, .jr-stage-foot) { font-family: var(--feed-mono); font-size: 0.74rem; letter-spacing: 0.14em; color: #f2fdff; }
+:root[data-theme="tron-legacy"] #journal-panel .jr-stage-head { border-top: 3px solid var(--feed-amber); border-bottom: 1px solid rgba(255, 194, 26, 0.45); padding-top: 7px; }
+:root[data-theme="tron-legacy"] #journal-panel .jr-stage-head > span:first-child::before { background: var(--feed-amber); box-shadow: 0 0 8px var(--feed-amber); }
+:root[data-theme="tron-legacy"] #journal-panel .jr-stage-foot { border-top: 1px solid var(--feed-dim); }
+:root[data-theme="tron-legacy"] #journal-panel .jr-stage-foot .jr-sf-bars .jr-pad-bar { font-family: var(--feed-mono); font-size: 0.68rem; letter-spacing: 0.12em; }
+:root[data-theme="tron-legacy"] #journal-panel .jr-stage-foot .jr-sf-bars .jr-pad-bar.on i { background: var(--feed-cyan); }
+
+/* ----- screens (command strip, main screen, Stats / Settings, sort & filter): black, top rule, corner brackets ----- */
+:root[data-theme="tron-legacy"] #journal-panel :is(.jr-pad-screen, .jr-pad .jr-pad-cmd, .jr-pad .jr-pad-ctl) {
+  border: 0;
+  border-top: 3px solid var(--feed-cyan);
+  border-bottom: 1px solid var(--feed-dim);
+  background:
+    linear-gradient(var(--feed-cyan), var(--feed-cyan)) left bottom / 14px 2px,
+    linear-gradient(var(--feed-cyan), var(--feed-cyan)) left bottom / 2px 14px,
+    linear-gradient(var(--feed-cyan), var(--feed-cyan)) right bottom / 14px 2px,
+    linear-gradient(var(--feed-cyan), var(--feed-cyan)) right bottom / 2px 14px,
+    #000;
+  background-repeat: no-repeat;
+  box-shadow: 0 -4px 14px -6px var(--feed-cyan);
+}
+:root[data-theme="tron-legacy"] #journal-panel .jr-pad-list { border-right-color: var(--feed-dim); }
+/* screen headers: small label above a double rule */
+:root[data-theme="tron-legacy"] #journal-panel :is(.jr-pad-listhead, .jr-pad-dethead, .jr-pad .jr-pad-cmdhead, .jr-pad .jr-pad-ctl .jr-sf-top) {
+  height: 36px;
+  font-family: var(--feed-mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  color: #f2fdff;
+  border-bottom: 2px solid var(--feed-cyan);
+  box-shadow: inset 0 -4px 0 #000, inset 0 -5px 0 var(--feed-cyan);
+}
+:root[data-theme="tron-legacy"] #journal-panel .jr-pad .jr-pad-ctl .jr-sf-top b { font-family: var(--feed-mono); font-size: 0.8rem; letter-spacing: 0.12em; color: #f2fdff; }
+:root[data-theme="tron-legacy"] #journal-panel :is(.jr-pad-new, .jr-pad-back, .jr-pad .jr-pad-ctl .jr-sf-top .btn) { font-family: var(--feed-mono); font-size: 0.74rem; letter-spacing: 0.1em; clip-path: none; }
+:root[data-theme="tron-legacy"] #journal-panel .jr-pad .jr-pad-ctl .jr-sf-top .btn { background: var(--feed-amber); color: #120c00; }
+
+/* ----- the command strip's controls: big light digits, green group chips, ruled buttons ----- */
+:root[data-theme="tron-legacy"] #journal-panel .jr-pad .pad-toolbar .pad-readout { border-right-color: var(--feed-dim); }
+:root[data-theme="tron-legacy"] #journal-panel .jr-pad .pad-toolbar .pad-readout .count-badge { font-family: var(--feed-mono); font-size: 2.3rem; color: #e4ecef; }
+:root[data-theme="tron-legacy"] #journal-panel .jr-pad .pad-toolbar .pad-readout-label { font-family: var(--feed-mono); font-size: 10.5px; letter-spacing: 0.14em; color: var(--feed-amber); }
+:root[data-theme="tron-legacy"] #journal-panel .jr-pad .pad-toolbar .pad-group { border-left-color: var(--feed-dim); padding-top: 24px; }
+:root[data-theme="tron-legacy"] #journal-panel .jr-pad .pad-toolbar .pad-group:first-child { border-left: 0; }
+:root[data-theme="tron-legacy"] #journal-panel .jr-pad .pad-toolbar .pad-group::before {
+  padding: 0 5px;
+  font-family: var(--feed-mono);
+  font-size: 10.5px;
+  line-height: 14px;
+  letter-spacing: 0.08em;
+  color: #001014;
+  background: var(--feed-green);
+}
+:root[data-theme="tron-legacy"] #journal-panel .jr-pad .pad-toolbar .btn {
+  font-family: var(--feed-mono);
+  font-size: 0.84rem;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  background-color: #000;
+  border: 1px solid rgba(0, 225, 255, 0.5);
+  border-bottom: 2px solid var(--feed-cyan);
+  clip-path: none;
+}
+:root[data-theme="tron-legacy"] #journal-panel .jr-pad .pad-toolbar .pad-group .btn-primary[aria-pressed="true"] { background-color: rgba(0, 225, 255, 0.3); }
+
+/* ----- the entry list ----- */
+:root[data-theme="tron-legacy"] #journal-panel .jr-pad-cat,
+:root[data-theme="tron-legacy"] #journal-panel :is(.jr-pad-row, .jr-pad-empty) + .jr-pad-cat {
+  font-family: var(--feed-mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  color: var(--feed-amber);
+  background: #000;
+  border-top: 2px solid var(--feed-amber);
+  border-bottom: 1px solid rgba(255, 194, 26, 0.35);
+}
+:root[data-theme="tron-legacy"] #journal-panel .jr-pad-row { border-bottom: 1px solid rgba(0, 225, 255, 0.18); }
+:root[data-theme="tron-legacy"] #journal-panel .jr-pad-row.on { background: rgba(0, 225, 255, 0.1); }
+:root[data-theme="tron-legacy"] #journal-panel .jr-pad-rowtop { font-size: 0.82rem; color: var(--feed-cyan); }
+:root[data-theme="tron-legacy"] #journal-panel .jr-pad-t { font-family: var(--feed-mono); font-size: 0.92rem; letter-spacing: 0.04em; color: #f6fbff; }
+:root[data-theme="tron-legacy"] #journal-panel .jr-pad-s { font-family: var(--feed-mono); color: #a9cfd8; }
+:root[data-theme="tron-legacy"] #journal-panel .jr-pad-row.on .jr-pad-d { background: var(--feed-amber); }
+:root[data-theme="tron-legacy"] #journal-panel .jr-pad-empty { font-family: var(--feed-mono); }
+
+/* ----- an open entry, the editor, Stats and Settings screens ----- */
+:root[data-theme="tron-legacy"] #journal-panel .jr-title { font-family: var(--feed-mono); font-size: 1.3rem; letter-spacing: 0.06em; }
+:root[data-theme="tron-legacy"] #journal-panel .jr-body { font-family: var(--feed-mono); }
+:root[data-theme="tron-legacy"] #journal-panel .jr-leafform .jr-subject { font-family: var(--feed-mono); }
+:root[data-theme="tron-legacy"] #journal-panel .jr-chip { border-radius: 0; font-family: var(--feed-mono); }
+:root[data-theme="tron-legacy"] #journal-panel .jr-chip.on:not(.static) { background: var(--feed-cyan); color: #001014; }
+:root[data-theme="tron-legacy"] #journal-panel .jr-pad .jr-pad-ctl-body h4 {
+  font-family: var(--feed-mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  color: var(--feed-amber);
+  padding-top: 6px;
+  border-top: 2px solid var(--feed-amber);
+}
+:root[data-theme="tron-legacy"] #journal-panel .jr-pad .jr-pad-ctl-body .btn { font-family: var(--feed-mono); clip-path: none; border-bottom: 2px solid var(--feed-cyan); }
+:root[data-theme="tron-legacy"] #journal-panel .jr-pad .jr-sf-grid label,
+:root[data-theme="tron-legacy"] #journal-panel .jr-pad .jr-sf-tags > span:first-child { font-family: var(--feed-mono); font-size: 0.72rem; letter-spacing: 0.1em; color: var(--feed-cyan); }
+:root[data-theme="tron-legacy"] #journal-panel .jr-bookwrap :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  background: #03090b;
+  border: 1px solid rgba(0, 225, 255, 0.45);
+  border-bottom: 2px solid var(--feed-amber);
+  font-family: var(--feed-mono);
+}

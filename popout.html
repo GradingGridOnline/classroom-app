@@ -7,7 +7,7 @@
   <script>
     try {
       var savedTheme = localStorage.getItem("ggo-theme");
-      if (savedTheme === "tron-feed") { document.documentElement.setAttribute("data-tron", "feed"); savedTheme = "tron-legacy"; }
+      if (savedTheme === "tron-feed") savedTheme = "tron-legacy";
       if (savedTheme && savedTheme !== "default") {
         document.documentElement.setAttribute("data-theme", savedTheme);
       }
