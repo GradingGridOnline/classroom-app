@@ -185,6 +185,22 @@
         r.push({ createShape: { objectId: id, shapeType: "RECTANGLE", elementProperties: props(page, x, y, w, h) } });
         r.push({ updateShapeProperties: { objectId: id, shapeProperties: { shapeBackgroundFill: { solidFill: { color: { rgbColor: rgb(fill) } } }, outline: { propertyState: "NOT_RENDERED" } }, fields: "shapeBackgroundFill.solidFill.color,outline.propertyState" } });
       },
+      /** Any Slides shape (RECTANGLE, ROUND_RECTANGLE, LEFT_ARROW…) with optional fill, outline and centered-or-aligned text. */
+      shape(page, type, x, y, w, h, o = {}) {
+        const id = sid("s"), sp = {}, f = [];
+        r.push({ createShape: { objectId: id, shapeType: type, elementProperties: props(page, x, y, w, h) } });
+        if (o.fill) { sp.shapeBackgroundFill = { solidFill: { color: { rgbColor: rgb(o.fill) } } }; f.push("shapeBackgroundFill.solidFill.color"); }
+        if (o.line) { sp.outline = { outlineFill: { solidFill: { color: { rgbColor: rgb(o.line) } } }, weight: pt(o.lineW || 1) }; f.push("outline.outlineFill.solidFill.color", "outline.weight"); }
+        else { sp.outline = { propertyState: "NOT_RENDERED" }; f.push("outline.propertyState"); }
+        sp.contentAlignment = o.valign || "MIDDLE"; f.push("contentAlignment");
+        r.push({ updateShapeProperties: { objectId: id, shapeProperties: sp, fields: f.join(",") } });
+        if (o.text) {
+          r.push({ insertText: { objectId: id, insertionIndex: 0, text: o.text } });
+          style(id, o);
+          r.push({ updateParagraphStyle: { objectId: id, textRange: { type: "ALL" }, style: { alignment: o.align || "CENTER" }, fields: "alignment" } });
+        }
+        return id;
+      },
       image(page, url, x, y, w, h) {
         r.push({ createImage: { objectId: sid("i"), url, elementProperties: props(page, x, y, w, h) } });
       },
@@ -379,7 +395,8 @@
     opts = opts || getOpts(it);
     try { if (await syncAttendance()) await CM.save(); } catch (e) {}
     const pres = await G.call(`${SLIDES}${it.fileId}?fields=slides.objectId`);
-    const oldIds = it.source && it.source.slideIds ? it.source.slideIds : (pres.slides || []).map((s) => s.objectId);
+    const qrIds = new Set(((it.source && it.source.qrSlides) || []).map((q) => q.pageId)); // QR slides (classmaterial-qr.js) are kept
+    const oldIds = it.source && it.source.slideIds ? it.source.slideIds : (pres.slides || []).map((s) => s.objectId).filter((id) => !qrIds.has(id));
     const ctx = { title: it.title, course: CMX.courseTitle(), lesson: it.lessonId ? lessonById(it.lessonId) : null, seating: await loadSeating(), opts };
     let warn = "";
     const wantsImage = opts.order.some((x) => x.on && x.type === "title") && (opts.title.variant === "textbook" || coverOf(opts).needsPicture) && CM.textbook;
@@ -407,7 +424,7 @@
       });
     } else await send(b.r);
     if (warn) CMX.say(warn);
-    it.source = { template: "basic", slideIds: made, byType, options: opts };
+    it.source = { template: "basic", slideIds: made, byType, options: opts, qrSlides: (it.source && it.source.qrSlides) || undefined };
     it.updatedAt = new Date().toISOString();
     await CM.save();
   }
@@ -435,6 +452,7 @@
       if (bt.seating || bt.seatingGroups || bt.calendar) { CMX.say("Refreshing seating and calendar…"); try { if (await syncAttendance()) await CM.save(); } catch (e) {} for (const t of ["seating", "seatingGroups", "calendar"]) if (bt[t]) await refreshType(it, t); CMX.say(""); }
     }
     catch (e) { CMX.say("Couldn't refresh the seating chart (" + e.message + ") — presenting as it was."); }
+    if (CMX.refreshQr) { try { await CMX.refreshQr(it); } catch (e) { CMX.say("Couldn't refresh the QR slide (" + e.message + ") — presenting as it was."); } }
     if (w) w.location = url; else window.open(url, "_blank");
   }
 
@@ -681,7 +699,7 @@
     document.body.appendChild(ov);
   }
   CMX.newSlideshow = () => setupDialog(null);
-  Object.assign(CMX, { buildBasic, getOpts, TYPE_LABELS, STYLES, FONT_SETS, COVERS, MODERN_COVERS, SLIDES });
+  Object.assign(CMX, { buildBasic, getOpts, TYPE_LABELS, STYLES, FONT_SETS, COVERS, MODERN_COVERS, SLIDES, Builder, applyStyle, withSharedImage, sid, fonts: () => ({ head: HEAD, body: BODY }) });
   CMX.itemMeta = (it) => { const l = it.lessonId ? lessonById(it.lessonId) : null; return l ? ` · ${lessonLabel(l)}` : ""; };
   CMX.itemActions = (it, acts) => {
     if (it.kind !== "slides") return;

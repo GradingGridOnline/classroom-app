@@ -267,7 +267,7 @@
     }
     drawList();
     if (API.afterMaterials) API.afterMaterials(host);
-    host.appendChild(mk("div", "cm-soon", "Coming next: more slide types, adding course data (seating chart, journal, quizzes), and automatic QR codes."));
+    host.appendChild(mk("div", "cm-soon", "Coming next: more slide types and adding course data (journal, quizzes)."));
   }
 
   async function ensureLoaded() {
