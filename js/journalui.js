@@ -788,7 +788,7 @@
     return foot;
     }
     const head = mk("div", "jr-stage-head");
-    head.append(mk("span", "", "Data pad · Teaching log"), mk("span", "", `${sorted.length} entr${sorted.length === 1 ? "y" : "ies"}${pinned.length ? ` · ${pinned.length} pinned` : ""}`));
+    head.append(mk("span", "", "Teaching log"), mk("span", "", `${sorted.length} entr${sorted.length === 1 ? "y" : "ies"}${pinned.length ? ` · ${pinned.length} pinned` : ""}`));
     const screen = mk("div", `jr-pad-screen${full ? " jr-pad-full" : ""}`);
 
     // the index
@@ -886,7 +886,7 @@
     book.append(left, mk("div", "jr-spine"), right);
     const info = mk("div", "jr-bookinfo");
     // panel lettering (only the Tron: Legacy theme shows these)
-    const stageHead = mk("div", "jr-stage-head"); const shR = mk("span"); stageHead.append(mk("span", "", "Data pad · Teaching log"), shR);
+    const stageHead = mk("div", "jr-stage-head"); const shR = mk("span"); stageHead.append(mk("span", "", "Teaching log"), shR);
     const stageFoot = mk("div", "jr-stage-foot"); const sfR = mk("span"); const bars = mk("span", "jr-sf-bars"); bars.append(mk("i"), mk("i"), mk("i"));
     stageFoot.append(mk("span", "", "Link"), bars, sfR);
     function fill() {
