@@ -503,9 +503,12 @@
       return { serverCleared };
     },
     /** Closes one form's QR code (or all open ones) and deletes the server copies; graded answers stay in this app. */
+    /** Closes open forms. Their responses are collected first (closing deletes the server's copy); if that fails the form stays open. */
     async close(toolId, testId, formId) {
       const quiz = ScoringModule.quizOf(toolId, testId);
       for (const f of quiz.forms.filter((x) => x.open && x.token && (!formId || x.id === formId))) {
+        try { await this.sync(toolId, testId, f.id); }
+        catch (e) { throw new Error(`couldn't collect “${f.name}”'s responses first (${e.message}), so it was left open`); }
         const { error } = await this.client().from("quiz_forms").delete().eq("token", f.token);
         if (error) throw this.explain(error);
         f.open = false; f.token = null;
@@ -706,7 +709,8 @@
       fb("Results", () => { quiz.view = f.id; flush(); resultMode.set(t.id, "view"); viewOf.set(tool.id, "results"); rerender(); }, "See only this form's answers");
       fb("Rename", () => { const nm = prompt("Form name:", f.name); if (nm && nm.trim()) { f.name = nm.trim(); flush(); rerender(); } });
       if (f.open) fb("Close", guard(async () => {
-        if (!confirm(`Close “${f.name}”? Its link and QR code stop working and the server's copies of its answers are deleted, so use Get responses first. Answers already collected stay here.`)) return;
+        if (!confirm(`Close “${f.name}”? Its responses are collected first and kept here; then its link and QR code stop working.`)) return;
+        say(`Collecting “${f.name}”'s responses and closing…`);
         await QuizForms.close(tool.id, t.id, f.id); flush(); say(`“${f.name}” closed. Its answers are kept.`); rerender();
       }));
       else fb("Delete form", guard(async () => {

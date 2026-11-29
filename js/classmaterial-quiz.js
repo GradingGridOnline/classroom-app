@@ -15,6 +15,7 @@
   try { if (localStorage.getItem("ggo-quiz-show") === "quizzes") F.show = "quizzes"; } catch (e) {}
   let selCourse = null; // the course whose section the selected quiz was picked from (Courses view)
   let newOpen = false;  // the command strip's "+ New" box is open
+  const HOMELESS = "__homeless"; // the Courses view's last section: quizzes no course uses
   let busy = false, note = "";
   const live = () => ScoringModule.currentCourseId;
   async function saveNow() { try { if (window.GGOAutosave && GGOAutosave.enabled()) await GGOAutosave.flush(); else await ScoringModule.save(); } catch (e) {} }
@@ -239,7 +240,7 @@
       const x = b(l, () => { F.show = k; try { localStorage.setItem("ggo-quiz-show", k); } catch (e) {} draw(host, true); }, `btn btn-small ${F.show === k ? "btn-primary" : "btn-ghost"}`, tip);
       x.setAttribute("aria-pressed", String(F.show === k)); show.appendChild(x);
     });
-    main.append(create, show); bar.append(ro, main); cmd.append(strip, bar);
+    main.append(show, create); bar.append(ro, main); cmd.append(strip, bar);
     return cmd;
   }
   function controlScreen(host, shown, total) {
@@ -355,6 +356,17 @@
     ]));
     return acts;
   }
+  /** "Close QR" buttons for this course's open forms of a quiz (responses are collected first, then the form closes). */
+  function closeQrButtons(host, here, it) {
+    const quiz = ScoringModule.quizOf(here.toolId, here.id);
+    return ((quiz && quiz.forms) || []).filter((f) => f.open && f.token).map((f) => b(`Close QR: ${f.name}`, act(host, async () => {
+      if (!confirm(`Close “${f.name}” for “${it.name}”?\n\nIts responses are collected first and kept here; then its link and QR code stop working.`)) return "";
+      say(`Collecting “${f.name}”'s responses and closing…`);
+      await QuizFormsModule.close(here.toolId, here.id, f.id);
+      await saveNow();
+      return `“${f.name}” closed. Its answers are kept.`;
+    }), "btn btn-ghost btn-small cmq-close-qr", "Collect this form's responses, then stop its link and QR code"));
+  }
   const step = (host, it, n, label, view, primary) => { const x = b("", act(host, () => openPage(it, view)), `btn ${primary ? "btn-primary" : "btn-ghost"} cmq-step`); x.append(mk("span", "cmq-step-n", n), document.createTextNode(label)); return x; };
   /** Courses view, a quiz in this course: its status here, Counts toward and the three steps. */
   function detail(host, c, it, uses) {
@@ -368,6 +380,7 @@
       st.append(mk("span", `count-badge${sm.openForms && sm.openForms.length ? " qz-open" : ""}`, sm.openForms && sm.openForms.length ? `QR open: ${sm.openForms.join(", ")}` : "No QR code open"),
         mk("span", "", `${sm.students || 0} student${sm.students === 1 ? "" : "s"} answered`));
       if (!isSurvey && sm.avg != null) st.appendChild(mk("span", "", `average ${pct(sm.avg)}`));
+      closeQrButtons(host, here, it).forEach((x) => st.appendChild(x));
       body.appendChild(st);
       if (!isSurvey) body.appendChild(QuizPage.countsLine(here.toolId, here.id, () => draw(host, true)));
       steps.append(step(host, it, "1", "Questions", "build"), step(host, it, "2", sm.openForms && sm.openForms.length ? "Give it · QR open" : "Give it", "give", !!sm.questions), step(host, it, "3", `Results${sm.students ? ` (${sm.students})` : ""}`, "results"));
@@ -412,7 +425,7 @@
         const nm = mk("td", here ? "cmq-herecell" : "", here ? `${u.courseName} (this course)` : u.courseName);
         if (c.isStale(u.d, it)) nm.appendChild(mk("span", "qts-badge qts-stale", " changes waiting"));
         const go = mk("td", "cmq-go");
-        if (here) go.append(step(host, it, "2", "Give it", "give"), step(host, it, "3", "Results", "results"));
+        if (here) { const h = hereOf(it.id); go.append(step(host, it, "2", "Give it", "give"), step(host, it, "3", "Results", "results"), ...(h ? closeQrButtons(host, h, it) : [])); }
         else go.appendChild(b("Open in that course", act(host, () => goToCourse(u.courseId, it.id)), "btn btn-ghost btn-small"));
         tr.append(nm, mk("td", "", String(ans)), mk("td", "", u.d.qr ? "open" : "—"), go);
         tb.appendChild(tr);
@@ -457,7 +470,7 @@
       (!F.type || c.kindKey(x.it.kind) === F.type))
       .sort((a, z) => String(a.it.name).localeCompare(String(z.it.name)));
     if (page && !all.some((x) => x.it.id === page.libId)) page = null;
-    const inCourseOf = (x, coId) => (coId === cid ? inHere(x) : x.uses.some((u) => u.courseId === coId));
+    const inCourseOf = (x, coId) => (coId === HOMELESS ? !x.uses.length && !inHere(x) : coId === cid ? inHere(x) : x.uses.some((u) => u.courseId === coId));
     if (page) { sel = page.libId; selCourse = cid; }
     else if (F.show === "courses") {
       const ok = sel && shown.some((x) => x.it.id === sel && (selCourse ? inCourseOf(x, selCourse) : inHere(x)));
@@ -519,7 +532,7 @@
           const h = hereOf(it.id), sm = h ? QuizPage.summary(h.toolId, h.id) : null;
           if (sm && sm.openForms.length) top.appendChild(mk("span", "jr-pad-task cmq-qr", "● QR open"));
           facts = [`${c.qCount(it)} q`, isSurvey ? "" : `${it.max == null ? "—" : it.max} pts`, sm ? `${sm.students} answered` : "", sm && !isSurvey && sm.avg != null ? `avg ${pct(sm.avg)}` : ""];
-        } else if (courseId) { // another course: from the index
+        } else if (courseId && courseId !== HOMELESS) { // another course: from the index
           const there = uses.filter((u) => u.courseId === courseId), ans = there.reduce((a, u) => a + (u.d.answers || 0), 0);
           if (there.some((u) => u.d.qr)) top.appendChild(mk("span", "jr-pad-task cmq-qr", "● QR open"));
           facts = [`${c.qCount(it)} q`, isSurvey ? "" : `${it.max == null ? "—" : it.max} pts`, `${ans} answered`];
@@ -546,7 +559,7 @@
         category(`c-${cid}`, "This course", inCourse(cid), cid, F.q || F.type ? "Nothing matches." : "No quizzes in this course yet. Make one with “+ New”.");
         model.courses.filter((co) => co.id !== cid).sort((a, z) => String(a.name).localeCompare(String(z.name)))
           .forEach((co) => category(`c-${co.id}`, co.name, inCourse(co.id), co.id, F.q || F.type ? "Nothing matches." : "No quizzes."));
-        category("shared", "Shared quiz repository", [], null, "Coming later: quizzes from a shared repository will be listed here.");
+        category("homeless", "Homeless Quizzes", shown.filter((x) => !x.uses.length && !inHere(x)), HOMELESS, F.q || F.type ? "Nothing matches." : "Every quiz is used in a course.");
       }
       list.append(lh, rowsEl);
       const det = mk("div", "jr-pad-detail");
@@ -557,7 +570,7 @@
       db.appendChild(statusEl);
       if (!open) db.appendChild(mk("p", "hint", "Pick a quiz in the index, or make one with “+ New”."));
       else if (quizzesView) db.appendChild(quizDetail(host, c, open.it, open.uses));
-      else if (!selCourse || selCourse === cid) db.appendChild(detail(host, c, open.it, open.uses));
+      else if (!selCourse || selCourse === cid || selCourse === HOMELESS) db.appendChild(detail(host, c, open.it, open.uses));
       else { const co = model.courses.find((x) => x.id === selCourse); db.appendChild(co ? otherDetail(host, c, open.it, open.uses, co) : detail(host, c, open.it, open.uses)); }
       det.appendChild(db);
       screen.append(list, det);

@@ -600,54 +600,6 @@ table.qts-grid .qts-link { cursor:pointer; text-decoration:underline; }
   const qCount = (item) => (item.sections || []).reduce((a, sec) => a + (sec.questions || []).length, 0);
   const courseWord = (n) => `${n} course${n === 1 ? "" : "s"}`;
 
-  // ---------- editing a Library item's questions ----------
-  // The item is loaded into a hidden course (like course templates are), edited in the normal Test & Quiz Bank editor, then written back.
-  let tedit = null;
-  const tbanner = mk("div"); tbanner.hidden = true;
-  tbanner.style.cssText = "margin:0 0 16px;padding:12px 16px;border:2px solid #c2571a;border-radius:8px;background:color-mix(in srgb, #c2571a 14%, var(--card));";
-  const tbText = mk("div"); tbText.style.fontWeight = "700";
-  const tbHint = mk("div", "hint", "No students here. Saving puts your changes in every course that uses this quiz and re-grades the answers already given (a course whose QR code is open gets them when it closes).");
-  const tbBar = mk("div", "panel-toolbar-buttons"); tbBar.style.marginTop = "10px";
-  const tbStatus = mk("p", "result"); tbStatus.style.margin = "8px 0 0";
-  const tbBtn = (label, cls, fn) => { const b = mk("button", cls, label); b.type = "button"; b.addEventListener("click", fn); tbBar.appendChild(b); return b; };
-  tbanner.append(tbText, tbHint, tbBar, tbStatus);
-  if (typeof el !== "undefined" && el.courseDetailTitle) el.courseDetailTitle.parentElement.insertAdjacentElement("afterend", tbanner);
-  async function saveTpl() {
-    if (!tedit) return false;
-    tbStatus.textContent = "Saving…";
-    try {
-      await ScoringModule.save();
-      const data = await storage.loadFile(`scoring-${tedit.cid}.json`);
-      const t = data && data.tools && data.tools[0] && data.tools[0].config.tests.find((x) => x.id === tedit.id);
-      if (!t || !t.quiz) throw new Error("the edited copy couldn't be found");
-      await libLoad(true);
-      const item = itemById(tedit.id);
-      if (!item) throw new Error("the Library item no longer exists");
-      const c = contentOf(t), h = hashOf(t);
-      if (h !== item.hash) Object.assign(item, { kind: c.kind, settings: c.settings, sections: c.sections, style: c.style, max: c.max, hash: h, rev: item.rev + 1, updatedAt: nowIso() });
-      if (t.name) item.name = t.name;
-      await libSave();
-      const r = await syncPass(item.id);
-      tbStatus.textContent = `Saved ✓${r.updated ? ` — ${r.updated} course${r.updated === 1 ? "" : "s"} updated${r.regraded ? ` (${r.regraded} student${r.regraded === 1 ? "" : "s"} re-graded)` : ""}` : ""}${r.waiting ? ` — ${r.waiting} waiting for ${r.waiting === 1 ? "its" : "their"} QR code to close` : ""}`;
-      return true;
-    } catch (e) { tbStatus.textContent = `Couldn't save: ${e.message}`; return false; }
-  }
-  async function closeTpl(save) {
-    if (!tedit) return;
-    if (save && !(await saveTpl())) return;
-    const { cid, back } = tedit; tedit = null;
-    CoursesModule.courses = CoursesModule.courses.filter((c) => !c.editingTemplateId);
-    tbanner.hidden = true; el.tabRosterBtn.style.display = "";
-    const home = back && CoursesModule.courses.find((c) => c.id === back);
-    if (home) { await openCourseDetail(home); window.showTab("classmaterial"); if (window.ClassMaterial && ClassMaterial.show) ClassMaterial.show("quiz"); }
-    else await showCourses();
-    ["roster", "seating", "attendance", "scoring", "reportcard"].forEach((p) => { try { Promise.resolve(storage.deleteFile(`${p}-${cid}.json`)).catch(() => {}); } catch (e) {} });
-    invalidate();
-  }
-  tbBtn("Save", "btn btn-primary btn-small", () => saveTpl());
-  tbBtn("Save & back to Quizzes", "btn btn-ghost btn-small", () => closeTpl(true));
-  tbBtn("Close without saving", "btn btn-ghost btn-small", () => { if (confirm("Close without saving? Changes since your last save will be lost.")) closeTpl(false); });
-  if (typeof el !== "undefined" && el.backToCoursesBtn) el.backToCoursesBtn.addEventListener("click", (e) => { if (!tedit) return; e.stopImmediatePropagation(); closeTpl(true); }, true);
   // ---------- editing a Library quiz without leaving the course (Class Material → Quizzes) ----------
   /** Loads a Library quiz into a scratch tool (not part of the course): { toolId, testId, hash, name }. */
   async function scratchOpen(libId) {
@@ -680,31 +632,6 @@ table.qts-grid .qts-link { cursor:pointer; text-decoration:underline; }
     return `Saved ✓${r.updated ? ` — ${r.updated} course${r.updated === 1 ? "" : "s"} updated${r.regraded ? ` (${r.regraded} student${r.regraded === 1 ? "" : "s"} re-graded)` : ""}` : ""}`;
   }
   function scratchClose(s) { ScoringModule.scratch = ScoringModule.scratch.filter((t) => t.id !== s.toolId); }
-
-  async function openTplEditor(row) {
-    if (tedit) throw new Error("close the Library item you're editing first");
-    const item = await fullOf({ courseId: LIB, id: row.id });
-    if (!item || !item.quiz) throw new Error("only quizzes and surveys have questions to edit");
-    if (!window.QuizBankUI) throw new Error("the quiz editor isn't available");
-    if (window.GGOAutosave && GGOAutosave.enabled()) await GGOAutosave.flush();
-    const cid = `tmpledit-qts-${Date.now().toString(36)}`, toolId = "tpl-tool";
-    const test = clone(item); test.quiz = { ...clone(item.quiz), token: null, submissions: [] };
-    await storage.saveFile(`roster-${cid}.json`, { students: [] });
-    await storage.saveFile(`scoring-${cid}.json`, { categories: [], records: {}, weights: {}, presentationMigrated: true, tools: [{ id: toolId, type: "testbank", name: "Quizzes & Tests", config: { tests: [test] } }] });
-    const course = { id: cid, name: `Quiz: ${item.name}`, periodId: null, archived: false, templateId: null, editingTemplateId: "qts" };
-    CoursesModule.courses.push(course);
-    const back = ScoringModule.currentCourseId && !isTmp(ScoringModule.currentCourseId) ? ScoringModule.currentCourseId : null;
-    tedit = { cid, id: item.id, back };
-    await openCourseDetail(course);
-    tbText.textContent = `Editing quiz “${item.name}”`; tbStatus.textContent = ""; tbanner.hidden = false;
-    el.tabRosterBtn.style.display = "none";
-    window.QuizBankUI.open(toolId, item.id);
-    showTab("scoring");
-    if (typeof showScoringMode === "function") showScoringMode(toolId); // straight into the Test & Quiz Bank's editor
-    else if (typeof renderScoring === "function") renderScoring();
-    return "";
-  }
-
 
 
   // ---------- inside a Test & Quiz Bank + helpers for quizbank.js ----------
@@ -755,6 +682,6 @@ table.qts-grid .qts-link { cursor:pointer; text-decoration:underline; }
       }
       return section;
     },
-    core: { batch, adoptOrphans, syncWords, rid, clone, LIB, libLoad, libSave, libEnsure, getLib: () => lib, itemById, newItem, useOf, itemTest, loadModel, fullOf, courseAdd, courseRemove, editCourseTest, syncPass, applyUpdate, addToLibrary, openTplEditor, scratchOpen, scratchSave, scratchDirty, scratchClose, exportMenuItems, menuButton, dialog, isStale, KIND_LABEL, kindKey, hashOf, contentOf, describe, MAX_LIB, toast, qCount },
+    core: { batch, adoptOrphans, syncWords, rid, clone, LIB, libLoad, libSave, libEnsure, getLib: () => lib, itemById, newItem, useOf, itemTest, loadModel, fullOf, courseAdd, courseRemove, editCourseTest, syncPass, applyUpdate, addToLibrary, scratchOpen, scratchSave, scratchDirty, scratchClose, exportMenuItems, menuButton, dialog, isStale, KIND_LABEL, kindKey, hashOf, contentOf, describe, MAX_LIB, toast, qCount },
   };
 })();
