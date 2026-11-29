@@ -263,7 +263,7 @@
 <li><b>Account</b> — sign in / out. After signing in you can <b>Show password</b>, <b>Change password</b>, and on the login screen use <b>Forgot password?</b> to get a reset email.</li>
 <li><b>Google account</b> — the Google account (for example a Gmail) where Class Material keeps your slideshows, documents and spreadsheets; emailing students and Google Forms use it too. It can be different from the email you sign in with. <b>Link a Google account</b> opens Google's account chooser; <b>Change Google account…</b> switches (files already made stay in the old account's Drive). The link is saved with your account, so every computer uses the same one, and choosing a different account in Google's window is refused.</li>
 <li><b>Autosave</b> — turn on or off.</li>
-<li><b>Theme</b> — pick a color theme, including a Dark theme. <b>Text size</b> makes everything larger or smaller.</li>
+<li><b>Theme</b> — pick a color theme, including a Dark theme. <b>Tron: Data Feed</b> is a variant of Tron: Legacy (same glow and motion) styled like a HUD data feed: black screens, monospace type, ruled headers and label chips. <b>Text size</b> makes everything larger or smaller.</li>
 <li><b>QR code colors</b> — how the pop-up QR windows look: match the theme, bright, or dark.</li>
 <li><b>Your data</b> — <b>Export everything (backup)</b> saves all your data to a file; <b>Import from Google Drive</b> brings in old courses (one time).</li>
 <li><b>Periods</b> — your class periods. Click <b>+ Add Period</b>, type a name and start / end times (like 9:00 and 10:30), then <b>Save Periods</b>. Courses can then be assigned a period.</li>

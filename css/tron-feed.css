@@ -1,0 +1,342 @@
+/* ===== Tron: Data Feed — a variant of the Tron: Legacy theme =====
+   Chosen as its own theme ("Tron: Data Feed"). It keeps everything from Tron: Legacy
+   (tron.css: glow, light pulse, header streak, hover streaks, rez-in) and changes the
+   look toward a HUD data-feed screen:
+   - pure black panels, monospace type (Share Tech Mono) for labels and data
+   - section headers: a thick top rule and a double rule under a small uppercase label
+     (cyan for sections, amber for Settings screens)
+   - control bars and settings: open screens framed by rules and L-shaped corner brackets,
+     with filled label chips ("CONTROLS", group names, numbered settings) and thin row dividers
+   - readouts in large light digits
+   html gets data-theme="tron-legacy" plus data-tron="feed" (js/theme.js), so every rule
+   here starts with :root[data-tron="feed"] and wins over the plain Tron rules. */
+
+:root[data-tron="feed"] {
+  --feed-cyan: #00e1ff;
+  --feed-amber: #ffc21a;
+  --feed-orange: #ff8a1a;
+  --feed-green: #5be38a;
+  --feed-dim: rgba(0, 225, 255, 0.28);
+  --feed-mono: "Share Tech Mono", ui-monospace, monospace;
+  --tron-cyan: var(--feed-cyan);
+  --green: var(--feed-cyan);
+  --paper: #000;
+  --card: #030608;
+  --line: #0c3843;
+  --marker: var(--feed-amber);
+  --font-body: var(--feed-mono);
+  --feed-glow: 0 0 10px rgba(0, 225, 255, 0.55);
+  --feed-rule: var(--feed-cyan); /* header rule color: inherited, so Settings screens can turn it amber */
+  --feed-top: 3px;
+}
+:root[data-tron="feed"] body { background: #000; font-family: var(--feed-mono); }
+:root[data-tron="feed"] :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  background: #03090b;
+  border: 1px solid rgba(0, 225, 255, 0.45);
+  border-bottom: 2px solid var(--feed-amber);
+  font-family: var(--feed-mono);
+  color: #e9f9ff;
+}
+:root[data-tron="feed"] .card { background: var(--card); border: 1px solid rgba(0, 225, 255, 0.16); }
+
+/* ----- Main course tabs: a segmented strip; the open tab is a filled chip ----- */
+:root[data-tron="feed"] .main-tab-row {
+  background:
+    linear-gradient(90deg, transparent, rgba(220, 252, 255, 0.95) 45%, #fff 50%, rgba(0, 217, 255, 0.9) 55%, transparent) -20% 100% / 180px 2px no-repeat,
+    #000;
+  border-top: 3px solid var(--feed-amber);
+}
+:root[data-tron="feed"] .main-tab-row .tab-btn {
+  font-family: var(--feed-mono);
+  font-size: 0.88rem;
+  letter-spacing: 0.08em;
+  margin-right: 0;
+  padding: 14px 16px 12px;
+  border-right: 1px solid rgba(0, 225, 255, 0.3);
+  color: #8fc3cf;
+}
+:root[data-tron="feed"] .main-tab-row .tab-btn-active {
+  color: #001014;
+  background: var(--feed-cyan);
+  box-shadow: var(--feed-glow);
+}
+
+/* ----- Section headers: top rule, small mono label, double rule under it ----- */
+:root[data-tron="feed"] :is(
+  .attendance-settings-header,
+  #course-section .section-header:not(:has(#course-detail-title)),
+  #course-section summary > .section-header,
+  .unseated-panel > h3,
+  .group-list-section > h3,
+  #mapping-panel > h3,
+  #settings-section .settings-block > h3,
+  #printcard-view > .attendance-settings-block > h4,
+  #reportcard-email-section > h4,
+  #journal-panel .settings-section > h3,
+  .pres-section > .pres-section-head,
+  .qts-sec-head
+) {
+  background:
+    linear-gradient(100deg, transparent 30%, rgba(174, 244, 255, 0.22) 45%, transparent 60%) -150% 0 / 60% 100% no-repeat,
+    linear-gradient(90deg, rgba(0, 225, 255, 0.08), transparent 55%),
+    #000;
+  border: 0;
+  border-top: var(--feed-top) solid var(--feed-rule);
+  border-bottom: 2px solid var(--feed-rule);
+  padding-top: 8px;
+  padding-bottom: 11px;
+  box-shadow: inset 0 -4px 0 #000, inset 0 -5px 0 var(--feed-rule), 0 -3px 12px -5px var(--feed-rule), 0 3px 12px -5px var(--feed-rule);
+}
+:root[data-tron="feed"] :is(
+  .attendance-settings-header h3,
+  #course-section .section-header h2,
+  .unseated-panel > h3,
+  .group-list-section > h3,
+  #mapping-panel > h3,
+  #settings-section .settings-block > h3,
+  #printcard-view > .attendance-settings-block > h4,
+  #reportcard-email-section > h4,
+  #journal-panel .settings-section > h3,
+  .pres-section > .pres-section-head,
+  .qts-sec-head
+) {
+  font-family: var(--feed-mono);
+  font-size: 0.86rem;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #f2fdff;
+}
+
+/* ----- Control bars: an open screen under two rules, a CONTROLS chip, corner brackets ----- */
+:root[data-tron="feed"] .panel-toolbar {
+  --pad-c: var(--feed-cyan);
+  margin-top: 16px;
+  padding: 34px 4px 16px;
+  border: 0;
+  background:
+    linear-gradient(var(--feed-cyan), var(--feed-cyan)) left top / 100% 3px,
+    linear-gradient(var(--feed-cyan), var(--feed-cyan)) left 24px / 100% 1px,
+    linear-gradient(to bottom, rgba(0, 225, 255, 0.16), transparent) left 3px / 100% 18px,
+    linear-gradient(var(--feed-dim), var(--feed-dim)) left bottom / 100% 1px,
+    linear-gradient(var(--pad-c), var(--pad-c)) left bottom / 14px 2px,
+    linear-gradient(var(--pad-c), var(--pad-c)) left bottom / 2px 14px,
+    linear-gradient(var(--pad-c), var(--pad-c)) right bottom / 14px 2px,
+    linear-gradient(var(--pad-c), var(--pad-c)) right bottom / 2px 14px,
+    #000;
+  background-repeat: no-repeat;
+  box-shadow: 0 -4px 14px -6px var(--feed-cyan);
+}
+:root[data-tron="feed"] .panel-toolbar::before {
+  top: 7px;
+  left: 0;
+  padding: 0 6px;
+  font-family: var(--feed-mono);
+  font-size: 11px;
+  line-height: 14px;
+  letter-spacing: 0.14em;
+  color: #001014;
+  background: var(--feed-cyan);
+  clip-path: none;
+  box-shadow: var(--feed-glow);
+}
+:root[data-tron="feed"] .panel-toolbar::after {
+  top: 11px;
+  right: 0;
+  width: 70px;
+  height: 6px;
+  background: repeating-linear-gradient(90deg, var(--feed-amber) 0 12px, transparent 12px 16px);
+  opacity: 1;
+}
+:root[data-tron="feed"] :is(td, .panel-toolbar) .panel-toolbar { padding: 0; background: none; box-shadow: none; }
+
+/* group labels become filled chips; readouts become big light digits */
+:root[data-tron="feed"] .pad-toolbar .pad-group { border-left: 1px solid var(--feed-dim); padding-top: 24px; }
+:root[data-tron="feed"] .pad-toolbar .pad-group::before {
+  padding: 0 5px;
+  font-family: var(--feed-mono);
+  font-size: 10.5px;
+  line-height: 14px;
+  letter-spacing: 0.08em;
+  color: #001014;
+  background: var(--feed-green);
+}
+:root[data-tron="feed"] .pad-toolbar .pad-readout { border-right-color: var(--feed-dim); }
+:root[data-tron="feed"] .pad-toolbar .pad-readout .count-badge {
+  font-family: var(--feed-mono);
+  font-size: 2.3rem;
+  font-weight: 400;
+  color: #e4ecef;
+  letter-spacing: 0.02em;
+}
+:root[data-tron="feed"] .pad-toolbar .pad-readout-label {
+  font-family: var(--feed-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  color: var(--feed-amber);
+}
+:root[data-tron="feed"] .pad-toolbar .btn {
+  font-family: var(--feed-mono);
+  font-size: 0.84rem;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  background-color: #000;
+  border: 1px solid rgba(0, 225, 255, 0.5);
+  border-bottom: 2px solid var(--feed-cyan);
+  clip-path: none;
+}
+:root[data-tron="feed"] .pad-toolbar .btn.pad-minor { border-color: rgba(0, 225, 255, 0.25); border-bottom-color: rgba(0, 225, 255, 0.5); }
+:root[data-tron="feed"] .pad-toolbar .btn.pad-danger { border-color: rgba(255, 138, 26, 0.6); border-bottom-color: var(--feed-orange); }
+:root[data-tron="feed"] .pad-toolbar :is(.pad-save .btn, .split-btn > .btn:first-child, .split-btn > .split-caret) { clip-path: none; }
+:root[data-tron="feed"] .pad-toolbar .pad-save .btn,
+:root[data-tron="feed"] .scoring-tab-row .scoring-save .btn {
+  background-color: var(--feed-cyan);
+  color: #001014;
+  font-family: var(--feed-mono);
+  font-size: 0.9rem;
+  letter-spacing: 0.12em;
+  border: 0;
+  clip-path: none;
+  box-shadow: var(--feed-glow);
+}
+:root[data-tron="feed"] .pad-toolbar .pad-save { border-left-color: var(--feed-dim); }
+
+/* ----- Settings screens: amber rules, a SETTINGS chip, numbered chips, thin row dividers ----- */
+:root[data-tron="feed"] .attendance-settings {
+  --pad-c: var(--feed-amber);
+  --feed-rule: var(--feed-amber);
+  --feed-top: 0px; /* the screen's own amber rule is the header's top line */
+  margin-top: 30px;
+  border: 0;
+  background:
+    linear-gradient(var(--feed-amber), var(--feed-amber)) left top / 100% 3px,
+    linear-gradient(rgba(255, 194, 26, 0.35), rgba(255, 194, 26, 0.35)) left bottom / 100% 1px,
+    linear-gradient(var(--pad-c), var(--pad-c)) left bottom / 14px 2px,
+    linear-gradient(var(--pad-c), var(--pad-c)) left bottom / 2px 14px,
+    linear-gradient(var(--pad-c), var(--pad-c)) right bottom / 14px 2px,
+    linear-gradient(var(--pad-c), var(--pad-c)) right bottom / 2px 14px,
+    #000;
+  background-repeat: no-repeat;
+  box-shadow: 0 -4px 14px -6px var(--feed-amber);
+}
+:root[data-tron="feed"] .attendance-settings::before {
+  top: -17px;
+  left: 0;
+  padding: 0 6px;
+  font-family: var(--feed-mono);
+  font-size: 11px;
+  line-height: 14px;
+  letter-spacing: 0.14em;
+  color: #120c00;
+  background: var(--feed-amber);
+  border: 0;
+  clip-path: none;
+}
+:root[data-tron="feed"] .attendance-settings::after { top: -12px; right: 0; width: 70px; height: 6px; background: repeating-linear-gradient(90deg, var(--feed-cyan) 0 12px, transparent 12px 16px); opacity: 1; }
+:root[data-tron="feed"] .attendance-settings :is(.attendance-settings-block, [id$="settings-body"]) h4,
+:root[data-tron="feed"] .attendance-settings > h4 {
+  font-family: var(--feed-mono);
+  font-size: 0.86rem;
+  letter-spacing: 0.12em;
+  color: #f2fdff;
+  border-top: 1px solid var(--feed-dim);
+  text-shadow: none;
+}
+:root[data-tron="feed"] .attendance-settings :is(.attendance-settings-block, [id$="settings-body"]) h4::before,
+:root[data-tron="feed"] .attendance-settings > h4::before {
+  font-family: var(--feed-mono);
+  color: #001014;
+  background: var(--feed-cyan);
+  border: 0;
+  box-shadow: var(--feed-glow);
+}
+:root[data-tron="feed"] .attendance-settings .mapping-row { border-bottom: 1px solid rgba(0, 225, 255, 0.22); }
+:root[data-tron="feed"] .attendance-settings .mapping-row > label:first-child {
+  font-family: var(--feed-mono);
+  font-weight: 400;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  color: var(--feed-cyan);
+}
+:root[data-tron="feed"] .attendance-settings-header .btn { font-family: var(--feed-mono); font-weight: 400; clip-path: none; border-bottom-width: 2px; }
+
+/* ----- Scoring tab row + attached panels ----- */
+:root[data-tron="feed"] .scoring-tab-row .tab-btn { font-family: var(--feed-mono); font-size: 0.84rem; letter-spacing: 0.08em; }
+:root[data-tron="feed"] .scoring-tab-row .tab-btn-active { background: #000; box-shadow: inset 0 3px 0 var(--feed-amber); }
+:root[data-tron="feed"] #scoring-panel > .scoring-mode-view { background: #000; }
+
+/* ----- Seating Chart memory banks ----- */
+:root[data-tron="feed"] .seat-subsection {
+  border: 0;
+  background:
+    linear-gradient(var(--feed-cyan), var(--feed-cyan)) left top / 100% 2px,
+    linear-gradient(var(--feed-dim), var(--feed-dim)) left bottom / 100% 1px,
+    linear-gradient(var(--feed-cyan), var(--feed-cyan)) left bottom / 12px 2px,
+    linear-gradient(var(--feed-cyan), var(--feed-cyan)) left bottom / 2px 12px,
+    linear-gradient(var(--feed-cyan), var(--feed-cyan)) right bottom / 12px 2px,
+    linear-gradient(var(--feed-cyan), var(--feed-cyan)) right bottom / 2px 12px,
+    #000;
+  background-repeat: no-repeat;
+}
+:root[data-tron="feed"] .seat-subsection-title { font-family: var(--feed-mono); font-size: 11px; line-height: 14px; letter-spacing: 0.14em; clip-path: none; padding: 0 6px; top: -16px; left: 0; }
+:root[data-tron="feed"] .bank-card { clip-path: none; background: #000; border-bottom: 2px solid var(--feed-cyan); }
+
+/* ----- Drop-down menus ----- */
+:root[data-tron="feed"] :is(.settings-panel, .qts-menu, .qz-menu-list, .split-menu) {
+  background: #000 !important;
+  border-top: 3px solid var(--feed-cyan) !important;
+  font-family: var(--feed-mono);
+}
+
+/* ----- Teaching journal data pad ----- */
+:root[data-tron="feed"] #journal-panel .jr-pad-screen,
+:root[data-tron="feed"] #journal-panel .jr-pad .jr-pad-cmd,
+:root[data-tron="feed"] #journal-panel .jr-pad .jr-pad-ctl {
+  border: 0;
+  border-top: 3px solid var(--feed-cyan);
+  border-bottom: 1px solid var(--feed-dim);
+  background:
+    linear-gradient(var(--feed-cyan), var(--feed-cyan)) left bottom / 14px 2px,
+    linear-gradient(var(--feed-cyan), var(--feed-cyan)) left bottom / 2px 14px,
+    linear-gradient(var(--feed-cyan), var(--feed-cyan)) right bottom / 14px 2px,
+    linear-gradient(var(--feed-cyan), var(--feed-cyan)) right bottom / 2px 14px,
+    #000;
+  background-repeat: no-repeat;
+  box-shadow: 0 -4px 14px -6px var(--feed-cyan);
+}
+:root[data-tron="feed"] #journal-panel .jr-pad-list { border-right-color: var(--feed-dim); }
+:root[data-tron="feed"] #journal-panel :is(.jr-pad-listhead, .jr-pad-dethead, .jr-pad .jr-pad-cmdhead) {
+  font-family: var(--feed-mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  color: #f2fdff;
+  border-bottom: 2px solid var(--feed-cyan);
+  box-shadow: inset 0 -4px 0 #000, inset 0 -5px 0 var(--feed-cyan);
+  height: 36px;
+}
+:root[data-tron="feed"] #journal-panel :is(.jr-pad-new, .jr-pad-back) { font-family: var(--feed-mono); font-size: 0.74rem; letter-spacing: 0.1em; clip-path: none; }
+:root[data-tron="feed"] #journal-panel .jr-pad-cat {
+  font-family: var(--feed-mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  color: var(--feed-amber);
+  background: #000;
+  border-top: 2px solid var(--feed-amber);
+  border-bottom: 1px solid rgba(255, 194, 26, 0.35);
+}
+:root[data-tron="feed"] #journal-panel .jr-pad-row + .jr-pad-cat,
+:root[data-tron="feed"] #journal-panel .jr-pad-empty + .jr-pad-cat { border-top: 2px solid var(--feed-amber); }
+:root[data-tron="feed"] #journal-panel .jr-pad-row { border-bottom: 1px solid rgba(0, 225, 255, 0.18); }
+:root[data-tron="feed"] #journal-panel .jr-pad-row.on { background: rgba(0, 225, 255, 0.1); }
+:root[data-tron="feed"] #journal-panel .jr-pad-rowtop { font-size: 0.82rem; color: var(--feed-cyan); }
+:root[data-tron="feed"] #journal-panel .jr-pad-t { font-family: var(--feed-mono); font-size: 0.92rem; letter-spacing: 0.04em; color: #f6fbff; }
+:root[data-tron="feed"] #journal-panel .jr-pad-s { font-family: var(--feed-mono); color: #a9cfd8; }
+:root[data-tron="feed"] #journal-panel .jr-pad-row.on .jr-pad-d { background: var(--feed-amber); }
+:root[data-tron="feed"] :is(#journal-panel, #journal-modal) .jr-title { font-family: var(--feed-mono); font-size: 1.3rem; letter-spacing: 0.06em; }
+:root[data-tron="feed"] :is(#journal-panel, #journal-modal) .jr-leafform .jr-subject { font-family: var(--feed-mono); }
+:root[data-tron="feed"] :is(#journal-panel, #journal-modal) .jr-chip { border-radius: 0; font-family: var(--feed-mono); }
+:root[data-tron="feed"] :is(#journal-panel, #journal-modal) .jr-chip.on:not(.static) { background: var(--feed-cyan); color: #001014; }
+:root[data-tron="feed"] #journal-panel .jr-pad .jr-pad-cmd .pad-toolbar { background: none; box-shadow: none; padding: 12px 14px 10px; }
+:root[data-tron="feed"] #journal-panel .jr-pad .jr-stage-foot .jr-sf-bars i:first-child { background: var(--feed-cyan); }
+
+:root[data-tron="feed"] :is(#journal-panel, #journal-modal) .jr-bookwrap { background: #000; }

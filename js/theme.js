@@ -9,6 +9,7 @@ const THEMES = [
   { id: "cyberpunk", label: "Cyberpunk" },
   { id: "basic", label: "Basic" },
   { id: "tron-legacy", label: "Tron: Legacy" },
+  { id: "tron-feed", label: "Tron: Data Feed" }, // Tron: Legacy + css/tron-feed.css (data-tron="feed")
   { id: "dark", label: "Dark" },
   { id: "vintage", label: "Vintage" },
 ];
@@ -57,11 +58,13 @@ const ThemeModule = {
   },
 
   apply(themeId) {
-    if (themeId === "default") {
-      document.documentElement.removeAttribute("data-theme");
-    } else {
-      document.documentElement.setAttribute("data-theme", themeId);
-    }
+    const html = document.documentElement;
+    // Variants of a theme share its data-theme (so everything written for it still applies) plus a data-tron marker.
+    if (themeId === "tron-feed") html.setAttribute("data-tron", "feed");
+    else html.removeAttribute("data-tron");
+    const base = themeId === "tron-feed" ? "tron-legacy" : themeId;
+    if (base === "default") html.removeAttribute("data-theme");
+    else html.setAttribute("data-theme", base);
   },
 
   applyTextSize(size) {

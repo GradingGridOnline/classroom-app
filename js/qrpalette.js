@@ -16,6 +16,7 @@
     basic: { bg: "#e6ebef", ink: "#1f2430", head: "#8f3009", soft: "#5b6472", line: "#6b7d8f" },
     cyberpunk: { bg: "#f1f4f7", ink: "#1c232b", head: "#08508f", soft: "#5a6672", line: "#c3cdd8" },
     "tron-legacy": { bg: "#0e1217", ink: "#d9faff", head: "#4de8ff", soft: "#5f8a95", line: "#0f3e4a" },
+    "tron-feed": { bg: "#000000", ink: "#e9f9ff", head: "#00e1ff", soft: "#8fc3cf", line: "#0c3843" },
     dark: PALETTES.dark,
     vintage: { bg: "#efe4cb", ink: "#3a3d40", head: "#3f5c68", soft: "#6e695e", line: "#cdbf9f" },
   };
