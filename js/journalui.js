@@ -759,6 +759,45 @@
     box.appendChild(body);
     return box;
   }
+  // ---------- the pad fits the window ----------
+  // The main screen (index + open entry) is sized so the whole pad ends at the bottom of the window: the page doesn't
+  // scroll, and only the index and the open entry scroll inside the pad. If the pad starts too low on the page for a
+  // usable screen (a short window), the pad takes the window's full height instead and the page scrolls to it once.
+  const PAD_MIN_SCREEN = 260;
+  function fitPad() {
+    const host = panel;
+    if (host.hidden || !isPad()) return;
+    const wrap = host.querySelector(".jr-bookwrap.jr-pad");
+    const screen = wrap && wrap.querySelector(".jr-pad-stack > .jr-pad-screen:not(.jr-pad-alt)");
+    if (!screen || !wrap.offsetHeight) return;
+    const ring = 8; // the pad's outer glow ring
+    const top = wrap.getBoundingClientRect().top + window.scrollY;
+    const rest = wrap.offsetHeight - screen.offsetHeight; // the pad without its main screen
+    // page content under the pad (the course card's padding, the page's bottom margin…), measured from the page's
+    // own content rather than the window, so a page shorter than the window doesn't count its empty space
+    let end = 0;
+    for (const el of document.body.children) {
+      const cs = getComputedStyle(el); if (cs.display === "none" || cs.position === "fixed" || cs.position === "absolute") continue;
+      end = Math.max(end, el.getBoundingClientRect().bottom + window.scrollY + (parseFloat(cs.marginBottom) || 0));
+    }
+    end += parseFloat(getComputedStyle(document.body).paddingBottom) || 0;
+    const below = Math.max(0, end - (top + wrap.offsetHeight));
+    let h = window.innerHeight - top - rest - below - ring;
+    if (h < PAD_MIN_SCREEN) h = window.innerHeight - rest - ring * 2 - 12; // starts too low: fill the window instead
+    h = Math.max(PAD_MIN_SCREEN, Math.floor(h));
+    if (Math.abs(screen.offsetHeight - h) > 1) screen.style.height = `${h}px`;
+  }
+  let fitQueued = false;
+  function fitPadSoon() { if (fitQueued) return; fitQueued = true; requestAnimationFrame(() => { fitQueued = false; fitPad(); }); }
+  window.addEventListener("resize", fitPadSoon);
+  // the strips above and below the screen can change height (e.g. sort & filter opening): fit again
+  const padRO = typeof ResizeObserver !== "undefined" ? new ResizeObserver(fitPadSoon) : null;
+  new MutationObserver(() => {
+    const host = panel;
+    if (padRO) { padRO.disconnect(); host.querySelectorAll(".jr-pad-stack > .jr-pad-cmd, .jr-pad-stack > .jr-pad-ctl, .jr-pad > .jr-stage-head, .jr-pad > .jr-stage-foot").forEach((el) => padRO.observe(el)); }
+    fitPadSoon();
+  }).observe(panel, { childList: true, attributes: true, attributeFilter: ["hidden"] });
+
   function buildPad(sorted, pinned, controls, command) {
     pinned = pinned || [];
     const wrap = mk("div", "jr-bookwrap jr-pad");
@@ -1102,6 +1141,7 @@
       const strip = mk("div", "jr-pad-cmdhead"); strip.append(mk("span", "", "Command"), status);
       cmd.append(strip, bar);
       panel.appendChild(buildPad(sorted, pinned, padControls(sorted, pinned, sf), cmd));
+      fitPadSoon();
     }
     else { panel.appendChild(buildBook(sorted)); panel.appendChild(sf); } // the journal is always on the desk, even with no entries
     if (refocus) { const f = document.getElementById(refocus); refocus = null; if (f) { f.focus(); try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) {} } }
