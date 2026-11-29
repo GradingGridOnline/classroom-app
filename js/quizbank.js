@@ -34,6 +34,11 @@
   const viewOf = new Map(); // toolId -> "build" | "results" ("review" opens Results in Edit mode)
   const resultMode = new Map(); // testId -> "view" | "edit": the one Results screen has two modes
   window.QuizBankUI = { open(toolId, testId, view) { editing.set(toolId, testId); viewOf.set(toolId, view || "build"); } };
+  // The quiz page (Questions · Give it · Results) can be shown in any container: Class Material → Quizzes mounts it in
+  // its own screen (QuizPage.mount). Redraws go back to whoever shows the page: the hosting screen, or Scoring.
+  const hosts = new WeakMap(); // container -> { draw(), back() }
+  function redraw(tool, container) { const ho = hosts.get(container); if (ho) return ho.draw(); renderScoringToolView(tool, container); }
+  const hosted = (container) => hosts.has(container);
   const statusMsg = new Map(); // toolId|testId -> text
 
   // ---------- look & feel (injected so no other file needs changing) ----------
@@ -606,14 +611,14 @@
       }
     }));
     flush();
-    renderScoringToolView(tool, container);
+    redraw(tool, container);
   }
   /** Title, facts, Export, Counts toward, and the three step tabs. */
   function quizPageTop(tool, container, test, quiz, current) {
-    const rerender = () => renderScoringToolView(tool, container);
+    const rerender = () => redraw(tool, container);
     const top = h("div", "qz-top");
     const row = h("div", "qz-top-row");
-    if (!isTmpCourse()) row.appendChild(button("← All quizzes", "btn btn-ghost btn-small", () => { editing.delete(tool.id); rerender(); }));
+    if (!isTmpCourse()) row.appendChild(button(hosted(container) ? "◂ Quizzes" : "← All quizzes", "btn btn-ghost btn-small", () => { editing.delete(tool.id); rerender(); }));
     row.appendChild(h("h3", "qz-title", test.name || "Untitled"));
     const n = ScoringModule.quizQuestionCount(quiz);
     row.appendChild(h("span", "qz-meta", `${kindName(quiz)} · ${n} question${n === 1 ? "" : "s"}${isSurveyKind(quiz.kind) ? "" : ` · ${ScoringModule.quizTotal(quiz)} points`}`));
@@ -639,7 +644,7 @@
   /** Step 2: this course's QR forms for the quiz, and the other courses that use it. */
   function renderGive(tool, container, testId) {
     const t = ScoringModule.findTest(tool.id, testId), quiz = ScoringModule.quizOf(tool.id, testId);
-    const rerender = () => renderScoringToolView(tool, container);
+    const rerender = () => redraw(tool, container);
     container.innerHTML = "";
     container.appendChild(editorHeader(tool, container, t, quiz, "give"));
     const statKey = `${tool.id}|${t.id}|give`;
@@ -713,7 +718,7 @@
       QTSBank.usesOf(t.libId).then((rows) => {
         b2.textContent = "";
         const others = rows.filter((r) => r.courseId !== ScoringModule.currentCourseId);
-        if (!others.length) { b2.appendChild(h("p", "hint", "No other course uses this quiz. Use “Use in…” in Class Material → Quizzes to add it to more courses.")); return; }
+        if (!others.length) { b2.appendChild(h("p", "hint", "No other course uses this quiz. Use “Use in other courses…” on this quiz (Class Material → Quizzes) to add it to more.")); return; }
         others.forEach((r) => {
           const line = h("div", "qz-form-line");
           line.append(h("strong", "qz-form-name", r.courseName), h("span", `count-badge${r.d.qr ? " qz-open" : ""}`, r.d.qr ? "QR open" : "no open QR"), h("span", "hint", `${r.d.answers || 0} student${r.d.answers === 1 ? "" : "s"} answered`));
@@ -722,6 +727,7 @@
             const c = (CoursesModule.courses || []).find((x) => x.id === r.courseId); if (!c) throw new Error("that course isn't available");
             if (window.GGOAutosave && GGOAutosave.enabled()) await GGOAutosave.flush();
             await openCourseDetail(c);
+            if (hosted(container) && window.ClassMaterial && ClassMaterial.openQuiz) { showTab("classmaterial"); ClassMaterial.openQuiz(t.libId, "give"); return; }
             editing.set(r.toolId, r.id); viewOf.set(r.toolId, "give");
             showTab("scoring"); showScoringMode(r.toolId);
           })));
@@ -732,7 +738,7 @@
   }
 
   function editorHeader(tool, container, test, quiz, current) {
-    const rerender = () => renderScoringToolView(tool, container);
+    const rerender = () => redraw(tool, container);
     const page = h("div", "qz-page-head");
     page.appendChild(quizPageTop(tool, container, test, quiz, current));
     if (current === "give") return page;
@@ -795,7 +801,7 @@
         const r = await QuizForms.removeAttempt(tool.id, test.id, s);
         if (!r.serverCleared) alert("Deleted here. The server's copy couldn't be removed, so if the QR code is still open the student may not get another try; use Close QR Code to reset it. It won't come back when you Get Responses.");
       } catch (e) { alert(e.message); }
-      renderScoringToolView(tool, container);
+      redraw(tool, container);
     });
   }
 
@@ -839,7 +845,7 @@
     const style = quiz.settings.labelStyle;
     container.innerHTML = "";
     if (window.QuizRich && QuizRich.refsFromQuiz) QuizRich.refsFromQuiz(quiz);
-    const rerender = () => renderScoringToolView(tool, container);
+    const rerender = () => redraw(tool, container);
     const regrade = () => ScoringModule.regradeQuiz(tool.id, testId);
 
     container.appendChild(editorHeader(tool, container, test, quiz, "build"));
@@ -1284,7 +1290,7 @@
     }
     ScoringModule.regradeQuiz(tool.id, test.id);
     if (serverFailed && !batch) alert("Combined here. The server's copy of an old entry couldn't be removed; it won't come back when you Get Responses.");
-    if (!batch) renderScoringToolView(tool, container);
+    if (!batch) redraw(tool, container);
     return serverFailed ? "server" : true;
   }
 
@@ -1304,7 +1310,7 @@
     }
     ScoringModule.regradeQuiz(tool.id, test.id);
     alert(`Combined ${done} student${done === 1 ? "" : "s"}${skipped ? `; skipped ${skipped}` : ""}.${serverFailed ? " Some old server copies couldn't be removed; they won't come back when you Get Responses." : ""}`);
-    renderScoringToolView(tool, container);
+    redraw(tool, container);
   }
 
   /** The View / Edit switch at the top of the Results screen (Edit adds score editing, Combine and Delete). */
@@ -1314,7 +1320,7 @@
     bar.style.cssText = "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0;";
     bar.appendChild(h("strong", "", "Mode:"));
     [["view", "View"], ["edit", "Edit"]].forEach(([id, label]) => {
-      bar.appendChild(button(label, id === mode ? "btn btn-primary btn-small" : "btn btn-ghost btn-small", () => { resultMode.set(test.id, id); renderScoringToolView(tool, container); }));
+      bar.appendChild(button(label, id === mode ? "btn btn-primary btn-small" : "btn btn-ghost btn-small", () => { resultMode.set(test.id, id); redraw(tool, container); }));
     });
     if (mode === "edit") {
       const count = new Map();
@@ -1953,7 +1959,7 @@
     return runs;
   }
   function renderFormativeRuns(body, tool, container, test, quiz) {
-    const rerender = () => renderScoringToolView(tool, container);
+    const rerender = () => redraw(tool, container);
     body.appendChild(h("h4", "", "Runs"));
     body.appendChild(h("p", "hint", "Each time you launch a new QR code, the earlier answers are saved as a run. Compare runs below to see what changed. The current run is saved automatically when you launch the next QR code, or now with the button."));
     const bar = h("div", "qz-actions");
@@ -2178,7 +2184,7 @@
       th.textContent = label + (sort.key === key ? (sort.dir === 1 ? " ▲" : " ▼") : "");
       th.addEventListener("click", () => {
         resultSort.set(testId, { key, dir: sort.key === key ? -sort.dir : 1 });
-        renderScoringToolView(tool, container);
+        redraw(tool, container);
       });
     };
     const multiForm = quiz.forms.length > 1;
@@ -2193,7 +2199,7 @@
         [["name", "Name"], ["classnum", "Class #"], ["pron", "Pronunciation"]].forEach(([k, l]) => {
           const b = h("button", `qz-stu-sort${sort.key === k ? " on" : ""}`, l + (sort.key === k ? (sort.dir === 1 ? " ▲" : " ▼") : ""));
           b.type = "button"; b.title = `Sort by ${l.toLowerCase()}; click again to reverse`;
-          b.addEventListener("click", () => { resultSort.set(testId, { key: k, dir: sort.key === k ? -sort.dir : 1 }); renderScoringToolView(tool, container); });
+          b.addEventListener("click", () => { resultSort.set(testId, { key: k, dir: sort.key === k ? -sort.dir : 1 }); redraw(tool, container); });
           opts.appendChild(b);
         });
         th.appendChild(opts);
@@ -2560,7 +2566,7 @@
 
   // ---------- one combined section: the bank's own view + quiz buttons ----------
   function mergeBankView(tool, container) {
-    const rerender = () => renderScoringToolView(tool, container);
+    const rerender = () => redraw(tool, container);
     const tests = ScoringModule.testBankTests(tool.id);
     const { section, body } = makePresSection("Tests & Quizzes");
     section.classList.add("qz-sec-list");
@@ -2744,17 +2750,57 @@
     };
   }
 
+  // ---------- the quiz page in another screen (Class Material → Quizzes) ----------
+  function drawPage(tool, container, testId) {
+    const view = viewOf.get(tool.id);
+    if (view === "review") { resultMode.set(testId, "edit"); return renderResults(tool, container, testId); }
+    if (view === "results") return renderResults(tool, container, testId);
+    if (view === "give" && !isTmpCourse()) return renderGive(tool, container, testId);
+    return renderEditor(tool, container, testId);
+  }
+  window.QuizPage = {
+    /** Shows a quiz's page in `container` at step `view` ("build" | "give" | "results"); back() runs when the page is left. */
+    mount(container, toolId, testId, view, back) {
+      const tool = ScoringModule.tools.find((x) => x.id === toolId);
+      if (!tool || !ScoringModule.quizOf(toolId, testId)) throw new Error("that quiz isn't in this course");
+      editing.set(toolId, testId); viewOf.set(toolId, view || "build");
+      if (view === "results") resultMode.set(testId, "view");
+      const ho = {
+        back,
+        draw() {
+          const tid = editing.get(toolId);
+          if (!tid || !ScoringModule.quizOf(toolId, tid)) { hosts.delete(container); back(); return; }
+          container.innerHTML = "";
+          drawPage(tool, container, tid);
+        },
+      };
+      hosts.set(container, ho); ho.draw();
+    },
+    /** Leaves the page (so Scoring doesn't reopen it). */
+    unmount(container, toolId) { hosts.delete(container); if (toolId) editing.delete(toolId); },
+    /** The "Counts toward: …  Change…" line; onChange() runs after the items are changed. */
+    countsLine(toolId, testId, onChange) {
+      const tool = ScoringModule.tools.find((x) => x.id === toolId), test = ScoringModule.findTest(toolId, testId);
+      const box = h("div"); hosts.set(box, { draw: onChange, back: onChange });
+      return countsToward(tool, box, test);
+    },
+    /** This course's numbers for a quiz, using each student's attempt that counts. */
+    summary(toolId, testId) {
+      const quiz = ScoringModule.quizOf(toolId, testId); if (!quiz) return null;
+      const people = sendList(quiz), total = ScoringModule.quizTotal(quiz), survey = isSurveyKind(quiz.kind);
+      const pcts = survey || !total ? [] : people.map((p) => (100 * ScoringModule.gradeQuizSubmission(quiz, ScoringModule.quizEffectiveAnswers(p.entry))) / total);
+      const avg = pcts.length ? pcts.reduce((a, x) => a + x, 0) / pcts.length : null;
+      return { kind: quiz.kind, survey, total, questions: ScoringModule.quizQuestionCount(quiz), students: people.length, forms: quiz.forms.length,
+        openForms: quiz.forms.filter((f) => f.open).map((f) => f.name), avg, hi: pcts.length ? Math.max(...pcts) : null, lo: pcts.length ? Math.min(...pcts) : null };
+    },
+    kindName,
+  };
+
   // ---------- hook into the Test & Quiz Bank view ----------
   const original = SCORING_TOOL_RENDERERS.testbank;
   SCORING_TOOL_RENDERERS.testbank = function (tool, container) {
     const testId = editing.get(tool.id);
-    if (testId && ScoringModule.quizOf(tool.id, testId)) {
-      const view = viewOf.get(tool.id);
-      if (view === "review") { resultMode.set(testId, "edit"); return renderResults(tool, container, testId); }
-      if (view === "results") return renderResults(tool, container, testId);
-      if (view === "give" && !isTmpCourse()) return renderGive(tool, container, testId);
-      return renderEditor(tool, container, testId);
-    }
+    if (testId && ScoringModule.quizOf(tool.id, testId)) return drawPage(tool, container, testId);
     editing.delete(tool.id);
     ScoringModule.testBankTests(tool.id).forEach((t) => { if (t.quiz) ScoringModule.normalizeQuiz(t); });
     original(tool, container);
