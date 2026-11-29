@@ -62,7 +62,7 @@
       ia.forEach((id, i) => { if (ib[i]) map[id] = ib[i]; });
       const sSrc = srcItem.source || {}, now = new Date().toISOString();
       const item = {
-        id: CM.newId(), kind: "slides", title: f.name, fileId: f.id, createdAt: now, updatedAt: f.modifiedTime || now, lessonId: null,
+        id: CM.newId(), kind: "slides", title: f.name, fileId: f.id, account: (window.GoogleLink && GoogleLink.email) || undefined, createdAt: now, updatedAt: f.modifiedTime || now, lessonId: null,
         source: { template: "basic", slideIds: (sSrc.slideIds || []).map((x) => map[x]).filter(Boolean), byType: Object.fromEntries(Object.entries(sSrc.byType || {}).map(([k, v]) => [k, map[v]]).filter(([, v]) => v)), options: opts },
       };
       CM.items.unshift(item); await CM.save();

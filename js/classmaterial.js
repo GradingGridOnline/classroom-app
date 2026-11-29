@@ -36,7 +36,7 @@
 
   // ---------- Google access (token on demand; remembered only in memory) ----------
   const G = {
-    token: null, exp: 0, email: (() => { try { return localStorage.getItem("ggo-cm-google") || ""; } catch (e) { return ""; } })(), _flight: null,
+    token: null, exp: 0, email: "", _flight: null, // email: the Google account of the current token; the account to use is GoogleLink.email (Settings → Google account)
     connected() { return !!this.token && Date.now() < this.exp; },
     async gis() {
       const t0 = Date.now();
@@ -57,11 +57,13 @@
             callback: (r) => {
               if (r.error) return reject(new Error(r.error_description || r.error));
               this.token = r.access_token; this.exp = Date.now() + (Number(r.expires_in) || 3600) * 1000 - 60000;
-              this.whoami().finally(() => resolve(this.token));
+              this.whoami().then(() => (window.GoogleLink ? GoogleLink.accept(this.email) : null))
+                .then(() => resolve(this.token), (e) => { this.disconnect(); reject(e); }); // wrong Google account: drop it
             },
             error_callback: (e) => reject(new Error(e && e.type === "popup_failed_to_open" ? "The Google window was blocked. Allow pop-ups for this site and try again." : (e && e.type) || "Google sign-in was cancelled.")),
           });
-          const o = { prompt: this.email ? "" : "consent" }; if (this.email) o.hint = this.email;
+          const linked = (window.GoogleLink && GoogleLink.email) || "";
+          const o = { prompt: linked ? "" : "select_account" }; if (linked) o.hint = linked;
           client.requestAccessToken(o);
         });
       })();
@@ -70,12 +72,12 @@
     async whoami() {
       try {
         const r = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", { headers: { Authorization: "Bearer " + this.token } });
-        const j = await r.json(); if (j.email) { this.email = j.email; try { localStorage.setItem("ggo-cm-google", j.email); } catch (e) {} }
+        const j = await r.json(); if (j.email) this.email = j.email;
       } catch (e) {}
     },
     disconnect() {
       if (this.token && window.google && google.accounts) { try { google.accounts.oauth2.revoke(this.token, () => {}); } catch (e) {} }
-      this.token = null; this.exp = 0; this.email = ""; try { localStorage.removeItem("ggo-cm-google"); } catch (e) {}
+      this.token = null; this.exp = 0; this.email = "";
     },
     /** Any Google REST call with the signed-in token. Errors carry Google's own message. */
     async call(url, opt = {}) {
@@ -107,6 +109,15 @@
     },
   };
 
+  /** Made in a Google account other than the linked one (so it can't be opened or checked from here). Items from before linking have no account and count as the linked one. */
+  const elsewhere = (it) => { const l = window.GoogleLink && GoogleLink.email; return !!(it.account && l && it.account.toLowerCase() !== l.toLowerCase()); };
+  /** Settings → Google account. */
+  function openGoogleSettings() {
+    const b = document.getElementById("settings-btn"); if (b) b.click();
+    setTimeout(() => { const g = document.getElementById("google-link-block"); if (g) g.scrollIntoView({ behavior: "smooth", block: "center" }); }, 150);
+  }
+  window.addEventListener("ggo-google-forget", () => G.disconnect());
+
   // ---------- operations ----------
   const courseTitle = () => { const c = window.CoursesModule && CoursesModule.find ? CoursesModule.find(CM.courseId) : null; return (c && c.name) || "Course"; };
   async function courseFolder() { const root = await G.folder(ROOT_FOLDER); return G.folder(courseTitle(), root); }
@@ -115,14 +126,14 @@
     const parent = await courseFolder();
     const f = await G.api(`/files?fields=${FIELDS}`, { method: "POST", body: { name: title, mimeType: KINDS[kind].mime, parents: [parent] } });
     const now = new Date().toISOString();
-    const it = { id: CM.newId(), kind, title: f.name, fileId: f.id, createdAt: now, updatedAt: f.modifiedTime || now, source: null };
+    const it = { id: CM.newId(), kind, title: f.name, fileId: f.id, account: G.email || undefined, createdAt: now, updatedAt: f.modifiedTime || now, source: null };
     CM.items.unshift(it); await CM.save(); return it;
   }
   async function duplicateItem(it) {
     const parent = await courseFolder();
     const f = await G.api(`/files/${it.fileId}/copy?fields=${FIELDS}`, { method: "POST", body: { name: `${it.title} (copy)`, parents: [parent] } });
     const now = new Date().toISOString();
-    CM.items.unshift({ id: CM.newId(), kind: it.kind, title: f.name, fileId: f.id, createdAt: now, updatedAt: f.modifiedTime || now, source: it.source || null });
+    CM.items.unshift({ id: CM.newId(), kind: it.kind, title: f.name, fileId: f.id, account: G.email || undefined, createdAt: now, updatedAt: f.modifiedTime || now, source: it.source || null });
     await CM.save();
   }
   async function renameItem(it, title) {
@@ -136,6 +147,7 @@
   /** Re-reads names / modified times from Drive; marks files that were deleted there. */
   async function refreshAll() {
     for (const it of CM.items) {
+      if (elsewhere(it)) continue; // made in a different Google account: can't be checked from this one
       try { const f = await G.api(`/files/${it.fileId}?fields=${FIELDS}`); it.title = f.name; it.updatedAt = f.modifiedTime || it.updatedAt; it.missing = !!f.trashed; }
       catch (e) { if (e.status === 404) it.missing = true; else throw e; }
     }
@@ -168,6 +180,7 @@
   (document.getElementById("journal-panel") || reportPanel).after(panel);
 
   let filter = "all", query = "", busy = "", note = "", loadedFor = null;
+  if (window.GoogleLink) GoogleLink.onChange(() => { if (panel && !panel.hidden && typeof render === "function") { try { render(); } catch (e) {} } });
   const fmt = (iso) => { try { return new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }); } catch (e) { return ""; } };
   const say = (t) => { note = t || ""; const n = panel.querySelector(".cm-note"); if (n) n.textContent = note; };
   async function run(label, fn) {
@@ -209,9 +222,11 @@
     })));
     main.appendChild(nm);
     const drive = mk("div", "pad-group"); drive.dataset.label = "Google Drive"; main.appendChild(drive);
-    const g = mk("span", "cm-google", G.connected() || G.email ? `Google: ${G.email || "connected"}` : "Google not connected yet — it connects when you create something.");
-    drive.appendChild(g);
-    if (G.email || G.connected()) drive.appendChild(btn("Disconnect", "btn btn-ghost btn-small", () => { G.disconnect(); render(); }));
+    const linked = window.GoogleLink ? GoogleLink.email : "";
+    drive.appendChild(mk("span", "cm-google", linked ? `Google: ${linked}` : "No Google account linked yet."));
+    drive.appendChild(linked
+      ? btn("Change…", "btn btn-ghost btn-small", openGoogleSettings)
+      : btn("Link Google account", "btn btn-ghost btn-small", async () => { try { await GoogleLink.pick(); note = ""; } catch (e) { note = e.message; } render(); }));
     main.appendChild(mk("span", "result cm-note", note));
     host.appendChild(top);
 
@@ -237,7 +252,7 @@
         li.appendChild(mk("span", "cm-ico", K.icon));
         const mid = mk("div");
         const a = mk("a", "cm-title", it.title); a.href = K.url(it.fileId); a.target = "_blank"; a.rel = "noopener"; mid.appendChild(a);
-        mid.appendChild(mk("div", "cm-meta", `${K.label}${API.itemMeta ? API.itemMeta(it) : ""} · edited ${fmt(it.updatedAt)}${it.missing ? " · missing from Drive" : ""}`));
+        mid.appendChild(mk("div", "cm-meta", `${K.label}${API.itemMeta ? API.itemMeta(it) : ""} · edited ${fmt(it.updatedAt)}${elsewhere(it) ? ` · in ${it.account}'s Drive (not the linked account)` : it.missing ? " · missing from Drive" : ""}`));
         li.appendChild(mid);
         const acts = mk("div", "cm-acts");
         const open = mk("a", "btn btn-ghost btn-small", it.kind === "slides" ? "Open / Present" : "Open"); open.href = K.url(it.fileId); open.target = "_blank"; open.rel = "noopener"; acts.appendChild(open);

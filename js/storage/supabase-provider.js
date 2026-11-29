@@ -129,6 +129,11 @@ class SupabaseProvider extends StorageProvider {
     return g.getAccessToken();
   }
 
+  /** Drops the cached Google token so the next getAccessToken() fetches a new one. */
+  invalidateGoogleToken() {
+    if (this.google && this.google.invalidateToken) this.google.invalidateToken();
+  }
+
   async getGoogle() {
     if (!this.google) {
       this.google = new GoogleDriveProvider(this.config);

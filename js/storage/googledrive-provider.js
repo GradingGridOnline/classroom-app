@@ -203,7 +203,10 @@ class GoogleDriveProvider extends StorageProvider {
         done(resolve);
       };
       try {
-        this.tokenClient.requestAccessToken({ prompt });
+        const opts = { prompt };
+        const hint = this.userEmail || (window.GoogleLink && GoogleLink.email); // the linked Google account (Settings → Google account)
+        if (hint) opts.hint = hint; // skips the "choose an account" screen for a known account
+        this.tokenClient.requestAccessToken(opts);
       } catch (e) {
         done(reject, e);
       }
@@ -211,14 +214,41 @@ class GoogleDriveProvider extends StorageProvider {
   }
 
   async _getAccessToken() {
+    const linked = window.GoogleLink ? GoogleLink.email : "";
+    const sameAcct = (a, b) => String(a || "").toLowerCase() === String(b || "").toLowerCase();
+    if (this.isSignedIn() && linked && this.userEmail && !sameAcct(this.userEmail, linked)) { this.invalidateToken(); this.userEmail = null; } // a token for another Google account
     if (this.isSignedIn()) return this.accessToken;
-    // Try a silent refresh (no prompt) before falling back to interactive.
-    try {
-      await this._requestToken({ prompt: "" }, 4000);
-    } catch {
-      await this._requestToken({ prompt: "consent" }, 120000);
+    // One sign-in at a time: every caller that arrives while a sign-in is open waits for that same one
+    // (without this, each email in a batch could open its own Google window).
+    if (!this._tokenFlight) {
+      this._tokenFlight = (async () => {
+        try {
+          // Try a silent refresh (no prompt) before falling back to interactive.
+          try {
+            await this._requestToken({ prompt: "" }, 8000);
+          } catch {
+            await this._requestToken({ prompt: linked || this.userEmail ? "consent" : "select_account consent" }, 120000);
+          }
+          try { await this._loadUserEmail(); } catch (e) {} // remembered, so the next refresh can skip the account chooser
+          if (window.GoogleLink) {
+            try { await GoogleLink.accept(this.userEmail); } // must be the linked Google account (links it if none yet)
+            catch (e) { this.invalidateToken(); this.userEmail = null; throw e; }
+          }
+          this._saveTokenToStorage();
+        } finally {
+          this._tokenFlight = null;
+        }
+      })();
     }
+    await this._tokenFlight;
     return this.accessToken;
+  }
+
+  /** Forgets the current token (e.g. Google said it is no longer valid) so the next request gets a fresh one. */
+  invalidateToken() {
+    this.accessToken = null;
+    this.tokenExpiresAt = 0;
+    this._clearSavedToken();
   }
 
   /** Public wrapper — other modules (e.g. the email-collection feature) reuse the same authenticated token for Forms/Drive calls beyond plain file save/load. */

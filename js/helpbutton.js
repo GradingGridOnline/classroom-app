@@ -260,6 +260,7 @@
   add("settings", "Settings", "Global Settings", `
 <ul>
 <li><b>Account</b> — sign in / out. After signing in you can <b>Show password</b>, <b>Change password</b>, and on the login screen use <b>Forgot password?</b> to get a reset email.</li>
+<li><b>Google account</b> — the Google account (for example a Gmail) where Class Material keeps your slideshows, documents and spreadsheets; emailing students and Google Forms use it too. It can be different from the email you sign in with. <b>Link a Google account</b> opens Google's account chooser; <b>Change Google account…</b> switches (files already made stay in the old account's Drive). The link is saved with your account, so every computer uses the same one, and choosing a different account in Google's window is refused.</li>
 <li><b>Autosave</b> — turn on or off.</li>
 <li><b>Theme</b> — pick a color theme, including a Dark theme. <b>Text size</b> makes everything larger or smaller.</li>
 <li><b>QR code colors</b> — how the pop-up QR windows look: match the theme, bright, or dark.</li>
