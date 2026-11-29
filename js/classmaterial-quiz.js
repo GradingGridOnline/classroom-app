@@ -11,7 +11,10 @@
   const mk = CMX.mk;
   const core = () => window.QTSBank && QTSBank.core;
   const KINDS = [["standard", "Quiz"], ["answers", "Answer Collection"], ["survey", "Research Survey"], ["formative", "Formative Survey"]];
-  const F = { q: "", scope: "course", type: "" };
+  const F = { q: "", show: "courses", type: "" };
+  try { if (localStorage.getItem("ggo-quiz-show") === "quizzes") F.show = "quizzes"; } catch (e) {}
+  let selCourse = null; // the course whose section the selected quiz was picked from (Courses view)
+  let newOpen = false;  // the command strip's "+ New" box is open
   let busy = false, note = "";
   const live = () => ScoringModule.currentCourseId;
   async function saveNow() { try { if (window.GGOAutosave && GGOAutosave.enabled()) await GGOAutosave.flush(); else await ScoringModule.save(); } catch (e) {} }
@@ -156,11 +159,22 @@
     if (!here && view !== "build") { await useHere(item); model = null; here = hereOf(item.id); }
     if (!here) { // not used in this course: edit a copy with no students, right here
       const sc = await core().scratchOpen(item.id);
-      sel = item.id; page = { libId: item.id, view: "build", scratch: sc };
+      sel = item.id; selCourse = live(); page = { libId: item.id, view: "build", scratch: sc };
       return null;
     }
-    sel = item.id; page = { libId: item.id, view };
+    sel = item.id; selCourse = live(); page = { libId: item.id, view };
     return null;
+  }
+  /** Goes to another course and opens this quiz there. */
+  async function goToCourse(courseId, libId) {
+    const co = (CoursesModule.courses || []).find((x) => x.id === courseId);
+    if (!co) throw new Error("that course isn't available");
+    if (window.GGOAutosave && GGOAutosave.enabled()) await GGOAutosave.flush();
+    await openCourseDetail(co);
+    window.showTab("classmaterial");
+    model = null; F.show = "courses";
+    CMX.openQuiz(libId, null);
+    return "";
   }
   /** Leaves a quiz's page. A copy being edited outside the course asks whether to save changes first. */
   async function leavePage(host) {
@@ -210,12 +224,20 @@
     ro.append(mk("span", "count-badge", String(shown)), mk("span", "pad-readout-label", "Quizzes"));
     const main = mk("div", "panel-toolbar-buttons pad-main");
     const create = mk("div", "pad-group"); create.dataset.label = "Create";
-    create.appendChild(core().menuButton("+ New", () => KINDS.map(([k, l]) => ({ label: l, onClick: act(host, () => newQuiz(k, l)) }))));
+    // "+ New" opens a shaded box to its right (pushing the rest along) with the kinds of quiz
+    const nb = b(newOpen ? "+ New ◂" : "+ New ▸", () => { newOpen = !newOpen; draw(host, true); }, `btn btn-small ${newOpen ? "btn-primary" : "btn-ghost"}`, "Make a new quiz, answer collection or survey");
+    nb.setAttribute("aria-expanded", String(newOpen));
+    create.appendChild(nb);
+    if (newOpen) {
+      const box = mk("div", "cmq-newbox"); box.setAttribute("role", "menu");
+      KINDS.forEach(([k, l]) => box.appendChild(b(l, act(host, () => { newOpen = false; return newQuiz(k, l); }), "btn btn-ghost btn-small")));
+      create.appendChild(box);
+    }
     if (window.QuizSheet) create.appendChild(b("Upload from sheet", () => uploadQuiz((m) => say(m)), null, "Make a new quiz from a filled-in CSV or Excel sheet."));
     const show = mk("div", "pad-group"); show.dataset.label = "Show";
-    [["course", "This course"], ["all", "All quizzes"]].forEach(([k, l]) => {
-      const x = b(l, () => { F.scope = k; draw(host, true); }, `btn btn-small ${F.scope === k ? "btn-primary" : "btn-ghost"}`);
-      x.setAttribute("aria-pressed", String(F.scope === k)); show.appendChild(x);
+    [["courses", "Courses", "The index lists quizzes course by course"], ["quizzes", "Quizzes", "The index lists every quiz; the courses using it show beside it"]].forEach(([k, l, tip]) => {
+      const x = b(l, () => { F.show = k; try { localStorage.setItem("ggo-quiz-show", k); } catch (e) {} draw(host, true); }, `btn btn-small ${F.show === k ? "btn-primary" : "btn-ghost"}`, tip);
+      x.setAttribute("aria-pressed", String(F.show === k)); show.appendChild(x);
     });
     main.append(create, show); bar.append(ro, main); cmd.append(strip, bar);
     return cmd;
@@ -292,32 +314,17 @@
     box.appendChild(body);
     return box;
   }
-  /** The open quiz, on the right of the index. */
-  function detail(host, c, it, uses) {
-    const cid = live(), here = hereOf(it.id), isSurvey = it.kind === "survey" || it.kind === "formative";
-    const body = mk("div", "cmq-det");
+  // ---------- the right-hand screen ----------
+  const isSurveyKind2 = (k) => k === "survey" || k === "formative";
+  function quizHead(body, c, it, uses, courseId) {
+    const isSurvey = isSurveyKind2(it.kind);
     body.appendChild(mk("h3", "cmq-title", it.name || "(untitled)"));
     body.appendChild(mk("p", "cmq-meta", `${c.KIND_LABEL[c.kindKey(it.kind)]} · ${c.qCount(it)} question${c.qCount(it) === 1 ? "" : "s"}${isSurvey ? "" : ` · ${it.max == null ? "—" : it.max} points`}`));
-    const hereRow = uses.find((u) => u.courseId === cid);
-    if (hereRow && c.isStale(hereRow.d, it)) body.appendChild(mk("p", "qts-badge qts-stale", hereRow.d.qr ? "Changes waiting: they apply here when this course's QR code closes." : "Updating…"));
-    const steps = mk("div", "cmq-steps");
-    const step = (n, label, view, primary) => { const x = b("", act(host, () => openPage(it, view)), `btn ${primary ? "btn-primary" : "btn-ghost"} cmq-step`); x.append(mk("span", "cmq-step-n", n), document.createTextNode(label)); return x; };
-    if (here) {
-      const sm = QuizPage.summary(here.toolId, here.id) || {};
-      const st = mk("div", "cmq-status");
-      st.append(mk("span", `count-badge${sm.openForms && sm.openForms.length ? " qz-open" : ""}`, sm.openForms && sm.openForms.length ? `QR open: ${sm.openForms.join(", ")}` : "No QR code open"),
-        mk("span", "", `${sm.students || 0} student${sm.students === 1 ? "" : "s"} answered`));
-      if (!isSurvey && sm.avg != null) st.appendChild(mk("span", "", `average ${pct(sm.avg)}`));
-      body.appendChild(st);
-      if (!isSurvey) body.appendChild(QuizPage.countsLine(here.toolId, here.id, () => draw(host, true)));
-      steps.append(step("1", "Questions", "build"), step("2", sm.openForms && sm.openForms.length ? "Give it · QR open" : "Give it", "give", !!sm.questions), step("3", `Results${sm.students ? ` (${sm.students})` : ""}`, "results"));
-    } else {
-      body.appendChild(mk("p", "hint", "Not used in this course yet. Giving it here adds it to this course (its questions stay shared with every course that uses it)."));
-      steps.append(b("Use in this course", act(host, async () => { await useHere(it); return `“${it.name}” added to this course.`; }), "btn btn-primary"),
-        step("1", "Edit questions", "build"), step("2", "Give it", "give"));
-    }
-    body.appendChild(steps);
-    const used = mk("div", "cmq-used"); used.appendChild(mk("strong", "", "Used in: "));
+    const row = courseId && uses.find((u) => u.courseId === courseId);
+    if (row && c.isStale(row.d, it)) body.appendChild(mk("p", "qts-badge qts-stale", row.d.qr ? "Changes waiting: they apply there when that course's QR code closes." : "Updating…"));
+  }
+  function usedChips(c, it, uses) {
+    const cid = live(), used = mk("div", "cmq-used"); used.appendChild(mk("strong", "", "Used in: "));
     if (!uses.length) used.appendChild(mk("span", "hint", "no course"));
     [...new Map(uses.map((u) => [u.courseId, u])).values()].sort((a, z) => (a.courseId === cid ? -1 : z.courseId === cid ? 1 : a.courseName.localeCompare(z.courseName))).forEach((u) => {
       const waiting = c.isStale(u.d, it);
@@ -325,8 +332,11 @@
       chip.title = `${u.d.answers || 0} student(s) answered${u.d.qr ? " · QR open" : ""}${waiting ? " · changes waiting" : ""}`;
       used.appendChild(chip);
     });
-    body.appendChild(used);
+    return used;
+  }
+  function actionsRow(host, c, it, uses, withEdit) {
     const acts = mk("div", "cmq-row");
+    if (withEdit) acts.appendChild(b("Edit questions", act(host, () => openPage(it, "build")), "btn btn-ghost btn-small", "Edit the questions. Every course using this quiz gets the change; answers already given are re-graded."));
     acts.appendChild(b("Use in other courses…", act(host, () => useInCourses(it, uses, model)), "btn btn-ghost btn-small", "Choose the courses that use this quiz"));
     acts.appendChild(b("Duplicate", act(host, () => duplicate(it)), "btn btn-ghost btn-small", "A separate quiz with the same questions (for a variation)"));
     if (window.QRStyles && QRStyles.menuButton) {
@@ -343,7 +353,74 @@
       "-",
       { label: "Delete…", onClick: act(host, () => remove(it, uses, model)) },
     ]));
-    body.appendChild(acts);
+    return acts;
+  }
+  const step = (host, it, n, label, view, primary) => { const x = b("", act(host, () => openPage(it, view)), `btn ${primary ? "btn-primary" : "btn-ghost"} cmq-step`); x.append(mk("span", "cmq-step-n", n), document.createTextNode(label)); return x; };
+  /** Courses view, a quiz in this course: its status here, Counts toward and the three steps. */
+  function detail(host, c, it, uses) {
+    const here = hereOf(it.id), isSurvey = isSurveyKind2(it.kind);
+    const body = mk("div", "cmq-det");
+    quizHead(body, c, it, uses, live());
+    const steps = mk("div", "cmq-steps");
+    if (here) {
+      const sm = QuizPage.summary(here.toolId, here.id) || {};
+      const st = mk("div", "cmq-status");
+      st.append(mk("span", `count-badge${sm.openForms && sm.openForms.length ? " qz-open" : ""}`, sm.openForms && sm.openForms.length ? `QR open: ${sm.openForms.join(", ")}` : "No QR code open"),
+        mk("span", "", `${sm.students || 0} student${sm.students === 1 ? "" : "s"} answered`));
+      if (!isSurvey && sm.avg != null) st.appendChild(mk("span", "", `average ${pct(sm.avg)}`));
+      body.appendChild(st);
+      if (!isSurvey) body.appendChild(QuizPage.countsLine(here.toolId, here.id, () => draw(host, true)));
+      steps.append(step(host, it, "1", "Questions", "build"), step(host, it, "2", sm.openForms && sm.openForms.length ? "Give it · QR open" : "Give it", "give", !!sm.questions), step(host, it, "3", `Results${sm.students ? ` (${sm.students})` : ""}`, "results"));
+    } else {
+      body.appendChild(mk("p", "hint", "Not used in this course yet. Giving it here adds it to this course (its questions stay shared with every course that uses it)."));
+      steps.append(b("Use in this course", act(host, async () => { await useHere(it); return `“${it.name}” added to this course.`; }), "btn btn-primary"),
+        step(host, it, "1", "Edit questions", "build"), step(host, it, "2", "Give it", "give"));
+    }
+    body.append(steps, usedChips(c, it, uses), actionsRow(host, c, it, uses, false));
+    return body;
+  }
+  /** Courses view, a quiz picked under another course: how it stands there, and a way to go there. */
+  function otherDetail(host, c, it, uses, co) {
+    const body = mk("div", "cmq-det");
+    quizHead(body, c, it, uses, co.id);
+    const there = uses.filter((u) => u.courseId === co.id);
+    const ans = there.reduce((a, u) => a + (u.d.answers || 0), 0), qr = there.some((u) => u.d.qr);
+    const st = mk("div", "cmq-status");
+    st.append(mk("strong", "", co.name), mk("span", `count-badge${qr ? " qz-open" : ""}`, qr ? "QR open" : "No QR code open"), mk("span", "", `${ans} student${ans === 1 ? "" : "s"} answered`));
+    body.appendChild(st);
+    const steps = mk("div", "cmq-steps");
+    steps.appendChild(b(`Open in ${co.name}`, act(host, () => goToCourse(co.id, it.id)), "btn btn-primary", "Go to that course to give this quiz or see its results there"));
+    if (!hereOf(it.id)) steps.appendChild(b("Use in this course", act(host, async () => { await useHere(it); return `“${it.name}” added to this course.`; }), "btn btn-ghost"));
+    steps.appendChild(step(host, it, "✎", "Edit questions", "build"));
+    body.append(steps, usedChips(c, it, uses), actionsRow(host, c, it, uses, false));
+    return body;
+  }
+  /** Quizzes view: the quiz and every course it's used in. */
+  function quizDetail(host, c, it, uses) {
+    const cid = live(), body = mk("div", "cmq-det");
+    quizHead(body, c, it, uses, cid);
+    body.appendChild(mk("h4", "cmq-h4", "Courses using this quiz"));
+    const byCourse = [...new Map(uses.map((u) => [u.courseId, u])).values()].sort((a, z) => (a.courseId === cid ? -1 : z.courseId === cid ? 1 : a.courseName.localeCompare(z.courseName)));
+    if (!byCourse.length) body.appendChild(mk("p", "hint", "Not used in any course yet. Use “Use in other courses…”, or give it in a course."));
+    else {
+      const tb = mk("table", "cmq-stats cmq-courses"), hr = mk("tr");
+      ["Course", "Students", "QR", ""].forEach((x) => hr.appendChild(mk("th", "", x)));
+      tb.appendChild(hr);
+      byCourse.forEach((u) => {
+        const tr = mk("tr"), here = u.courseId === cid;
+        const ans = uses.filter((x) => x.courseId === u.courseId).reduce((a, x) => a + (x.d.answers || 0), 0);
+        const nm = mk("td", here ? "cmq-herecell" : "", here ? `${u.courseName} (this course)` : u.courseName);
+        if (c.isStale(u.d, it)) nm.appendChild(mk("span", "qts-badge qts-stale", " changes waiting"));
+        const go = mk("td", "cmq-go");
+        if (here) go.append(step(host, it, "2", "Give it", "give"), step(host, it, "3", "Results", "results"));
+        else go.appendChild(b("Open in that course", act(host, () => goToCourse(u.courseId, it.id)), "btn btn-ghost btn-small"));
+        tr.append(nm, mk("td", "", String(ans)), mk("td", "", u.d.qr ? "open" : "—"), go);
+        tb.appendChild(tr);
+      });
+      body.appendChild(tb);
+    }
+    if (!hereOf(it.id)) body.appendChild(b("Use in this course", act(host, async () => { await useHere(it); return `“${it.name}” added to this course.`; }), "btn btn-ghost btn-small"));
+    body.appendChild(actionsRow(host, c, it, uses, true));
     return body;
   }
 
@@ -377,11 +454,18 @@
     const inHere = (x) => !!hereOf(x.it.id) || x.uses.some((u) => u.courseId === cid);
     const shown = all.filter((x) =>
       (!q || String(x.it.name).toLowerCase().includes(q)) &&
-      (!F.type || c.kindKey(x.it.kind) === F.type) &&
-      (F.scope !== "course" || inHere(x)))
+      (!F.type || c.kindKey(x.it.kind) === F.type))
       .sort((a, z) => String(a.it.name).localeCompare(String(z.it.name)));
     if (page && !all.some((x) => x.it.id === page.libId)) page = null;
-    if (!shown.some((x) => x.it.id === sel)) sel = page ? page.libId : shown.length ? shown[0].it.id : null;
+    const inCourseOf = (x, coId) => (coId === cid ? inHere(x) : x.uses.some((u) => u.courseId === coId));
+    if (page) { sel = page.libId; selCourse = cid; }
+    else if (F.show === "courses") {
+      const ok = sel && shown.some((x) => x.it.id === sel && (selCourse ? inCourseOf(x, selCourse) : inHere(x)));
+      if (!ok) { // first quiz of this course, else of any course
+        const first = shown.find((x) => inHere(x)) || shown.find((x) => x.uses.length);
+        sel = first ? first.it.id : null; selCourse = first ? (inHere(first) ? cid : first.uses[0].courseId) : null;
+      } else if (!selCourse) selCourse = cid;
+    } else if (!shown.some((x) => x.it.id === sel)) sel = shown.length ? shown[0].it.id : null;
     const open = all.find((x) => x.it.id === sel) || null;
 
     const wrap = mk("div", "jr-bookwrap jr-pad cmq-pad");
@@ -418,51 +502,63 @@
         catch (e) { pageBox.textContent = `Couldn't open the quiz: ${e.message}`; }
       });
     } else {
+      const quizzesView = F.show === "quizzes";
+      // Courses view: "Quiz index" (by course) and "Quiz information". Quizzes view: the labels swap.
       const list = mk("div", "jr-pad-list");
       const lh = mk("div", "jr-pad-listhead");
-      lh.append(mk("span", "", "Index"), c.menuButton("+ New", () => KINDS.map(([k, l]) => ({ label: l, onClick: act(host, () => newQuiz(k, l)) }))));
-      lh.lastChild.classList.add("jr-pad-new");
+      lh.appendChild(mk("span", "", quizzesView ? "Quiz information" : "Quiz index"));
       const rowsEl = mk("div", "jr-pad-rows");
-      const row = (x, num) => {
-        const { it, uses } = x, h = hereOf(it.id), sm = h ? QuizPage.summary(h.toolId, h.id) : null;
-        const r = mk("button", `jr-pad-row jr-pad-full${it.id === sel ? " on" : ""}`); r.type = "button"; r.setAttribute("aria-pressed", String(it.id === sel));
+      const row = (x, num, courseId) => {
+        const { it, uses } = x, isSurvey = isSurveyKind2(it.kind);
+        const onIt = it.id === sel && (quizzesView || courseId === selCourse);
+        const r = mk("button", `jr-pad-row jr-pad-full${onIt ? " on" : ""}`); r.type = "button"; r.setAttribute("aria-pressed", String(onIt));
         const top = mk("span", "jr-pad-rowtop");
         top.append(mk("span", "jr-pad-n", num), mk("span", "jr-pad-d", kindShort[c.kindKey(it.kind)] || "Quiz"));
-        if (sm && sm.openForms.length) top.appendChild(mk("span", "jr-pad-task cmq-qr", "● QR open"));
-        r.append(top, mk("span", "jr-pad-t", it.name || "(untitled)"));
-        const isSurvey = it.kind === "survey" || it.kind === "formative";
-        const facts = [`${c.qCount(it)} q`, isSurvey ? "" : `${it.max == null ? "—" : it.max} pts`, sm ? `${sm.students} answered` : "", sm && !isSurvey && sm.avg != null ? `avg ${pct(sm.avg)}` : ""].filter(Boolean).join(" · ");
-        r.appendChild(mk("span", "jr-pad-s jr-pad-s-partial", facts));
-        const courses = [...new Set(uses.map((u) => u.courseName))];
-        r.appendChild(mk("span", "jr-pad-who", courses.length ? `Used in: ${courses.join(", ")}` : "Not used in any course"));
-        r.addEventListener("click", () => { sel = it.id; draw(host, true); });
+        let facts;
+        if (courseId === cid) { // this course: read live
+          const h = hereOf(it.id), sm = h ? QuizPage.summary(h.toolId, h.id) : null;
+          if (sm && sm.openForms.length) top.appendChild(mk("span", "jr-pad-task cmq-qr", "● QR open"));
+          facts = [`${c.qCount(it)} q`, isSurvey ? "" : `${it.max == null ? "—" : it.max} pts`, sm ? `${sm.students} answered` : "", sm && !isSurvey && sm.avg != null ? `avg ${pct(sm.avg)}` : ""];
+        } else if (courseId) { // another course: from the index
+          const there = uses.filter((u) => u.courseId === courseId), ans = there.reduce((a, u) => a + (u.d.answers || 0), 0);
+          if (there.some((u) => u.d.qr)) top.appendChild(mk("span", "jr-pad-task cmq-qr", "● QR open"));
+          facts = [`${c.qCount(it)} q`, isSurvey ? "" : `${it.max == null ? "—" : it.max} pts`, `${ans} answered`];
+        } else facts = [`${c.qCount(it)} q`, isSurvey ? "" : `${it.max == null ? "—" : it.max} pts`];
+        r.append(top, mk("span", "jr-pad-t", it.name || "(untitled)"), mk("span", "jr-pad-s jr-pad-s-partial", facts.filter(Boolean).join(" · ")));
+        if (quizzesView) { const courses = [...new Set(uses.map((u) => u.courseName))]; r.appendChild(mk("span", "jr-pad-who", courses.length ? `${courses.length} course${courses.length === 1 ? "" : "s"}` : "Not used in any course")); }
+        r.addEventListener("click", () => { sel = it.id; selCourse = courseId || null; draw(host, true); });
         return r;
       };
-      const category = (key, label, items, empty) => {
-        const isShut = shut.has(key) && !items.some((x) => x.it.id === sel);
-        const hd = mk("button", `jr-pad-cat jr-pad-cat-${key}${isShut ? " shut" : ""}`); hd.type = "button";
+      const category = (key, label, items, courseId, empty) => {
+        const isShut = shut.has(key) && !items.some((x) => x.it.id === sel && (quizzesView || courseId === selCourse));
+        const hd = mk("button", `jr-pad-cat jr-pad-cat-${key.replace(/[^a-z0-9-]/gi, "")}${isShut ? " shut" : ""}`); hd.type = "button";
         hd.append(mk("span", "jr-pad-cat-arrow", isShut ? "▸" : "▾"), mk("span", "jr-pad-cat-name", label), mk("span", "jr-pad-cat-count", String(items.length).padStart(2, "0")));
         hd.addEventListener("click", () => { if (shut.has(key)) shut.delete(key); else shut.add(key); draw(host, true); });
         rowsEl.appendChild(hd);
         if (isShut) return;
         if (!items.length && empty) rowsEl.appendChild(mk("div", "jr-blank jr-pad-empty", empty));
-        items.forEach((x, i) => rowsEl.appendChild(row(x, String(i + 1).padStart(2, "0"))));
+        items.forEach((x, n) => rowsEl.appendChild(row(x, String(n + 1).padStart(2, "0"), courseId)));
       };
-      const mineList = shown.filter(inHere), others = shown.filter((x) => !inHere(x));
-      const openList = mineList.filter((x) => { const h = hereOf(x.it.id), sm = h && QuizPage.summary(h.toolId, h.id); return sm && sm.openForms.length; });
-      if (openList.length) category("open", "QR open", openList);
-      const rest = mineList.filter((x) => !openList.includes(x));
-      if (rest.length || !openList.length) category("here", "This course", rest, all.length && !mineList.length ? (F.q || F.type ? "Nothing matches." : "This course doesn't use any quizzes yet. Make one with “+ New”, or show All quizzes.") : !all.length ? "No quizzes yet. Make one with “+ New”." : "");
-      if (F.scope === "all") category("other", "Other quizzes", others, others.length ? "" : "");
+      if (quizzesView) {
+        category("all", "All quizzes", shown, null, all.length ? "Nothing matches." : "No quizzes yet. Make one with “+ New”.");
+      } else {
+        const inCourse = (coId) => shown.filter((x) => (coId === cid ? inHere(x) : x.uses.some((u) => u.courseId === coId)));
+        category(`c-${cid}`, "This course", inCourse(cid), cid, F.q || F.type ? "Nothing matches." : "No quizzes in this course yet. Make one with “+ New”.");
+        model.courses.filter((co) => co.id !== cid).sort((a, z) => String(a.name).localeCompare(String(z.name)))
+          .forEach((co) => category(`c-${co.id}`, co.name, inCourse(co.id), co.id, F.q || F.type ? "Nothing matches." : "No quizzes."));
+        category("shared", "Shared quiz repository", [], null, "Coming later: quizzes from a shared repository will be listed here.");
+      }
       list.append(lh, rowsEl);
       const det = mk("div", "jr-pad-detail");
       const dh = mk("div", "jr-pad-dethead");
-      dh.appendChild(mk("span", "jr-pad-dlabel", open ? (hereOf(open.it.id) ? "This course" : "Not in this course") : "Quiz"));
+      dh.appendChild(mk("span", "jr-pad-dlabel", quizzesView ? "Quiz index" : "Quiz information"));
       det.appendChild(dh);
       const db = mk("div", "jr-pad-detbody");
       db.appendChild(statusEl);
-      if (open) db.appendChild(detail(host, c, open.it, open.uses));
-      else db.appendChild(mk("p", "hint", "Pick a quiz in the index, or make one with “+ New”."));
+      if (!open) db.appendChild(mk("p", "hint", "Pick a quiz in the index, or make one with “+ New”."));
+      else if (quizzesView) db.appendChild(quizDetail(host, c, open.it, open.uses));
+      else if (!selCourse || selCourse === cid) db.appendChild(detail(host, c, open.it, open.uses));
+      else { const co = model.courses.find((x) => x.id === selCourse); db.appendChild(co ? otherDetail(host, c, open.it, open.uses, co) : detail(host, c, open.it, open.uses)); }
       det.appendChild(db);
       screen.append(list, det);
     }
@@ -500,7 +596,24 @@
 
   CMX.quizLibrary = (host) => { host.classList.add("qts-root"); model = null; draw(host); };
   /** Opens a quiz in Class Material → Quizzes (view: "build" | "give" | "results", or null for its summary). */
-  CMX.openQuiz = (libId, view) => { sel = libId; page = view ? { libId, view } : null; padCtl = "filter"; CMX.show("quiz"); };
+  CMX.openQuiz = (libId, view) => { sel = libId; selCourse = ScoringModule.currentCourseId; page = view ? { libId, view } : null; padCtl = "filter"; CMX.show("quiz"); };
+  // ---------- menus open inside the pad, under their button (not floating over the page) ----------
+  // The dropdowns come from three places (quiz engine, quiz page, Style); each adds a floating list to the page.
+  // One opened from a button in the pad is moved straight back into the pad, just below that button.
+  let lastBtn = null;
+  document.addEventListener("click", (e) => { lastBtn = e.target && e.target.closest ? e.target.closest("button") : null; }, true);
+  new MutationObserver((muts) => {
+    for (const m of muts) for (const n of m.addedNodes) {
+      if (!(n instanceof HTMLElement) || !n.matches(".qts-menu, .qz-menu-list, .qs-menu")) continue;
+      const btn = lastBtn;
+      if (!btn || !btn.isConnected || !btn.closest(".cmq-pad")) continue;
+      let wrap = btn.parentElement;
+      if (!wrap.classList.contains("cmq-mwrap")) { wrap = mk("span", "cmq-mwrap"); btn.replaceWith(wrap); wrap.appendChild(btn); }
+      n.classList.add("cmq-inline-menu");
+      wrap.appendChild(n);
+    }
+  }).observe(document.body, { childList: true });
+
   const css = mk("style");
   css.textContent = `
 .cmq-note:empty { display:none; }
@@ -539,7 +652,21 @@
 .cmq-host .jr-sf-top { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; justify-content:space-between; margin-bottom:6px; }
 .cmq-host .jr-sf-grid { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:flex-end; }
 .cmq-host .jr-sf-grid label { display:flex; flex-direction:column; font-size:.78rem; gap:2px; }
-.cmq-host .jr-pad-back, .cmq-host .jr-pad-new { font-size:.75rem; }
+.cmq-host .jr-pad-back { font-size:.75rem; }
+/* menus inside the pad, under their button */
+.cmq-pad .cmq-mwrap { display:inline-flex; flex-direction:column; align-items:flex-start; gap:4px; vertical-align:top; }
+.cmq-pad :has(> .cmq-mwrap) { align-items:flex-start; } /* an open menu grows its row downward; the row's other buttons stay at the top */
+.cmq-pad .cmq-inline-menu { position:static !important; top:auto !important; left:auto !important; z-index:auto !important; box-shadow:none !important; margin:0 0 4px; animation:cmq-drop .18s ease-out; }
+@keyframes cmq-drop { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:none; } }
+/* "+ New": a shaded box opening to the right of the button, pushing the rest along */
+.cmq-newbox { display:inline-flex; flex-wrap:nowrap; gap:6px; align-items:center; padding:4px 8px; border-radius:8px; background:color-mix(in srgb, var(--green) 12%, var(--card)); border:1px solid color-mix(in srgb, var(--green) 40%, var(--line)); overflow:hidden; white-space:nowrap; animation:cmq-open-right .28s ease-out; }
+@keyframes cmq-open-right { from { max-width:0; opacity:0; padding-left:0; padding-right:0; } to { max-width:720px; opacity:1; } }
+[data-theme="tron-legacy"] .cmq-newbox { border-radius:0; background:rgba(0,217,255,.08); border-color:rgba(0,217,255,.45); box-shadow:inset 0 0 14px rgba(0,217,255,.12); }
+.cmq-det .cmq-h4 { margin:6px 0 6px; font-size:.9rem; }
+table.cmq-courses td.cmq-go { white-space:nowrap; }
+table.cmq-courses td.cmq-go .cmq-step { padding:3px 10px; font-size:.82rem; margin-right:6px; }
+table.cmq-courses td.cmq-herecell { font-weight:700; }
+[data-theme="tron-legacy"] .cmq-det .cmq-h4 { font-family:var(--font-heading); font-size:.62rem; letter-spacing:.22em; text-transform:uppercase; color:#4fe0ff; }
 .cmq-host .cmq-qr { color:var(--green); font-weight:700; }
 .cmq-det .cmq-title { margin:0 0 2px; font-family:var(--font-heading); font-size:1.3rem; }
 .cmq-det .cmq-meta { margin:0 0 10px; color:var(--ink-soft); }
