@@ -39,6 +39,7 @@
   const hosts = new WeakMap(); // container -> { draw(), back() }
   function redraw(tool, container) { const ho = hosts.get(container); if (ho) return ho.draw(); renderScoringToolView(tool, container); }
   const hosted = (container) => hosts.has(container);
+  const shownElsewhere = new Map(); // toolId -> the container showing its quiz page outside Scoring
   const statusMsg = new Map(); // toolId|testId -> text
 
   // ---------- look & feel (injected so no other file needs changing) ----------
@@ -53,6 +54,12 @@
       .qz-meta { color: var(--ink-soft); font-size: .9rem; }
       .qz-counts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 12px; font-size: .92rem; }
       .qz-steps { --level-outline: var(--green); --level-bg: var(--card); margin: 0 0 18px; }
+      .qz-quiz-table td { vertical-align: top; }
+      .qz-quiz-table .qz-counts { margin: 0; font-size: .85rem; }
+      .qz-quiz-table td.qz-qr-open { color: var(--green); font-weight: 700; }
+      .qz-quiz-table td.qz-actions-cell { white-space: nowrap; }
+      .qz-quiz-table td.qz-open-name { cursor: pointer; }
+      .qz-counts.qz-counts-small { margin: 4px 0 0; font-size: .8rem; }
       .qz-steps .tab-btn { display: inline-flex; align-items: center; gap: 8px; }
       .qz-step-n { display: inline-flex; align-items: center; justify-content: center; width: 1.45em; height: 1.45em; border-radius: 50%; border: 1.5px solid currentColor; font-size: .8em; font-weight: 700; }
       .qz-form-line { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 8px 10px; margin: 0 0 6px; border: 1px solid var(--line); border-radius: var(--radius-small, 6px); background: color-mix(in srgb, var(--green) 5%, var(--card)); }
@@ -2674,37 +2681,66 @@
       if (at >= 0) bucket = tests[at] && tests[at].quiz ? quizRows : fileRows;
       if (bucket) bucket.push(tr); else tr.remove(); // (the old "nothing yet" row)
     });
+    // The quizzes: where each one's scores go. Making, giving and results live in Class Material → Quizzes.
     const qTable = h("table", "roster-table qz-quiz-table"), qHead = h("thead"), qhr = h("tr"), qBody = h("tbody");
-    ["Quiz", "Type", "Max score", "Students scored", "Not matched", "QR", ""].forEach((x) => qhr.appendChild(h("th", "", x)));
+    ["Quiz", "Students", "Average", "QR", "Counts toward", "Attempt that counts", ""].forEach((x) => qhr.appendChild(h("th", "", x)));
     qHead.appendChild(qhr); qTable.append(qHead, qBody);
-    quizRows.forEach((tr) => qBody.appendChild(tr));
-    if (!quizRows.length) { const tr = h("tr"), td = h("td", "hint", "No quizzes in this course yet. Make one, or add one you already have, in Class Material → Quizzes."); td.colSpan = 7; tr.appendChild(td); qBody.appendChild(tr); }
-    // quiz rows: "Remove" takes the quiz out of this course; the quiz itself stays in Class Material → Quizzes
-    quizRows.forEach((tr) => {
-      const at = mains.indexOf(tr); if (at < 0) return;
-      const t = tests[at], del = Array.from(tr.querySelectorAll("button")).find((b) => b.textContent.trim() === "Delete");
-      if (!del) return;
+    const quizTests = tests.filter((t) => t.quiz);
+    if (!quizTests.length) { const tr = h("tr"), td = h("td", "hint", "No quizzes in this course yet. Make one, or add one you already have, in Class Material → Quizzes."); td.colSpan = 7; tr.appendChild(td); qBody.appendChild(tr); }
+    const toMaterial = (libId) => { window.showTab("classmaterial"); if (window.ClassMaterial) { if (libId && ClassMaterial.openQuiz) ClassMaterial.openQuiz(libId, null); else if (ClassMaterial.show) ClassMaterial.show("quiz"); } };
+    quizTests.forEach((t) => {
+      const quiz = ScoringModule.normalizeQuiz(t), survey = isSurveyKind(quiz.kind), sm = window.QuizPage.summary(tool.id, t.id) || {};
+      const tr = h("tr");
+      const name = h("td", "qz-open-name");
+      name.append(h("strong", "", t.name || "Untitled"), h("div", "hint", kindName(quiz)));
+      (window.QTSBank ? QTSBank.statusButtons(RosterModule.currentCourseId, tool.id, t, say, rerender) : []).forEach((x) => name.appendChild(x));
+      name.title = "Open this quiz in Class Material → Quizzes";
+      name.addEventListener("click", (e) => { if (!e.target.closest("button")) toMaterial(t.libId); });
+      tr.appendChild(name);
+      tr.appendChild(h("td", "", String(sm.students || 0)));
+      tr.appendChild(h("td", "", survey || sm.avg == null ? "—" : `${Math.round(sm.avg)}%`));
+      tr.appendChild(h("td", sm.openForms && sm.openForms.length ? "qz-qr-open" : "", sm.openForms && sm.openForms.length ? `open: ${sm.openForms.join(", ")}` : "—"));
+      const ct = h("td", "qz-counts-cell");
+      if (survey) ct.appendChild(h("span", "hint", "surveys aren't scored"));
+      else { const line = countsToward(tool, container, t); const lab = line.querySelector("strong"); if (lab) lab.remove(); ct.appendChild(line); }
+      tr.appendChild(ct);
+      const at = h("td");
+      if (survey) at.appendChild(h("span", "hint", "—"));
+      else {
+        const sel = h("select");
+        [["best", "Best attempt"], ["latest", "Latest attempt"], ["first", "First attempt"]].forEach(([v, l]) => { const o = h("option", "", l); o.value = v; sel.appendChild(o); });
+        sel.value = quiz.settings.attemptRule || "best";
+        sel.title = "Which attempt's score counts when a student answers more than once. This is part of the quiz, so it changes in every course that uses it.";
+        sel.addEventListener("change", () => { quiz.settings.attemptRule = sel.value; ScoringModule.regradeQuiz(tool.id, t.id); flush(); say(`“${t.name}”: the ${sel.value} attempt now counts (in every course using it).`); rerender(); });
+        at.appendChild(sel);
+      }
+      tr.appendChild(at);
+      const acts = h("td", "qz-actions-cell");
+      acts.appendChild(button("Open in Class Material", "btn btn-ghost btn-small", () => toMaterial(t.libId)));
       const rm = button("Remove", "btn btn-ghost btn-small", () => {
-        const q = ScoringModule.normalizeQuiz(t);
-        if (q.token) { alert("Close its QR code first (Open → Give it → Close)."); return; }
-        const n = new Set(q.submissions.map((x) => x.sid)).size;
-        if (!confirm(`Remove “${t.name}” from this course?${n ? `\n\n${n} student(s)' answers and scores for it here will be deleted.` : ""}\nThe quiz stays in Class Material → Quizzes, and other courses keep it.`)) return;
+        if (quiz.token || quiz.forms.some((f) => f.open)) { alert("Close its QR code first (Class Material → Quizzes → Give it → Close)."); return; }
+        const n = new Set(quiz.submissions.map((x) => x.sid)).size;
+        if (!confirm(`Remove “${t.name}” from this course?${n ? `\n\n${n} student(s)' answers and scores for it here will be deleted.` : ""}\nThe quiz stays in Class Material → Quizzes, and other courses keep using it.`)) return;
         ScoringModule.removeTest(tool.id, t.id); flush(); rerender();
       });
       rm.title = "Take this quiz out of this course (it stays in Class Material → Quizzes)";
-      del.replaceWith(rm);
+      acts.appendChild(rm);
+      tr.appendChild(acts);
+      qBody.appendChild(tr);
     });
+    quizRows.forEach((tr) => tr.remove());
     // uploaded scores keep the original table, without the Type column
     fileRows.forEach((tr) => { if (mains.includes(tr) && tr.children.length === 7) tr.children[1].remove(); else tr.querySelectorAll("td[colspan]").forEach((td) => { if (td.colSpan === 7) td.colSpan = 6; }); });
     if (headRow && headRow.children.length === 7) { headRow.children[1].remove(); headRow.children[0].textContent = "Test"; }
+    fileRows.forEach((tr) => { const at = mains.indexOf(tr); if (at < 0 || !tests[at] || tests[at].quiz) return; const line = countsToward(tool, container, tests[at]); line.classList.add("qz-counts-small"); tr.children[0].appendChild(line); });
     if (!fileRows.length) { const tr = h("tr"), td = h("td", "hint", "No uploaded scores yet. Use “Upload CSV / Excel” above for a paper test or another app's scores."); td.colSpan = 6; tr.appendChild(td); tbody.appendChild(tr); }
 
     const { section: qs, body: qb } = makePresSection("Quizzes");
     qs.classList.add("qz-sec-list");
-    qb.appendChild(h("p", "hint", "The quizzes this course uses. Open one to give it by QR code and see the results. Make new quizzes, or add ones you already have, in Class Material → Quizzes."));
+    qb.appendChild(h("p", "hint", "Where this course's quiz scores go. Make quizzes, give them by QR code and see the results in Class Material → Quizzes; here you choose which Main Scores items each one counts toward."));
     const qbar = h("div", "panel-toolbar-buttons");
     const openQ = Array.from(body.querySelectorAll("button")).find((b) => b.textContent.trim() === "Open Quizzes");
-    if (openQ) qbar.appendChild(openQ);
+    if (openQ) { openQ.textContent = "Make & give quizzes in Class Material"; qbar.appendChild(openQ); }
     qb.append(qbar, stat, qTable);
     section.before(qs);
     const head = section.querySelector(".pres-section-head"); if (head) head.textContent = "Uploaded scores";
@@ -2769,15 +2805,15 @@
         back,
         draw() {
           const tid = editing.get(toolId);
-          if (!tid || !ScoringModule.quizOf(toolId, tid)) { hosts.delete(container); back(); return; }
+          if (!tid || !ScoringModule.quizOf(toolId, tid)) { hosts.delete(container); if (shownElsewhere.get(toolId) === container) shownElsewhere.delete(toolId); back(); return; }
           container.innerHTML = "";
           drawPage(tool, container, tid);
         },
       };
-      hosts.set(container, ho); ho.draw();
+      hosts.set(container, ho); shownElsewhere.set(toolId, container); ho.draw();
     },
     /** Leaves the page (so Scoring doesn't reopen it). */
-    unmount(container, toolId) { hosts.delete(container); if (toolId) editing.delete(toolId); },
+    unmount(container, toolId) { hosts.delete(container); if (toolId && shownElsewhere.get(toolId) === container) { shownElsewhere.delete(toolId); editing.delete(toolId); } },
     /** The "Counts toward: …  Change…" line; onChange() runs after the items are changed. */
     countsLine(toolId, testId, onChange) {
       const tool = ScoringModule.tools.find((x) => x.id === toolId), test = ScoringModule.findTest(toolId, testId);
@@ -2800,8 +2836,10 @@
   const original = SCORING_TOOL_RENDERERS.testbank;
   SCORING_TOOL_RENDERERS.testbank = function (tool, container) {
     const testId = editing.get(tool.id);
-    if (testId && ScoringModule.quizOf(tool.id, testId)) return drawPage(tool, container, testId);
-    editing.delete(tool.id);
+    if (testId && ScoringModule.quizOf(tool.id, testId) && isTmpCourse()) return drawPage(tool, container, testId); // editing a quiz with no students
+    // Quizzes are opened in Class Material → Quizzes; Scoring lists them and where their scores go.
+    const there = shownElsewhere.get(tool.id);
+    if (!(there && there.isConnected)) { shownElsewhere.delete(tool.id); editing.delete(tool.id); } // keep a page open in Class Material
     ScoringModule.testBankTests(tool.id).forEach((t) => { if (t.quiz) ScoringModule.normalizeQuiz(t); });
     original(tool, container);
     mergeBankView(tool, container);

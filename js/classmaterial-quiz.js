@@ -331,6 +331,7 @@
 
   async function draw(host, keepModel) {
     const c = core();
+    if (!page && hostEl) { const old = hostEl.querySelector(".cmq-page"); if (old && window.QuizPage) QuizPage.unmount(old, (ScoringModule.tools.find((t) => t.type === "testbank") || {}).id); } // left a quiz's page
     if (!c) { host.textContent = "The quiz engine isn't loaded."; return; }
     hostEl = host;
     if (busy) { pendingHost = host; return; } // drawn into the newest host once the current load finishes

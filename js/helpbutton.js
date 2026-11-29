@@ -13,7 +13,7 @@
 <li>Click <b>⚙ Settings</b> (top right) → <b>Account</b> and sign in, or create an account.</li>
 <li>Back on the <b>Your courses</b> page, type a course name and click <b>+ Add Course</b>.</li>
 <li>Click the course name to open it. A row of tabs appears: <b>Roster</b>, <b>Seating Chart</b>, <b>Attendance</b>, <b>Scoring</b>, <b>Report Card</b>, <b>Journal</b>, <b>Class Material</b>.</li>
-<li><b>Class Material → Quizzes</b> is one list of all your quizzes, surveys and answer collections. Each quiz exists once and can be used in as many courses as you like: <b>Use in…</b> ticks the courses. Each course keeps its own students' answers, scores and QR codes. <b>+ New</b> makes a quiz (it's used in this course straight away). <b>Edit</b> changes the quiz in every course that uses it, and answers already given are re-graded (a course whose QR code is open gets the change when it closes). Want a variation? <b>Duplicate</b> makes a separate quiz. <b>Show: This course / All courses</b> filters the list. <b>More ▾</b> has Rename, Export and Delete (only for a quiz no course uses).</li>
+<li><b>Class Material → Quizzes</b> is where quizzes, surveys and answer collections are made, given and looked at. It is laid out like the journal: an <b>index</b> on the left (QR open · This course · Other quizzes with <b>All quizzes</b>), the open quiz on the right, a command strip on top (<b>+ New</b>, <b>Upload from sheet</b>, <b>This course / All quizzes</b>) and <b>Control</b> (type and search), <b>Stats</b> (this course's averages) and <b>Settings</b> at the bottom. The open quiz shows its QR status, <b>Counts toward</b>, and three steps — <b>1 Questions</b>, <b>2 Give it</b>, <b>3 Results</b> — which open the quiz's page full width (<b>◂ Quizzes</b> goes back). Each quiz exists once and can be used in many courses: giving it in a course adds it there, and <b>Use in other courses…</b> ticks more. Fixing a quiz changes it everywhere and re-grades answers; <b>Duplicate</b> makes a separate variation. <b>More ▾</b> has Rename, Export and Delete.</li>
 <li><b>Class Material → QR slides</b> — in a slideshow’s <b>Setup…</b>, <b>＋ QR code slide</b> adds a slide with a quiz’s (or Presentation Calc project’s) QR code on the right half, the course and quiz name on the top left, and a picture of the student login screen with an example School ID. Pick the quiz, background color and example ID in the right-hand panel; move it with ↑ ↓ or remove it with ✕. The slide follows the quiz: when you launch a new QR code (or close it), it updates by itself — or when you press <b>▶ Present</b>. Setup also works on blank slideshows: ticked slides are added at the start and your own slides are kept.</li>
 <li>Start with the <b>Roster</b> (add or upload your students). The other tabs all use that list.</li>
 </ol>
@@ -190,10 +190,10 @@
   add("testbank", "Scoring", "Quizzes & Tests", `
 <h4>Two lists</h4>
 <ul>
-<li><b>Quizzes</b> — the quizzes this course uses. <b>Open</b> one (or click its name) to go to its page. <b>Remove</b> takes it out of this course only (its answers here are deleted; the quiz stays in Class Material → Quizzes). Make new quizzes, or add ones you already have, in <b>Class Material → Quizzes</b>.</li>
-<li><b>Uploaded scores</b> — upload a CSV or Excel file of scores (a paper test, another app), say which row is the header and which columns hold names / School IDs / scores. Students are matched to the roster.</li>
+<li><b>Quizzes</b> — where this course's quiz scores go: each quiz with its students, average and QR status, <b>Counts toward</b> (<b>Choose… / Change…</b> ticks the Main Scores items it feeds) and the <b>attempt that counts</b> (best, latest or first — part of the quiz, so it changes in every course using it). <b>Open in Class Material</b> (or click its name) goes to the quiz. <b>Remove</b> takes it out of this course only. Quizzes are made, given and their results seen in <b>Class Material → Quizzes</b>.</li>
+<li><b>Uploaded scores</b> — upload a CSV or Excel file of scores (a paper test, another app), say which row is the header and which columns hold names / School IDs / scores. Students are matched to the roster. Each test shows <b>Counts toward</b> too.</li>
 </ul>
-<h4>A quiz's page</h4>
+<h4>A quiz's page (in Class Material → Quizzes)</h4>
 <ul>
 <li>At the top: its name, type, questions and points, <b>Export ▾</b>, and <b>Counts toward</b>: the Main Scores items (and Progress Tracker columns) its scores go into. <b>Choose… / Change…</b> ticks the items.</li>
 <li>Three steps: <b>1 Questions</b> (the editor), <b>2 Give it</b> (QR forms for this course, plus the other courses using the quiz) and <b>3 Results</b>.</li>
@@ -233,7 +233,7 @@
 <li><b>Send scores</b> (under the Results grid) — print a student's score page or email it to them as a PDF (one student or everyone). It uses the attempt that counts toward Main Scores, can list each question with their answer and points, and can show the correct answers. Students need an email address on the Roster.</li>
 </ul>
 <h4>Using a quiz in other courses</h4>
-<p>A quiz exists once: in Class Material → Quizzes, <b>Use in…</b> picks the courses that use it. Fixing a quiz changes it in every one of them and re-grades their answers.</p>`);
+<p>A quiz exists once: in Class Material → Quizzes, giving it in a course adds it there, and <b>Use in other courses…</b> picks more. Fixing a quiz changes it in every one of them and re-grades their answers.</p>`);
 
   add("reportcard", "Course tabs", "Report Card", `
 <h4>Student Consultation</h4>
@@ -382,6 +382,7 @@
       if (visible("attendance-panel")) return "attendance";
       if (visible("reportcard-panel")) return "reportcard";
       if (visible("journal-panel")) return "journal";
+      if (visible("classmaterial-panel") && document.querySelector("#classmaterial-panel .cmq-pad")) return "testbank"; // the Quizzes pad: quiz help
       if (visible("scoring-panel")) {
         const mainBtn = document.getElementById("scoring-mode-entry-btn");
         if (mainBtn && mainBtn.classList.contains("tab-btn-active")) return "mainscores";
