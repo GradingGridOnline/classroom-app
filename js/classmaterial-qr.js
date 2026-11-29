@@ -1,14 +1,13 @@
-// ===== Class Material: QR slides =====
-// A slide in a Google Slides slideshow that shows the QR code of a quiz (Test & Quiz Bank) or a
-// Presentation Calc project, big on the right half, with the course and quiz name on the top left
-// and a drawing of the student login screen (School ID box with an example ID) on the bottom left.
-// The background color is chosen per slide.
+// ===== Class Material: QR slides (a slide type in the slideshow Setup window) =====
+// A slide that shows the QR code of a quiz (Test & Quiz Bank) or a Presentation Calc project, big on
+// the right half, with the course and quiz name on the top left and a drawing of the student login
+// screen (School ID box with an example ID) on the bottom left. The background color is chosen per slide.
 //
-// Each slideshow keeps its QR slides in items[].source.qrSlides:
-//   { id, pageId, ref: { kind: "quiz", toolId, testId } | { kind: "pres", toolId, projectId, setKind },
-//     bg, example, fileId (the QR picture in Drive), sig (what the slide was last built from) }
+// In Setup (classmaterial-slides.js) each QR slide is a slide type "qr:<id>" in options.order, with its
+// settings in options.qr[id] = { ref: { kind: "quiz", toolId, testId } | { kind: "pres", toolId, projectId, setKind },
+//   bg, example, fileId (its QR picture in Drive), sig (what it was last built from) }.
 // The slide follows its quiz/project, not one QR code: when a new QR code is launched (or closed),
-// the slide is rebuilt — right away if Google is already connected, otherwise when you press Present.
+// the slide is rebuilt in place — right away if Google is already connected, otherwise when you press Present.
 (function () {
   const CMX = window.ClassMaterial; if (!CMX || !CMX.Builder) return;
   const { mk, btn, G, CM } = CMX;
@@ -114,50 +113,129 @@
     if (qrUrl) b.image(page, qrUrl, QX, QY, S, S);
     else b.shape(page, "ROUND_RECTANGLE", QX, QY, S, S, { fill: "#ffffff", line: "#b8bcc6", lineW: 1.5, text: "No QR code open\n\nLaunch a QR form for this in GradingGrid; this slide updates by itself (or when you press Present).", size: 13, color: "#3d4048" });
   }
-  const sigOf = (e, info, course) => JSON.stringify([info.token, info.title, info.sub, course, e.bg, e.example]);
-
-  /** Builds (or rebuilds in place) one QR slide. index = where it goes. Returns the new page id. */
-  async function buildOne(it, e, index, info) {
-    const course = CMX.courseTitle();
-    CMX.applyStyle(CMX.getOpts(it));
-    let qrUrl = null, warn = "";
-    if (info.url) {
-      e.fileId = await putPng(e.fileId, await qrPng(info.url), `QR – ${course} – ${info.title}${info.sub ? " – " + info.sub : ""}.png`);
-      qrUrl = `https://drive.google.com/uc?export=download&id=${e.fileId}&v=${encodeURIComponent(info.token || "")}`;
-    }
-    const make = (url) => {
-      const b = CMX.Builder(), pid = CMX.sid("qr");
-      b.slide(pid, index, e.bg); draw(b, pid, e, info, course, url);
-      if (e.pageId) b.r.push({ deleteObject: { objectId: e.pageId } });
-      return { b, pid };
-    };
-    const send = (reqs) => G.call(`${CMX.SLIDES}${it.fileId}:batchUpdate`, { method: "POST", body: { requests: reqs } });
-    let made;
-    if (qrUrl) {
-      await CMX.withSharedImage({ fileId: e.fileId }, async (ok, msg) => {
-        if (!ok) warn = "Your Google account doesn’t allow the QR picture to be placed (link sharing is blocked).";
-        made = make(ok ? qrUrl : null); return send(made.b.r);
-      });
-    } else { made = make(null); await send(made.b.r); }
-    if (warn) CMX.say(warn);
-    e.pageId = made.pid; e.sig = sigOf(e, info, course);
-    return made.pid;
+  // ---------- small live picture of the slide (same layout as draw(), 720 pt → 320 px) ----------
+  const css = mk("style");
+  css.textContent = `
+#cm-setup .qs-panel { display:grid; grid-template-columns:minmax(220px,1fr) 320px; gap:16px; align-items:start; }
+#cm-setup .qs-panel label.f { margin-bottom:10px; }
+#cm-setup .qs-sw { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+#cm-setup .qs-sw button { width:26px; height:26px; border-radius:50%; border:2px solid rgba(0,0,0,.2); cursor:pointer; padding:0; }
+#cm-setup .qs-sw button.sel { outline:3px solid var(--green); outline-offset:1px; }
+#cm-setup .qs-sw input[type=color] { width:34px; height:28px; padding:0; border:1px solid var(--line); border-radius:6px; background:none; }
+#cm-setup .qs-prev { position:relative; width:320px; aspect-ratio:16/9; border-radius:6px; overflow:hidden; border:1px solid rgba(0,0,0,.2); font-family:sans-serif; }
+#cm-setup .qs-prev > * { position:absolute; }
+@media (max-width:900px){ #cm-setup .qs-panel { grid-template-columns:1fr; } }
+`;
+  document.head.appendChild(css);
+  function preview(host, e, info) {
+    const k = 320 / 720, c = inkOn(e.bg), px = (v) => `${(v * k).toFixed(1)}px`;
+    host.innerHTML = ""; host.style.background = e.bg;
+    const put = (x, y, w, h, st, text) => { const d = mk("div", "", text || ""); d.style.cssText = `left:${px(x)};top:${px(y)};width:${px(w)};height:${px(h)};${st}`; host.appendChild(d); return d; };
+    put(36, 26, 330, 34, `color:${c.soft};font-size:${px(22)}`, CMX.courseTitle());
+    put(36, 62, 330, 88, `color:${c.ink};font-size:${px(30)};font-weight:700;line-height:1.1;overflow:hidden`, info ? info.title : "");
+    put(36, 178, 214, 200, "background:#fff;border:1px solid #b8bcc6;border-radius:6px");
+    put(50, 238, 186, 32, `border:1.5px solid #2a6df4;background:#fff;color:#14161a;font-size:${px(15)};padding-left:3px;box-sizing:border-box;line-height:${px(30)};overflow:hidden;white-space:nowrap`, (e.example || "") + "|");
+    put(50, 306, 186, 32, "background:#2f5233;border-radius:3px");
+    put(256, 242, 40, 24, "background:#f5b400;clip-path:polygon(0 50%,40% 0,40% 30%,100% 30%,100% 70%,40% 70%,40% 100%)");
+    put(395, 57, 290, 290, info && info.url ? "background:#fff repeating-conic-gradient(#000 0 25%,#fff 0 50%) 0 0/12% 12%" : "background:#fff;border:1px solid #b8bcc6;border-radius:6px");
   }
 
-  /** Rebuilds the slideshow's QR slides whose quiz/project changed (a new QR code, closed, renamed…). force = rebuild them all. */
-  async function refreshQr(it, force) {
-    const list = it.source && it.source.qrSlides; if (!list || !list.length) return 0;
-    const course = CMX.courseTitle();
-    const todo = list.filter((e) => { const info = resolve(e.ref); return info && (force || e.sig !== sigOf(e, info, course)); });
-    if (!todo.length) return 0;
-    const pres = await G.call(`${CMX.SLIDES}${it.fileId}?fields=slides.objectId`), ids = (pres.slides || []).map((x) => x.objectId);
-    let n = 0;
-    for (const e of todo) {
-      const at = ids.indexOf(e.pageId);
-      if (at < 0) { it.source.qrSlides = it.source.qrSlides.filter((x) => x !== e); continue; } // the teacher deleted the slide
-      await buildOne(it, e, at, resolve(e.ref)); ids[at] = e.pageId; n++;
+  const sigOf = (e, info, course) => JSON.stringify([info.token, info.title, info.sub, course, e.bg, e.example]);
+  const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+
+  // ---------- hooks used by the slideshow builder ----------
+  /** Label in the Setup list. */
+  CMX.qrLabel = (e) => { const info = e && resolve(e.ref); return `QR code — ${info ? info.title + (info.sub ? " · " + info.sub : "") : "(quiz no longer exists)"}`; };
+  /** Adds a QR slide to Setup's options; returns its slide type. */
+  CMX.qrNew = (opts) => {
+    const src = sources(); if (!src.length) { alert("This course has no quizzes or Presentation Calc projects yet. Add one in Scoring first."); return null; }
+    const id = newId(), open = src.find((x) => /QR open/.test(x.label)) || src[0];
+    opts.qr[id] = { ref: keyRef(open.key), bg: SWATCHES[0], example: exampleId() };
+    opts.order.push({ type: `qr:${id}`, on: true });
+    return `qr:${id}`;
+  };
+  /**
+   * Makes the QR pictures for the slides being built and lets Google fetch them while the slides are sent.
+   * Returns { map: { [id]: { e, info, url } }, done() (locks the pictures again), commit() (records what was built), warn }.
+   */
+  CMX.qrPrepare = async (it, opts, ids) => {
+    const course = CMX.courseTitle(), map = {}, shared = [];
+    let warn = "";
+    for (const id of ids) {
+      const e = opts.qr[id]; if (!e) continue;
+      const info = resolve(e.ref); if (!info) continue;
+      let url = null;
+      if (info.url) {
+        e.fileId = await putPng(e.fileId, await qrPng(info.url), `QR – ${course} – ${info.title}${info.sub ? " – " + info.sub : ""}.png`);
+        try {
+          await G.call(`https://www.googleapis.com/drive/v3/files/${e.fileId}/permissions`, { method: "POST", body: { role: "reader", type: "anyone" } });
+          shared.push(e.fileId);
+          url = `https://drive.google.com/uc?export=download&id=${e.fileId}&v=${encodeURIComponent(info.token || "")}`;
+        } catch (x) { warn = "Your Google account doesn’t allow the QR picture to be placed (link sharing is blocked)."; }
+      }
+      map[id] = { e, info, url };
     }
-    it.updatedAt = new Date().toISOString(); await CM.save();
+    return {
+      map, warn,
+      async done() { for (const f of shared) { try { await G.call(`https://www.googleapis.com/drive/v3/files/${f}/permissions/anyoneWithLink`, { method: "DELETE" }); } catch (x) {} } },
+      commit() { Object.values(map).forEach((m) => { m.e.sig = sigOf(m.e, m.info, course); }); },
+    };
+  };
+  /** Draws QR slide `id` (false = skip it: its quiz/project no longer exists). */
+  CMX.qrDraw = (b, page, ctx, id) => {
+    const m = ctx.qr && ctx.qr[id]; if (!m) return false;
+    draw(b, page, m.e, m.info, ctx.course || CMX.courseTitle(), m.url);
+  };
+  /** Settings for one QR slide, in Setup's right-hand panel. onChange() redraws the list label. */
+  CMX.qrPanel = (host, e, onChange) => {
+    const wrap = mk("div", "qs-panel"), left = mk("div"), prev = mk("div", "qs-prev");
+    const f = (label, el) => { const l = mk("label", "f", label); l.appendChild(el); return l; };
+    const srcs = sources();
+    const sel = mk("select"); srcs.forEach((x) => { const o = mk("option", "", x.label); o.value = x.key; sel.appendChild(o); });
+    if (!srcs.some((x) => x.key === refKey(e.ref))) { const o = mk("option", "", "(this quiz or project no longer exists)"); o.value = refKey(e.ref); sel.prepend(o); }
+    sel.value = refKey(e.ref);
+    const redraw = () => preview(prev, e, resolve(e.ref));
+    sel.addEventListener("change", () => { e.ref = keyRef(sel.value); redraw(); if (onChange) onChange(); });
+    left.appendChild(f("Which QR code?", sel));
+    const sw = mk("div", "qs-sw"), pick = mk("input"); pick.type = "color"; pick.value = e.bg; pick.title = "Any color";
+    const mark = () => sw.querySelectorAll("button").forEach((x) => x.classList.toggle("sel", x.dataset.c === e.bg));
+    SWATCHES.forEach((col) => { const x = mk("button"); x.type = "button"; x.dataset.c = col; x.style.background = col; x.title = col; x.addEventListener("click", () => { e.bg = col; pick.value = col; mark(); redraw(); }); sw.appendChild(x); });
+    pick.addEventListener("input", () => { e.bg = pick.value; mark(); redraw(); }); sw.appendChild(pick); mark();
+    left.appendChild(f("Background color", sw));
+    const ex = mk("input"); ex.type = "text"; ex.value = e.example || ""; ex.addEventListener("input", () => { e.example = ex.value; redraw(); });
+    left.appendChild(f("Example School ID shown in the login picture", ex));
+    wrap.append(left, prev); host.appendChild(wrap); redraw();
+    host.appendChild(mk("p", "hint", "The QR code fills most of the right half; the course and quiz name go on the top left, above a picture of the login screen. The slide follows the quiz: when you launch a new QR code (or close it), it updates by itself — or when you press Present. If no QR code is open, the slide says so."));
+  };
+  /** QR slides made before they were part of Setup (source.qrSlides) become Setup slide types. */
+  CMX.qrMigrate = (it) => {
+    const old = it.source && it.source.qrSlides; if (!old) return false;
+    const basic = it.source.template === "basic";
+    const o = CMX.getOpts(basic ? it : null);
+    if (!basic) o.order.forEach((x) => { x.on = false; });
+    o.qr = o.qr || {};
+    const slideIds = basic ? (it.source.slideIds || []).slice() : [], byType = basic ? Object.assign({}, it.source.byType || {}) : {};
+    old.forEach((q) => {
+      const id = String(q.id || newId()).replace(/^qs-/, "");
+      o.qr[id] = { ref: q.ref, bg: q.bg, example: q.example, fileId: q.fileId, sig: q.sig };
+      o.order.push({ type: `qr:${id}`, on: true });
+      if (q.pageId) { slideIds.push(q.pageId); byType[`qr:${id}`] = q.pageId; }
+    });
+    it.source = { template: "basic", slideIds, byType, options: o };
+    CM.save().catch(() => {});
+    return true;
+  };
+
+  /** Rebuilds (in place) the QR slides whose quiz/project changed: a new QR code, closed, renamed… Returns how many. */
+  async function refreshQr(it) {
+    CMX.qrMigrate(it);
+    const bt = (it.source && it.source.byType) || {}, opts = CMX.getOpts(it), course = CMX.courseTitle();
+    let n = 0;
+    for (const type of Object.keys(bt).filter((t) => /^qr:/.test(t))) {
+      const e = opts.qr[type.slice(3)], info = e && resolve(e.ref);
+      if (!info || e.sig === sigOf(e, info, course)) continue;
+      if (await CMX.refreshType(it, type)) n++;
+    }
     return n;
   }
   CMX.refreshQr = refreshQr;
@@ -169,120 +247,16 @@
     clearTimeout(soon);
     soon = setTimeout(async () => {
       if (!G.connected() || !CM.items || CM.courseId !== (window.ScoringModule && ScoringModule.currentCourseId)) return;
-      for (const it of CM.items.filter((x) => x.kind === "slides" && x.source && x.source.qrSlides && x.source.qrSlides.length)) {
+      for (const it of CM.items.filter((x) => x.kind === "slides" && x.source && (x.source.qrSlides || Object.keys(x.source.byType || {}).some((t) => /^qr:/.test(t))))) {
         try { const n = await refreshQr(it); if (n) CMX.say(`Updated the QR slide in “${it.title}”.`); } catch (e) { CMX.say(`Couldn't update the QR slide in “${it.title}” (${e.message}); it updates when you press Present.`); }
       }
     }, 800);
   }
-  const wrap = (obj, names) => obj && names.forEach((n) => {
+  const wrapFn = (obj, names) => obj && names.forEach((n) => {
     const f = obj[n]; if (typeof f !== "function") return;
     obj[n] = async function () { const r = await f.apply(this, arguments); qrChanged(); return r; };
   });
-  wrap(window.QuizFormsModule, ["create", "close"]);
-  wrap(window.PresentationFormsModule, ["launch", "create", "close", "closeExpired", "remove"]);
-
-  // ---------- the "QR slides…" window ----------
-  const css = mk("style");
-  css.textContent = `
-#cm-qr { position:fixed; inset:0; z-index:20003; background:rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center; padding:2vh 2vw; }
-#cm-qr .qs-win { background:var(--card,#fff); color:var(--ink,#222); width:min(980px,96vw); max-height:94vh; overflow:auto; border-radius:12px; border:2px solid var(--green); box-shadow:0 16px 50px rgba(0,0,0,.55); padding:16px 20px; }
-#cm-qr h2 { margin:0 0 4px; font-family:var(--font-heading); }
-#cm-qr .qs-entry { display:grid; grid-template-columns:minmax(260px,1fr) 300px; gap:16px; border:1px solid var(--line); border-radius:10px; padding:12px; margin:12px 0; }
-#cm-qr label.f { display:flex; flex-direction:column; gap:3px; font-size:.82rem; margin-bottom:8px; }
-#cm-qr select, #cm-qr input[type=text] { font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--paper); color:var(--ink); }
-#cm-qr .qs-sw { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
-#cm-qr .qs-sw button { width:26px; height:26px; border-radius:50%; border:2px solid rgba(0,0,0,.2); cursor:pointer; padding:0; }
-#cm-qr .qs-sw button.sel { outline:3px solid var(--green); outline-offset:1px; }
-#cm-qr .qs-sw input[type=color] { width:34px; height:28px; padding:0; border:1px solid var(--line); border-radius:6px; background:none; }
-#cm-qr .qs-prev { position:relative; width:300px; aspect-ratio:16/9; border-radius:6px; overflow:hidden; border:1px solid rgba(0,0,0,.2); font-family:sans-serif; }
-#cm-qr .qs-prev > * { position:absolute; }
-#cm-qr .qs-foot { display:flex; gap:10px; justify-content:flex-end; align-items:center; margin-top:8px; }
-`;
-  document.head.appendChild(css);
-
-  /** Small live picture of the slide (same layout as draw(), scaled from 720 pt to 300 px). */
-  function preview(host, e, info) {
-    const k = 300 / 720, c = inkOn(e.bg), px = (v) => `${(v * k).toFixed(1)}px`;
-    host.innerHTML = ""; host.style.background = e.bg;
-    const put = (x, y, w, h, css, text) => { const d = mk("div", "", text || ""); d.style.cssText = `left:${px(x)};top:${px(y)};width:${px(w)};height:${px(h)};${css}`; host.appendChild(d); return d; };
-    put(36, 26, 330, 34, `color:${c.soft};font-size:${px(22)}`, CMX.courseTitle());
-    put(36, 62, 330, 88, `color:${c.ink};font-size:${px(30)};font-weight:700;line-height:1.1;overflow:hidden`, info ? info.title : "");
-    put(36, 178, 214, 200, "background:#fff;border:1px solid #b8bcc6;border-radius:6px");
-    put(50, 238, 186, 32, `border:1.5px solid #2a6df4;background:#fff;color:#14161a;font-size:${px(15)};padding-left:3px;box-sizing:border-box;line-height:${px(32)};overflow:hidden;white-space:nowrap`, (e.example || "") + "|");
-    put(50, 306, 186, 32, "background:#2f5233;border-radius:3px");
-    put(256, 242, 40, 24, "background:#f5b400;clip-path:polygon(0 50%,40% 0,40% 30%,100% 30%,100% 70%,40% 70%,40% 100%)");
-    put(395, 57, 290, 290, info && info.url ? "background:#fff repeating-conic-gradient(#000 0 25%,#fff 0 50%) 0 0/12% 12%" : "background:#fff;border:1px solid #b8bcc6;border-radius:6px");
-  }
-
-  function dialog(it) {
-    const list = ((it.source && it.source.qrSlides) || []).map((e) => Object.assign({}, e, { ref: Object.assign({}, e.ref) }));
-    const srcs = sources();
-    const ov = mk("div"); ov.id = "cm-qr"; const win = mk("div", "qs-win"); ov.appendChild(win);
-    const close = () => ov.remove();
-    win.appendChild(mk("h2", "", "QR slides"));
-    win.appendChild(mk("p", "hint", "A slide with a quiz’s (or project’s) QR code on the right half, the course and quiz name on the top left, and a picture of the login screen with an example School ID. It follows the quiz: when you launch a new QR code, the slide updates by itself (or when you press Present)."));
-    const box = mk("div"); win.appendChild(box);
-    function drawList() {
-      box.innerHTML = "";
-      if (!srcs.length) { box.appendChild(mk("p", "hint", "This course has no quizzes or Presentation Calc projects yet. Add one in Scoring first.")); return; }
-      list.forEach((e, i) => {
-        const row = mk("div", "qs-entry"), left = mk("div"), prev = mk("div", "qs-prev");
-        const sel = mk("select"); srcs.forEach((s) => { const o = mk("option", "", s.label); o.value = s.key; sel.appendChild(o); });
-        if (!srcs.some((s) => s.key === refKey(e.ref))) { const o = mk("option", "", "(this quiz or project no longer exists)"); o.value = refKey(e.ref); sel.prepend(o); }
-        sel.value = refKey(e.ref);
-        const redraw = () => preview(prev, e, resolve(e.ref));
-        sel.addEventListener("change", () => { e.ref = keyRef(sel.value); redraw(); });
-        const lf = mk("label", "f", `${e.pageId ? "QR slide" : "New QR slide"} — which QR code?`); lf.appendChild(sel); left.appendChild(lf);
-        const sw = mk("div", "qs-sw"), pick = mk("input"); pick.type = "color"; pick.value = e.bg; pick.title = "Any color";
-        const mark = () => sw.querySelectorAll("button").forEach((b) => b.classList.toggle("sel", b.dataset.c === e.bg));
-        SWATCHES.forEach((col) => { const b = mk("button"); b.type = "button"; b.dataset.c = col; b.style.background = col; b.title = col; b.addEventListener("click", () => { e.bg = col; pick.value = col; mark(); redraw(); }); sw.appendChild(b); });
-        pick.addEventListener("input", () => { e.bg = pick.value; mark(); redraw(); }); sw.appendChild(pick); mark();
-        const lb = mk("label", "f", "Background color"); lb.appendChild(sw); left.appendChild(lb);
-        const ex = mk("input"); ex.type = "text"; ex.value = e.example; ex.addEventListener("input", () => { e.example = ex.value; redraw(); });
-        const le = mk("label", "f", "Example School ID shown in the login picture"); le.appendChild(ex); left.appendChild(le);
-        left.appendChild(btn(e.pageId ? "Remove this slide" : "Don’t add", "btn btn-ghost btn-small", () => { list.splice(i, 1); if (e.pageId) removed.push(e); drawList(); }));
-        row.append(left, prev); box.appendChild(row); redraw();
-      });
-      box.appendChild(btn("＋ Add a QR slide", "btn btn-ghost", () => { list.push({ id: `qs-${Date.now().toString(36)}`, pageId: null, ref: keyRef(srcs[0].key), bg: SWATCHES[0], example: exampleId() }); drawList(); }));
-    }
-    const removed = [];
-    if (!list.length && srcs.length) list.push({ id: `qs-${Date.now().toString(36)}`, pageId: null, ref: keyRef(srcs[0].key), bg: SWATCHES[0], example: exampleId() });
-    drawList();
-    const foot = mk("div", "qs-foot"); win.appendChild(foot);
-    foot.append(mk("span", "hint", "New QR slides go at the end; move them anywhere in Google Slides."), btn("Cancel", "btn btn-ghost", close), btn("Save", "btn btn-primary", () => {
-      close();
-      CMX.run("Making QR slides", async () => {
-        if (!it.source) it.source = { template: "blank" };
-        const before = new Map(((it.source.qrSlides) || []).map((e) => [e.id, e]));
-        if (removed.length) {
-          const pres = await G.call(`${CMX.SLIDES}${it.fileId}?fields=slides.objectId`), have = new Set((pres.slides || []).map((x) => x.objectId));
-          const reqs = removed.filter((e) => have.has(e.pageId)).map((e) => ({ deleteObject: { objectId: e.pageId } }));
-          if (reqs.length) await G.call(`${CMX.SLIDES}${it.fileId}:batchUpdate`, { method: "POST", body: { requests: reqs } });
-          for (const e of removed) if (e.fileId) { try { await G.api(`/files/${e.fileId}`, { method: "PATCH", body: { trashed: true } }); } catch (x) {} }
-        }
-        it.source.qrSlides = list.filter((e) => e.pageId); // new ones join once their slide exists
-        for (const e of list) {
-          const info = resolve(e.ref); if (!info) continue;
-          if (!e.pageId) {
-            const pres = await G.call(`${CMX.SLIDES}${it.fileId}?fields=slides.objectId`);
-            await buildOne(it, e, (pres.slides || []).length, info);
-            it.source.qrSlides.push(e); await CM.save();
-          } else { const was = before.get(e.id); if (was && (refKey(was.ref) !== refKey(e.ref) || was.bg !== e.bg || was.example !== e.example)) e.sig = ""; }
-        }
-        await refreshQr(it); // rebuilds the edited ones in place
-        it.updatedAt = new Date().toISOString(); await CM.save();
-      });
-    }));
-    document.body.appendChild(ov);
-  }
-
-  // add the button to every slideshow
-  const prevActions = CMX.itemActions;
-  CMX.itemActions = (it, acts) => {
-    if (prevActions) prevActions(it, acts);
-    if (it.kind !== "slides") return;
-    const n = (it.source && it.source.qrSlides && it.source.qrSlides.length) || 0;
-    acts.appendChild(btn(n ? `QR slides (${n})…` : "＋ QR slide…", "btn btn-ghost btn-small", () => dialog(it)));
-  };
-  Object.assign(CMX, { qrSlidesDialog: dialog, qrResolve: resolve, qrPng });
+  wrapFn(window.QuizFormsModule, ["create", "close"]);
+  wrapFn(window.PresentationFormsModule, ["launch", "create", "close", "closeExpired", "remove"]);
+  Object.assign(CMX, { qrPng, qrResolve: resolve });
 })();

@@ -369,6 +369,10 @@
   };
   SLIDE_TYPES.seating = seatingSlide(false);
   SLIDE_TYPES.seatingGroups = seatingSlide(true);
+  const isQr = (type) => /^qr:/.test(type);
+  /** The draw function of a slide type (QR slides come from classmaterial-qr.js). */
+  const typeFn = (type) => (isQr(type) ? (b, page, ctx) => (CMX.qrDraw ? CMX.qrDraw(b, page, ctx, type.slice(3)) : false) : SLIDE_TYPES[type]);
+  const typeLabel = (type, opts) => (isQr(type) ? (CMX.qrLabel ? CMX.qrLabel(opts && opts.qr && opts.qr[type.slice(3)]) : "QR code") : TYPE_LABELS[type]);
   const TYPE_LABELS = { title: "Cover slide", goals: "Today’s goals", seating: "Seating chart", seatingGroups: "Seating chart — groups", calendar: "Class calendar" };
   const HILITES = { amber: { label: "Style default", get hex() { return PAL.amber; } }, green: { label: "Green", hex: "#bfe3bd" }, blue: { label: "Blue", hex: "#b9d7f2" }, pink: { label: "Pink", hex: "#f6c6d8" } };
   const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -379,52 +383,62 @@
     goals: { materials: true, homework: true },
     seating: { names: "full" },
     calendar: { goals: true, homework: false, highlight: "amber" },
+    qr: {}, // QR slides: { [id]: { ref, bg, example, fileId, sig } } (classmaterial-qr.js)
   });
   /** Options saved with a slideshow, filled in with defaults for anything missing (so adding options later is safe). */
   function getOpts(it) {
     const d = defaultOpts(), o = (it && it.source && it.source.options) || {}, out = clone(d);
     ["title", "goals", "seating", "calendar"].forEach((k) => Object.assign(out[k], o[k] || {}));
     if (STYLES[o.style]) out.style = o.style; if (FONT_SETS[o.fonts]) out.fonts = o.fonts;
-    if (Array.isArray(o.order)) { const seen = new Set(); out.order = o.order.filter((x) => TYPE_LABELS[x.type] && !seen.has(x.type) && seen.add(x.type)); d.order.forEach((x) => { if (!seen.has(x.type)) out.order.push(x); }); }
+    out.qr = clone(o.qr || {});
+    if (Array.isArray(o.order)) { const seen = new Set(); out.order = o.order.filter((x) => (TYPE_LABELS[x.type] || (isQr(x.type) && out.qr[x.type.slice(3)])) && !seen.has(x.type) && seen.add(x.type)); d.order.forEach((x) => { if (!seen.has(x.type)) out.order.push(x); }); }
     return out;
   }
-  const bgFor = (type, opts) => (type === "title" ? coverOf(opts).bg : PAL.cream);
+  const bgFor = (type, opts) => (type === "title" ? coverOf(opts).bg : isQr(type) ? ((opts.qr[type.slice(3)] || {}).bg || PAL.cream) : PAL.cream);
+  const decoFor = (type) => DECO && type !== "title" && type !== "calendar" && !isQr(type); // the thin accent bar on top
 
   /** (Re)builds the generated slides of a Basic slideshow. First time: replaces the blank starter slide. Later: replaces the generated slides only. */
   async function buildBasic(it, opts) {
     opts = opts || getOpts(it);
     try { if (await syncAttendance()) await CM.save(); } catch (e) {}
     const pres = await G.call(`${SLIDES}${it.fileId}?fields=slides.objectId`);
-    const qrIds = new Set(((it.source && it.source.qrSlides) || []).map((q) => q.pageId)); // QR slides (classmaterial-qr.js) are kept
-    const oldIds = it.source && it.source.slideIds ? it.source.slideIds : (pres.slides || []).map((s) => s.objectId).filter((id) => !qrIds.has(id));
+    const oldIds = it.source && it.source.slideIds ? it.source.slideIds : (pres.slides || []).map((s) => s.objectId);
     const ctx = { title: it.title, course: CMX.courseTitle(), lesson: it.lessonId ? lessonById(it.lessonId) : null, seating: await loadSeating(), opts };
     let warn = "";
     const wantsImage = opts.order.some((x) => x.on && x.type === "title") && (opts.title.variant === "textbook" || coverOf(opts).needsPicture) && CM.textbook;
-    applyStyle(opts); // palette + fonts for everything built below (sync from here to the request)
-    const b = Builder(), made = [], byType = {}; let idx = 0;
-    const url = wantsImage ? `https://drive.google.com/uc?export=download&id=${CM.textbook.fileId}` : "";
-    if (wantsImage) ctx.image = { url, w: CM.textbook.w || 3, h: CM.textbook.h || 4 };
-    opts.order.filter((x) => x.on).map((x) => x.type).forEach((type) => {
-      const probe = Builder(), pid = sid("p");
-      probe.slide(pid, idx, bgFor(type, opts));
-      if (DECO && type !== "title" && type !== "calendar") probe.rect(pid, 0, 0, 720, 5, PAL.accent);
-      if (SLIDE_TYPES[type](probe, pid, ctx) === false) return;
-      b.r.push(...probe.r); made.push(pid); byType[type] = pid; idx++;
-    });
-    oldIds.forEach((id) => b.r.push({ deleteObject: { objectId: id } }));
-    const send = (reqs) => G.call(`${SLIDES}${it.fileId}:batchUpdate`, { method: "POST", body: { requests: reqs } });
-    if (wantsImage) {
-      await withSharedImage(CM.textbook, async (ok, msg) => {
-        if (ok) return send(b.r);
-        warn = msg; // rebuild the same slides without the picture
-        ctx.image = null; const nb = Builder(); let k = 0, m2 = [], bt2 = {};
-        opts.order.filter((x) => x.on).map((x) => x.type).forEach((type) => { const pr = Builder(), pid = sid("p"); pr.slide(pid, k, bgFor(type, opts)); if (DECO && type !== "title") pr.rect(pid, 0, 0, 720, 5, PAL.accent); if (SLIDE_TYPES[type](pr, pid, ctx) === false) return; nb.r.push(...pr.r); m2.push(pid); bt2[type] = pid; k++; });
-        oldIds.forEach((id) => nb.r.push({ deleteObject: { objectId: id } })); made.length = 0; made.push(...m2); Object.keys(byType).forEach((k2) => delete byType[k2]); Object.assign(byType, bt2);
-        return send(nb.r);
+    const qrIds = opts.order.filter((x) => x.on && isQr(x.type)).map((x) => x.type.slice(3));
+    const qrJob = qrIds.length && CMX.qrPrepare ? await CMX.qrPrepare(it, opts, qrIds) : null; // QR pictures made + shared for the build
+    if (qrJob) ctx.qr = qrJob.map;
+    const made = [], byType = {};
+    try {
+      applyStyle(opts); // palette + fonts for everything built below (sync from here to the request)
+      const b = Builder(); let idx = 0;
+      const url = wantsImage ? `https://drive.google.com/uc?export=download&id=${CM.textbook.fileId}` : "";
+      if (wantsImage) ctx.image = { url, w: CM.textbook.w || 3, h: CM.textbook.h || 4 };
+      opts.order.filter((x) => x.on).map((x) => x.type).forEach((type) => {
+        const probe = Builder(), pid = sid("p");
+        probe.slide(pid, idx, bgFor(type, opts));
+        if (decoFor(type)) probe.rect(pid, 0, 0, 720, 5, PAL.accent);
+        if (typeFn(type)(probe, pid, ctx) === false) return;
+        b.r.push(...probe.r); made.push(pid); byType[type] = pid; idx++;
       });
-    } else await send(b.r);
+      oldIds.forEach((id) => b.r.push({ deleteObject: { objectId: id } }));
+      const send = (reqs) => G.call(`${SLIDES}${it.fileId}:batchUpdate`, { method: "POST", body: { requests: reqs } });
+      if (wantsImage) {
+        await withSharedImage(CM.textbook, async (ok, msg) => {
+          if (ok) return send(b.r);
+          warn = msg; // rebuild the same slides without the picture
+          ctx.image = null; const nb = Builder(); let k = 0, m2 = [], bt2 = {};
+          opts.order.filter((x) => x.on).map((x) => x.type).forEach((type) => { const pr = Builder(), pid = sid("p"); pr.slide(pid, k, bgFor(type, opts)); if (decoFor(type)) pr.rect(pid, 0, 0, 720, 5, PAL.accent); if (typeFn(type)(pr, pid, ctx) === false) return; nb.r.push(...pr.r); m2.push(pid); bt2[type] = pid; k++; });
+          oldIds.forEach((id) => nb.r.push({ deleteObject: { objectId: id } })); made.length = 0; made.push(...m2); Object.keys(byType).forEach((k2) => delete byType[k2]); Object.assign(byType, bt2);
+          return send(nb.r);
+        });
+      } else await send(b.r);
+    } finally { if (qrJob) await qrJob.done(); }
+    if (qrJob) qrJob.commit();
+    warn = [warn, qrJob && qrJob.warn].filter(Boolean).join(" ");
     if (warn) CMX.say(warn);
-    it.source = { template: "basic", slideIds: made, byType, options: opts, qrSlides: (it.source && it.source.qrSlides) || undefined };
+    it.source = { template: "basic", slideIds: made, byType, options: opts };
     it.updatedAt = new Date().toISOString();
     await CM.save();
   }
@@ -435,11 +449,17 @@
     const pres = await G.call(`${SLIDES}${it.fileId}?fields=slides.objectId`);
     const ids = (pres.slides || []).map((x) => x.objectId), at = ids.indexOf(old);
     if (at < 0) return false; // the teacher deleted it — leave the deck alone
-    const ctx = { title: it.title, course: CMX.courseTitle(), lesson: it.lessonId ? lessonById(it.lessonId) : null, seating: await loadSeating(), opts: getOpts(it) };
-    applyStyle(ctx.opts); const b = Builder(), pid = sid("p"); b.slide(pid, at, bgFor(type, ctx.opts)); if (DECO && type !== "calendar") b.rect(pid, 0, 0, 720, 5, PAL.accent);
-    if (SLIDE_TYPES[type](b, pid, ctx) === false) return false;
-    b.r.push({ deleteObject: { objectId: old } });
-    await G.call(`${SLIDES}${it.fileId}:batchUpdate`, { method: "POST", body: { requests: b.r } });
+    const ctx = { title: it.title, course: CMX.courseTitle(), lesson: it.lessonId ? lessonById(it.lessonId) : null, seating: isQr(type) ? null : await loadSeating(), opts: getOpts(it) };
+    const qrJob = isQr(type) && CMX.qrPrepare ? await CMX.qrPrepare(it, ctx.opts, [type.slice(3)]) : null;
+    if (qrJob) ctx.qr = qrJob.map;
+    let pid;
+    try {
+      applyStyle(ctx.opts); const b = Builder(); pid = sid("p"); b.slide(pid, at, bgFor(type, ctx.opts)); if (decoFor(type)) b.rect(pid, 0, 0, 720, 5, PAL.accent);
+      if (typeFn(type)(b, pid, ctx) === false) return false;
+      b.r.push({ deleteObject: { objectId: old } });
+      await G.call(`${SLIDES}${it.fileId}:batchUpdate`, { method: "POST", body: { requests: b.r } });
+    } finally { if (qrJob) await qrJob.done(); }
+    if (qrJob) { qrJob.commit(); it.source.options = ctx.opts; if (qrJob.warn) CMX.say(qrJob.warn); }
     it.source.byType[type] = pid; it.source.slideIds = it.source.slideIds.map((x) => (x === old ? pid : x));
     await CM.save(); return true;
   }
@@ -589,8 +609,11 @@
 
   function setupDialog(it) {
     sortLessons();
+    if (it && CMX.qrMigrate) CMX.qrMigrate(it); // QR slides made before they were part of Setup
+    const wasBasic = !!(it && it.source && it.source.template === "basic");
     const O = it ? getOpts(it) : defaultOpts();
-    const st = { name: it ? it.title : `${CMX.courseTitle()} – Slideshow`, lesson: it ? it.lessonId || "" : "", tpl: it && !(it.source && it.source.template === "basic") ? "blank" : "basic", sel: "title" };
+    if (it && !wasBasic) O.order.forEach((x) => { x.on = false; }); // a blank slideshow: nothing is added until you tick it (your own slides are kept)
+    const st = { name: it ? it.title : `${CMX.courseTitle()} – Slideshow`, lesson: it ? it.lessonId || "" : "", tpl: "basic", sel: "title" };
     const ov = mk("div"); ov.id = "cm-setup";
     const win = mk("div", "cs-win"); ov.appendChild(win);
     const close = () => ov.remove();
@@ -628,17 +651,23 @@
         const c = mk("input"); c.type = "checkbox"; c.checked = x.on; c.title = "Include this slide";
         c.addEventListener("click", (e) => e.stopPropagation()); c.addEventListener("change", () => { x.on = c.checked; drawLeft(); });
         const mv = (d) => (e) => { e.stopPropagation(); const j = i + d; if (j < 0 || j >= O.order.length) return; [O.order[i], O.order[j]] = [O.order[j], O.order[i]]; drawLeft(); };
-        row.append(c, mk("span", "nm", `${i + 1}. ${TYPE_LABELS[x.type]}`), btn("↑", "btn btn-ghost btn-small", mv(-1)), btn("↓", "btn btn-ghost btn-small", mv(1)));
+        row.append(c, mk("span", "nm", `${i + 1}. ${typeLabel(x.type, O)}`), btn("↑", "btn btn-ghost btn-small", mv(-1)), btn("↓", "btn btn-ghost btn-small", mv(1)));
+        if (isQr(x.type)) row.appendChild(btn("✕", "btn btn-ghost btn-small", (e) => { // QR slides can be removed (the others are switched off instead)
+          e.stopPropagation(); if (!confirm("Remove this QR slide?")) return;
+          O.order.splice(i, 1); delete O.qr[x.type.slice(3)]; if (st.sel === x.type) st.sel = "title"; draw();
+        }));
         row.addEventListener("click", () => { st.sel = x.type; drawLeft(); drawRight(); });
         left.appendChild(row);
       });
+      if (CMX.qrNew) left.appendChild(btn("＋ QR code slide", "btn btn-ghost btn-small", () => { const type = CMX.qrNew(O); if (type) { st.sel = type; draw(); } }));
     }
 
     function drawRight() {
       right.innerHTML = "";
       if (st.tpl !== "basic") { right.appendChild(mk("p", "hint", "A blank slideshow is created in your Drive. Choose “Basic” to build the title, goals, seating and calendar slides.")); return; }
-      right.appendChild(mk("h3", "", TYPE_LABELS[st.sel]));
-      if (st.sel === "title") {
+      right.appendChild(mk("h3", "", typeLabel(st.sel, O)));
+      if (isQr(st.sel)) { CMX.qrPanel(right, O.qr[st.sel.slice(3)], () => { drawLeft(); right.querySelector("h3").textContent = typeLabel(st.sel, O); }); }
+      else if (st.sel === "title") {
         right.appendChild(mk("div", "cs-h", "Cover style"));
         const grid = mk("div", "cs-covers");
         Object.entries(coverSet(O)).forEach(([k, v]) => {
@@ -678,7 +707,7 @@
     }
     const draw = () => { drawLeft(); drawRight(); }; draw();
 
-    foot.appendChild(mk("span", "hint", it ? "Saving rebuilds the generated slides; edits you made to them are replaced." : ""));
+    foot.appendChild(mk("span", "hint", it ? (wasBasic ? "Saving rebuilds the generated slides; edits you made to them are replaced." : "Ticked slides are added at the start; the slides already in this slideshow are kept.") : ""));
     foot.appendChild(btn("Cancel", "btn btn-ghost", close));
     foot.appendChild(btn(it ? "Save & rebuild" : "Create slideshow", "btn btn-primary", () => {
       const title = st.name.trim(); if (!title) return;
@@ -691,20 +720,22 @@
       } else {
         CMX.run("Rebuilding slides", async () => {
           if (title !== it.title) { await G.api(`/files/${it.fileId}?fields=id`, { method: "PATCH", body: { name: title } }); it.title = title; }
-          it.lessonId = st.lesson || null; await CM.save();
-          if (st.tpl === "basic") await buildBasic(it, O);
+          it.lessonId = st.lesson || null;
+          if (!wasBasic) it.source = { template: "basic", slideIds: [], byType: {}, options: O }; // first setup of a blank slideshow: keep every slide already in it
+          await CM.save();
+          await buildBasic(it, O);
         });
       }
     }));
     document.body.appendChild(ov);
   }
   CMX.newSlideshow = () => setupDialog(null);
-  Object.assign(CMX, { buildBasic, getOpts, TYPE_LABELS, STYLES, FONT_SETS, COVERS, MODERN_COVERS, SLIDES, Builder, applyStyle, withSharedImage, sid, fonts: () => ({ head: HEAD, body: BODY }) });
+  Object.assign(CMX, { buildBasic, refreshType, getOpts, TYPE_LABELS, STYLES, FONT_SETS, COVERS, MODERN_COVERS, SLIDES, Builder, applyStyle, withSharedImage, sid, fonts: () => ({ head: HEAD, body: BODY }) });
   CMX.itemMeta = (it) => { const l = it.lessonId ? lessonById(it.lessonId) : null; return l ? ` · ${lessonLabel(l)}` : ""; };
   CMX.itemActions = (it, acts) => {
     if (it.kind !== "slides") return;
     acts.appendChild(btn("▶ Present", "btn btn-primary btn-small", () => present(it)));
-    if (it.source && it.source.template === "basic") acts.appendChild(btn("Setup…", "btn btn-ghost btn-small", () => setupDialog(it)));
+    acts.appendChild(btn("Setup…", "btn btn-ghost btn-small", () => setupDialog(it)));
     acts.appendChild(btn("Lesson…", "btn btn-ghost btn-small", () => {
       sortLessons();
       modal("Tie this slideshow to a lesson", [{ key: "lesson", label: "Lesson", options: lessonOptions(), value: it.lessonId || "" }], "Save", (v) => {
