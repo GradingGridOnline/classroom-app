@@ -658,7 +658,7 @@
     top.appendChild(steps);
     return top;
   }
-  /** Step 2: this course's QR forms for the quiz, and the other courses that use it. */
+  /** Step 2: this course's QR forms for the quiz. */
   function renderGive(tool, container, testId) {
     const t = ScoringModule.findTest(tool.id, testId), quiz = ScoringModule.quizOf(tool.id, testId);
     const rerender = () => redraw(tool, container);
@@ -726,33 +726,6 @@
       body.appendChild(line);
     });
     container.appendChild(section);
-
-    // Other courses that use the same quiz (read from the index, so their files aren't opened).
-    if (t.libId && window.QTSBank && QTSBank.usesOf) {
-      const { section: s2, body: b2 } = makePresSection("Other courses using this quiz");
-      s2.classList.add("qz-give-others");
-      b2.appendChild(h("p", "hint", "Loading…"));
-      container.appendChild(s2);
-      QTSBank.usesOf(t.libId).then((rows) => {
-        b2.textContent = "";
-        const others = rows.filter((r) => r.courseId !== ScoringModule.currentCourseId);
-        if (!others.length) { b2.appendChild(h("p", "hint", "No other course uses this quiz. Use “Use in other courses…” on this quiz (Class Material → Quizzes) to add it to more.")); return; }
-        others.forEach((r) => {
-          const line = h("div", "qz-form-line");
-          line.append(h("strong", "qz-form-name", r.courseName), h("span", `count-badge${r.d.qr ? " qz-open" : ""}`, r.d.qr ? "QR open" : "no open QR"), h("span", "hint", `${r.d.answers || 0} student${r.d.answers === 1 ? "" : "s"} answered`));
-          const sp = h("span"); sp.style.flex = "1"; line.appendChild(sp);
-          line.appendChild(button("Open in that course", "btn btn-ghost btn-small", guard(async () => {
-            const c = (CoursesModule.courses || []).find((x) => x.id === r.courseId); if (!c) throw new Error("that course isn't available");
-            if (window.GGOAutosave && GGOAutosave.enabled()) await GGOAutosave.flush();
-            await openCourseDetail(c);
-            if (hosted(container) && window.ClassMaterial && ClassMaterial.openQuiz) { showTab("classmaterial"); ClassMaterial.openQuiz(t.libId, "give"); return; }
-            editing.set(r.toolId, r.id); viewOf.set(r.toolId, "give");
-            showTab("scoring"); showScoringMode(r.toolId);
-          })));
-          b2.appendChild(line);
-        });
-      }).catch((e) => { b2.textContent = ""; b2.appendChild(h("p", "hint", `Couldn't load: ${e.message}`)); });
-    }
   }
 
   function editorHeader(tool, container, test, quiz, current) {

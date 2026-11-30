@@ -196,7 +196,7 @@
 <h4>A quiz's page (in Class Material → Quizzes)</h4>
 <ul>
 <li>At the top: its name, type, questions and points, <b>Export ▾</b>, and <b>Bridge</b>: the Main Scores items (and Progress Tracker columns) its scores go into. <b>Choose… / Change…</b> ticks the items.</li>
-<li>Three steps: <b>1 Questions</b> (the editor), <b>2 QR forms</b> (this course's QR forms, plus the other courses using the quiz) and <b>3 Results</b>.</li>
+<li>Three steps: <b>1 Questions</b> (the editor), <b>2 QR forms</b> (this course's QR forms) and <b>3 Results</b>.</li>
 </ul>
 <h4>Kinds of quiz</h4>
 <ul>
