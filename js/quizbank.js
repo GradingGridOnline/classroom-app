@@ -562,9 +562,9 @@
   const openQrWindow = (url) => window.open(`presqr.html?k=quiz&u=${encodeURIComponent(url)}${window.qrCourseQuery ? window.qrCourseQuery() : ""}`, "ggo-quiz-qr", "width=480,height=620");
   const hasManualScores = (itemId) => Object.keys(ScoringModule.records || {}).some((k) => k.endsWith(`|${itemId}`) && String(ScoringModule.records[k]).trim() !== "");
 
-  /** "Counts toward: Vocabulary › Quiz 3 · Progress Tracker › Unit 3 › Vocab" with a Change… button. */
-  function countsToward(tool, container, test) {
-    const line = h("div", "qz-counts");
+  /** "Bridge: Vocabulary › Quiz 3 · Progress Tracker › Unit 3 › Vocab" with a Change… button. */
+  /** The Bridge: the Main Scores items (and Progress Tracker columns) this quiz's scores feed, as labels. */
+  function bridgeLinks(tool, test) {
     const links = [];
     (ScoringModule.categories || []).forEach((c) => (c.items || []).forEach((i) => {
       const src = i.scoreSources;
@@ -580,7 +580,12 @@
         if (col.testSource && col.testSource.toolId === tool.id && col.testSource.testId === test.id) links.push(`${t2.name} › ${pc.name || "Project"} › ${col.name || "column"}`);
       }));
     });
-    line.appendChild(h("strong", "", "Counts toward: "));
+    return links;
+  }
+  function countsToward(tool, container, test) {
+    const line = h("div", "qz-counts");
+    const links = bridgeLinks(tool, test);
+    line.appendChild(h("strong", "", "Bridge: "));
     line.appendChild(h("span", links.length ? "qz-counts-list" : "hint", links.length ? links.join(" · ") : "nothing yet: its scores don't reach Main Scores"));
     line.appendChild(button(links.length ? "Change…" : "Choose…", "btn btn-ghost btn-small", () => chooseItems(tool, container, test)));
     return line;
@@ -591,7 +596,7 @@
     if (!cats.length) { alert("Main Scores has no items yet. Add a category and its items in Scoring → Main Scores first."); return; }
     if (!(window.QTSBank && QTSBank.core && QTSBank.core.dialog)) return;
     const picked = await QTSBank.core.dialog((box, done) => {
-      box.appendChild(h("h3", "", `Where does “${test.name}” count?`));
+      box.appendChild(h("h3", "", `Bridge: where do “${test.name}”'s scores go?`));
       box.appendChild(h("p", "hint", "Tick the Main Scores items this quiz's scores go into (scaled to each item's points). If you've typed scores into an item yourself, they're kept and blended with the quiz."));
       const cbs = [];
       cats.forEach((c) => {
@@ -2689,7 +2694,7 @@
     });
     // The quizzes: where each one's scores go. Making, giving and results live in Class Material → Quizzes.
     const qTable = h("table", "roster-table qz-quiz-table"), qHead = h("thead"), qhr = h("tr"), qBody = h("tbody");
-    ["Quiz", "Students", "Average", "QR", "Counts toward", "Attempt that counts", ""].forEach((x) => qhr.appendChild(h("th", "", x)));
+    ["Quiz", "Students", "Average", "QR", "Bridge", "Attempt that counts", ""].forEach((x) => qhr.appendChild(h("th", "", x)));
     qHead.appendChild(qhr); qTable.append(qHead, qBody);
     const quizTests = tests.filter((t) => t.quiz);
     if (!quizTests.length) { const tr = h("tr"), td = h("td", "hint", "No quizzes in this course yet. Make one, or add one you already have, in Class Material → Quizzes."); td.colSpan = 7; tr.appendChild(td); qBody.appendChild(tr); }
@@ -2820,7 +2825,7 @@
     },
     /** Leaves the page (so Scoring doesn't reopen it). */
     unmount(container, toolId) { hosts.delete(container); if (toolId && shownElsewhere.get(toolId) === container) { shownElsewhere.delete(toolId); editing.delete(toolId); } },
-    /** The "Counts toward: …  Change…" line; onChange() runs after the items are changed. */
+    /** The "Bridge: …  Change…" line; onChange() runs after the items are changed. */
     countsLine(toolId, testId, onChange) {
       const tool = ScoringModule.findTool(toolId), test = ScoringModule.findTest(toolId, testId);
       const box = h("div"); hosts.set(box, { draw: onChange, back: onChange });
@@ -2836,6 +2841,35 @@
         openForms: quiz.forms.filter((f) => f.open).map((f) => f.name), avg, hi: pcts.length ? Math.max(...pcts) : null, lo: pcts.length ? Math.min(...pcts) : null };
     },
     kindName,
+    /** The Bridge's links, as labels ("Category › Item"). */
+    bridge(toolId, testId) { const tool = ScoringModule.findTool(toolId), test = ScoringModule.findTest(toolId, testId); return tool && test ? bridgeLinks(tool, test) : []; },
+    /** Opens the Bridge chooser; onDone() runs after a change. */
+    chooseBridge(toolId, testId, onDone) {
+      const tool = ScoringModule.findTool(toolId), test = ScoringModule.findTest(toolId, testId);
+      const box = h("div"); hosts.set(box, { draw: onDone, back: onDone });
+      return chooseItems(tool, box, test);
+    },
+    /** Launches a new QR form (asks its name) and shows its QR code. Returns its name, or null if cancelled. */
+    async newForm(toolId, testId) {
+      const quiz = ScoringModule.quizOf(toolId, testId);
+      const nm = prompt("Name for this form (for example “Period 2” or “Retake”):", `Form ${quiz.forms.length + 1}`);
+      if (nm === null) return null;
+      const r = await QuizForms.create(toolId, testId, nm);
+      flush();
+      openQrWindow(r.url + (window.QRStyles ? QRStyles.query(quiz.style) : ""));
+      return r.form.name;
+    },
+    showQr(toolId, testId, formId) {
+      const quiz = ScoringModule.quizOf(toolId, testId), f = quiz && quiz.forms.find((x) => x.id === formId);
+      if (f && f.token) openQrWindow(QuizForms.urlFor(f.token) + (window.QRStyles ? QRStyles.query(quiz.style) : ""));
+    },
+    /** Brings in a form's answers and grades them. Returns a status line. */
+    async getResponses(toolId, testId, formId) {
+      const quiz = ScoringModule.quizOf(toolId, testId), f = quiz.forms.find((x) => x.id === formId);
+      const r = await QuizForms.sync(toolId, testId, formId); flush();
+      const n = new Set(quiz.submissions.filter((x) => x.form === formId).map((x) => x.sid)).size;
+      return `${f ? f.name : "Form"}: ${n} student(s) have answered${r && r.expected ? ` of ${r.expected}` : ""}${isSurveyKind(quiz.kind) ? "" : "; graded"}.`;
+    },
   };
 
   // ---------- hook into the Test & Quiz Bank view ----------

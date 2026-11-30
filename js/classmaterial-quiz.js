@@ -368,27 +368,124 @@
     }), "btn btn-ghost btn-small cmq-close-qr", "Collect this form's responses, then stop its link and QR code"));
   }
   const step = (host, it, n, label, view, primary) => { const x = b("", act(host, () => openPage(it, view)), `btn ${primary ? "btn-primary" : "btn-ghost"} cmq-step`); x.append(mk("span", "cmq-step-n", n), document.createTextNode(label)); return x; };
-  /** Courses view, a quiz in this course: its status here, Counts toward and the three steps. */
+  // ---------- Quiz information: a quiz in this course ----------
+  // Sections in the order a quiz is used: Bridge (where its scores go) → QR forms and Results (in class, after class)
+  // → Questions and Courses (the quiz itself, shared) → a row of housekeeping. Each section's button opens its full page.
+  function section(label, btn, cls) {
+    const sec = mk("section", `cmq-sec${cls ? " " + cls : ""}`), head = mk("div", "cmq-sec-head");
+    head.appendChild(mk("span", "cmq-sec-label", label));
+    if (btn) head.appendChild(btn);
+    sec.appendChild(head);
+    return sec;
+  }
+  const line = (left, right, cls) => { const r = mk("div", `cmq-line${cls ? " " + cls : ""}`); r.append(typeof left === "string" ? mk("span", "", left) : left, typeof right === "string" ? mk("span", "cmq-val", right) : right || mk("span")); return r; };
   function detail(host, c, it, uses) {
-    const here = hereOf(it.id), isSurvey = isSurveyKind2(it.kind);
+    const here = hereOf(it.id);
+    if (!here) return notHereDetail(host, c, it, uses);
+    const isSurvey = isSurveyKind2(it.kind), quiz = ScoringModule.quizOf(here.toolId, here.id), sm = QuizPage.summary(here.toolId, here.id) || {};
+    const body = mk("div", "cmq-det cmq-info");
+    quizHead(body, c, it, uses, live());
+
+    // Bridge
+    const links = isSurvey ? [] : QuizPage.bridge(here.toolId, here.id);
+    const br = section("Bridge · where its scores go", isSurvey ? null : b(links.length ? "Change…" : "Choose…", () => QuizPage.chooseBridge(here.toolId, here.id, () => draw(host, true)), "btn btn-ghost btn-small"), "cmq-bridge");
+    if (isSurvey) br.appendChild(mk("p", "hint", "Surveys aren't scored, so there's nothing to bridge."));
+    else if (!links.length) br.appendChild(mk("p", "cmq-warn", "Not bridged yet: its scores don't reach Main Scores. Choose the items it should feed."));
+    else links.forEach((l) => { const parts = l.split(" › "); br.appendChild(line(parts.slice(1).join(" › ") || l, parts.length > 1 ? parts[0] : "")); });
+    body.appendChild(br);
+
+    const grid = mk("div", "cmq-grid");
+    // QR forms
+    const qf = section("QR forms · in class", b("Open", act(host, () => openPage(it, "give")), "btn btn-ghost btn-small"));
+    const forms = (quiz && quiz.forms) || [];
+    if (!forms.length) qf.appendChild(mk("p", "hint", "No QR forms yet. A QR form is one sitting (a class period or a retake)."));
+    forms.slice().sort((a, z) => (z.open ? 1 : 0) - (a.open ? 1 : 0)).forEach((f) => {
+      const n = new Set(quiz.submissions.filter((x) => x.form === f.id).map((x) => x.sid)).size;
+      qf.appendChild(line(mk("strong", "", f.name), mk("span", f.open ? "cmq-pill cmq-open" : "cmq-val", f.open ? `open · ${n} in` : `closed · ${n}`)));
+      if (f.open) {
+        const acts = mk("div", "cmq-acts");
+        acts.append(
+          b("Show QR", () => QuizPage.showQr(here.toolId, here.id, f.id), "btn btn-ghost btn-small"),
+          b("Get responses", act(host, async () => { say(`Getting “${f.name}”'s responses…`); return QuizPage.getResponses(here.toolId, here.id, f.id); }), "btn btn-ghost btn-small"),
+          ...closeQrButtons(host, here, it).filter((x) => x.textContent.endsWith(f.name)));
+        qf.appendChild(acts);
+      }
+    });
+    const qfBar = mk("div", "cmq-acts cmq-foot");
+    qfBar.appendChild(b(forms.length ? "＋ New QR form" : "＋ Launch QR form", act(host, async () => { const nm = await QuizPage.newForm(here.toolId, here.id); return nm ? `“${nm}” is open.` : ""; }), sm.questions ? "btn btn-primary btn-small" : "btn btn-ghost btn-small"));
+    qf.appendChild(qfBar);
+    grid.appendChild(qf);
+
+    // Results
+    const rs = section("Results", b("Open", act(host, () => openPage(it, "results")), "btn btn-ghost btn-small"));
+    const roster = (window.RosterModule && RosterModule.students) || [];
+    const answered = new Set(((quiz && quiz.submissions) || []).map((x) => String(x.sid).trim()));
+    rs.appendChild(line("Answered", roster.length ? `${sm.students || 0} of ${roster.length}` : String(sm.students || 0)));
+    if (!isSurvey) {
+      rs.appendChild(line("Average", pct(sm.avg)));
+      rs.appendChild(line("High / low", sm.hi == null ? "—" : `${pct(sm.hi)} / ${pct(sm.lo)}`));
+    }
+    const notYet = roster.filter((st) => !answered.has(String(st.schoolId == null ? "" : st.schoolId).trim()));
+    if (roster.length) {
+      const ny = mk("div", "cmq-notyet");
+      ny.appendChild(mk("span", "cmq-sub", notYet.length ? `Not yet (${notYet.length})` : "Everyone has answered"));
+      if (notYet.length) {
+        const names = mk("div", "cmq-names");
+        const num = (st) => (st.classNumber !== "" && st.classNumber != null ? Number(st.classNumber) : Infinity);
+        notYet.slice().sort((a, z) => num(a) - num(z) || String(a.name).localeCompare(String(z.name))).forEach((st) => names.appendChild(mk("span", "cmq-name", `${st.classNumber !== "" && st.classNumber != null ? `${st.classNumber} ` : ""}${st.name}`)));
+        ny.appendChild(names);
+      }
+      rs.appendChild(ny);
+    }
+    grid.appendChild(rs);
+
+    // Questions
+    const qs = section("Questions", b("Edit", act(host, () => openPage(it, "build")), "btn btn-ghost btn-small"));
+    qs.appendChild(line("Sections", String(((quiz && quiz.sections) || []).filter((x) => (x.questions || []).length).length)));
+    qs.appendChild(line("Questions", String(sm.questions || 0)));
+    if (!isSurvey) {
+      qs.appendChild(line("Points", String(sm.total == null ? "—" : sm.total)));
+      const sel = mk("select");
+      [["best", "Best attempt"], ["latest", "Latest attempt"], ["first", "First attempt"]].forEach(([v, l]) => { const o = mk("option", "", l); o.value = v; sel.appendChild(o); });
+      sel.value = (quiz.settings && quiz.settings.attemptRule) || "best";
+      sel.title = "Which attempt counts when a student answers more than once. Part of the quiz, so it changes in every course that uses it.";
+      sel.addEventListener("change", async () => { quiz.settings.attemptRule = sel.value; ScoringModule.regradeQuiz(here.toolId, here.id); await saveNow(); say(`The ${sel.value} attempt now counts (in every course using “${it.name}”).`); draw(host, true); });
+      qs.appendChild(line("Attempt that counts", sel));
+    }
+    if (window.QRStyles && QRStyles.menuButton) {
+      qs.appendChild(line("Student form style", QRStyles.menuButton(() => it.style || null, async (st) => {
+        await c.libLoad(true); const x = c.itemById(it.id); if (!x) return;
+        x.style = st || undefined; x.hash = c.hashOf(c.itemTest(x)); x.rev += 1; x.updatedAt = new Date().toISOString();
+        await c.libSave(); await c.syncPass(x.id); model = null; draw(host);
+      }, say, "btn btn-ghost btn-small")));
+    }
+    grid.appendChild(qs);
+
+    // Courses (the quiz is shared)
+    const cs = section("Courses · shared quiz", b("Use in…", act(host, () => useInCourses(it, uses, model)), "btn btn-ghost btn-small"));
+    const chips = usedChips(c, it, uses); chips.firstChild.remove(); cs.appendChild(chips);
+    cs.appendChild(mk("p", "hint", "A fix to the questions updates every course; each course keeps its own QR forms and answers."));
+    grid.appendChild(cs);
+    body.appendChild(grid);
+
+    // housekeeping
+    const foot = mk("div", "cmq-row cmq-manage");
+    foot.appendChild(b("Duplicate", act(host, () => duplicate(it)), "btn btn-ghost btn-small", "A separate quiz with the same questions (for a variation)"));
+    foot.appendChild(b("Rename", act(host, () => rename(it, uses)), "btn btn-ghost btn-small"));
+    const ex = c.exportMenuItems({ courseId: c.LIB, toolId: "", id: it.id, d: { kind: c.kindKey(it.kind) } }, say);
+    if (ex.length) foot.appendChild(c.menuButton("Export", () => ex));
+    foot.appendChild(b("Delete", act(host, () => remove(it, uses, model)), "btn btn-ghost btn-small cmq-danger"));
+    body.appendChild(foot);
+    return body;
+  }
+  /** A quiz this course doesn't use (Homeless Quizzes, or picked with nothing here yet). */
+  function notHereDetail(host, c, it, uses) {
     const body = mk("div", "cmq-det");
     quizHead(body, c, it, uses, live());
+    body.appendChild(mk("p", "hint", "Not used in this course yet. Using it here adds it to this course (its questions stay shared with every course that uses it)."));
     const steps = mk("div", "cmq-steps");
-    if (here) {
-      const sm = QuizPage.summary(here.toolId, here.id) || {};
-      const st = mk("div", "cmq-status");
-      st.append(mk("span", `count-badge${sm.openForms && sm.openForms.length ? " qz-open" : ""}`, sm.openForms && sm.openForms.length ? `QR open: ${sm.openForms.join(", ")}` : "No QR code open"),
-        mk("span", "", `${sm.students || 0} student${sm.students === 1 ? "" : "s"} answered`));
-      if (!isSurvey && sm.avg != null) st.appendChild(mk("span", "", `average ${pct(sm.avg)}`));
-      closeQrButtons(host, here, it).forEach((x) => st.appendChild(x));
-      body.appendChild(st);
-      if (!isSurvey) body.appendChild(QuizPage.countsLine(here.toolId, here.id, () => draw(host, true)));
-      steps.append(step(host, it, "1", "Questions", "build"), step(host, it, "2", "QR forms", "give", !!sm.questions), step(host, it, "3", `Results${sm.students ? ` (${sm.students})` : ""}`, "results"));
-    } else {
-      body.appendChild(mk("p", "hint", "Not used in this course yet. Giving it here adds it to this course (its questions stay shared with every course that uses it)."));
-      steps.append(b("Use in this course", act(host, async () => { await useHere(it); return `“${it.name}” added to this course.`; }), "btn btn-primary"),
-        step(host, it, "1", "Edit questions", "build"), step(host, it, "2", "QR forms", "give"));
-    }
+    steps.append(b("Use in this course", act(host, async () => { await useHere(it); return `“${it.name}” added to this course.`; }), "btn btn-primary"),
+      step(host, it, "✎", "Edit questions", "build"), step(host, it, "2", "QR forms", "give"));
     body.append(steps, usedChips(c, it, uses), actionsRow(host, c, it, uses, false));
     return body;
   }
@@ -685,6 +782,42 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 .cmq-det .cmq-meta { margin:0 0 10px; color:var(--ink-soft); }
 .cmq-det .cmq-status { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; margin:0 0 10px; font-size:.9rem; }
 .cmq-det .qz-counts { margin:0 0 14px; }
+/* Quiz information: framed sections */
+.cmq-info { max-width:1100px; }
+.cmq-sec { border:1px solid var(--line); border-radius:10px; padding:10px 14px 12px; background:color-mix(in srgb, var(--paper) 55%, var(--card)); }
+.cmq-sec-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 8px; padding-bottom:6px; border-bottom:1px solid var(--line); }
+.cmq-sec-label { font-size:.74rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-soft); }
+.cmq-bridge { margin:4px 0 12px; }
+.cmq-grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; }
+.cmq-line { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:5px 0; border-top:1px solid color-mix(in srgb, var(--line) 60%, transparent); font-size:.9rem; }
+.cmq-sec-head + .cmq-line { border-top:0; }
+.cmq-val { color:var(--ink-soft); text-align:right; }
+.cmq-pill { font-size:.78rem; padding:1px 9px; border-radius:10px; }
+.cmq-pill.cmq-open { background:color-mix(in srgb, var(--green) 20%, transparent); color:var(--green); font-weight:700; }
+.cmq-acts { display:flex; flex-wrap:wrap; gap:6px; margin:2px 0 6px; }
+.cmq-acts.cmq-foot { margin:8px 0 0; }
+.cmq-warn { margin:2px 0; color:#b4541a; font-size:.9rem; }
+.cmq-notyet { padding-top:6px; border-top:1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.cmq-sub { font-size:.8rem; font-weight:700; color:var(--ink-soft); }
+.cmq-names { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; max-height:120px; overflow:auto; }
+.cmq-name { font-size:.8rem; padding:1px 7px; border:1px solid var(--line); border-radius:8px; }
+.cmq-manage { justify-content:flex-end; margin-top:14px; padding-top:10px; border-top:1px solid var(--line); }
+.cmq-danger { color:#c0392b; }
+@media (max-width:1000px) { .cmq-grid { grid-template-columns:1fr; } }
+[data-theme="tron-legacy"] .cmq-sec { border-radius:0; border-color:rgba(0,217,255,.28); background:rgba(0,10,14,.55); box-shadow:inset 0 0 18px rgba(0,217,255,.05); position:relative; }
+[data-theme="tron-legacy"] .cmq-sec::before { content:""; position:absolute; left:-1px; top:-1px; width:12px; height:12px; border-left:2px solid var(--tron-cyan); border-top:2px solid var(--tron-cyan); }
+[data-theme="tron-legacy"] .cmq-sec::after { content:""; position:absolute; right:-1px; bottom:-1px; width:12px; height:12px; border-right:2px solid var(--tron-cyan); border-bottom:2px solid var(--tron-cyan); }
+[data-theme="tron-legacy"] .cmq-sec-head { border-bottom-color:rgba(0,217,255,.3); }
+[data-theme="tron-legacy"] .cmq-sec-label { font-family:var(--font-heading); font-size:.6rem; font-weight:400; letter-spacing:.22em; color:#4fe0ff; }
+[data-theme="tron-legacy"] .cmq-line { border-top-color:rgba(0,217,255,.12); }
+[data-theme="tron-legacy"] .cmq-val { font-family:"Share Tech Mono", ui-monospace, monospace; color:#bfe9f2; }
+[data-theme="tron-legacy"] .cmq-pill { border-radius:0; font-family:"Share Tech Mono", ui-monospace, monospace; }
+[data-theme="tron-legacy"] .cmq-pill.cmq-open { background:rgba(61,255,143,.12); color:#3dff8f; box-shadow:0 0 8px rgba(61,255,143,.3); }
+[data-theme="tron-legacy"] .cmq-warn { color:#ff9f1c; }
+[data-theme="tron-legacy"] .cmq-name { border-radius:0; border-color:rgba(0,217,255,.3); font-family:"Share Tech Mono", ui-monospace, monospace; color:#cfeff5; }
+[data-theme="tron-legacy"] .cmq-sub { font-family:var(--font-heading); font-size:.58rem; font-weight:400; letter-spacing:.2em; text-transform:uppercase; color:#ffcc33; }
+[data-theme="tron-legacy"] .cmq-manage { border-top-color:rgba(0,217,255,.25); }
+[data-theme="tron-legacy"] .cmq-danger { color:#ff6b6b; }
 .cmq-steps { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 16px; }
 .cmq-step { display:inline-flex; align-items:center; gap:8px; }
 .cmq-step-n { display:inline-grid; place-items:center; width:20px; height:20px; border-radius:50%; background:color-mix(in srgb, currentColor 18%, transparent); font-size:.75rem; font-weight:700; }
