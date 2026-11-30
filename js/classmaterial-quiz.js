@@ -385,6 +385,7 @@
     const isSurvey = isSurveyKind2(it.kind), quiz = ScoringModule.quizOf(here.toolId, here.id), sm = QuizPage.summary(here.toolId, here.id) || {};
     const body = mk("div", "cmq-det cmq-info");
     quizHead(body, c, it, uses, live());
+    { const hr = mk("div", "cmq-headrow"); hr.append(body.querySelector(".cmq-title"), body.querySelector(".cmq-meta")); body.prepend(hr); } // title and meta on one line
 
     // Bridge
     const links = isSurvey ? [] : QuizPage.bridge(here.toolId, here.id);
@@ -470,6 +471,8 @@
     const chips = usedChips(c, it, uses); chips.firstChild.remove(); cs.appendChild(chips);
     cs.appendChild(mk("p", "hint", "A fix to the questions updates every course; each course keeps its own QR forms and answers."));
     grid.appendChild(cs);
+    // each quadrant scrolls on its own under a fixed heading, so the whole screen fits the pad
+    [...grid.children].forEach((sec) => { const sb = mk("div", "cmq-sec-body"); [...sec.children].slice(1).forEach((x) => sb.appendChild(x)); sec.appendChild(sb); });
     body.appendChild(grid);
 
     // housekeeping
@@ -795,6 +798,24 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 .cmq-det .qz-counts { margin:0 0 14px; }
 /* Quiz information: framed sections */
 .cmq-info { max-width:1100px; }
+/* Quiz information fits the pad: header, bridge and manage rows stay compact; the four quadrants share the rest and scroll inside */
+.cmq-host .jr-pad-detbody:has(> .cmq-info) { display:flex; flex-direction:column; padding:10px 14px; }
+.cmq-host .jr-pad-detbody:has(> .cmq-info) > .cmq-info { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; }
+.cmq-info > * { flex:none; }
+.cmq-info .cmq-headrow { display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; margin:0 0 8px; }
+.cmq-info .cmq-headrow .cmq-title, .cmq-info .cmq-headrow .cmq-meta { margin:0; }
+.cmq-info > .cmq-bridge { display:flex; align-items:center; gap:6px 14px; flex-wrap:wrap; margin:0 0 8px; padding:6px 12px; }
+.cmq-info > .cmq-bridge > .cmq-sec-head { display:contents; }
+.cmq-info > .cmq-bridge > .cmq-sec-head > .btn { order:2; margin-left:auto; }
+.cmq-info > .cmq-bridge > :not(.cmq-sec-head) { order:1; margin:0; padding:0; border:0; }
+.cmq-info > .cmq-grid { flex:1 1 auto; min-height:300px; grid-template-rows:repeat(2, minmax(0, 1fr)); gap:8px; }
+.cmq-info .cmq-grid > .cmq-sec { display:flex; flex-direction:column; min-height:0; padding:8px 12px 8px; }
+.cmq-info .cmq-grid > .cmq-sec > .cmq-sec-head { flex:none; margin-bottom:4px; }
+.cmq-info .cmq-sec-body { flex:1 1 auto; min-height:0; overflow:auto; padding-right:4px; }
+.cmq-info .cmq-sec-body { scrollbar-width:thin; scrollbar-color:color-mix(in srgb, var(--ink-soft) 55%, transparent) transparent; }
+[data-theme="tron-legacy"] .cmq-info .cmq-sec-body { scrollbar-color:rgba(0,217,255,.55) rgba(0,217,255,.06); }
+.cmq-info > .cmq-manage { margin-top:8px; padding-top:6px; }
+@media (max-width:1000px) { .cmq-info > .cmq-grid { grid-template-rows:none; } .cmq-info .cmq-grid > .cmq-sec { max-height:340px; } }
 .cmq-sec { border:1px solid var(--line); border-radius:10px; padding:10px 14px 12px; background:color-mix(in srgb, var(--paper) 55%, var(--card)); }
 .cmq-sec-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 8px; padding-bottom:6px; border-bottom:1px solid var(--line); }
 .cmq-sec-label { font-size:.74rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-soft); }
