@@ -190,7 +190,7 @@
   add("testbank", "Scoring", "Quizzes & Tests", `
 <h4>Two lists</h4>
 <ul>
-<li><b>Quizzes</b> — where this course's quiz scores go: each quiz with its students, average and QR status, <b>Bridge</b> (<b>Choose… / Change…</b> ticks the Main Scores items its scores go to) and the <b>attempt that counts</b> (best, latest or first — part of the quiz, so it changes in every course using it). <b>Open in Class Material</b> (or click its name) goes to the quiz. <b>Remove</b> takes it out of this course only. Quizzes are made, given and their results seen in <b>Class Material → Quizzes</b>.</li>
+<li><b>Quizzes</b> — where this course's quiz scores go: each quiz with its students, average and QR status, <b>Bridge</b> (<b>Choose… / Change…</b> ticks the Main Scores items its scores go to) and the <b>attempt that counts</b> (best, latest, first, or <b>combined</b>: each student's best answer to each question across their attempts — part of the quiz, so it changes in every course using it). <b>Open in Class Material</b> (or click its name) goes to the quiz. <b>Remove</b> takes it out of this course only. Quizzes are made, given and their results seen in <b>Class Material → Quizzes</b>.</li>
 <li><b>Uploaded scores</b> — upload a CSV or Excel file of scores (a paper test, another app), say which row is the header and which columns hold names / School IDs / scores. Students are matched to the roster. Each test shows its <b>Bridge</b> too.</li>
 </ul>
 <h4>A quiz's page (in Class Material → Quizzes)</h4>
@@ -220,6 +220,11 @@
 <li><b>Print</b> (in the editor) opens a print dialog with a live preview: font, size, spacing, pagination, borders. A Quiz or Survey prints a question sheet; an Answer Collection prints a test booklet and/or a matching marksheet (bubbles and blanks only).</li>
 <li>The maximum score is the total of the question points.</li>
 </ol>
+<h4>Several attempts per student</h4>
+<ul>
+<li>Every attempt is kept (one per form, or more if a form allows several). Each student's score comes from the <b>attempt that counts</b>: <b>Best</b>, <b>Latest</b>, <b>First</b>, or <b>Combined</b> — the student's best answer to each question across all their attempts on forms that count (handy when a quiz is split into parts over several forms).</li>
+<li>In <b>Results → By student</b>, the <b>Counts</b> column lets you choose for one student: the quiz's rule, Combined, or one particular attempt. <b>Score</b> shows what goes to Main Scores. Choices are kept for this course only.</li>
+</ul>
 <h4>Collecting answers (QR Form Details)</h4>
 <ol>
 <li><b>＋ Launch QR form</b> (<b>＋ New form</b> once there is one) — students scan, enter their School ID, and answer on their phones (a timer shows if you set one). Give each sitting its own form, e.g. “Period 2” or “Retake”; untick <b>Counts toward scores</b> to leave a form out.</li>
