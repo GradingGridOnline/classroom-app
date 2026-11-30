@@ -229,8 +229,24 @@
   const css = mk("style");
   css.textContent = `
 .pcp-host .jr-pad-screen, [data-theme] .pcp-host .jr-pad-screen { grid-template-columns:minmax(220px, 24%) 1fr !important; }
-.pcp-host .pcp-body { padding:12px 16px; }
-.pcp-host .pcp-body > * > .pres-section:first-child, .pcp-host .pcp-body > .pres-section:first-child { margin-top:0; }
+/* the screen's sections look like the index: a thin category band (sticky while you scroll) over plain content */
+.pcp-host .pcp-body { padding:0 !important; }
+.pcp-host .pcp-body .pres-section { margin:0 !important; border:0 !important; border-radius:0 !important; background:none !important; box-shadow:none !important; overflow:visible; }
+.pcp-host .pcp-body .pres-section > .pres-section-head { position:sticky; top:0; z-index:2; display:flex; align-items:center; gap:8px; margin:0; padding:6px 16px; border:0 !important; border-bottom:1px solid var(--line) !important; border-radius:0;
+  background:var(--paper) !important; color:var(--ink) !important; font-family:inherit; font-size:.78rem; font-weight:700; letter-spacing:normal; text-transform:none; animation:none !important; box-shadow:none !important; }
+.pcp-host .pcp-body .pres-section + .pres-section > .pres-section-head, .pcp-host .pcp-body * + .pres-section > .pres-section-head { border-top:1px solid var(--line) !important; }
+.pcp-host .pcp-body .pres-section-body { padding:12px 16px 16px; }
+.pcp-host .pcp-body .pres-section .pres-section { margin:10px 0 0 !important; } .pcp-host .pcp-body .pres-section .pres-section > .pres-section-head { position:static; padding:4px 0; border-top:0 !important; background:none !important; }
+.pcp-host .pcp-body .rubrics-top-row { gap:0; }
+.pcp-host .pcp-body .rubrics-top-row > .pres-section > .pres-section-head { border-top:0 !important; }
+.pcp-host .pcp-body .rubrics-top-row > .pres-section + .pres-section { border-left:1px solid var(--line) !important; }
+[data-theme="tron-legacy"] .pcp-host .pcp-body .rubrics-top-row > .pres-section + .pres-section { border-left-color:rgba(0,217,255,.35) !important; }
+.pcp-host .pcp-body p.result:empty { display:none; }
+.pcp-host .pcp-body .pres-subhead { font-family:inherit; font-size:.82rem; margin:14px 0 6px; padding-bottom:4px; border-bottom:1px solid var(--line); color:var(--ink); }
+[data-theme="tron-legacy"] .pcp-host .pcp-body .pres-section > .pres-section-head { background:linear-gradient(90deg, rgba(0,217,255,.16), rgba(0,217,255,.03)), #071319 !important; color:#7fe9ff !important;
+  font-family:var(--font-heading); font-size:.6rem; font-weight:400; letter-spacing:.24em; text-transform:uppercase; border-bottom-color:rgba(0,217,255,.35) !important; border-top-color:rgba(0,217,255,.35) !important; }
+[data-theme="tron-legacy"] .pcp-host .pcp-body .pres-section .pres-section > .pres-section-head { background:none !important; }
+[data-theme="tron-legacy"] .pcp-host .pcp-body .pres-subhead { font-family:var(--font-heading); font-size:.58rem; font-weight:400; letter-spacing:.2em; text-transform:uppercase; color:#4fe0ff; border-bottom-color:rgba(0,217,255,.25); }
 .pcp-host .pcp-cat { position:sticky; top:0; z-index:1; display:flex; gap:8px; padding:6px 12px; border-bottom:1px solid var(--line); background:var(--paper); font-size:.78rem; font-weight:700; }
 .pcp-host .pcp-cat .jr-pad-cat-name { flex:1; }
 .pcp-host .pcp-grip { margin-left:auto; cursor:grab; font-size:1rem; line-height:1; color:var(--ink-soft); padding:0 2px; }
