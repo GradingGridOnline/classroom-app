@@ -405,12 +405,12 @@
       // open forms: the status pill sits with the buttons; closed forms (no buttons) keep it beside the name
       qf.appendChild(line(mk("strong", "", f.name), f.open ? null : mk("span", "cmq-val", `closed · ${n}`)));
       if (f.open) {
-        const acts = mk("div", "cmq-acts");
+        const acts = mk("div", "cmq-acts cmq-form-acts"); // one line: buttons, then the status pill
         acts.append(
-          mk("span", "cmq-pill cmq-open", `open · ${n} in`),
           b("Show QR", () => QuizPage.showQr(here.toolId, here.id, f.id), "btn btn-ghost btn-small"),
           b("Get responses", act(host, async () => { say(`Getting “${f.name}”'s responses…`); return QuizPage.getResponses(here.toolId, here.id, f.id); }), "btn btn-ghost btn-small"),
-          ...closeQrButtons(host, here, it).filter((x) => x.textContent.endsWith(f.name)));
+          ...closeQrButtons(host, here, it).filter((x) => x.textContent.endsWith(f.name)).map((x) => { x.title = x.textContent; x.textContent = "Close QR"; return x; }),
+          mk("span", "cmq-pill cmq-open", `open · ${n} in`));
         qf.appendChild(acts);
       }
     });
@@ -800,7 +800,9 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 .cmq-pill.cmq-open { background:color-mix(in srgb, var(--green) 20%, transparent); color:var(--green); font-weight:700; }
 .cmq-acts { display:flex; flex-wrap:wrap; gap:6px; margin:2px 0 6px; }
 .cmq-acts.cmq-foot { margin:8px 0 0; }
-.cmq-acts > .cmq-pill { align-self:center; margin-right:4px; }
+.cmq-form-acts { flex-wrap:nowrap; align-items:center; gap:4px; }
+.cmq-form-acts .btn { padding:3px 7px; font-size:.74rem; white-space:nowrap; min-width:0; flex:0 1 auto; overflow:hidden; text-overflow:ellipsis; }
+.cmq-form-acts > .cmq-pill { margin-left:auto; white-space:nowrap; flex:0 0 auto; font-size:.72rem; }
 .cmq-warn { margin:2px 0; color:#b4541a; font-size:.9rem; }
 .cmq-notyet { padding-top:6px; border-top:1px solid color-mix(in srgb, var(--line) 60%, transparent); }
 .cmq-sub { font-size:.8rem; font-weight:700; color:var(--ink-soft); }
