@@ -453,7 +453,7 @@
     if (!isSurvey) {
       qs.appendChild(line("Points", String(sm.total == null ? "—" : sm.total)));
       const sel = mk("select");
-      [["best", "Best attempt"], ["latest", "Latest attempt"], ["first", "First attempt"], ["combined", "Combined (best answer to each question)"]].forEach(([v, l]) => { const o = mk("option", "", l); o.value = v; sel.appendChild(o); });
+      [["best", "Best attempt"], ["latest", "Latest attempt"], ["first", "First attempt"], ["combined", "Combined (first answer to each question)"]].forEach(([v, l]) => { const o = mk("option", "", l); o.value = v; sel.appendChild(o); });
       sel.value = (quiz.settings && quiz.settings.attemptRule) || "best";
       sel.title = "Which attempt counts when a student answers more than once. Part of the quiz, so it changes in every course that uses it.";
       sel.addEventListener("change", async () => { quiz.settings.attemptRule = sel.value; ScoringModule.regradeQuiz(here.toolId, here.id); await saveNow(); say(`The ${sel.value} attempt now counts (in every course using “${it.name}”).`); draw(host, true); });

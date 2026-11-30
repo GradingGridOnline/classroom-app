@@ -190,7 +190,7 @@
   add("testbank", "Scoring", "Quizzes & Tests", `
 <h4>Two lists</h4>
 <ul>
-<li><b>Quizzes</b> — where this course's quiz scores go: each quiz with its students, average and QR status, <b>Bridge</b> (<b>Choose… / Change…</b> ticks the Main Scores items its scores go to) and the <b>attempt that counts</b> (best, latest, first, or <b>combined</b>: each student's best answer to each question across their attempts — part of the quiz, so it changes in every course using it). <b>Open in Class Material</b> (or click its name) goes to the quiz. <b>Remove</b> takes it out of this course only. Quizzes are made, given and their results seen in <b>Class Material → Quizzes</b>.</li>
+<li><b>Quizzes</b> — where this course's quiz scores go: each quiz with its students, average and QR status, <b>Bridge</b> (<b>Choose… / Change…</b> ticks the Main Scores items its scores go to) and the <b>attempt that counts</b> (best, latest, first, or <b>combined</b>: each question's first answer across the student's attempts, later attempts only filling blanks — part of the quiz, so it changes in every course using it). <b>Open in Class Material</b> (or click its name) goes to the quiz. <b>Remove</b> takes it out of this course only. Quizzes are made, given and their results seen in <b>Class Material → Quizzes</b>.</li>
 <li><b>Uploaded scores</b> — upload a CSV or Excel file of scores (a paper test, another app), say which row is the header and which columns hold names / School IDs / scores. Students are matched to the roster. Each test shows its <b>Bridge</b> too.</li>
 </ul>
 <h4>A quiz's page (in Class Material → Quizzes)</h4>
@@ -222,8 +222,8 @@
 </ol>
 <h4>Several attempts per student</h4>
 <ul>
-<li>Every attempt is kept (one per form, or more if a form allows several). Each student's score comes from the <b>attempt that counts</b>: <b>Best</b>, <b>Latest</b>, <b>First</b>, or <b>Combined</b> — the student's best answer to each question across all their attempts on forms that count (handy when a quiz is split into parts over several forms).</li>
-<li>In <b>Results → By student</b>, the <b>Counts</b> column lets you choose for one student: the quiz's rule, Combined, or one particular attempt. <b>Score</b> shows what goes to Main Scores. Choices are kept for this course only.</li>
+<li>Every attempt is kept (one per form, or more if a form allows several). Each student's score comes from the <b>attempt that counts</b>: <b>Best</b>, <b>Latest</b>, <b>First</b>, or <b>Combined</b> — each question's <i>first</i> answer across the student's attempts on forms that count: once a question is answered it is locked, and later attempts only fill questions left blank (for a student who ran out of time, a device that failed, or a quiz split into parts over several forms). Re-trying can't change an answer, so guessing across attempts gains nothing. <b>First</b> and <b>Latest</b> go by when attempts were made.</li>
+<li>In <b>Results → By student</b>, the <b>Counts</b> column lets you choose for one student: the quiz's rule, Combined, or one particular attempt. <b>Score</b> shows what goes to Main Scores, and <b>Change</b> the difference between the student's first and latest attempts (useful for a quiz repeated over time). Choices are kept for this course only.</li>
 </ul>
 <h4>Collecting answers (QR Form Details)</h4>
 <ol>
