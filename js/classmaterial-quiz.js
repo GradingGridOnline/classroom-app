@@ -843,6 +843,7 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 .cmq-notyet { padding-top:6px; border-top:1px solid color-mix(in srgb, var(--line) 60%, transparent); }
 .cmq-sub { font-size:.8rem; font-weight:700; color:var(--ink-soft); }
 .cmq-names { margin-top:4px; max-height:220px; overflow:auto; }
+.cmq-info .cmq-names { max-height:none; overflow:visible; } /* the quadrant itself scrolls: one scrollbar */
 table.cmq-notyet-table { border-collapse:collapse; width:100%; font-size:.84rem; }
 table.cmq-notyet-table th, table.cmq-notyet-table td { text-align:left; padding:3px 8px 3px 0; border-bottom:1px solid color-mix(in srgb, var(--line) 60%, transparent); }
 table.cmq-notyet-table th { font-size:.72rem; color:var(--ink-soft); position:sticky; top:0; background:var(--card); }
