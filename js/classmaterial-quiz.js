@@ -810,7 +810,7 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 .cmq-info > .cmq-bridge > .cmq-sec-head { display:contents; }
 .cmq-info > .cmq-bridge > .cmq-sec-head > .btn { order:2; margin-left:auto; }
 .cmq-info > .cmq-bridge > :not(.cmq-sec-head) { order:1; margin:0; padding:0; border:0; }
-.cmq-info > .cmq-grid { flex:1 1 auto; min-height:300px; grid-template-rows:repeat(2, minmax(0, 1fr)); gap:8px; }
+.cmq-info > .cmq-grid { flex:1 1 auto; min-height:300px; grid-template-rows:minmax(0, 3fr) minmax(0, 2fr); gap:8px; } /* QR forms and Results get more room */
 .cmq-info .cmq-grid > .cmq-sec { display:flex; flex-direction:column; min-height:0; padding:8px 12px 8px; }
 .cmq-info .cmq-grid > .cmq-sec > .cmq-sec-head { flex:none; margin-bottom:4px; }
 .cmq-info .cmq-sec-body { flex:1 1 auto; min-height:0; overflow:auto; padding-right:4px; }
