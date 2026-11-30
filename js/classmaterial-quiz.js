@@ -402,10 +402,12 @@
     if (!forms.length) qf.appendChild(mk("p", "hint", "No QR forms yet. A QR form is one sitting (a class period or a retake)."));
     forms.slice().sort((a, z) => (z.open ? 1 : 0) - (a.open ? 1 : 0)).forEach((f) => {
       const n = new Set(quiz.submissions.filter((x) => x.form === f.id).map((x) => x.sid)).size;
-      qf.appendChild(line(mk("strong", "", f.name), mk("span", f.open ? "cmq-pill cmq-open" : "cmq-val", f.open ? `open · ${n} in` : `closed · ${n}`)));
+      // open forms: the status pill sits with the buttons; closed forms (no buttons) keep it beside the name
+      qf.appendChild(line(mk("strong", "", f.name), f.open ? null : mk("span", "cmq-val", `closed · ${n}`)));
       if (f.open) {
         const acts = mk("div", "cmq-acts");
         acts.append(
+          mk("span", "cmq-pill cmq-open", `open · ${n} in`),
           b("Show QR", () => QuizPage.showQr(here.toolId, here.id, f.id), "btn btn-ghost btn-small"),
           b("Get responses", act(host, async () => { say(`Getting “${f.name}”'s responses…`); return QuizPage.getResponses(here.toolId, here.id, f.id); }), "btn btn-ghost btn-small"),
           ...closeQrButtons(host, here, it).filter((x) => x.textContent.endsWith(f.name)));
@@ -798,6 +800,7 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 .cmq-pill.cmq-open { background:color-mix(in srgb, var(--green) 20%, transparent); color:var(--green); font-weight:700; }
 .cmq-acts { display:flex; flex-wrap:wrap; gap:6px; margin:2px 0 6px; }
 .cmq-acts.cmq-foot { margin:8px 0 0; }
+.cmq-acts > .cmq-pill { align-self:center; margin-right:4px; }
 .cmq-warn { margin:2px 0; color:#b4541a; font-size:.9rem; }
 .cmq-notyet { padding-top:6px; border-top:1px solid color-mix(in srgb, var(--line) 60%, transparent); }
 .cmq-sub { font-size:.8rem; font-weight:700; color:var(--ink-soft); }
