@@ -116,19 +116,19 @@
   // ---------- small live picture of the slide (same layout as draw(), 720 pt → 320 px) ----------
   const css = mk("style");
   css.textContent = `
-#cm-setup .qs-panel { display:grid; grid-template-columns:minmax(220px,1fr) 320px; gap:16px; align-items:start; }
-#cm-setup .qs-panel label.f { margin-bottom:10px; }
-#cm-setup .qs-sw { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+#cm-setup .cs-right > label.f { margin:0 0 10px; }
+#cm-setup .qs-sw { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin:8px 0 14px; }
 #cm-setup .qs-sw button { width:26px; height:26px; border-radius:50%; border:2px solid rgba(0,0,0,.2); cursor:pointer; padding:0; }
 #cm-setup .qs-sw button.sel { outline:3px solid var(--green); outline-offset:1px; }
 #cm-setup .qs-sw input[type=color] { width:34px; height:28px; padding:0; border:1px solid var(--line); border-radius:6px; background:none; }
-#cm-setup .qs-prev { position:relative; width:320px; aspect-ratio:16/9; border-radius:6px; overflow:hidden; border:1px solid rgba(0,0,0,.2); font-family:sans-serif; }
+#cm-setup .qs-card { width:min(436px, 100%); box-sizing:border-box; border:2px solid var(--line); border-radius:8px; padding:6px; margin:8px 0 14px; }
+#cm-setup .qs-remove { display:block; }
+#cm-setup .qs-prev { position:relative; width:100%; aspect-ratio:16/9; border-radius:6px; overflow:hidden; border:1px solid rgba(0,0,0,.2); font-family:sans-serif; }
 #cm-setup .qs-prev > * { position:absolute; }
-@media (max-width:900px){ #cm-setup .qs-panel { grid-template-columns:1fr; } }
 `;
   document.head.appendChild(css);
   function preview(host, e, info) {
-    const k = 320 / 720, c = inkOn(e.bg), px = (v) => `${(v * k).toFixed(1)}px`;
+    const k = (host.clientWidth || 320) / 720, c = inkOn(e.bg), px = (v) => `${(v * k).toFixed(1)}px`;
     host.innerHTML = ""; host.style.background = e.bg;
     const put = (x, y, w, h, st, text) => { const d = mk("div", "", text || ""); d.style.cssText = `left:${px(x)};top:${px(y)};width:${px(w)};height:${px(h)};${st}`; host.appendChild(d); return d; };
     put(36, 26, 330, 34, `color:${c.soft};font-size:${px(22)}`, CMX.courseTitle());
@@ -187,25 +187,30 @@
     draw(b, page, m.e, m.info, ctx.course || CMX.courseTitle(), m.url);
   };
   /** Settings for one QR slide, in Setup's right-hand panel. onChange() redraws the list label. */
-  CMX.qrPanel = (host, e, onChange) => {
-    const wrap = mk("div", "qs-panel"), left = mk("div"), prev = mk("div", "qs-prev");
+  CMX.qrPanel = (host, e, onChange, onRemove) => {
+    // laid out like Setup's other slide types: explanation first, then the options top to bottom, then the picture
     const f = (label, el) => { const l = mk("label", "f", label); l.appendChild(el); return l; };
+    host.appendChild(mk("p", "hint", "The QR code fills most of the right half; the course and quiz name go on the top left, above a picture of the login screen. The slide follows the quiz: when you launch a new QR code (or close it), it updates by itself — or when you press Present. If no QR code is open, the slide says so."));
+    const prev = mk("div", "qs-prev");
     const srcs = sources();
     const sel = mk("select"); srcs.forEach((x) => { const o = mk("option", "", x.label); o.value = x.key; sel.appendChild(o); });
     if (!srcs.some((x) => x.key === refKey(e.ref))) { const o = mk("option", "", "(this quiz or project no longer exists)"); o.value = refKey(e.ref); sel.prepend(o); }
     sel.value = refKey(e.ref);
     const redraw = () => preview(prev, e, resolve(e.ref));
     sel.addEventListener("change", () => { e.ref = keyRef(sel.value); redraw(); if (onChange) onChange(); });
-    left.appendChild(f("Which QR code?", sel));
+    host.appendChild(f("Which QR code?", sel));
+    const ex = mk("input"); ex.type = "text"; ex.value = e.example || ""; ex.addEventListener("input", () => { e.example = ex.value; redraw(); });
+    host.appendChild(f("Example School ID shown in the login picture", ex));
+    host.appendChild(mk("div", "cs-h", "Background color"));
     const sw = mk("div", "qs-sw"), pick = mk("input"); pick.type = "color"; pick.value = e.bg; pick.title = "Any color";
     const mark = () => sw.querySelectorAll("button").forEach((x) => x.classList.toggle("sel", x.dataset.c === e.bg));
     SWATCHES.forEach((col) => { const x = mk("button"); x.type = "button"; x.dataset.c = col; x.style.background = col; x.title = col; x.addEventListener("click", () => { e.bg = col; pick.value = col; mark(); redraw(); }); sw.appendChild(x); });
     pick.addEventListener("input", () => { e.bg = pick.value; mark(); redraw(); }); sw.appendChild(pick); mark();
-    left.appendChild(f("Background color", sw));
-    const ex = mk("input"); ex.type = "text"; ex.value = e.example || ""; ex.addEventListener("input", () => { e.example = ex.value; redraw(); });
-    left.appendChild(f("Example School ID shown in the login picture", ex));
-    wrap.append(left, prev); host.appendChild(wrap); redraw();
-    host.appendChild(mk("p", "hint", "The QR code fills most of the right half; the course and quiz name go on the top left, above a picture of the login screen. The slide follows the quiz: when you launch a new QR code (or close it), it updates by itself — or when you press Present. If no QR code is open, the slide says so."));
+    host.appendChild(sw);
+    host.appendChild(mk("div", "cs-h", "Preview"));
+    const card = mk("div", "qs-card"); card.appendChild(prev); host.appendChild(card);
+    redraw();
+    if (onRemove) { const rm = mk("button", "btn btn-ghost btn-small qs-remove", "Remove this QR slide"); rm.type = "button"; rm.addEventListener("click", onRemove); host.appendChild(rm); }
   };
   /** QR slides made before they were part of Setup (source.qrSlides) become Setup slide types. */
   CMX.qrMigrate = (it) => {

@@ -652,10 +652,6 @@
         c.addEventListener("click", (e) => e.stopPropagation()); c.addEventListener("change", () => { x.on = c.checked; drawLeft(); });
         const mv = (d) => (e) => { e.stopPropagation(); const j = i + d; if (j < 0 || j >= O.order.length) return; [O.order[i], O.order[j]] = [O.order[j], O.order[i]]; drawLeft(); };
         row.append(c, mk("span", "nm", `${i + 1}. ${typeLabel(x.type, O)}`), btn("↑", "btn btn-ghost btn-small", mv(-1)), btn("↓", "btn btn-ghost btn-small", mv(1)));
-        if (isQr(x.type)) row.appendChild(btn("✕", "btn btn-ghost btn-small", (e) => { // QR slides can be removed (the others are switched off instead)
-          e.stopPropagation(); if (!confirm("Remove this QR slide?")) return;
-          O.order.splice(i, 1); delete O.qr[x.type.slice(3)]; if (st.sel === x.type) st.sel = "title"; draw();
-        }));
         row.addEventListener("click", () => { st.sel = x.type; drawLeft(); drawRight(); });
         left.appendChild(row);
       });
@@ -666,7 +662,13 @@
       right.innerHTML = "";
       if (st.tpl !== "basic") { right.appendChild(mk("p", "hint", "A blank slideshow is created in your Drive. Choose “Basic” to build the title, goals, seating and calendar slides.")); return; }
       right.appendChild(mk("h3", "", typeLabel(st.sel, O)));
-      if (isQr(st.sel)) { CMX.qrPanel(right, O.qr[st.sel.slice(3)], () => { drawLeft(); right.querySelector("h3").textContent = typeLabel(st.sel, O); }); }
+      if (isQr(st.sel)) {
+        const t = st.sel;
+        CMX.qrPanel(right, O.qr[t.slice(3)], () => { drawLeft(); right.querySelector("h3").textContent = typeLabel(t, O); }, () => { // QR slides can be removed (the others are switched off instead)
+          if (!confirm("Remove this QR slide?")) return;
+          const k = O.order.findIndex((x) => x.type === t); if (k >= 0) O.order.splice(k, 1); delete O.qr[t.slice(3)]; st.sel = "title"; draw();
+        });
+      }
       else if (st.sel === "title") {
         right.appendChild(mk("div", "cs-h", "Cover style"));
         const grid = mk("div", "cs-covers");
