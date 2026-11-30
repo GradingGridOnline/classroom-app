@@ -683,6 +683,8 @@
       else if (quizzesView) db.appendChild(quizDetail(host, c, open.it, open.uses));
       else if (!selCourse || selCourse === cid || selCourse === HOMELESS) db.appendChild(detail(host, c, open.it, open.uses));
       else { const co = model.courses.find((x) => x.id === selCourse); db.appendChild(co ? otherDetail(host, c, open.it, open.uses, co) : detail(host, c, open.it, open.uses)); }
+      const mg = db.querySelector(".cmq-info > .cmq-manage"); // Duplicate / Rename / Export / Delete sit in the "Quiz information" line
+      if (mg) { mg.classList.add("cmq-manage-head"); dh.appendChild(mg); }
       det.appendChild(db);
       screen.append(list, det);
     }
@@ -814,7 +816,10 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 .cmq-info .cmq-sec-body { flex:1 1 auto; min-height:0; overflow:auto; padding-right:4px; }
 .cmq-info .cmq-sec-body { scrollbar-width:thin; scrollbar-color:color-mix(in srgb, var(--ink-soft) 55%, transparent) transparent; }
 [data-theme="tron-legacy"] .cmq-info .cmq-sec-body { scrollbar-color:rgba(0,217,255,.55) rgba(0,217,255,.06); }
-.cmq-info > .cmq-manage { margin-top:8px; padding-top:6px; }
+.cmq-host .jr-pad-dethead > .cmq-manage-head { display:flex; gap:4px; margin:0 0 0 auto; padding:0; border:0; flex:none; align-items:center; }
+.cmq-manage-head .btn { padding:2px 8px; font-size:.7rem; letter-spacing:0; text-transform:none; white-space:nowrap; }
+.cmq-pad .jr-pad-dethead .cmq-mwrap { position:relative; }
+.cmq-pad .jr-pad-dethead .cmq-inline-menu { position:absolute !important; top:calc(100% + 4px) !important; right:0; left:auto !important; z-index:30 !important; width:max-content; max-width:440px; box-shadow:0 8px 24px rgba(0,0,0,.35) !important; }
 @media (max-width:1000px) { .cmq-info > .cmq-grid { grid-template-rows:none; } .cmq-info .cmq-grid > .cmq-sec { max-height:340px; } }
 .cmq-sec { border:1px solid var(--line); border-radius:10px; padding:10px 14px 12px; background:color-mix(in srgb, var(--paper) 55%, var(--card)); }
 .cmq-sec-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 8px; padding-bottom:6px; border-bottom:1px solid var(--line); }
