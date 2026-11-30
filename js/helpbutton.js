@@ -222,7 +222,7 @@
 </ol>
 <h4>Several attempts per student</h4>
 <ul>
-<li>Every attempt is kept. Each course chooses a <b>Scoring mode</b> in <b>Quiz information → Scoring mode</b> (this course only):
+<li>Every attempt is kept. Each course chooses a <b>Scoring mode</b> in <b>QR Form Details → Scoring mode</b> (this course only; Quiz information shows the current mode):
 <ul>
 <li><b>Standard</b> — you pick one QR form. A student's attempts on it fill each other's blanks (for running out of time). Students who didn't use it get no score.</li>
 <li><b>Selective manual</b> — per student, choose which form counts (Results → By student → <b>Counts</b>), and with <b>Per question</b> choose a form for single questions.</li>

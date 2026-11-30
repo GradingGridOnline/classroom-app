@@ -58,6 +58,8 @@
       .qz-counts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 12px; font-size: .92rem; }
       .qz-steps { --level-outline: var(--green); --level-bg: var(--card); margin: 0 0 18px; }
       .qz-screen-title { margin: 8px 0 14px; font-size: 1rem; }
+      .qz-mode-row { display: flex; align-items: center; gap: 12px; margin: 6px 0; } .qz-mode-label { min-width: 120px; font-weight: 700; } .qz-mode-row select { max-width: 100%; }
+      .qz-mode-warn { color: #d3302f; font-weight: 600; } [data-theme="tron-legacy"] .qz-mode-warn { color: #ff6b6b; } .qz-mode-small { font-size: .8rem; }
       .qz-manual-cell { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
       .qz-manual-row > td { background: color-mix(in srgb, var(--green) 6%, transparent); }
       .qz-manual-table { border-collapse: collapse; margin: 6px 0; } .qz-manual-table th, .qz-manual-table td { padding: 3px 12px 3px 0; text-align: center; } .qz-manual-table th:first-child, .qz-manual-table td:first-child { text-align: left; }
@@ -867,6 +869,51 @@
       body.appendChild(line);
     });
     container.appendChild(section);
+    if (!isSurvey) container.appendChild(modeSection(tool, container, t, quiz));
+  }
+
+  // ---------- Scoring mode (QR Form Details): how this course's QR form answers become each student's score ----------
+  const MODE_HELP = {
+    standard: "One form counts. A student's attempts on it fill each other's blanks (for running out of time). Students who didn't use it get no score.",
+    manual: "You choose, per student, which form's answers count — and per question if you like (Results → By student → Counts / Per question).",
+    fill: "Every ticked form: each question's first answer counts; later forms only fill questions left blank. Re-trying can't change an answer.",
+    compare: "Compares the earliest ticked form with the latest; the change becomes the score.",
+    average: "The ticked forms' scores, averaged.",
+  };
+  function modeSection(tool, container, t, quiz) {
+    const rerender = () => redraw(tool, container);
+    const mode = ScoringModule.quizMode(quiz), forms = quiz.forms;
+    const { section, body } = makePresSection("Scoring mode · how answers become the score");
+    section.classList.add("qz-mode");
+    const set = (fn) => { fn(); ScoringModule.regradeQuiz(tool.id, t.id); flush(); rerender(); };
+    const ensure = () => (quiz.mode || (quiz.mode = { type: "standard", compare: "gain", average: "skip" }));
+    const row = (label, el) => { const r = h("div", "qz-mode-row"); r.append(h("span", "qz-mode-label", label), el); body.appendChild(r); return r; };
+    const pick = (opts, value, onPick) => { const sl = h("select"); opts.forEach(([v, tx]) => { const o = h("option", "", tx); o.value = v; sl.appendChild(o); }); sl.value = value; sl.addEventListener("change", () => set(() => onPick(sl.value))); return sl; };
+    row("Mode", pick([...(mode ? [] : [["", `${ScoringModule.quizModeLabel(quiz)} — choose a mode`]]), ...ScoringModule.QUIZ_MODES.map((k) => [k, ScoringModule.QUIZ_MODE_NAMES[k]])], mode ? mode.type : "", (v) => { if (v) ensure().type = v; }));
+    body.appendChild(h("p", "hint", mode ? MODE_HELP[mode.type] : "This quiz still uses the earlier rule (one attempt chosen by best / latest / first). Choose a mode for this course."));
+    const formPick = (label) => row(label, forms.length ? pick(forms.map((f) => [f.id, f.name]), ScoringModule.quizModeForm(quiz), (v) => { ensure().form = v; }) : h("span", "hint", "Launch a QR form first"));
+    const ticked = forms.filter((f) => f.counts !== false);
+    const tickNote = (min) => {
+      row("Forms", h("span", "", ticked.length ? ticked.map((f) => f.name).join(", ") : "none ticked"));
+      body.appendChild(h("p", ticked.length < min ? "qz-mode-warn" : "hint", ticked.length < min ? `Tick at least ${min} form${min > 1 ? "s" : ""} above (“Used by ${ScoringModule.QUIZ_MODE_NAMES[mode.type]}”) — until then nobody gets a score.` : `Tick or untick forms above (“Used by ${ScoringModule.QUIZ_MODE_NAMES[mode.type]}”).`));
+    };
+    if (mode && mode.type === "standard") formPick("Form that counts");
+    if (mode && mode.type === "manual") {
+      formPick("Default form");
+      row("", button("Choose per student…", "btn btn-ghost btn-small", () => { quiz.view = "all"; flush(); resultMode.set(t.id, "view"); viewOf.set(tool.id, "results"); rerender(); }));
+    }
+    if (mode && mode.type === "fill") tickNote(1);
+    if (mode && mode.type === "compare") {
+      tickNote(2);
+      if (ticked.length >= 2) row("Compared", h("span", "", `${ticked[0].name} → ${ticked[ticked.length - 1].name}`));
+      row("Score as", pick([["gain", "Learning gain: share of the possible improvement made (a drop scores 0)"], ["shift", "Shifted scale: 50% = no change, above = improved, below = dropped"]], mode.compare, (v) => { ensure().compare = v; }));
+    }
+    if (mode && mode.type === "average") {
+      tickNote(1);
+      row("Missed forms", pick([["skip", "Skip forms a student missed"], ["zeros", "Count a missed form as 0"]], mode.average, (v) => { ensure().average = v; }));
+    }
+    body.appendChild(h("p", "hint qz-mode-small", "This course only — other courses using this quiz keep their own mode."));
+    return section;
   }
 
   function editorHeader(tool, container, test, quiz, current) {
@@ -2320,7 +2367,7 @@
       body.appendChild(h("h4", "", "By student — all forms"));
       const modeNow = ScoringModule.quizMode(quiz);
       const modeHint = !graded ? "" : modeNow
-        ? ` Scoring mode: ${ScoringModule.quizModeLabel(quiz)} (change it in Quiz information).${modeNow.type === "manual" ? " “Counts”: the form each student's score uses; “Per question” picks a form for single questions." : ""}`
+        ? ` Scoring mode: ${ScoringModule.quizModeLabel(quiz)} (change it in QR Form Details).${modeNow.type === "manual" ? " “Counts”: the form each student's score uses; “Per question” picks a form for single questions." : ""}`
         : " “Counts” is the score that goes to Main Scores: the quiz's rule, “Combined” (each question's first answer across the student's attempts; later attempts only fill blanks), or one attempt you choose.";
       body.appendChild(h("p", "hint", `Each student's score(s) on every form (several attempts are separated by “·”). Forms marked “not counted” are in grey.${modeHint} The full answers are in the table below.`));
       const w0 = h("div", "attendance-table-wrap"), t0 = h("table", "attendance-table qz-bystudent");
@@ -2926,7 +2973,7 @@
       tr.appendChild(ct);
       const at = h("td");
       at.appendChild(h("span", survey ? "hint" : "", survey ? "—" : ScoringModule.quizModeLabel(quiz)));
-      if (!survey) at.title = "Change it in Class Material → Quizzes → Quiz information → Scoring mode";
+      if (!survey) at.title = "Change it in Class Material → Quizzes → QR Form Details → Scoring mode";
       tr.appendChild(at);
       const acts = h("td", "qz-actions-cell");
       acts.appendChild(button("Open in Class Material", "btn btn-ghost btn-small", () => toMaterial(t.libId)));
