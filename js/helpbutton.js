@@ -222,8 +222,15 @@
 </ol>
 <h4>Several attempts per student</h4>
 <ul>
-<li>Every attempt is kept (one per form, or more if a form allows several). Each student's score comes from the <b>attempt that counts</b>: <b>Best</b>, <b>Latest</b>, <b>First</b>, or <b>Combined</b> — each question's <i>first</i> answer across the student's attempts on forms that count: once a question is answered it is locked, and later attempts only fill questions left blank (for a student who ran out of time, a device that failed, or a quiz split into parts over several forms). Re-trying can't change an answer, so guessing across attempts gains nothing. <b>First</b> and <b>Latest</b> go by when attempts were made.</li>
-<li>In <b>Results → By student</b>, the <b>Counts</b> column lets you choose for one student: the quiz's rule, Combined, or one particular attempt. <b>Score</b> shows what goes to Main Scores, and <b>Change</b> the difference between the student's first and latest attempts (useful for a quiz repeated over time). Choices are kept for this course only.</li>
+<li>Every attempt is kept. Each course chooses a <b>Scoring mode</b> in <b>Quiz information → Scoring mode</b> (this course only):
+<ul>
+<li><b>Standard</b> — you pick one QR form. A student's attempts on it fill each other's blanks (for running out of time). Students who didn't use it get no score.</li>
+<li><b>Selective manual</b> — per student, choose which form counts (Results → By student → <b>Counts</b>), and with <b>Per question</b> choose a form for single questions.</li>
+<li><b>Fill in the blank</b> — all ticked forms; each question keeps its first answer, later forms only fill blanks, so guessing again can't change an answer.</li>
+<li><b>Comparative</b> — the earliest ticked form against the latest. <b>Learning gain</b>: the share of possible improvement made (a drop scores 0). <b>Shifted scale</b>: 50% means no change, higher is improvement, lower is a drop.</li>
+<li><b>Averaged</b> — the ticked forms' scores averaged; choose whether a missed form counts as 0 or is skipped.</li>
+</ul>Quizzes with no mode chosen keep the earlier rule (best / latest / first / combined attempt).</li>
+<li>In <b>Results → By student</b>, <b>Score</b> shows what goes to Main Scores, and <b>Change</b> the difference between a student's first and latest attempts.</li>
 </ul>
 <h4>Collecting answers (QR Form Details)</h4>
 <ol>

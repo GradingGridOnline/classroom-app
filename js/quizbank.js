@@ -17,6 +17,9 @@
   const MAX_QUESTIONS = 200;
   const MAX_OPTIONS = 20;
   window.isSurveyKind = (k) => k === "survey" || k === "formative";
+  /** Scoring modes (per course): how a student's QR form answers become their score. */
+  const QUIZ_MODES = ["standard", "manual", "fill", "compare", "average"];
+  const QUIZ_MODE_NAMES = { standard: "Standard", manual: "Selective manual", fill: "Fill in the blank", compare: "Comparative", average: "Averaged" };
   /** Multiple-select answers are stored as a string of chosen option numbers, e.g. "0,2" ("" = none chosen). */
   const multiSet = (ans) => {
     const arr = Array.isArray(ans) ? ans : String(ans === undefined || ans === null ? "" : ans).split(",");
@@ -55,6 +58,12 @@
       .qz-counts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 12px; font-size: .92rem; }
       .qz-steps { --level-outline: var(--green); --level-bg: var(--card); margin: 0 0 18px; }
       .qz-screen-title { margin: 8px 0 14px; font-size: 1rem; }
+      .qz-manual-cell { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+      .qz-manual-row > td { background: color-mix(in srgb, var(--green) 6%, transparent); }
+      .qz-manual-table { border-collapse: collapse; margin: 6px 0; } .qz-manual-table th, .qz-manual-table td { padding: 3px 12px 3px 0; text-align: center; } .qz-manual-table th:first-child, .qz-manual-table td:first-child { text-align: left; }
+      .qz-manual-pick { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; font-weight: 800; }
+      .qz-m-ok { color: #1e9e4a; } .qz-m-no { color: #d3302f; } .qz-m-part { color: #b8860b; } .qz-m-blank { color: var(--ink-soft); }
+      [data-theme="tron-legacy"] .qz-m-ok { color: #3dff8f; } [data-theme="tron-legacy"] .qz-m-no { color: #ff6b6b; } [data-theme="tron-legacy"] .qz-manual-row > td { background: rgba(0,217,255,.05); }
       .qz-bystudent td.qz-change.up { color: #1e9e4a; font-weight: 700; } .qz-bystudent td.qz-change.down { color: #c0392b; font-weight: 700; }
       [data-theme="tron-legacy"] .qz-bystudent td.qz-change.up { color: #3dff8f; } [data-theme="tron-legacy"] .qz-bystudent td.qz-change.down { color: #ff6b6b; }
       [data-theme="tron-legacy"] .qz-screen-title { font-family: var(--font-heading); font-size: .72rem; font-weight: 400; letter-spacing: .24em; text-transform: uppercase; color: #4fe0ff; text-shadow: 0 0 8px rgba(0,217,255,.5); }
@@ -182,7 +191,11 @@
       st.showAttempts = st.showAttempts === true;
       if (!Array.isArray(q.sections)) q.sections = [];
       if (!Array.isArray(q.submissions)) q.submissions = [];
-      if (!q.picks || typeof q.picks !== "object" || Array.isArray(q.picks)) q.picks = {}; // per student: "combined" or an attempt key (this course only)
+      if (!q.picks || typeof q.picks !== "object" || Array.isArray(q.picks)) q.picks = {}; // earlier rule only: per student "combined" or an attempt key
+      // The course's scoring mode (this course only, not shared): { type, form, compare: "gain"|"shift", average: "zeros"|"skip" }
+      if (q.mode && (typeof q.mode !== "object" || !QUIZ_MODES.includes(q.mode.type))) delete q.mode;
+      if (q.mode) { if (q.mode.compare !== "shift") q.mode.compare = "gain"; if (q.mode.average !== "zeros") q.mode.average = "skip"; }
+      if (!q.manual || typeof q.manual !== "object" || Array.isArray(q.manual)) q.manual = {}; // Selective manual: { sid: { form, q: { questionId: formId } } }
       if (!Array.isArray(q.removed)) q.removed = []; // attempts the teacher deleted ("sid|attempt|time"): Get Responses won't bring them back
       if (typeof q.token !== "string") q.token = null;
       // Forms: each QR code is one form with its own token and its own answers (submission.form).
@@ -386,7 +399,89 @@
      * (quiz.picks[sid]: "combined" or an attempt key), else the quiz's rule (best / latest / first / combined).
      * Returns { entry, score, how } — entry may be a combined one (see quizCombine).
      */
+    QUIZ_MODES, QUIZ_MODE_NAMES,
+    /** The course's scoring mode, or null when none is chosen yet (then the earlier attempt rule applies). */
+    quizMode(quiz) { return quiz && quiz.mode && QUIZ_MODES.includes(quiz.mode.type) ? quiz.mode : null; },
+    quizModeLabel(quiz) {
+      const m = this.quizMode(quiz);
+      if (!m) return `Earlier rule: ${({ best: "best", latest: "latest", first: "first", combined: "combined" })[quiz.settings.attemptRule] || "best"} attempt`;
+      const f = (id) => (quiz.forms.find((x) => x.id === id) || {}).name;
+      if (m.type === "standard") return `Standard · ${f(m.form) || (quiz.forms[0] || {}).name || "no form yet"}`;
+      if (m.type === "compare") return `Comparative · ${m.compare === "shift" ? "shifted scale" : "learning gain"}`;
+      if (m.type === "average") return `Averaged · ${m.average === "zeros" ? "missed forms count 0" : "missed forms skipped"}`;
+      return QUIZ_MODE_NAMES[m.type];
+    },
+    /** The form Standard (and Selective manual by default) uses: the chosen one, else the first form made. */
+    quizModeForm(quiz) { const m = this.quizMode(quiz) || {}; return m.form && quiz.forms.some((f) => f.id === m.form) ? m.form : (quiz.forms[0] || {}).id || null; },
+    /** A student's answers on one form: all their attempts on it, first answer to each question (a second attempt fills what the first left blank). null if they didn't use it. */
+    quizFormAnswers(quiz, sid, formId) {
+      const list = quiz.submissions.filter((x) => x.sid === sid && x.form === formId);
+      if (!list.length) return null;
+      return list.length > 1 ? { ...this.quizCombine(quiz, list), form: formId } : list[0];
+    },
+    /**
+     * What counts for one student, by the course's scoring mode: { entry, score, how } or null (no score).
+     * - standard: the chosen form (several attempts on it fill each other's blanks)
+     * - manual: per student a form, and per question a form if chosen (quiz.manual)
+     * - fill: every ticked form; each question's first answer, later forms only filling blanks
+     * - compare: earliest vs latest ticked form → learning gain (post−pre)/(1−pre), drops = 0; or shifted scale 50% + change/2
+     * - average: the ticked forms' scores averaged; a missed form counts 0 or is skipped
+     * With no mode chosen yet, the earlier rule (best / latest / first / combined, and per-student picks) applies to `list`.
+     */
     quizCounted(quiz, sid, list) {
+      const mode = this.quizMode(quiz);
+      if (!mode) return this._legacyCounted(quiz, sid, list);
+      const grade = (e) => this.gradeQuizSubmission(quiz, this.quizEffectiveAnswers(e));
+      const total = this.quizTotal(quiz), r2 = (x) => Math.round(x * 100) / 100;
+      const ticked = quiz.forms.filter((f) => f.counts !== false);
+      const mine = quiz.submissions.filter((x) => x.sid === sid);
+      if (!mine.length) return null;
+      const named = (mine.find((x) => x.name) || {}).name || "";
+      const lastAt = mine.map((x) => String(x.at || "")).sort().pop();
+      if (mode.type === "standard") {
+        const e = this.quizFormAnswers(quiz, sid, this.quizModeForm(quiz));
+        return e ? { entry: e, score: grade(e), how: "standard" } : null;
+      }
+      if (mode.type === "manual") {
+        const pick = (quiz.manual || {})[sid] || {}, def = pick.form || this.quizModeForm(quiz);
+        const cache = new Map(), fa = (fid) => { if (!cache.has(fid)) cache.set(fid, this.quizFormAnswers(quiz, sid, fid)); return cache.get(fid); };
+        const answers = {}; let any = false;
+        (quiz.sections || []).forEach((sec) => (sec.questions || []).forEach((q) => {
+          const e = fa((pick.q && pick.q[q.id]) || def); if (!e) return;
+          any = true; const eff = this.quizEffectiveAnswers(e);
+          if (eff[q.id] !== undefined) answers[q.id] = eff[q.id]; if (eff["#" + q.id] !== undefined) answers["#" + q.id] = eff["#" + q.id];
+        }));
+        if (!any) return null;
+        const entry = { sid, name: named, attempt: "manual", form: def, manual: true, answers, overrides: {}, at: lastAt };
+        return { entry, score: grade(entry), how: "manual" };
+      }
+      if (mode.type === "fill") {
+        const pool = mine.filter((x) => ticked.some((f) => f.id === x.form));
+        if (!pool.length) return null;
+        const e = pool.length > 1 ? this.quizCombine(quiz, pool) : pool[0];
+        return { entry: e, score: grade(e), how: "fill" };
+      }
+      if (mode.type === "compare") {
+        if (ticked.length < 2 || !total) return null;
+        const a = this.quizFormAnswers(quiz, sid, ticked[0].id), z = this.quizFormAnswers(quiz, sid, ticked[ticked.length - 1].id);
+        if (!a || !z) return null;
+        const pre = grade(a) / total, post = grade(z) / total;
+        const pct = mode.compare === "shift" ? 0.5 + (post - pre) / 2 : pre >= 1 ? (post >= 1 ? 1 : 0) : Math.max(0, (post - pre) / (1 - pre));
+        return { entry: { ...z, compare: { pre, post, pct, from: ticked[0].name, to: ticked[ticked.length - 1].name } }, score: r2(pct * total), how: "compare" };
+      }
+      if (mode.type === "average") {
+        if (!ticked.length) return null;
+        const per = ticked.map((f) => { const e = this.quizFormAnswers(quiz, sid, f.id); return e ? { e, sc: grade(e) } : null; });
+        const taken = per.filter(Boolean);
+        if (!taken.length) return null;
+        const vals = mode.average === "zeros" ? per.map((x) => (x ? x.sc : 0)) : taken.map((x) => x.sc);
+        const avg = vals.reduce((t, x) => t + x, 0) / vals.length;
+        return { entry: { ...taken[taken.length - 1].e, average: { n: vals.length, taken: taken.length } }, score: r2(avg), how: "average" };
+      }
+      return null;
+    },
+    /** The earlier rule (before scoring modes): a per-student pick, else best / latest / first / combined over `list`. */
+    _legacyCounted(quiz, sid, list) {
       list = list.slice().sort((a, b) => this.quizByTime(a, b));
       if (!list.length) return null;
       const scoreOf = (x) => this.gradeQuizSubmission(quiz, this.quizEffectiveAnswers(x));
@@ -407,14 +502,17 @@
       if (!quiz) return;
       test.maxPoints = this.quizTotal(quiz);
       if (isSurveyKind(quiz.kind)) { test.rows = []; test.maxPoints = 0; this._matchTestRows(test); return; } // surveys are not scored
-      const bySid = new Map();
-      quiz.submissions.filter((x) => { const f = quiz.forms.find((y) => y.id === x.form); return !f || f.counts !== false; }).forEach((s) => { // only forms marked "counts toward scores"
+      const bySid = new Map(), moded = !!this.quizMode(quiz);
+      // a scoring mode picks its own forms; the earlier rule only reads forms marked "counts toward scores"
+      quiz.submissions.filter((x) => { if (moded) return true; const f = quiz.forms.find((y) => y.id === x.form); return !f || f.counts !== false; }).forEach((s) => {
         if (!bySid.has(s.sid)) bySid.set(s.sid, []);
         bySid.get(s.sid).push(s);
       });
       test.rows = [];
       bySid.forEach((list, sid) => {
-        const score = this.quizCounted(quiz, sid, list).score;
+        const r = this.quizCounted(quiz, sid, list);
+        if (!r) return; // no score in this mode (for example: didn't use the Standard form)
+        const score = r.score;
         const named = list.find((s) => s.name);
         test.rows.push({ name: named ? named.name : "", schoolId: sid, score: String(score) });
       });
@@ -735,11 +833,12 @@
       const mine = quiz.submissions.filter((x) => x.form === f.id), ppl = new Set(mine.map((x) => x.sid)).size;
       const chip = h("span", `count-badge${f.open ? " qz-open" : ""}`, f.open ? "QR open" : "closed");
       line.append(h("strong", "qz-form-name", f.name), chip, h("span", "hint", `${ppl} student${ppl === 1 ? "" : "s"} · ${mine.length} attempt${mine.length === 1 ? "" : "s"}`));
-      if (!isSurvey) {
+      const mt = (ScoringModule.quizMode(quiz) || {}).type;
+      if (!isSurvey && mt !== "standard" && mt !== "manual") { // Standard and Selective manual choose their form(s) instead
         const lab = h("label", "qz-form-counts"), cb = h("input"); cb.type = "checkbox"; cb.checked = f.counts !== false;
         cb.title = "Untick to leave this form's answers out of the scores that go to Main Scores.";
         cb.addEventListener("change", () => { f.counts = cb.checked; ScoringModule.regradeQuiz(tool.id, t.id); flush(); say(`“${f.name}” ${f.counts ? "now counts toward" : "no longer counts toward"} scores.`); rerender(); });
-        lab.append(cb, document.createTextNode("Counts toward scores")); line.appendChild(lab);
+        lab.append(cb, document.createTextNode(mt ? `Used by ${ScoringModule.QUIZ_MODE_NAMES[mt]}` : "Counts toward scores")); line.appendChild(lab);
       }
       const sp = h("span"); sp.style.flex = "1"; line.appendChild(sp);
       const fb = (label, fn, title) => { const x = button(label, "btn btn-ghost btn-small", fn); if (title) x.title = title; line.appendChild(x); };
@@ -915,7 +1014,7 @@
           rule.appendChild(o);
         });
         rule.addEventListener("change", () => { quiz.settings.attemptRule = rule.value; regrade(); });
-        if (!isSurvey) addRow("Score that counts", rule);
+        // (which score counts is the course's scoring mode: Quiz information → Scoring mode)
         const sa = h("input");
         sa.type = "checkbox";
         sa.checked = quiz.settings.showAttempts;
@@ -1366,6 +1465,45 @@
     return bar;
   }
 
+  const manualOpen = new Set(); // "testId|sid" rows whose per-question choices are open
+  /** Selective manual: one row under a student — each question, the student's mark on every form they used, and which form counts. */
+  function manualRow(tool, container, testId, quiz, sid, mineAll, used, span) {
+    const tr = h("tr", "qz-manual-row"), td = h("td"); td.colSpan = span; tr.appendChild(td);
+    if (!used.length) { td.appendChild(h("p", "hint", "No answers yet.")); return tr; }
+    const pick = quiz.manual[sid] || {}, def = pick.form || ScoringModule.quizModeForm(quiz);
+    const fa = new Map(used.map((f) => [f.id, ScoringModule.quizFormAnswers(quiz, sid, f.id)]));
+    const t = h("table", "qz-manual-table"), hr = h("tr");
+    hr.appendChild(h("th", "", "Question")); used.forEach((f) => hr.appendChild(h("th", "", f.name))); t.appendChild(hr);
+    let n = 0;
+    (quiz.sections || []).forEach((sec) => (sec.questions || []).forEach((q) => {
+      n++;
+      const row = h("tr"); row.appendChild(h("td", "", `Q${n}`));
+      const cur = (pick.q && pick.q[q.id]) || def;
+      used.forEach((f) => {
+        const e = fa.get(f.id), eff = e ? ScoringModule.quizEffectiveAnswers(e) : {};
+        const v = eff[q.id], blank = v === undefined || v === null || v === "";
+        const frac = blank ? null : ScoringModule.quizAnswerFraction(q, v, eff["#" + q.id]);
+        const cell = h("td"); const lab = h("label", "qz-manual-pick");
+        const rb = h("input"); rb.type = "radio"; rb.name = `qzm-${testId}-${sid}-${q.id}`; rb.checked = cur === f.id;
+        rb.addEventListener("change", () => {
+          const m = quiz.manual[sid] || (quiz.manual[sid] = {});
+          if (!m.q) m.q = {};
+          if (f.id === (m.form || ScoringModule.quizModeForm(quiz))) delete m.q[q.id]; else m.q[q.id] = f.id;
+          if (!Object.keys(m.q).length) delete m.q;
+          if (!m.form && !m.q) delete quiz.manual[sid];
+          ScoringModule.regradeQuiz(tool.id, testId); flush(); redraw(tool, container);
+        });
+        lab.append(rb, h("span", blank ? "qz-m-blank" : frac === 1 ? "qz-m-ok" : frac > 0 ? "qz-m-part" : "qz-m-no", blank ? "·" : frac === 1 ? "●" : frac > 0 ? "◐" : "✕"));
+        lab.title = blank ? "No answer on this form" : `Answer: ${givenText(quiz, q, v)}`;
+        cell.appendChild(lab); row.appendChild(cell);
+      });
+      t.appendChild(row);
+    }));
+    td.appendChild(t);
+    td.appendChild(h("p", "hint", "● correct ✕ incorrect · no answer. Pick the form each question's answer comes from; the rest use this student's form."));
+    return tr;
+  }
+
   /** The "Quiz stats" section: scores use each student's counted attempt (the quiz's best / latest / first rule). Returns { section, draw }. */
   function statsBox(quiz) {
     const { section, body } = makePresSection("Quiz stats");
@@ -1378,7 +1516,7 @@
       viewSubs(quiz).forEach((x) => { if (!by.has(x.sid)) by.set(x.sid, []); by.get(x.sid).push(x); });
       const rule = quiz.settings.attemptRule;
       const counted = [];
-      by.forEach((list, sid) => { const r = ScoringModule.quizCounted(quiz, sid, list); counted.push({ x: r.entry, sc: r.score }); });
+      by.forEach((list, sid) => { const r = ScoringModule.quizCounted(quiz, sid, list); if (r) counted.push({ x: r.entry, sc: r.score }); });
       if (!counted.length) { body.appendChild(h("p", "hint", "No scores yet.")); return; }
       const scores = counted.map((c) => c.sc).sort((a, b) => a - b);
       const n = scores.length;
@@ -1391,7 +1529,7 @@
       const rows = [
         ["Students counted", String(n)],
         ["Total entries", `${viewSubs(quiz).length}${viewSubs(quiz).length > n ? ` (${viewSubs(quiz).length - n} extra)` : ""}`],
-        ["Counted attempt", (rule === "latest" ? "Latest" : rule === "first" ? "First" : rule === "combined" ? "Combined (first answer to each question)" : "Best") + (Object.keys(quiz.picks || {}).length ? ` · ${Object.keys(quiz.picks).length} chosen by hand` : "")],
+        ["Scoring mode", ScoringModule.quizMode(quiz) ? ScoringModule.quizModeLabel(quiz) : (rule === "latest" ? "Latest" : rule === "first" ? "First" : rule === "combined" ? "Combined (first answer to each question)" : "Best") + " attempt (earlier rule)" + (Object.keys(quiz.picks || {}).length ? ` · ${Object.keys(quiz.picks).length} chosen by hand` : "")],
         ["Maximum points", f(total)],
         ["High score", `${f(scores[n - 1])}${pct(scores[n - 1])} — ${names(scores[n - 1])}`],
         ["Low score", `${f(scores[0])}${pct(scores[0])} — ${names(scores[0])}`],
@@ -1702,12 +1840,13 @@
     const combinedFor = new Set();
     bySid.forEach((list, sid) => {
       const r = ScoringModule.quizCounted(quiz, sid, list);
-      if (r.entry && r.entry.combined) combinedFor.add(sid); else counts.add(r.entry);
+      if (!r) return;
+      if (r.entry && (r.entry.combined || r.entry.manual || r.entry.compare || r.entry.average)) combinedFor.add(sid); else counts.add(r.entry);
     });
     const rows = [["Student", "School ID", "Attempt", ...qs.map((x, i) => `Q${i + 1} (${x.q.points} pt)`), "Total", "Max score", "Counts toward score"]];
     subs.forEach((s) => {
       const eff = ScoringModule.quizEffectiveAnswers(s);
-      rows.push([s.name || "", s.sid, s.attempt, ...qs.map((x) => ScoringModule.gradeQuizQuestion(x.q, eff[x.q.id], eff["#" + x.q.id])), totals.get(s), ScoringModule.quizTotal(quiz), combinedFor.has(s.sid) ? "combined" : counts.has(s) ? "Yes" : ""]);
+      rows.push([s.name || "", s.sid, s.attempt, ...qs.map((x) => ScoringModule.gradeQuizQuestion(x.q, eff[x.q.id], eff["#" + x.q.id])), totals.get(s), ScoringModule.quizTotal(quiz), combinedFor.has(s.sid) ? "by scoring mode" : counts.has(s) ? "Yes" : ""]);
     });
     downloadCsv(safeName(test.name, "scores"), rows);
   }
@@ -2175,11 +2314,15 @@
     const colors = ["#1f6fb5", "#2e8b57", "#b8860b", "#a23b72"];
     const qs = [];
     const several = new Map(); viewSubs(quiz).forEach((x) => several.set(x.sid, (several.get(x.sid) || 0) + 1));
-    if (quiz.forms.length > 1 || [...several.values()].some((n) => n > 1)) { // one row per student, one column per form, and which attempt counts
+    if (quiz.forms.length > 1 || [...several.values()].some((n) => n > 1) || (ScoringModule.quizMode(quiz) || {}).type === "manual") { // one row per student, one column per form, and what counts
       const shownForms = quiz.forms.filter((f) => viewSubs(quiz).some((x) => x.form === f.id));
       const graded = !isSurveyKind(quiz.kind);
       body.appendChild(h("h4", "", "By student — all forms"));
-      body.appendChild(h("p", "hint", `Each student's score(s) on every form (several attempts are separated by “·”). Forms marked “not counted” are in grey.${graded ? " “Counts” is the score that goes to Main Scores: the quiz's rule, “Combined” (each question's first answer across the student's attempts; later attempts only fill blanks), or one attempt you choose." : ""} The full answers are in the table below.`));
+      const modeNow = ScoringModule.quizMode(quiz);
+      const modeHint = !graded ? "" : modeNow
+        ? ` Scoring mode: ${ScoringModule.quizModeLabel(quiz)} (change it in Quiz information).${modeNow.type === "manual" ? " “Counts”: the form each student's score uses; “Per question” picks a form for single questions." : ""}`
+        : " “Counts” is the score that goes to Main Scores: the quiz's rule, “Combined” (each question's first answer across the student's attempts; later attempts only fill blanks), or one attempt you choose.";
+      body.appendChild(h("p", "hint", `Each student's score(s) on every form (several attempts are separated by “·”). Forms marked “not counted” are in grey.${modeHint} The full answers are in the table below.`));
       const w0 = h("div", "attendance-table-wrap"), t0 = h("table", "attendance-table qz-bystudent");
       const hr = h("tr"); hr.appendChild(h("th", "", "Student")); shownForms.forEach((f) => hr.appendChild(h("th", "", f.name + (f.counts === false ? " (not counted)" : ""))));
       if (graded) { hr.appendChild(h("th", "", "Counts")); hr.appendChild(h("th", "", "Score")); const ch = h("th", "", "Change"); ch.title = "Latest attempt's score minus the first attempt's (in the order they were made)"; hr.appendChild(ch); }
@@ -2194,41 +2337,67 @@
           td.style.cssText = "white-space:nowrap;text-align:center;" + (f.counts === false ? "opacity:.5;" : "");
           tr.appendChild(td);
         });
+        let extra = null; // Selective manual: the per-question row under the student
         if (graded) {
           const sid = list[0].sid;
           const mineAll = quiz.submissions.filter((x) => x.sid === sid);
-          const countedList = mineAll.filter((x) => { const f = quiz.forms.find((y) => y.id === x.form); return !f || f.counts !== false; });
-          const sel = h("select", "qz-pick");
-          const ruleName = { best: "Best", latest: "Latest", first: "First", combined: "Combined" }[quiz.settings.attemptRule] || "Best";
-          const opt = (v, t) => { const o = h("option", "", t); o.value = v; sel.appendChild(o); };
-          opt("", `Rule (${ruleName})`);
-          if (countedList.length > 1) opt("combined", "Combined");
-          countedList.slice().sort((a, b) => (a.attempt - b.attempt)).forEach((x) => {
-            const fn = (quiz.forms.find((y) => y.id === x.form) || {}).name || "Form";
-            opt(ScoringModule.quizAttemptKey(x), `${fn} #${x.attempt}: ${ScoringModule.gradeQuizSubmission(quiz, ScoringModule.quizEffectiveAnswers(x))}`);
-          });
-          sel.value = (quiz.picks && quiz.picks[sid]) || "";
-          if (sel.value !== ((quiz.picks && quiz.picks[sid]) || "")) sel.value = ""; // the picked attempt is gone
-          sel.title = "Which score goes to Main Scores for this student";
-          sel.addEventListener("change", () => {
-            if (!quiz.picks) quiz.picks = {};
-            if (sel.value) quiz.picks[sid] = sel.value; else delete quiz.picks[sid];
-            ScoringModule.regradeQuiz(tool.id, testId); flush(); redraw(tool, container);
-          });
-          const pc = h("td"); pc.appendChild(sel); tr.appendChild(pc);
-          const r = countedList.length ? ScoringModule.quizCounted(quiz, sid, countedList) : null;
+          const mode = ScoringModule.quizMode(quiz);
+          const pc = h("td");
+          if (!mode) { // earlier rule: per-student pick of an attempt
+            const countedList = mineAll.filter((x) => { const f = quiz.forms.find((y) => y.id === x.form); return !f || f.counts !== false; });
+            const sel = h("select", "qz-pick");
+            const ruleName = { best: "Best", latest: "Latest", first: "First", combined: "Combined" }[quiz.settings.attemptRule] || "Best";
+            const opt = (v, t) => { const o = h("option", "", t); o.value = v; sel.appendChild(o); };
+            opt("", `Rule (${ruleName})`);
+            if (countedList.length > 1) opt("combined", "Combined");
+            countedList.slice().sort((a, b) => ScoringModule.quizByTime(a, b)).forEach((x) => {
+              const fn = (quiz.forms.find((y) => y.id === x.form) || {}).name || "Form";
+              opt(ScoringModule.quizAttemptKey(x), `${fn} #${x.attempt}: ${ScoringModule.gradeQuizSubmission(quiz, ScoringModule.quizEffectiveAnswers(x))}`);
+            });
+            sel.value = (quiz.picks && quiz.picks[sid]) || "";
+            if (sel.value !== ((quiz.picks && quiz.picks[sid]) || "")) sel.value = "";
+            sel.addEventListener("change", () => { if (sel.value) quiz.picks[sid] = sel.value; else delete quiz.picks[sid]; ScoringModule.regradeQuiz(tool.id, testId); flush(); redraw(tool, container); });
+            pc.appendChild(sel);
+          } else if (mode.type === "manual") { // a form for this student, and per question if wanted
+            const pick = quiz.manual[sid] || {}, def = ScoringModule.quizModeForm(quiz);
+            const sel = h("select", "qz-pick");
+            const used = quiz.forms.filter((f) => mineAll.some((x) => x.form === f.id));
+            [["", `Default (${(quiz.forms.find((f) => f.id === def) || {}).name || "—"})`], ...used.map((f) => [f.id, f.name])].forEach(([v, t]) => { const o = h("option", "", t); o.value = v; sel.appendChild(o); });
+            sel.value = pick.form && used.some((f) => f.id === pick.form) ? pick.form : "";
+            sel.title = "Which form's answers this student's score uses";
+            sel.addEventListener("change", () => {
+              const m = quiz.manual[sid] || (quiz.manual[sid] = {});
+              if (sel.value) m.form = sel.value; else delete m.form;
+              if (!m.form && !(m.q && Object.keys(m.q).length)) delete quiz.manual[sid];
+              ScoringModule.regradeQuiz(tool.id, testId); flush(); redraw(tool, container);
+            });
+            const nq = pick.q ? Object.keys(pick.q).length : 0;
+            const open = manualOpen.has(`${testId}|${sid}`);
+            const pq = button(`${open ? "▾" : "▸"} Per question${nq ? ` (${nq})` : ""}`, "btn btn-ghost btn-small", () => { const k = `${testId}|${sid}`; if (manualOpen.has(k)) manualOpen.delete(k); else manualOpen.add(k); redraw(tool, container); });
+            pq.title = "Choose a form for single questions";
+            const box = h("div", "qz-manual-cell"); box.append(sel, pq); pc.appendChild(box);
+            if (open) extra = manualRow(tool, container, testId, quiz, sid, mineAll, used, shownForms.length + 4);
+          } else {
+            pc.appendChild(h("span", "hint", ScoringModule.QUIZ_MODE_NAMES[mode.type]));
+          }
+          tr.appendChild(pc);
+          const r = ScoringModule.quizCounted(quiz, sid, mineAll);
           const sc = h("td", "qz-counted-score", r ? `${r.score} / ${total}` : "—");
           sc.style.cssText = "white-space:nowrap;text-align:center;font-weight:700;";
+          if (r && r.entry && r.entry.compare) sc.title = `${r.entry.compare.from} ${Math.round(r.entry.compare.pre * 100)}% → ${r.entry.compare.to} ${Math.round(r.entry.compare.post * 100)}%: ${Math.round(r.entry.compare.pct * 100)}%`;
+          else if (r && r.entry && r.entry.average) sc.title = `Average of ${r.entry.average.n} form(s) (${r.entry.average.taken} taken)`;
+          else if (r && r.entry && r.entry.combined) sc.title = `First answer to each question, from ${r.entry.parts} attempts`;
+          else if (!r) sc.title = "No score in this mode";
           const inTime = mineAll.slice().sort((a, b) => ScoringModule.quizByTime(a, b)).map((x) => ScoringModule.gradeQuizSubmission(quiz, ScoringModule.quizEffectiveAnswers(x)));
           const d = inTime.length > 1 ? Math.round((inTime[inTime.length - 1] - inTime[0]) * 100) / 100 : null;
-          var changeCell = h("td", `qz-change${d > 0 ? " up" : d < 0 ? " down" : ""}`, d === null ? "—" : d > 0 ? `+${d}` : d < 0 ? `−${Math.abs(d)}` : "0");
+          const changeCell = h("td", `qz-change${d > 0 ? " up" : d < 0 ? " down" : ""}`, d === null ? "—" : d > 0 ? `+${d}` : d < 0 ? `−${Math.abs(d)}` : "0");
           changeCell.title = d === null ? "Only one attempt" : `First attempt ${inTime[0]} → latest ${inTime[inTime.length - 1]} (of ${total})`;
           changeCell.style.cssText = "white-space:nowrap;text-align:center;";
-          if (r && r.entry && r.entry.combined) sc.title = `First answer to each question, from ${r.entry.parts} attempts`;
           tr.appendChild(sc);
           tr.appendChild(changeCell);
         }
         tb0.appendChild(tr);
+        if (extra) tb0.appendChild(extra);
       });
       t0.appendChild(tb0); w0.appendChild(t0); body.appendChild(w0);
       body.appendChild(h("h4", "", "All answers"));
@@ -2401,7 +2570,7 @@
     const all = quiz.submissions.filter((x) => x.sid === sid);
     const counted = all.filter((x) => { const f = quiz.forms.find((y) => y.id === x.form); return !f || f.counts !== false; });
     const r = ScoringModule.quizCounted(quiz, sid, counted.length ? counted : all);
-    return r ? r.entry : null;
+    return r ? { ...r.entry, _score: r.score } : null;
   }
   /** Everyone who answered, in class-number order: [{ sid, name, student, entry }]. */
   function sendList(quiz) {
@@ -2436,13 +2605,13 @@
     const course = CoursesModule.find(RosterModule.currentCourseId);
     const eff = ScoringModule.quizEffectiveAnswers(person.entry);
     const total = ScoringModule.quizTotal(quiz);
-    const score = ScoringModule.gradeQuizSubmission(quiz, eff);
+    const score = person.entry._score != null ? person.entry._score : ScoringModule.gradeQuizSubmission(quiz, eff);
     const sheet = h("div", "report-sheet qz-score-sheet");
     sheet.appendChild(h("p", "report-sheet-course", course ? course.name : ""));
     sheet.appendChild(h("h2", "", test.name || "Quiz"));
     const st = person.student;
     sheet.appendChild(h("p", "qz-score-who", `${st && st.classNumber ? `#${st.classNumber} ` : ""}${person.name}`));
-    const form = person.entry.combined ? `combined from ${person.entry.parts} attempts` : quiz.forms.length > 1 ? (quiz.forms.find((f) => f.id === person.entry.form) || {}).name : "";
+    const form = person.entry.compare ? `${person.entry.compare.from} → ${person.entry.compare.to}` : person.entry.average ? `average of ${person.entry.average.n} forms` : person.entry.manual ? "chosen answers" : person.entry.combined ? `combined from ${person.entry.parts} attempts` : quiz.forms.length > 1 ? (quiz.forms.find((f) => f.id === person.entry.form) || {}).name : "";
     sheet.appendChild(h("p", "report-sheet-sub", [st && st.pronunciation, person.sid, form, person.entry.at ? fmtTime(person.entry.at) : ""].filter(Boolean).join(" · ")));
     const pct = total > 0 ? Math.round((1000 * score) / total) / 10 : null;
     sheet.appendChild(h("div", "qz-score-big", `Score: ${score} / ${total}${pct === null ? "" : `  (${pct}%)`}`));
@@ -2734,7 +2903,7 @@
     });
     // The quizzes: where each one's scores go. Making, giving and results live in Class Material → Quizzes.
     const qTable = h("table", "roster-table qz-quiz-table"), qHead = h("thead"), qhr = h("tr"), qBody = h("tbody");
-    ["Quiz", "Students", "Average", "QR", "Bridge", "Attempt that counts", ""].forEach((x) => qhr.appendChild(h("th", "", x)));
+    ["Quiz", "Students", "Average", "QR", "Bridge", "Scoring mode", ""].forEach((x) => qhr.appendChild(h("th", "", x)));
     qHead.appendChild(qhr); qTable.append(qHead, qBody);
     const quizTests = tests.filter((t) => t.quiz);
     if (!quizTests.length) { const tr = h("tr"), td = h("td", "hint", "No quizzes in this course yet. Make one, or add one you already have, in Class Material → Quizzes."); td.colSpan = 7; tr.appendChild(td); qBody.appendChild(tr); }
@@ -2756,15 +2925,8 @@
       else { const line = countsToward(tool, container, t); const lab = line.querySelector("strong"); if (lab) lab.remove(); ct.appendChild(line); }
       tr.appendChild(ct);
       const at = h("td");
-      if (survey) at.appendChild(h("span", "hint", "—"));
-      else {
-        const sel = h("select");
-        [["best", "Best attempt"], ["latest", "Latest attempt"], ["first", "First attempt"], ["combined", "Combined (first answer to each question)"]].forEach(([v, l]) => { const o = h("option", "", l); o.value = v; sel.appendChild(o); });
-        sel.value = quiz.settings.attemptRule || "best";
-        sel.title = "Which attempt's score counts when a student answers more than once. This is part of the quiz, so it changes in every course that uses it.";
-        sel.addEventListener("change", () => { quiz.settings.attemptRule = sel.value; ScoringModule.regradeQuiz(tool.id, t.id); flush(); say(`“${t.name}”: the ${sel.value} attempt now counts (in every course using it).`); rerender(); });
-        at.appendChild(sel);
-      }
+      at.appendChild(h("span", survey ? "hint" : "", survey ? "—" : ScoringModule.quizModeLabel(quiz)));
+      if (!survey) at.title = "Change it in Class Material → Quizzes → Quiz information → Scoring mode";
       tr.appendChild(at);
       const acts = h("td", "qz-actions-cell");
       acts.appendChild(button("Open in Class Material", "btn btn-ghost btn-small", () => toMaterial(t.libId)));
@@ -2875,7 +3037,7 @@
     summary(toolId, testId) {
       const quiz = ScoringModule.quizOf(toolId, testId); if (!quiz) return null;
       const people = sendList(quiz), total = ScoringModule.quizTotal(quiz), survey = isSurveyKind(quiz.kind);
-      const pcts = survey || !total ? [] : people.map((p) => (100 * ScoringModule.gradeQuizSubmission(quiz, ScoringModule.quizEffectiveAnswers(p.entry))) / total);
+      const pcts = survey || !total ? [] : people.map((p) => (100 * (p.entry._score != null ? p.entry._score : ScoringModule.gradeQuizSubmission(quiz, ScoringModule.quizEffectiveAnswers(p.entry)))) / total);
       const avg = pcts.length ? pcts.reduce((a, x) => a + x, 0) / pcts.length : null;
       return { kind: quiz.kind, survey, total, questions: ScoringModule.quizQuestionCount(quiz), students: people.length, forms: quiz.forms.length,
         openForms: quiz.forms.filter((f) => f.open).map((f) => f.name), avg, hi: pcts.length ? Math.max(...pcts) : null, lo: pcts.length ? Math.min(...pcts) : null };

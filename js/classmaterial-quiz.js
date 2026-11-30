@@ -393,6 +393,7 @@
     else if (!links.length) br.appendChild(mk("p", "cmq-warn", "Not bridged yet: its scores don't reach Main Scores. Choose the items it should feed."));
     else links.forEach((l) => { const r = mk("div", "cmq-line cmq-bridge-link"); r.appendChild(mk("span", "", l.split(" › ").join(" > "))); br.appendChild(r); }); // "Category > Item"
     body.appendChild(br);
+    if (!isSurvey) body.appendChild(modeSection(host, here, it, quiz));
 
     const grid = mk("div", "cmq-grid");
     // QR forms
@@ -452,12 +453,7 @@
     qs.appendChild(line("Questions", String(sm.questions || 0)));
     if (!isSurvey) {
       qs.appendChild(line("Points", String(sm.total == null ? "—" : sm.total)));
-      const sel = mk("select");
-      [["best", "Best attempt"], ["latest", "Latest attempt"], ["first", "First attempt"], ["combined", "Combined (first answer to each question)"]].forEach(([v, l]) => { const o = mk("option", "", l); o.value = v; sel.appendChild(o); });
-      sel.value = (quiz.settings && quiz.settings.attemptRule) || "best";
-      sel.title = "Which attempt counts when a student answers more than once. Part of the quiz, so it changes in every course that uses it.";
-      sel.addEventListener("change", async () => { quiz.settings.attemptRule = sel.value; ScoringModule.regradeQuiz(here.toolId, here.id); await saveNow(); say(`The ${sel.value} attempt now counts (in every course using “${it.name}”).`); draw(host, true); });
-      qs.appendChild(line("Attempt that counts", sel));
+      qs.appendChild(line("Scoring mode", ScoringModule.quizModeLabel(quiz)));
     }
     if (window.QRStyles && QRStyles.menuButton) {
       qs.appendChild(line("Student form style", QRStyles.menuButton(() => it.style || null, async (st) => {
@@ -484,6 +480,67 @@
     foot.appendChild(b("Delete", act(host, () => remove(it, uses, model)), "btn btn-ghost btn-small cmq-danger"));
     body.appendChild(foot);
     return body;
+  }
+  // ---------- Scoring mode: how this course's QR form answers become each student's score ----------
+  const MODE_HELP = {
+    standard: "One form counts. A student's attempts on it fill each other's blanks (for running out of time). Students who didn't use it get no score.",
+    manual: "You choose, per student, which form's answers count — and per question if you like (Results → By student → Counts / Per question).",
+    fill: "Every ticked form: each question's first answer counts; later forms only fill questions left blank. Re-trying can't change an answer.",
+    compare: "Compares the earliest ticked form with the latest; the change becomes the score.",
+    average: "The ticked forms' scores, averaged.",
+  };
+  function modeSection(host, here, it, quiz) {
+    const mode = ScoringModule.quizMode(quiz), sec = section("Scoring mode · how answers become the score", null, "cmq-mode");
+    const set = async (fn) => { fn(); ScoringModule.regradeQuiz(here.toolId, here.id); await saveNow(); draw(host, true); };
+    const ensure = () => (quiz.mode || (quiz.mode = { type: "standard", compare: "gain", average: "skip" }));
+    const top = mk("div", "cmq-mode-top"), sel = mk("select");
+    if (!mode) { const o = mk("option", "", `${ScoringModule.quizModeLabel(quiz)} — choose a mode`); o.value = ""; sel.appendChild(o); }
+    ScoringModule.QUIZ_MODES.forEach((k) => { const o = mk("option", "", ScoringModule.QUIZ_MODE_NAMES[k]); o.value = k; sel.appendChild(o); });
+    sel.value = mode ? mode.type : "";
+    sel.addEventListener("change", () => set(() => { if (sel.value) ensure().type = sel.value; }));
+    top.append(mk("strong", "", "Mode"), sel);
+    sec.appendChild(top);
+    sec.appendChild(mk("p", "hint", mode ? MODE_HELP[mode.type] : "This quiz still uses the earlier rule (one attempt chosen by best / latest / first). Choose a mode for this course; it doesn't change other courses using the quiz."));
+    const forms = quiz.forms || [];
+    const formSelect = (label, value, onPick) => {
+      const fs = mk("select"); forms.forEach((f) => { const o = mk("option", "", f.name); o.value = f.id; fs.appendChild(o); });
+      fs.value = value || ""; fs.addEventListener("change", () => set(() => onPick(fs.value)));
+      sec.appendChild(line(label, forms.length ? fs : mk("span", "hint", "Launch a QR form first")));
+    };
+    const ticks = (min) => {
+      const box = mk("div", "cmq-ticks");
+      if (!forms.length) box.appendChild(mk("span", "hint", "Launch a QR form first."));
+      forms.forEach((f) => {
+        const lab = mk("label", ""), cb = mk("input"); cb.type = "checkbox"; cb.checked = f.counts !== false;
+        cb.addEventListener("change", () => set(() => { f.counts = cb.checked; }));
+        lab.append(cb, document.createTextNode(` ${f.name}`)); box.appendChild(lab);
+      });
+      sec.appendChild(line("Forms", box));
+      const n = forms.filter((f) => f.counts !== false).length;
+      if (n < min) sec.appendChild(mk("p", "cmq-warn", `Tick at least ${min} forms — until then nobody gets a score.`));
+    };
+    if (mode && mode.type === "standard") formSelect("Form that counts", ScoringModule.quizModeForm(quiz), (v) => { ensure().form = v; });
+    if (mode && mode.type === "manual") formSelect("Default form", ScoringModule.quizModeForm(quiz), (v) => { ensure().form = v; });
+    if (mode && mode.type === "fill") ticks(1);
+    if (mode && mode.type === "compare") {
+      ticks(2);
+      const ticked = forms.filter((f) => f.counts !== false);
+      if (ticked.length >= 2) sec.appendChild(line("Compared", `${ticked[0].name} → ${ticked[ticked.length - 1].name}`));
+      const cs = mk("select");
+      [["gain", "Learning gain: share of the possible improvement made (a drop scores 0)"], ["shift", "Shifted scale: 50% = no change, above = improved, below = dropped"]].forEach(([v, t]) => { const o = mk("option", "", t); o.value = v; cs.appendChild(o); });
+      cs.value = mode.compare; cs.addEventListener("change", () => set(() => { ensure().compare = cs.value; }));
+      sec.appendChild(line("Score as", cs));
+    }
+    if (mode && mode.type === "average") {
+      ticks(1);
+      const as = mk("select");
+      [["skip", "Skip forms a student missed"], ["zeros", "Count a missed form as 0"]].forEach(([v, t]) => { const o = mk("option", "", t); o.value = v; as.appendChild(o); });
+      as.value = mode.average; as.addEventListener("change", () => set(() => { ensure().average = as.value; }));
+      sec.appendChild(line("Missed forms", as));
+    }
+    if (mode && mode.type === "manual") sec.appendChild(b("Choose per student…", act(host, () => openPage(it, "results")), "btn btn-ghost btn-small"));
+    sec.appendChild(mk("p", "hint cmq-small", "This course only — other courses using this quiz keep their own mode."));
+    return sec;
   }
   /** A quiz this course doesn't use (Homeless Quizzes, or picked with nothing here yet). */
   function notHereDetail(host, c, it, uses) {
@@ -795,6 +852,11 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 .cmq-sec-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 8px; padding-bottom:6px; border-bottom:1px solid var(--line); }
 .cmq-sec-label { font-size:.74rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-soft); }
 .cmq-bridge { margin:4px 0 12px; }
+.cmq-mode { margin:0 0 12px; }
+.cmq-mode-top { display:flex; align-items:center; gap:10px; margin:2px 0 4px; }
+.cmq-mode-top select { min-width:220px; }
+.cmq-ticks { display:flex; flex-wrap:wrap; gap:4px 14px; justify-content:flex-end; }
+.cmq-small { font-size:.78rem; margin:6px 0 0; }
 .cmq-grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; }
 .cmq-line { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:5px 0; border-top:1px solid color-mix(in srgb, var(--line) 60%, transparent); font-size:.9rem; }
 .cmq-sec-head + .cmq-line { border-top:0; }
