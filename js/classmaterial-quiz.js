@@ -398,7 +398,7 @@
     // QR forms
     const qf = section("QR forms · in class", b("QR Form Details", act(host, () => openPage(it, "give")), "btn btn-ghost btn-small", "Every QR form for this quiz in this course: open or closed, which ones count, rename, delete"));
     const forms = (quiz && quiz.forms) || [];
-    if (!isSurvey && quiz) qf.appendChild(line("Scoring mode", b(ScoringModule.quizModeLabel(quiz), act(host, () => openPage(it, "give")), "btn btn-ghost btn-small", "Change it in QR Form Details")));
+    if (!isSurvey && quiz) qf.appendChild(line("Scoring mode", ScoringModule.quizModeLabel(quiz)));
     if (!forms.length) qf.appendChild(mk("p", "hint", "No QR forms yet. A QR form is one sitting (a class period or a retake)."));
     forms.slice().sort((a, z) => (z.open ? 1 : 0) - (a.open ? 1 : 0)).forEach((f) => {
       const n = new Set(quiz.submissions.filter((x) => x.form === f.id).map((x) => x.sid)).size;
