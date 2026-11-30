@@ -308,7 +308,7 @@
       if (window.QuizSheet) r1.append(b("Upload from sheet", () => uploadQuiz((m) => say(m))), b("Download example sheet", () => QuizSheet.example("standard")));
       body.appendChild(r1);
       body.appendChild(mk("h4", "", "Grading"));
-      body.appendChild(mk("p", "hint", "A quiz's scores reach Main Scores through the Items it counts toward (set on the quiz, or in Scoring → Quizzes & Tests)."));
+      body.appendChild(mk("p", "hint", "A quiz's scores reach Main Scores through the Items it counts toward (set on the quiz, or in Scoring → Quiz Bridge)."));
       body.appendChild(mk("h4", "", "Look of the student QR form"));
       body.appendChild(mk("p", "hint", "Each quiz has its own style: open a quiz and use “Style”."));
     }

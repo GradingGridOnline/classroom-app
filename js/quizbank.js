@@ -270,7 +270,7 @@
     /** kind: "standard" (questions with text) or "answers" (Answer Collection: numbers and options only). */
     addQuizTest(toolId, name, kind) {
       const cfg = this.getTestBankConfig(toolId);
-      if (!cfg) throw new Error("That Quizzes & Tests tab no longer exists.");
+      if (!cfg) throw new Error("That Quiz Bridge tab no longer exists.");
       if (cfg.tests.length >= MAX_TESTS_PER_BANK) throw new Error(`This bank is at its limit of ${MAX_TESTS_PER_BANK} tests/quizzes.`);
       const test = {
         id: newId("test"), name: (name || "").trim() || "Untitled quiz", maxPoints: 0, sourceFile: "Quiz editor",
@@ -3014,7 +3014,9 @@
   ScoringModule.mergeTestBanks = function () {
     let changed = false;
     const banks = this.tools.filter((t) => t.type === "testbank");
-    if (banks.length && /^Test & Quiz Bank$/.test(banks[0].name || "")) { banks[0].name = "Quizzes & Tests"; changed = true; }
+    banks.forEach((b, i) => { // earlier default names → "Quiz Bridge" (a name the teacher typed is kept)
+      if (/^(Test & Quiz Bank|Quizzes & Tests)( \d+)?$/.test(b.name || "")) { b.name = i === 0 ? "Quiz Bridge" : `Quiz Bridge ${i + 1}`; changed = true; }
+    });
     if (banks.length < 2) return changed;
     const keep = banks[0], keepCfg = this.getTestBankConfig(keep.id);
     const items = (this.categories || []).flatMap((c) => c.items || []);

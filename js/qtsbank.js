@@ -293,7 +293,7 @@ table.qts-grid .qts-link { cursor:pointer; text-decoration:underline; }
       let id = toolId;
       if (id === "__new") id = ScoringModule.addTool("testbank").id;
       const cfg = ScoringModule.getTestBankConfig(id);
-      if (!cfg) throw new Error("That course's Quizzes & Tests tab no longer exists.");
+      if (!cfg) throw new Error("That course's Quiz Bridge tab no longer exists.");
       if (cfg.tests.length >= MAX_TESTS_PER_BANK) throw new Error(`That bank is at its limit of ${MAX_TESTS_PER_BANK}.`);
       cfg.tests.push(test); flush(); return id;
     }
@@ -303,10 +303,10 @@ table.qts-grid .qts-link { cursor:pointer; text-decoration:underline; }
     if (toolId === "__new") {
       if (data.tools.length >= MAX_SCORING_TOOLS) throw new Error(`That course already has ${MAX_SCORING_TOOLS} scoring tabs.`);
       const n = data.tools.filter((t) => t.type === "testbank").length;
-      tool = { id: rid("tool"), type: "testbank", name: n === 0 ? "Quizzes & Tests" : `Quizzes & Tests ${n + 1}`, config: { tests: [] } };
+      tool = { id: rid("tool"), type: "testbank", name: n === 0 ? "Quiz Bridge" : `Quiz Bridge ${n + 1}`, config: { tests: [] } };
       data.tools.push(tool);
     } else tool = data.tools.find((t) => t.id === toolId);
-    if (!tool) throw new Error("That course's Quizzes & Tests tab no longer exists.");
+    if (!tool) throw new Error("That course's Quiz Bridge tab no longer exists.");
     if (!tool.config || typeof tool.config !== "object") tool.config = {};
     if (!Array.isArray(tool.config.tests)) tool.config.tests = [];
     if (tool.config.tests.length >= MAX_TESTS_PER_BANK) throw new Error(`That bank is at its limit of ${MAX_TESTS_PER_BANK}.`);

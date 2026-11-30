@@ -50,7 +50,7 @@ const MAX_TABLE_SUBROWS = 20;
 const SCORING_TOOL_TYPES = {
   table: "Progress Tracker",
   presentation: "Presentation Calc",
-  testbank: "Quizzes & Tests",
+  testbank: "Quiz Bridge",
 };
 
 function defaultScoringWeights(categories) {
@@ -324,7 +324,7 @@ const ScoringModule = {
       throw new Error(`You've reached the limit of ${MAX_SCORING_TOOLS} scoring tools.`);
     }
     if (type === "testbank" && this.tools.some((t) => t.type === "testbank")) {
-      throw new Error("This course already has a Quizzes & Tests tab: everything goes in that one.");
+      throw new Error("This course already has a Quiz Bridge tab: everything goes in that one.");
     }
     const label = SCORING_TOOL_TYPES[type];
     const countOfType = this.tools.filter((t) => t.type === type).length;
@@ -1937,7 +1937,7 @@ const ScoringModule = {
   /** Adds a test/quiz built from rows [{ name, schoolId, score }] and matches it to the roster. */
   addTest(toolId, { name, maxPoints, rows, sourceFile }) {
     const cfg = this.getTestBankConfig(toolId);
-    if (!cfg) throw new Error("That Test & Quiz Bank no longer exists.");
+    if (!cfg) throw new Error("That Quiz Bridge no longer exists.");
     if (cfg.tests.length >= MAX_TESTS_PER_BANK) {
       throw new Error(`This bank is at its limit of ${MAX_TESTS_PER_BANK} tests/quizzes.`);
     }

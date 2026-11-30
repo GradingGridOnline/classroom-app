@@ -147,7 +147,7 @@
 <ol>
 <li><b>Categories</b> — add categories (e.g. Homework, Tests). Each has items; a category's weight is the sum of its items.</li>
 <li>Add the <b>items</b> inside each category and give each a point value.</li>
-<li><b>Scoring tools</b> — add a <b>Progress Tracker</b>, <b>Presentation Calc</b> or <b>Quizzes &amp; Tests</b> (one per course). Each appears as a tab.</li>
+<li><b>Scoring tools</b> — add a <b>Progress Tracker</b>, <b>Presentation Calc</b> or <b>Quiz Bridge</b> (one per course). Each appears as a tab.</li>
 </ol>
 <p>Click <b>Save Scoring</b> when you finish (autosave also saves).</p>`);
 
@@ -187,7 +187,7 @@
 </ul>
 <p>You can also email each student or group a PDF report from this tool.</p>`);
 
-  add("testbank", "Scoring", "Quizzes & Tests", `
+  add("testbank", "Scoring", "Quiz Bridge", `
 <h4>Two lists</h4>
 <ul>
 <li><b>Quizzes</b> — where this course's quiz scores go: each quiz with its students, average and QR status, <b>Bridge</b> (<b>Choose… / Change…</b> ticks the Main Scores items its scores go to) and the <b>attempt that counts</b> (best, latest, first, or <b>combined</b>: each question's first answer across the student's attempts, later attempts only filling blanks — part of the quiz, so it changes in every course using it). <b>Open in Class Material</b> (or click its name) goes to the quiz. <b>Remove</b> takes it out of this course only. Quizzes are made, given and their results seen in <b>Class Material → Quizzes</b>.</li>
