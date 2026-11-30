@@ -346,7 +346,7 @@ table.qts-grid .qts-link { cursor:pointer; text-decoration:underline; }
   async function applyUpdate(ref, item) {
     const probe = await fullOf(ref);
     if (!probe) throw new Error("That item no longer exists.");
-    if (probe.quiz && probe.quiz.token) throw new Error("its QR code is open — close it first (open the quiz → Give it → Close)");
+    if (probe.quiz && probe.quiz.token) throw new Error("its QR code is open — close it first (open the quiz → QR forms → Close)");
     let students = null;
     if (!live(ref.courseId) && probe.quiz && (probe.quiz.submissions || []).length) {
       const r = await storage.loadFile(`roster-${ref.courseId}.json`);

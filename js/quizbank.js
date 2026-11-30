@@ -34,7 +34,7 @@
   const viewOf = new Map(); // toolId -> "build" | "results" ("review" opens Results in Edit mode)
   const resultMode = new Map(); // testId -> "view" | "edit": the one Results screen has two modes
   window.QuizBankUI = { open(toolId, testId, view) { editing.set(toolId, testId); viewOf.set(toolId, view || "build"); } };
-  // The quiz page (Questions · Give it · Results) can be shown in any container: Class Material → Quizzes mounts it in
+  // The quiz page (Questions · QR forms · Results) can be shown in any container: Class Material → Quizzes mounts it in
   // its own screen (QuizPage.mount). Redraws go back to whoever shows the page: the hosting screen, or Scoring.
   const hosts = new WeakMap(); // container -> { draw(), back() }
   function redraw(tool, container) { const ho = hosts.get(container); if (ho) return ho.draw(); renderScoringToolView(tool, container); }
@@ -555,7 +555,7 @@
   const kindName = (quiz) => (quiz.kind === "answers" ? "Answer Collection" : isSurveyKind(quiz.kind) ? "Research Survey" : quiz.kind === "formative" ? "Formative Survey" : "Quiz");
 
   // ---------- shared editor header ----------
-  // ---------- the quiz page: one page per quiz with three steps (Questions · Give it · Results) ----------
+  // ---------- the quiz page: one page per quiz with three steps (Questions · QR forms · Results) ----------
   const isTmpCourse = () => String(ScoringModule.currentCourseId || "").startsWith("tmpledit-");
   /** Editing a quiz with no students: the old hidden-course editor, or a scratch copy (ScoringModule.scratch). */
   const noStudents = (tool) => isTmpCourse() || !!(tool && tool.scratch);
@@ -641,7 +641,7 @@
     if (!isSurveyKind(quiz.kind)) top.appendChild(countsToward(tool, container, test));
     const steps = h("div", "level-tab-row qz-steps");
     const students = new Set(quiz.submissions.map((x) => x.sid)).size, open = quiz.forms.filter((f) => f.open).length;
-    [["build", "1", "Questions"], ["give", "2", `Give it${open ? " · QR open" : ""}`], ["results", "3", `Results${students ? ` (${students})` : ""}`]].forEach(([v, num, label]) => {
+    [["build", "1", "Questions"], ["give", "2", "QR forms"], ["results", "3", `Results${students ? ` (${students})` : ""}`]].forEach(([v, num, label]) => {
       const active = current === v;
       const b = button("", `tab-btn${active ? " tab-btn-active" : ""}`, () => {
         if (v === "results") resultMode.set(test.id, "view");
@@ -769,7 +769,7 @@
       if (lose && !confirm("Switching to a survey stops scoring: the answer key and points are kept but ignored, and students' scores are hidden until you switch back. Continue?")) { typeSel.value = quiz.kind; return; }
       ScoringModule.setQuizKind(tool.id, test.id, to);
       viewOf.set(tool.id, "build");
-      if (quiz.token) alert("This item's QR code is open: use Give it → Get responses to publish the new type to students.");
+      if (quiz.token) alert("This item's QR code is open: use QR forms → Get responses to publish the new type to students.");
       rerender();
     });
     left.appendChild(typeSel);
@@ -783,7 +783,7 @@
       left.appendChild(h("label", "", "Showing:"));
       const vs = h("select");
       [["all", `All forms combined (${quiz.forms.length})`], ...quiz.forms.map((f) => [f.id, `${f.name}${f.open ? " — QR open" : ""} (${quiz.submissions.filter((x) => x.form === f.id).length})`])].forEach(([id, text]) => { const o = h("option", "", text); o.value = id; if (id === (quiz.view || "all")) o.selected = true; vs.appendChild(o); });
-      vs.title = "Choose one form's answers, or all forms together. (Which forms count toward scores is set on Give it.)";
+      vs.title = "Choose one form's answers, or all forms together. (Which forms count toward scores is set on QR forms.)";
       vs.addEventListener("change", () => { quiz.view = vs.value; ScoringModule.regradeQuiz(tool.id, test.id); flush(); rerender(); });
       left.appendChild(vs);
     }
@@ -1413,7 +1413,7 @@
     body.appendChild(h("p", "hint", "● green = correct, ✕ red = incorrect. Change any student's answer in its box, or fix an answer in the \"Answer key\" row — scores update instantly. Edited answers get a yellow outline and are kept when you Get Responses again."));
 
     if (viewSubs(quiz).length === 0) {
-      body.appendChild(h("p", "hint", "No answers yet. Open Give it to launch a QR form, then use Get responses."));
+      body.appendChild(h("p", "hint", "No answers yet. Launch one in QR forms, then use Get responses."));
       return;
     }
     const stats = statsBox(quiz);
@@ -1977,7 +1977,7 @@
     body.appendChild(h("p", "hint", "Each time you launch a new QR code, the earlier answers are saved as a run. Compare runs below to see what changed. The current run is saved automatically when you launch the next QR code, or now with the button."));
     const bar = h("div", "qz-actions");
     bar.appendChild(button("Save current answers as a run", "btn btn-primary btn-small", () => {
-      if (quiz.token) { alert("Close the QR code first (Give it → Close), so no more answers arrive."); return; }
+      if (quiz.token) { alert("Close the QR code first (QR forms → Close), so no more answers arrive."); return; }
       if (!quiz.submissions.length) { alert("There are no current answers to save."); return; }
       archiveRun(quiz); rerender();
     }));
@@ -2042,7 +2042,7 @@
     container.appendChild(section);
     if (quiz.kind === "formative") renderFormativeRuns(body, tool, container, test, quiz);
     if (viewSubs(quiz).length === 0) {
-      body.appendChild(h("p", "hint", "No answers yet. Open Give it to launch a QR form, then use Get responses."));
+      body.appendChild(h("p", "hint", "No answers yet. Launch one in QR forms, then use Get responses."));
       return;
     }
     const bar = h("div", "qz-actions");
@@ -2152,7 +2152,7 @@
     container.appendChild(section);
 
     if (viewSubs(quiz).length === 0) {
-      body.appendChild(h("p", "hint", "No answers yet. Open Give it to launch a QR form, then use Get responses."));
+      body.appendChild(h("p", "hint", "No answers yet. Launch one in QR forms, then use Get responses."));
       return;
     }
     body.appendChild(h("p", "hint", "Click a column heading (Student, Attempt, Time, Score or a question) to sort. Hover over a symbol to see the student's answer. To change an answer, fix the answer key or combine entries, switch to Edit mode above."));
@@ -2724,7 +2724,7 @@
       const acts = h("td", "qz-actions-cell");
       acts.appendChild(button("Open in Class Material", "btn btn-ghost btn-small", () => toMaterial(t.libId)));
       const rm = button("Remove", "btn btn-ghost btn-small", () => {
-        if (quiz.token || quiz.forms.some((f) => f.open)) { alert("Close its QR code first (Class Material → Quizzes → Give it → Close)."); return; }
+        if (quiz.token || quiz.forms.some((f) => f.open)) { alert("Close its QR code first (Class Material → Quizzes → QR forms → Close)."); return; }
         const n = new Set(quiz.submissions.map((x) => x.sid)).size;
         if (!confirm(`Remove “${t.name}” from this course?${n ? `\n\n${n} student(s)' answers and scores for it here will be deleted.` : ""}\nThe quiz stays in Class Material → Quizzes, and other courses keep using it.`)) return;
         ScoringModule.removeTest(tool.id, t.id); flush(); rerender();
