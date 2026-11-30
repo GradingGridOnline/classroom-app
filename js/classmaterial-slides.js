@@ -164,7 +164,9 @@
     const props = (page, x, y, w, h) => ({ pageObjectId: page, size: { width: pt(w), height: pt(h) }, transform: { scaleX: 1, scaleY: 1, translateX: x, translateY: y, unit: "PT" } });
     const style = (id, o, extra) => {
       const st = { fontSize: pt(o.size || 16), bold: !!o.bold, fontFamily: o.font || BODY, foregroundColor: { opaqueColor: { rgbColor: rgb(o.color || PAL.ink) } } };
-      r.push({ updateTextStyle: Object.assign({ objectId: id, textRange: { type: "ALL" }, style: st, fields: "fontSize,bold,fontFamily,foregroundColor" }, extra || {}) });
+      let fields = "fontSize,bold,fontFamily,foregroundColor";
+      if (o.weight) { delete st.bold; delete st.fontFamily; st.weightedFontFamily = { fontFamily: o.font || BODY, weight: o.weight }; fields = "fontSize,weightedFontFamily,foregroundColor"; }
+      r.push({ updateTextStyle: Object.assign({ objectId: id, textRange: { type: "ALL" }, style: st, fields }, extra || {}) });
     };
     return {
       r, pt,
@@ -178,7 +180,14 @@
         r.push({ insertText: { objectId: id, insertionIndex: 0, text: str } });
         style(id, o);
         if (o.align) r.push({ updateParagraphStyle: { objectId: id, textRange: { type: "ALL" }, style: { alignment: o.align }, fields: "alignment" } });
+        if (o.valign) r.push({ updateShapeProperties: { objectId: id, shapeProperties: { contentAlignment: o.valign }, fields: "contentAlignment" } });
         if (o.bullets) r.push({ createParagraphBullets: { objectId: id, textRange: { type: "ALL" }, bulletPreset: "BULLET_DISC_CIRCLE_SQUARE" } });
+      },
+      /** A straight line; dash: "SOLID" | "DOT" | "DASH". */
+      line(page, x1, y1, x2, y2, color, weight, dash) {
+        const id = sid("l");
+        r.push({ createLine: { objectId: id, lineCategory: "STRAIGHT", elementProperties: props(page, x1, y1, Math.max(0.01, x2 - x1), Math.max(0.01, y2 - y1)) } });
+        r.push({ updateLineProperties: { objectId: id, lineProperties: { lineFill: { solidFill: { color: { rgbColor: rgb(color || PAL.ink) } } }, weight: pt(weight || 1), dashStyle: dash || "SOLID" }, fields: "lineFill.solidFill.color,weight,dashStyle" } });
       },
       rect(page, x, y, w, h, fill) {
         const id = sid("r");
@@ -306,6 +315,22 @@
       b.text(page, 40, 366, 640, 28, c.sub, { size: 14, color: "#f6f6f3" });
     } },
   };
+  /** "Week + picture": term line, a big week number, the course between dotted lines, the lesson title at the bottom; the picture fills the right side. */
+  const SERIF = "Playfair Display";
+  const WEEK_COVER = { label: "Week + picture", bg: "#f7f4ec", needsPicture: true, draw(b, page, c) {
+    let pw = 300;
+    if (c.image) { let h = 405, w = h * c.image.w / c.image.h; if (w > 340) { w = 340; h = w * c.image.h / c.image.w; } pw = w; b.image(page, c.image.url, 720 - w, (405 - h) / 2, w, h); }
+    else b.rect(page, 720 - pw, 0, pw, 405, "#e3ddcc");
+    const x = 30, tw = 720 - pw - 60;
+    b.text(page, x, 18, tw, 34, c.term, { size: 20, font: SERIF, weight: 700, color: PAL.ink });
+    b.text(page, x, 50, tw, 104, c.big, { size: c.big && c.big.length > 8 ? 54 : 70, font: SERIF, weight: 900, color: PAL.ink, align: "CENTER", valign: "MIDDLE" });
+    b.line(page, x, 162, x + tw, 162, "#5a5650", 1.25, "DOT");
+    b.text(page, x, 167, tw, 30, c.course, { size: 15, color: PAL.ink, align: "CENTER", valign: "MIDDLE" });
+    b.line(page, x, 202, x + tw, 202, "#5a5650", 1.25, "DOT");
+    b.text(page, x, 236, tw, c.extra ? 112 : 136, c.title, { size: (c.title || "").length > 34 ? 26 : 34, font: SERIF, weight: 700, color: PAL.ink, valign: "BOTTOM" });
+    b.text(page, x, 352, tw, 30, c.extra, { size: 13, color: PAL.soft });
+  } };
+  COVERS.week = WEEK_COVER; MODERN_COVERS.week = WEEK_COVER;
   const coverSet = (opts) => (opts.style === "modern" ? MODERN_COVERS : COVERS);
   const coverOf = (opts) => { const set = coverSet(opts); return set[opts.title.variant] || set[Object.keys(set)[0]]; };
   const SLIDE_TYPES = {
@@ -315,6 +340,8 @@
         title: l && l.title ? l.title : ctx.title,
         sub: [o.showLesson && l ? lessonLabel(l) : "", o.subtitle || ""].filter(Boolean).join("   ·   "),
         course: o.showCourse ? ctx.course : "", n: l ? String(l.n) : "", image: ctx.image || null,
+        // for "Week + picture"
+        term: o.term || "", big: l && l.date && weekOf(l.date) ? `Week ${weekOf(l.date)}` : l ? `Lesson ${l.n}` : "", extra: o.subtitle || "",
       });
     },
     goals(b, page, ctx) {
@@ -379,7 +406,7 @@
   const defaultOpts = () => ({
     order: ["title", "goals", "seating", "seatingGroups", "calendar"].map((t) => ({ type: t, on: true })),
     style: "classic", fonts: "brand",
-    title: { variant: "classic", showCourse: true, showLesson: true, subtitle: "" },
+    title: { variant: "week", showCourse: true, showLesson: true, subtitle: "", term: "" },
     goals: { materials: true, homework: true },
     seating: { names: "full" },
     calendar: { goals: true, homework: false, highlight: "amber" },
@@ -578,6 +605,7 @@
     modernPicture: ["#f6f6f3", [[8, 14, 16, 3, "#ff5a36"], [8, 30, 40, 12, "#14161a"], [8, 62, 12, 3, "#ff5a36"], [66, 0, 34, 100, "#2b3a55"]]],
     modernDark: ["#14161a", [[8, 14, 16, 3, "#ff5a36"], [8, 30, 40, 12, "#f6f6f3"], [8, 62, 12, 3, "#ff5a36"], [66, 0, 34, 100, "#4a5a7a"]]],
     modernType: ["#f6f6f3", [[8, 14, 16, 3, "#ff5a36"], [8, 28, 80, 16, "#14161a"], [8, 50, 50, 16, "#14161a"], [0, 88, 100, 12, "#14161a"]]],
+    week: ["#f7f4ec", [[4, 7, 16, 6, "#2b2a28"], [16, 18, 26, 17, "#2b2a28"], [4, 40, 50, 1, "#9a958a"], [20, 44, 18, 4, "#6b6560"], [4, 52, 50, 1, "#9a958a"], [4, 70, 38, 10, "#2b2a28"], [58, 0, 42, 100, "#7fa3a6"]]],
     sidebar: ["#f6f5f1", [[0, 0, 28, 100, "#2f5233"], [6, 30, 16, 24, "#f6f5f1"], [36, 32, 54, 11, "#2f5233"], [36, 55, 30, 4, "#8a8472"]]],
   };
   const css2 = mk("style");
@@ -688,7 +716,11 @@
           box.appendChild(holder); right.appendChild(box);
         }
         right.appendChild(check("Show the course name", O.title, "showCourse"));
-        right.appendChild(check("Show the lesson / week / date line", O.title, "showLesson"));
+        if (O.title.variant === "week") {
+          const tl = mk("input"); tl.type = "text"; tl.value = O.title.term || ""; tl.placeholder = "e.g. Semester 2"; tl.addEventListener("input", () => { O.title.term = tl.value; });
+          right.appendChild(f("Top line (optional)", tl));
+          right.appendChild(mk("p", "hint", "The big number is the lesson’s week in the term (or its lesson number); the lesson’s title goes at the bottom."));
+        } else right.appendChild(check("Show the lesson / week / date line", O.title, "showLesson"));
         const sub = mk("input"); sub.type = "text"; sub.value = O.title.subtitle; sub.placeholder = "e.g. Unit 3 — Describing people"; sub.addEventListener("input", () => { O.title.subtitle = sub.value; });
         right.appendChild(f("Extra subtitle (optional)", sub));
         right.appendChild(mk("p", "hint", "More cover styles and options will be added here."));
