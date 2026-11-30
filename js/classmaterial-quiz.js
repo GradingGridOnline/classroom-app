@@ -814,6 +814,7 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 .cmq-info .cmq-grid > .cmq-sec { display:flex; flex-direction:column; min-height:0; padding:8px 12px 8px; }
 .cmq-info .cmq-grid > .cmq-sec > .cmq-sec-head { flex:none; margin-bottom:4px; }
 .cmq-info .cmq-sec-body { flex:1 1 auto; min-height:0; overflow:auto; padding-right:4px; }
+.cmq-info .cmq-sec-body .cmq-line { padding:3px 0; line-height:1.3; min-height:0; } /* tighter rows inside the quadrants */
 .cmq-info .cmq-sec-body { scrollbar-width:thin; scrollbar-color:color-mix(in srgb, var(--ink-soft) 55%, transparent) transparent; }
 [data-theme="tron-legacy"] .cmq-info .cmq-sec-body { scrollbar-color:rgba(0,217,255,.55) rgba(0,217,255,.06); }
 .cmq-host .jr-pad-dethead > .cmq-manage-head { display:flex; gap:4px; margin:0 0 0 auto; padding:0; border:0; flex:none; align-items:center; }
