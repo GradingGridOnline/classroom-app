@@ -1,7 +1,7 @@
 // ===== Presentation Calc as a datapad (same layout and look as Class Material → Quizzes) =====
 // Index on the left: Scores first, then Student Groups, Rubrics and QR Forms (drag ≡ to reorder; the order is
 // saved with the tool), then Shared Projects. The page opens in the big screen on the right, which scrolls.
-// Projects are pills along the bottom; "+ New Project" adds one. Reuses the page builders in app.js and the
+// Projects are pills along the bottom; "+ New Project" (Command) adds one. Reuses the page builders in app.js and the
 // pad's class names (jr-* / cmq-*), so the Quizzes pad's styling applies; Tron rules are mirrored from the journal.
 // Load AFTER app.js, classmaterial-quiz.js and sharedprojects.js.
 (function () {
@@ -99,7 +99,7 @@
         }, "btn btn-ghost btn-small cmq-danger"));
     } else pg.appendChild(mk("span", "hint", "No project yet"));
     const cr = mk("div", "pad-group"); cr.dataset.label = "Create";
-    cr.appendChild(b("+ New Project", addProject, null, "A new project (it also appears as a pill at the bottom)"));
+    cr.appendChild(b("+ New Project", addProject, null, "A new project (it appears as a pill at the bottom)"));
     main.append(pg, cr); bar.append(ro, main); cmd.append(strip, bar);
 
     // ----- Screen: index + the page -----
@@ -159,7 +159,7 @@
       o.forEach((k, i) => rowsEl.appendChild(row(k, String(i + 2).padStart(2, "0"), true)));
     } else {
       cat("No project yet", 0);
-      rowsEl.appendChild(mk("div", "jr-blank jr-pad-empty", "Make one with “+ New Project” at the bottom."));
+      rowsEl.appendChild(mk("div", "jr-blank jr-pad-empty", "Make one with “+ New Project” above."));
     }
     if (window.SharedProjectsModule && SharedProjectsModule.buildSection) { cat("Library", 1); rowsEl.appendChild(row("shared", "01", false)); }
     list.append(lh, rowsEl);
@@ -181,7 +181,7 @@
     screen.append(list, det);
     stack.appendChild(screen);
 
-    // ----- Foot: one pill per project, then "+ New Project" -----
+    // ----- Foot: one pill per project -----
     const foot = mk("div", "jr-stage-foot");
     const bars = mk("span", "jr-sf-bars jr-pad-bars pcp-projects"); bars.setAttribute("role", "tablist");
     cfg.projects.forEach((p) => {
@@ -191,9 +191,6 @@
       x.addEventListener("click", () => { presentationToolProject.set(tool.id, p.id); rerender(); });
       bars.appendChild(x);
     });
-    const nx = mk("button", "jr-pad-bar pcp-newbar"); nx.type = "button"; nx.title = "Make a new project";
-    nx.append(mk("i"), mk("span", "", "+ New Project")); nx.addEventListener("click", addProject);
-    bars.appendChild(nx);
     const at = cfg.projects.findIndex((p) => p.id === projectId);
     foot.append(mk("span", "", "Link"), bars, mk("span", "", at >= 0 ? `Project ${at + 1} of ${cfg.projects.length}` : "No projects"));
 
@@ -256,8 +253,6 @@
 .pcp-host .pcp-row.pcp-drop-below { box-shadow:inset 0 -3px 0 var(--green); }
 .pcp-host .pcp-projects { flex-wrap:wrap; justify-content:center; gap:6px 10px; max-width:70%; }
 .pcp-host .pcp-projects .jr-pad-bar span { max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.pcp-host .pcp-newbar i { background:none !important; border:1px dashed currentColor; height:3px !important; }
-.pcp-host .pcp-newbar { opacity:.8; } .pcp-host .pcp-newbar:hover { opacity:1; }
 [data-theme="tron-legacy"] .pcp-host .pcp-cat { background:rgba(0,20,26,.96); font-family:var(--font-heading); font-size:.58rem; font-weight:400; letter-spacing:.22em; text-transform:uppercase; color:#4fe0ff; border-bottom-color:rgba(0,217,255,.25); }
 [data-theme="tron-legacy"] .pcp-host .pcp-grip { color:#4fe0ff; }
 [data-theme="tron-legacy"] .pcp-host .pcp-row.pcp-drop-above { box-shadow:inset 0 3px 0 #00d9ff; }
