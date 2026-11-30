@@ -1,7 +1,7 @@
 // ===== Class Material → Quizzes =====
 // The one place to make, give and look at quizzes. Laid out like the teaching journal's pad: an index on the left,
 // the open quiz on the right, a command strip on top, and Control / Stats / Settings at the bottom. A quiz's own
-// page (1 Questions · 2 QR forms · 3 Results, from quizbank.js) opens full width inside the pad. Scoring only
+// page (1 Questions · 2 Results, and the QR Form Details screen, from quizbank.js) opens full width inside the pad. Scoring only
 // chooses which quizzes count toward which Main Scores items.
 // One list. Every quiz exists once (a Library item) and can be used in any number of courses; each course keeps its own
 // students' answers, scores and QR codes. Editing a quiz anywhere changes it in every course that uses it, and answers
@@ -154,7 +154,7 @@
     }
     return null;
   }
-  /** Opens a quiz's page (Questions / QR forms / Results) in the pad; adds the quiz to this course first when giving it. */
+  /** Opens a quiz's page (Questions / QR Form Details / Results) in the pad; adds the quiz to this course first when giving it. */
   async function openPage(item, view) {
     let here = hereOf(item.id);
     if (!here && view !== "build") { await useHere(item); model = null; here = hereOf(item.id); }
@@ -396,7 +396,7 @@
 
     const grid = mk("div", "cmq-grid");
     // QR forms
-    const qf = section("QR forms · in class", b("Open", act(host, () => openPage(it, "give")), "btn btn-ghost btn-small"));
+    const qf = section("QR forms · in class", b("QR Form Details", act(host, () => openPage(it, "give")), "btn btn-ghost btn-small", "Every QR form for this quiz in this course: open or closed, which ones count, rename, delete"));
     const forms = (quiz && quiz.forms) || [];
     if (!forms.length) qf.appendChild(mk("p", "hint", "No QR forms yet. A QR form is one sitting (a class period or a retake)."));
     forms.slice().sort((a, z) => (z.open ? 1 : 0) - (a.open ? 1 : 0)).forEach((f) => {
@@ -485,7 +485,7 @@
     body.appendChild(mk("p", "hint", "Not used in this course yet. Using it here adds it to this course (its questions stay shared with every course that uses it)."));
     const steps = mk("div", "cmq-steps");
     steps.append(b("Use in this course", act(host, async () => { await useHere(it); return `“${it.name}” added to this course.`; }), "btn btn-primary"),
-      step(host, it, "✎", "Edit questions", "build"), step(host, it, "2", "QR forms", "give"));
+      step(host, it, "✎", "Edit questions", "build"), b("QR Form Details", act(host, () => openPage(it, "give")), "btn btn-ghost"));
     body.append(steps, usedChips(c, it, uses), actionsRow(host, c, it, uses, false));
     return body;
   }
@@ -522,7 +522,7 @@
         const nm = mk("td", here ? "cmq-herecell" : "", here ? `${u.courseName} (this course)` : u.courseName);
         if (c.isStale(u.d, it)) nm.appendChild(mk("span", "qts-badge qts-stale", " changes waiting"));
         const go = mk("td", "cmq-go");
-        if (here) { const h = hereOf(it.id); go.append(step(host, it, "2", "QR forms", "give"), step(host, it, "3", "Results", "results"), ...(h ? closeQrButtons(host, h, it) : [])); }
+        if (here) { const h = hereOf(it.id); go.append(b("QR Form Details", act(host, () => openPage(it, "give")), "btn btn-ghost btn-small"), b("Results", act(host, () => openPage(it, "results")), "btn btn-ghost btn-small"), ...(h ? closeQrButtons(host, h, it) : [])); }
         else go.appendChild(b("Open in that course", act(host, () => goToCourse(u.courseId, it.id)), "btn btn-ghost btn-small"));
         tr.append(nm, mk("td", "", String(ans)), mk("td", "", u.d.qr ? "open" : "—"), go);
         tb.appendChild(tr);
