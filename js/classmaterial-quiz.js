@@ -620,7 +620,13 @@
       // Courses view: "Quiz index" (by course) and "Quiz information". Quizzes view: the labels swap.
       const list = mk("div", "jr-pad-list");
       const lh = mk("div", "jr-pad-listhead");
-      lh.appendChild(mk("span", "", quizzesView ? "Quiz information" : "Quiz index"));
+      lh.classList.add("cmq-listhead");
+      const catKeys = []; // every section drawn below, for Expand all / Collapse all
+      const lhBtns = mk("span", "cmq-lh-btns");
+      lhBtns.append(
+        b("Expand all", () => { catKeys.forEach((k) => shut.delete(k)); draw(host, true); }, "btn btn-ghost btn-small"),
+        b("Collapse all", () => { catKeys.forEach((k) => shut.add(k)); draw(host, true); }, "btn btn-ghost btn-small"));
+      lh.append(mk("span", "", quizzesView ? "Quiz information" : "Quiz index"), lhBtns);
       const rowsEl = mk("div", "jr-pad-rows");
       const row = (x, num, courseId) => {
         const { it, uses } = x, isSurvey = isSurveyKind2(it.kind);
@@ -644,6 +650,7 @@
         return r;
       };
       const category = (key, label, items, courseId, empty) => {
+        catKeys.push(key);
         const isShut = shut.has(key) && !items.some((x) => x.it.id === sel && (quizzesView || courseId === selCourse));
         const hd = mk("button", `jr-pad-cat jr-pad-cat-${key.replace(/[^a-z0-9-]/gi, "")}${isShut ? " shut" : ""}`); hd.type = "button";
         hd.append(mk("span", "jr-pad-cat-arrow", isShut ? "▸" : "▾"), mk("span", "jr-pad-cat-name", label), mk("span", "jr-pad-cat-count", String(items.length).padStart(2, "0")));
@@ -800,6 +807,9 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 .cmq-pill.cmq-open { background:color-mix(in srgb, var(--green) 20%, transparent); color:var(--green); font-weight:700; }
 .cmq-acts { display:flex; flex-wrap:wrap; gap:6px; margin:2px 0 6px; }
 .cmq-acts.cmq-foot { margin:8px 0 0; }
+.cmq-listhead { display:flex; align-items:center; gap:6px; }
+.cmq-listhead .cmq-lh-btns { margin-left:auto; display:flex; gap:4px; flex:none !important; }
+.cmq-lh-btns .btn { padding:2px 7px; font-size:.7rem; letter-spacing:0; text-transform:none; white-space:nowrap; }
 .cmq-form-acts { flex-wrap:nowrap; align-items:center; gap:4px; }
 .cmq-form-acts .btn { padding:3px 7px; font-size:.74rem; white-space:nowrap; min-width:0; flex:0 1 auto; overflow:hidden; text-overflow:ellipsis; }
 .cmq-form-acts > .cmq-pill { margin-left:auto; white-space:nowrap; flex:0 0 auto; font-size:.72rem; }
