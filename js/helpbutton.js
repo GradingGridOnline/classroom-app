@@ -177,7 +177,7 @@
 </ul>`);
 
   add("presentation", "Scoring", "Presentation Calc", `
-<p>Scores group presentations from several sources and combines them. A tool holds one or more <b>projects</b>; each project has four sub-tabs.</p>
+<p>Scores group presentations from several sources and combines them. It works like a datapad: <b>projects</b> are the pills along the bottom (<b>+ New Project</b> adds one; Rename and Delete are under Command). The <b>Index</b> on the left lists the open project's pages — Scores first, then the others, which you can reorder by dragging <b>≡</b> (or Alt+↑/↓) — and <b>Shared Projects</b>. The chosen page opens in the big screen on the right, which scrolls.</p>
 <ul>
 <li><b>Student Groups</b> — import the groups from your seating chart (it uses the group numbers on the desks).</li>
 <li><b>Rubrics</b> — activate <b>Teacher</b>, <b>Audience</b> and <b>Peer</b> rubrics by choosing them from the <b>Rubric Bank</b>. The bank is shared by every project and course; use <b>+ Add Section</b> to organise it. Expand or collapse a section — collapsed sections are hidden from the drop-down lists, which keeps them short. Each rubric has a <b>Section</b> menu and ▲ ▼ arrows to move it.</li>

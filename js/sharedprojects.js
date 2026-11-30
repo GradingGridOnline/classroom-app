@@ -1,4 +1,4 @@
-// ===== Shared Projects: a bank of Presentation Calc project setups, shown at the bottom of each Presentation Calc =====
+// ===== Shared Projects: a bank of Presentation Calc project setups, the Shared Projects page of each Presentation Calc =====
 // Not a module of its own. A shared project keeps a project's setup — rubrics (with their wording), weights, totals
 // settings, QR-form/score-sheet settings — but NOT students, groups, scores or uploaded data. "Add to this course"
 // makes a new project from it. Your own list is the same in every course; groups you belong to have a list too.
@@ -167,9 +167,6 @@
     return section;
   }
 
-  const orig = SCORING_TOOL_RENDERERS.presentation;
-  SCORING_TOOL_RENDERERS.presentation = function (tool, container) {
-    orig(tool, container);
-    container.appendChild(build(tool, container));
-  };
+  // Shown as the "Shared Projects" page of the Presentation Calc pad (prescalcpad.js).
+  Shared.buildSection = build;
 })();
