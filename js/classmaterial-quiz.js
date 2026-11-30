@@ -391,7 +391,7 @@
     const br = section("Bridge · where its scores go", isSurvey ? null : b(links.length ? "Change…" : "Choose…", () => QuizPage.chooseBridge(here.toolId, here.id, () => draw(host, true)), "btn btn-ghost btn-small"), "cmq-bridge");
     if (isSurvey) br.appendChild(mk("p", "hint", "Surveys aren't scored, so there's nothing to bridge."));
     else if (!links.length) br.appendChild(mk("p", "cmq-warn", "Not bridged yet: its scores don't reach Main Scores. Choose the items it should feed."));
-    else links.forEach((l) => { const parts = l.split(" › "); br.appendChild(line(parts.slice(1).join(" › ") || l, parts.length > 1 ? parts[0] : "")); });
+    else links.forEach((l) => { const r = mk("div", "cmq-line cmq-bridge-link"); r.appendChild(mk("span", "", l.split(" › ").join(" > "))); br.appendChild(r); }); // "Category > Item"
     body.appendChild(br);
 
     const grid = mk("div", "cmq-grid");
@@ -430,10 +430,17 @@
       const ny = mk("div", "cmq-notyet");
       ny.appendChild(mk("span", "cmq-sub", notYet.length ? `Not yet (${notYet.length})` : "Everyone has answered"));
       if (notYet.length) {
-        const names = mk("div", "cmq-names");
-        const num = (st) => (st.classNumber !== "" && st.classNumber != null ? Number(st.classNumber) : Infinity);
-        notYet.slice().sort((a, z) => num(a) - num(z) || String(a.name).localeCompare(String(z.name))).forEach((st) => names.appendChild(mk("span", "cmq-name", `${st.classNumber !== "" && st.classNumber != null ? `${st.classNumber} ` : ""}${st.name}`)));
-        ny.appendChild(names);
+        const wrap = mk("div", "cmq-names"), tb = mk("table", "cmq-notyet-table"), hr = mk("tr");
+        ["#", "Name", "Pronunciation", "School ID"].forEach((x) => hr.appendChild(mk("th", "", x)));
+        tb.appendChild(hr);
+        const has = (v) => v !== "" && v != null;
+        const num = (st) => (has(st.classNumber) && Number.isFinite(Number(st.classNumber)) ? Number(st.classNumber) : Infinity);
+        notYet.slice().sort((a, z) => num(a) - num(z) || String(a.name).localeCompare(String(z.name))).forEach((st) => {
+          const tr = mk("tr");
+          tr.append(mk("td", "cmq-num", has(st.classNumber) ? String(st.classNumber) : "—"), mk("td", "", st.name || ""), mk("td", "", st.pronunciation || "—"), mk("td", "cmq-num", has(st.schoolId) ? String(st.schoolId) : "—"));
+          tb.appendChild(tr);
+        });
+        wrap.appendChild(tb); ny.appendChild(wrap);
       }
       rs.appendChild(ny);
     }
@@ -799,7 +806,11 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 .cmq-warn { margin:2px 0; color:#b4541a; font-size:.9rem; }
 .cmq-notyet { padding-top:6px; border-top:1px solid color-mix(in srgb, var(--line) 60%, transparent); }
 .cmq-sub { font-size:.8rem; font-weight:700; color:var(--ink-soft); }
-.cmq-names { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; max-height:120px; overflow:auto; }
+.cmq-names { margin-top:4px; max-height:220px; overflow:auto; }
+table.cmq-notyet-table { border-collapse:collapse; width:100%; font-size:.84rem; }
+table.cmq-notyet-table th, table.cmq-notyet-table td { text-align:left; padding:3px 8px 3px 0; border-bottom:1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+table.cmq-notyet-table th { font-size:.72rem; color:var(--ink-soft); position:sticky; top:0; background:var(--card); }
+table.cmq-notyet-table td.cmq-num { white-space:nowrap; }
 .cmq-name { font-size:.8rem; padding:1px 7px; border:1px solid var(--line); border-radius:8px; }
 .cmq-manage { justify-content:flex-end; margin-top:14px; padding-top:10px; border-top:1px solid var(--line); }
 .cmq-danger { color:#c0392b; }
@@ -814,6 +825,9 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 [data-theme="tron-legacy"] .cmq-pill { border-radius:0; font-family:"Share Tech Mono", ui-monospace, monospace; }
 [data-theme="tron-legacy"] .cmq-pill.cmq-open { background:rgba(61,255,143,.12); color:#3dff8f; box-shadow:0 0 8px rgba(61,255,143,.3); }
 [data-theme="tron-legacy"] .cmq-warn { color:#ff9f1c; }
+[data-theme="tron-legacy"] table.cmq-notyet-table th { font-family:var(--font-heading); font-size:.55rem; font-weight:400; letter-spacing:.18em; text-transform:uppercase; color:#7fb0bc; background:#03141a; border-bottom-color:rgba(0,217,255,.3); }
+[data-theme="tron-legacy"] table.cmq-notyet-table td { border-bottom-color:rgba(0,217,255,.12); color:#cfeff5; }
+[data-theme="tron-legacy"] table.cmq-notyet-table td.cmq-num { font-family:"Share Tech Mono", ui-monospace, monospace; }
 [data-theme="tron-legacy"] .cmq-name { border-radius:0; border-color:rgba(0,217,255,.3); font-family:"Share Tech Mono", ui-monospace, monospace; color:#cfeff5; }
 [data-theme="tron-legacy"] .cmq-sub { font-family:var(--font-heading); font-size:.58rem; font-weight:400; letter-spacing:.2em; text-transform:uppercase; color:#ffcc33; }
 [data-theme="tron-legacy"] .cmq-manage { border-top-color:rgba(0,217,255,.25); }
