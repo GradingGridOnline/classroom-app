@@ -551,3 +551,7 @@ following the same pattern as the seating chart's pop-out) and
 - Re-importing a CSV roster still wipes the whole roster, including
   any emails already collected — that risk from before still applies
   here.
+
+## Updating the site
+
+Before committing, run `python3 tools/stamp-versions.py`. It tags each page's `js/` and `css/` files with a version (`?v=…`) that changes whenever the file changes, so browsers load the new files on a normal reload instead of keeping old copies for ~10 minutes.
