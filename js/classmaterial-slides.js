@@ -644,13 +644,14 @@
   const css2 = mk("style");
   css2.textContent = `
 #cm-setup { position:fixed; inset:0; z-index:20003; background:rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center; padding:2vh 2vw; }
-#cm-setup .cs-win { background:var(--card,#fff); color:var(--ink,#222); width:min(1100px,96vw); height:min(760px,94vh); border-radius:12px; border:2px solid var(--green); box-shadow:0 16px 50px rgba(0,0,0,.55); display:grid; grid-template-rows:auto 1fr auto; overflow:hidden; }
+#cm-setup .cs-win { background:var(--card,#fff); color:var(--ink,#222); width:min(1320px,97vw); height:min(900px,95vh); border-radius:12px; border:2px solid var(--green); box-shadow:0 16px 50px rgba(0,0,0,.55); display:grid; grid-template-rows:auto 1fr auto; overflow:hidden; }
 #cm-setup .cs-head { padding:14px 20px; border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; }
 #cm-setup .cs-head h2 { margin:0; font-family:var(--font-heading); }
-#cm-setup .cs-body { display:grid; grid-template-columns:minmax(260px,340px) 1fr; min-height:0; }
-#cm-setup .cs-left { border-right:1px solid var(--line); padding:14px 16px; overflow:auto; display:grid; gap:10px; align-content:start; }
+#cm-setup .cs-body { display:grid; grid-template-columns:minmax(300px,400px) minmax(0,1fr); min-height:0; }
+#cm-setup .cs-left { border-right:1px solid var(--line); padding:14px 16px; overflow-y:auto; overflow-x:hidden; grid-template-columns:minmax(0,1fr); display:grid; gap:10px; align-content:start; }
 #cm-setup .cs-right { padding:16px 20px; overflow:auto; }
 #cm-setup label.f { display:flex; flex-direction:column; gap:3px; font-size:.82rem; }
+#cm-setup label.f > input, #cm-setup label.f > select { width:100%; min-width:0; box-sizing:border-box; text-overflow:ellipsis; }
 #cm-setup input[type=text], #cm-setup select { font:inherit; padding:7px 8px; border:1px solid var(--line); border-radius:6px; background:var(--paper); color:var(--ink); }
 #cm-setup .cs-h { font-size:.74rem; text-transform:uppercase; letter-spacing:.07em; color:var(--ink-soft,#777); margin:6px 0 0; }
 #cm-setup .cs-slide { display:flex; align-items:center; gap:8px; padding:8px 10px; border:1.5px solid var(--line); border-radius:8px; cursor:pointer; }
@@ -691,7 +692,7 @@
       left.innerHTML = "";
       const nm = mk("input"); nm.type = "text"; nm.value = st.name; nm.addEventListener("input", () => { st.name = nm.value; });
       left.appendChild(f("Name", nm));
-      const ls = mk("select"); lessonOptions().forEach(([v, t]) => ls.appendChild(opt(v, t))); ls.value = st.lesson; ls.addEventListener("change", () => { st.lesson = ls.value; });
+      const ls = mk("select"); lessonOptions().forEach(([v, t]) => ls.appendChild(opt(v, t))); ls.value = st.lesson; ls.addEventListener("change", () => { st.lesson = ls.value; drawRight(); });
       left.appendChild(f("For which lesson?", ls));
       if (!it) {
         const tp = mk("select"); tp.append(opt("basic", "Basic (set up slides below)"), opt("blank", "Blank (empty slideshow)")); tp.value = st.tpl;
@@ -752,7 +753,7 @@
         if (O.title.variant === "week") {
           const l = st.lesson ? lessonById(st.lesson) : null;
           right.appendChild(mk("p", "hint", `From the Lesson calendar (Labels): the term name at the top (${termName() ? `“${termName()}”` : "not set yet"}) and the unit label in the middle (${l ? `“${unitLabel(l) || "Lesson " + l.n}”` : `e.g. “${unitWord().trim() || "Week"} 7”`}). The lesson’s title goes at the bottom.`));
-          right.appendChild(btn("Open the Lesson calendar…", "btn btn-ghost btn-small", () => { close(); CMX.showView("calendar"); }));
+          { const ob = btn("Open the Lesson calendar…", "btn btn-ghost btn-small", () => { close(); CMX.showView("calendar"); }); ob.style.margin = "0 0 12px"; right.appendChild(ob); }
         } else right.appendChild(check("Show the lesson / week / date line", O.title, "showLesson"));
         const sub = mk("input"); sub.type = "text"; sub.value = O.title.subtitle; sub.placeholder = "e.g. Unit 3 — Describing people"; sub.addEventListener("input", () => { O.title.subtitle = sub.value; });
         right.appendChild(f("Extra subtitle (optional)", sub));
