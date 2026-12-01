@@ -40,8 +40,9 @@
   // The page itself doesn't scroll (html.ggo-snap-on hides its scrollbars); wheel, trackpad, keys and swipes move it
   // between the two places. Lists and screens inside the pad still scroll; zooming and sideways scrolling are blocked.
   let at = "pad", moving = false, quietUntil = 0;
+  const refit = () => window.dispatchEvent(new Event("resize"));
   const go = (y, smooth) => {
-    moving = true; window.scrollTo({ top: y, behavior: smooth ? "smooth" : "auto" });
+    moving = true; window.scrollTo({ top: y, left: 0, behavior: smooth ? "smooth" : "auto" });
     setTimeout(() => { moving = false; quietUntil = Date.now() + 350; }, smooth ? 600 : 30); // the rest of a trackpad flick is ignored
   };
   const toTop = (smooth) => { at = "top"; go(0, smooth); };
@@ -49,11 +50,25 @@
   let wasOn = false;
   function sync() { // turns the page's own scrolling off while a pad is showing
     const on = active();
-    if (on && !wasOn) at = "pad"; // a pad has just appeared: it takes the screen
+    if (on && !wasOn) { at = "pad"; requestAnimationFrame(refit); } // a pad has just appeared: it takes the screen
     wasOn = on;
     html.classList.toggle("ggo-snap-on", on);
+    widen(on);
     if (on) { room(); if (!moving) window.scrollTo(0, at === "top" ? 0 : snapY()); }
     else spacer.remove();
+  }
+  /** The showing pad spans the whole window, with the same margin left and right, wherever it sits on the page. */
+  const GAP = 12;
+  let widened = null;
+  function widen(on) {
+    const pad = on ? visiblePad() : null;
+    if (widened && widened !== pad) { widened.style.width = ""; widened.style.maxWidth = ""; widened.style.marginLeft = ""; widened.style.marginRight = ""; widened = null; }
+    if (!pad) return;
+    pad.style.marginLeft = "0px"; pad.style.marginRight = "0px"; // measure where its box starts without the old shift
+    const left = pad.getBoundingClientRect().left + window.scrollX;
+    pad.style.maxWidth = "none"; pad.style.width = `${window.innerWidth - GAP * 2}px`;
+    pad.style.marginLeft = `${GAP - left}px`;
+    widened = pad;
   }
   /** Can this element (or one inside the pad under the pointer) scroll further in that direction? */
   function scrollsInside(target, dy, dx) {
@@ -109,7 +124,6 @@
   function rest(smooth) { sync(); if (active()) toPad(smooth); }
 
   // a module with a pad opened → rest on it; sizes change → fit again and stay where we were
-  const refit = () => window.dispatchEvent(new Event("resize"));
   let restQ = null;
   const restSoon = () => { clearTimeout(restQ); restQ = setTimeout(() => { refit(); requestAnimationFrame(() => { at = "pad"; sync(); }); }, 60); };
   document.addEventListener("click", (e) => { if (mode === "snap" && e.target.closest && e.target.closest(".main-tab-row .tab-btn")) restSoon(); }, true);
@@ -129,7 +143,7 @@
       const c = document.createElement("span"); c.className = "theme-check"; c.textContent = id === mode ? "✓" : "";
       li.append(l, c);
       li.addEventListener("click", () => { mode = id; try { localStorage.setItem(KEY, id); } catch (e) {} apply(); renderList(); refit();
-        if (mode === "snap") { at = "pad"; setTimeout(() => rest(true), 120); } else { html.classList.remove("ggo-snap-on"); spacer.remove(); } });
+        if (mode === "snap") { at = "pad"; setTimeout(() => rest(true), 120); } else { html.classList.remove("ggo-snap-on"); spacer.remove(); widen(false); wasOn = false; } });
       list.appendChild(li);
     });
   }
@@ -143,6 +157,7 @@ html[data-viewmode="snap"] .jr-pad .cmq-sec-body, html[data-viewmode="snap"] .jr
 #ggo-snap-spacer { width:1px; pointer-events:none; }
 /* while a pad is showing, the page itself doesn't scroll or zoom; it's moved between the top of the site and the pad */
 html.ggo-snap-on, html.ggo-snap-on body { overflow:hidden !important; overscroll-behavior:none; }
+html.ggo-snap-on .jr-bookwrap.jr-pad { box-sizing:border-box; }
 html.ggo-snap-on body { touch-action:pan-y; }
 `;
   document.head.appendChild(css);
