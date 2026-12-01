@@ -24,7 +24,7 @@
     (quiz.sections || []).forEach((s) => (s.questions || []).forEach((q) => {
       const ok = (q.type === "mc" || q.type === "multi") && (q.choices || []).length >= 2; // choices may be just letters (the question is on a slide / paper)
       if (!ok) { skipped++; return; }
-      let html = ""; try { html = quiz.kind === "answers" ? "" : window.QuizRich && QuizRich.show ? QuizRich.show(q) : esc(q.text); } catch (e) { html = esc(q.text); }
+      let html = ""; try { html = window.QuizRich && QuizRich.show ? QuizRich.show(q) : esc(q.text); } catch (e) { html = esc(q.text); } // every kind of quiz shows its question text (Answer Collection too)
       out.push({ q, qid: q.id, type: q.type, html, text: plain(html), choices: q.choices.map((c) => plain(c)), key: q.type === "multi" ? multiSet(q.correctSet) : [Number(q.correct) || 0] });
     }));
     return { list: out, skipped };
