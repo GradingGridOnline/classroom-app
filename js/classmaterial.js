@@ -222,7 +222,7 @@
   }
 
   let view = "materials", section = "slides";
-  const SECTIONS = [["quiz", "Quizzes"], ["slides", "Slideshows"], ["worksheets", "Worksheets"]];
+  const SECTIONS = [["quiz", "Quizzes"], ["slides", "Slideshows"], ["worksheets", "Worksheets"], ["game", "Quiz Game"]];
   /** The pad's top-left label: the main selector (Quizzes · Slideshows · Worksheets). */
   function padSelector() {
     const sp = mk("span", "cm-selector");
@@ -236,7 +236,7 @@
     panel.innerHTML = "";
     if (!CM.courseId) { panel.appendChild(mk("p", "hint", "Open a course to see its class material.")); return; }
     const body = mk("div"); panel.appendChild(body);
-    if (section === "quiz") { if (API.quizLibrary) API.quizLibrary(body); else body.appendChild(mk("p", "hint", "Quizzes aren't available.")); return; }
+    if (section === "quiz" || section === "game") { if (API.quizLibrary) API.quizLibrary(body, { game: section === "game" }); else body.appendChild(mk("p", "hint", "Quizzes aren't available.")); return; }
     filesPad(body);
   }
 

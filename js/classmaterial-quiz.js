@@ -12,6 +12,25 @@
   const core = () => window.QTSBank && QTSBank.core;
   const KINDS = [["standard", "Quiz"], ["answers", "Answer Collection"], ["survey", "Research Survey"], ["formative", "Formative Survey"], ["game", "Quiz Game"]];
   const F = { q: "", show: "courses", type: "" };
+  // Class Material → Quiz Game: the same pad, listing Quiz Games (or every quiz), sorted by an attribute chosen in Control · Find
+  let gm = false;
+  const G = { show: "games", sort: "name", dir: "asc" };
+  try { Object.assign(G, JSON.parse(localStorage.getItem("ggo-game-pad") || "{}")); } catch (e) {}
+  const saveG = () => { try { localStorage.setItem("ggo-game-pad", JSON.stringify(G)); } catch (e) {} };
+  const day = (iso) => { const d = iso ? new Date(iso) : null; return d && !isNaN(d) ? `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}` : ""; };
+  const playable = (it) => { try { return window.QuizGame && QuizGame.usable ? QuizGame.usable(it).list.length : 0; } catch (e) { return 0; } };
+  /** Sort attributes: [label, value(it, c), descending first?, how it's shown in the index] */
+  const GSORT = {
+    name: ["Name", (it) => String(it.name || "").toLowerCase(), false, null],
+    last: ["Last played", (it) => (it.games && it.games[0] ? it.games[0].at : ""), true, (it) => (it.games && it.games[0] ? `last ${day(it.games[0].at)}` : "not played yet")],
+    times: ["Times played", (it) => (it.games || []).length, true, (it) => `played ${(it.games || []).length}×`],
+    players: ["Players (all games)", (it) => (it.games || []).reduce((a, g) => a + (g.players || 0), 0), true, (it) => `${(it.games || []).reduce((a, g) => a + (g.players || 0), 0)} players in all`],
+    questions: ["Questions", (it, c) => c.qCount(it), true, null],
+    playable: ["Playable questions", (it) => playable(it), true, (it) => `${playable(it)} playable`],
+    updated: ["Last edited", (it) => it.updatedAt || it.createdAt || "", true, (it) => `edited ${day(it.updatedAt || it.createdAt)}`],
+    created: ["Date made", (it) => it.createdAt || "", true, (it) => `made ${day(it.createdAt)}`],
+    kind: ["Type", (it, c) => (isGame(it) ? "0" : "1") + c.kindKey(it.kind), false, null],
+  };
   try { if (localStorage.getItem("ggo-quiz-show") === "quizzes") F.show = "quizzes"; } catch (e) {}
   let selCourse = null; // the course whose section the selected quiz was picked from (Courses view)
   let newOpen = false;  // the command strip's "+ New" box is open
@@ -229,7 +248,25 @@
     document.head.appendChild(st);
   }
 
+  function gameCommand(host, shown) {
+    const cmd = mk("div", "jr-pad-cmd");
+    const strip = mk("div", "jr-pad-cmdhead"); strip.append(mk("span", "", "Command"));
+    const bar = mk("div", "panel-toolbar pad-toolbar cmq-bar");
+    const ro = mk("div", "pad-readout pad-readout-tron");
+    ro.append(mk("span", "count-badge", String(shown)), mk("span", "pad-readout-label", G.show === "games" ? "Quiz Games" : "Quizzes"));
+    const main = mk("div", "panel-toolbar-buttons pad-main");
+    const show = mk("div", "pad-group"); show.dataset.label = "Show";
+    [["games", "Quiz Games", "Quiz Games, and quizzes that have been played as a game"], ["all", "All quizzes", "Every quiz: any quiz with multiple-choice questions can be played"]].forEach(([k, l, tip]) => {
+      const x = b(l, () => { G.show = k; saveG(); draw(host, true); }, `btn btn-small ${G.show === k ? "btn-primary" : "btn-ghost"}`, tip);
+      x.setAttribute("aria-pressed", String(G.show === k)); show.appendChild(x);
+    });
+    const create = mk("div", "pad-group"); create.dataset.label = "Create";
+    create.appendChild(b("+ New Quiz Game", act(host, () => newQuiz("game", "Quiz Game")), "btn btn-small btn-ghost", "A quiz made only for playing live on students' phones (not graded in a course)"));
+    main.append(show, create); bar.append(ro, main); cmd.append(strip, bar);
+    return cmd;
+  }
   function commandStrip(host, shown) {
+    if (gm) return gameCommand(host, shown);
     const cmd = mk("div", "jr-pad-cmd");
     const strip = mk("div", "jr-pad-cmdhead"); strip.append(mk("span", "", "Command"));
     const bar = mk("div", "panel-toolbar pad-toolbar cmq-bar");
@@ -267,6 +304,17 @@
     [["", "All types"], ["quiz", "Quiz"], ["answers", "Answer Collection"], ["survey", "Research Survey"], ["formative", "Formative Survey"], ["game", "Quiz Game"]].forEach(([v, t]) => { const o = mk("option", "", t); o.value = v; ts.appendChild(o); });
     ts.value = F.type; ts.addEventListener("change", () => { F.type = ts.value; draw(host, true); });
     lab("Type", ts);
+    if (gm) { // sort the index by an attribute of the quiz
+      const ss = mk("select"); ss.className = "cmq-sort";
+      Object.entries(GSORT).forEach(([k, v]) => { const o = mk("option", "", v[0]); o.value = k; ss.appendChild(o); });
+      ss.value = GSORT[G.sort] ? G.sort : "name";
+      ss.addEventListener("change", () => { G.sort = ss.value; G.dir = GSORT[ss.value][2] ? "desc" : "asc"; saveG(); draw(host, true); });
+      lab("Sort by", ss);
+      const ds = mk("select"); ds.className = "cmq-dir";
+      [["asc", G.sort === "name" || G.sort === "kind" ? "A → Z" : "Lowest / oldest first"], ["desc", G.sort === "name" || G.sort === "kind" ? "Z → A" : "Highest / newest first"]].forEach(([v, t]) => { const o = mk("option", "", t); o.value = v; ds.appendChild(o); });
+      ds.value = G.dir; ds.addEventListener("change", () => { G.dir = ds.value; saveG(); draw(host, true); });
+      lab("Order", ds);
+    }
     const si = mk("input"); si.type = "search"; si.placeholder = "quiz name…"; si.value = F.q; si.className = "cmq-search";
     si.addEventListener("input", () => { F.q = si.value; const pos = si.selectionStart; draw(host, true).then(() => { const n = host.querySelector(".cmq-search"); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} } }); });
     lab("Search", si);
@@ -276,7 +324,7 @@
   function footBar(host, open, shown) {
     const foot = mk("div", "jr-stage-foot");
     const bars = mk("span", "jr-sf-bars jr-pad-bars"); bars.setAttribute("role", "tablist");
-    [["filter", "Control"], ["stats", "Stats"], ["settings", "Settings"]].forEach(([k, label]) => {
+    (gm ? [["filter", "Control"], ["stats", "Games played"]] : [["filter", "Control"], ["stats", "Stats"], ["settings", "Settings"]]).forEach(([k, label]) => {
       const x = mk("button", `jr-pad-bar${padCtl === k ? " on" : ""}`); x.type = "button";
       x.setAttribute("role", "tab"); x.setAttribute("aria-selected", String(padCtl === k));
       x.append(mk("i"), mk("span", "", label));
@@ -287,7 +335,31 @@
     return foot;
   }
   /** Stats (this course's quizzes) or Settings, covering the screen. */
+  function gameStats(host, all) {
+    const box = mk("div", "jr-pad-screen jr-pad-alt");
+    const top = mk("div", "jr-pad-dethead");
+    top.append(mk("span", "jr-pad-dlabel", "Games played · every quiz"), b("◂ Quiz Game", () => { padCtl = "filter"; draw(host, true); }, "jr-pad-back"));
+    const body = mk("div", "jr-pad-ctl-body jr-pad-alt-body");
+    const games = all.flatMap(({ it }) => (it.games || []).map((g) => ({ it, g }))).sort((a, z) => String(z.g.at).localeCompare(String(a.g.at)));
+    if (!games.length) body.appendChild(mk("p", "hint", "No games played yet. When a game reaches its final results, it's listed here."));
+    else {
+      const tb = mk("table", "cmq-stats cmq-games"), hr = mk("tr");
+      ["Date", "Quiz", "Course", "Players", "Questions", "Winners"].forEach((x) => hr.appendChild(mk("th", "", x)));
+      tb.appendChild(hr);
+      games.forEach(({ it, g }) => {
+        const d = new Date(g.at), tr = mk("tr");
+        const nm = mk("td", "cmq-link", it.name); nm.addEventListener("click", () => { padCtl = "filter"; sel = it.id; selCourse = GAMES; draw(host, true); });
+        tr.append(mk("td", "", `${day(g.at)} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`), nm, mk("td", "", g.courseName || "—"),
+          mk("td", "", String(g.players || 0)), mk("td", "", String(g.questions || "")), mk("td", "", (g.top || []).map((p, i) => `${["🥇", "🥈", "🥉"][i]} ${p.n}`).join("  ")));
+        tb.appendChild(tr);
+      });
+      body.appendChild(tb);
+    }
+    box.append(top, body);
+    return box;
+  }
   function altScreen(host, all) {
+    if (gm) return gameStats(host, all);
     const box = mk("div", "jr-pad-screen jr-pad-alt");
     const top = mk("div", "jr-pad-dethead");
     top.append(mk("span", "jr-pad-dlabel", padCtl === "stats" ? "Stats · This course" : "Settings · Quizzes"),
@@ -582,7 +654,8 @@
     if (!window.QuizGame) play.disabled = true;
     steps.appendChild(play);
     steps.appendChild(step(host, it, "✎", "Edit questions", "build"));
-    if (!game && here) steps.appendChild(b("Quiz information", () => { selCourse = live(); draw(host, true); }, "btn btn-ghost"));
+    if (!game && here) steps.appendChild(b("Quiz information", () => { if (gm) CMX.openQuiz(it.id); else { selCourse = live(); draw(host, true); } }, "btn btn-ghost"));
+    else if (!game && gm) steps.appendChild(b("Open in Quizzes", () => { sel = it.id; selCourse = null; gm = false; CMX.show("quiz"); }, "btn btn-ghost"));
     body.appendChild(steps);
     body.appendChild(mk("h4", "cmq-h4", "Games played"));
     const g = it.games || [];
@@ -697,9 +770,16 @@
       (!q || String(x.it.name).toLowerCase().includes(q)) &&
       (!F.type || c.kindKey(x.it.kind) === F.type))
       .sort((a, z) => String(a.it.name).localeCompare(String(z.it.name)));
+    if (gm) { // Quiz Game: one list, sorted by the attribute picked in Control · Find
+      const keep = shown.filter((x) => G.show === "all" || isGame(x.it) || played(x.it));
+      const [, val] = GSORT[G.sort] || GSORT.name, sign = G.dir === "desc" ? -1 : 1;
+      keep.sort((a, z) => { const va = val(a.it, c), vz = val(z.it, c); return (va < vz ? -1 : va > vz ? 1 : 0) * sign || String(a.it.name).localeCompare(String(z.it.name)); });
+      shown.length = 0; shown.push(...keep);
+    }
     if (page && !all.some((x) => x.it.id === page.libId)) page = null;
     const inCourseOf = (x, coId) => (coId === GAMES ? isGame(x.it) || played(x.it) : isGame(x.it) ? false : coId === HOMELESS ? !x.uses.length && !inHere(x) : coId === cid ? inHere(x) : x.uses.some((u) => u.courseId === coId));
     if (page) { sel = page.libId; selCourse = page.scratch && isGame((all.find((x) => x.it.id === page.libId) || {}).it) ? GAMES : cid; }
+    else if (gm) { if (!shown.some((x) => x.it.id === sel)) sel = shown.length ? shown[0].it.id : null; selCourse = GAMES; }
     else if (F.show === "courses") {
       const ok = sel && shown.some((x) => x.it.id === sel && (selCourse ? inCourseOf(x, selCourse) : inHere(x) && !isGame(x.it)));
       if (!ok) { // first quiz of this course, else of any course
@@ -712,7 +792,10 @@
     const wrap = mk("div", "jr-bookwrap jr-pad cmq-pad");
     const head = mk("div", "jr-stage-head");
     const nOpen = all.filter((x) => { const h = hereOf(x.it.id); const sm = h && QuizPage.summary(h.toolId, h.id); return sm && sm.openForms.length; }).length;
-    head.append(CMX.padSelector ? CMX.padSelector() : mk("span", "", "Quizzes"), mk("span", "", `${all.filter(inHere).length} in this course${nOpen ? ` · ${nOpen} QR open` : ""} · ${all.length} in all`));
+    const nGames = all.filter((x) => isGame(x.it)).length, nPlayed = all.reduce((a, x) => a + ((x.it.games || []).length), 0);
+    head.append(CMX.padSelector ? CMX.padSelector() : mk("span", "", "Quizzes"), mk("span", "", gm
+      ? `${nGames} Quiz Game${nGames === 1 ? "" : "s"} · ${nPlayed} game${nPlayed === 1 ? "" : "s"} played`
+      : `${all.filter(inHere).length} in this course${nOpen ? ` · ${nOpen} QR open` : ""} · ${all.length} in all`));
     const stack = mk("div", "jr-pad-stack");
     stack.appendChild(commandStrip(host, shown.length));
     statusEl = mk("p", "result cmq-note", note); note = "";
@@ -744,7 +827,7 @@
         catch (e) { pageBox.textContent = `Couldn't open the quiz: ${e.message}`; }
       });
     } else {
-      const quizzesView = F.show === "quizzes";
+      const quizzesView = !gm && F.show === "quizzes";
       // Courses view: "Quiz index" (by course) and "Quiz information". Quizzes view: the labels swap.
       const list = mk("div", "jr-pad-list");
       const lh = mk("div", "jr-pad-listhead");
@@ -754,7 +837,8 @@
       lhBtns.append(
         b("Expand all", () => { catKeys.forEach((k) => shut.delete(k)); draw(host, true); }, "btn btn-ghost btn-small"),
         b("Collapse all", () => { catKeys.forEach((k) => shut.add(k)); draw(host, true); }, "btn btn-ghost btn-small"));
-      lh.append(mk("span", "", quizzesView ? "Quiz information" : "Quiz index"), lhBtns);
+      if (gm) lh.append(mk("span", "", "Quiz Game index"), mk("span", "cmq-sortnote", `by ${GSORT[G.sort] ? GSORT[G.sort][0].toLowerCase() : "name"}`));
+      else lh.append(mk("span", "", quizzesView ? "Quiz information" : "Quiz index"), lhBtns);
       const rowsEl = mk("div", "jr-pad-rows");
       const row = (x, num, courseId) => {
         const { it, uses } = x, isSurvey = isSurveyKind2(it.kind);
@@ -766,6 +850,8 @@
         if (courseId === GAMES) { // Quiz Games: how often it's been played
           const g = it.games || [], last = g[0] ? new Date(g[0].at) : null;
           facts = [`${c.qCount(it)} q`, g.length ? `played ${g.length}×` : "not played yet", last ? `last ${last.getMonth() + 1}/${last.getDate()}` : "", !isGame(it) ? "(a quiz)" : ""];
+          const shownBy = gm && GSORT[G.sort] && GSORT[G.sort][3]; // the sort attribute shows on each row
+          if (shownBy && !["last", "times"].includes(G.sort)) facts.splice(1, 0, shownBy(it));
         } else if (courseId === cid) { // this course: read live
           const h = hereOf(it.id), sm = h ? QuizPage.summary(h.toolId, h.id) : null;
           if (sm && sm.openForms.length) top.appendChild(mk("span", "jr-pad-task cmq-qr", "● QR open"));
@@ -791,7 +877,10 @@
         if (!items.length && empty) rowsEl.appendChild(mk("div", "jr-blank jr-pad-empty", empty));
         items.forEach((x, n) => rowsEl.appendChild(row(x, String(n + 1).padStart(2, "0"), courseId)));
       };
-      if (quizzesView) {
+      if (gm) {
+        if (!shown.length) rowsEl.appendChild(mk("div", "jr-blank jr-pad-empty", F.q || F.type ? "Nothing matches." : G.show === "games" ? "No Quiz Games yet. Make one with “+ New Quiz Game”, or show All quizzes to play any quiz." : "No quizzes yet."));
+        shown.forEach((x, n) => rowsEl.appendChild(row(x, String(n + 1).padStart(2, "0"), GAMES)));
+      } else if (quizzesView) {
         category("all", "All quizzes", shown, null, all.length ? "Nothing matches." : "No quizzes yet. Make one with “+ New”.");
       } else {
         const inCourse = (coId) => shown.filter((x) => !isGame(x.it) && (coId === cid ? inHere(x) : x.uses.some((u) => u.courseId === coId)));
@@ -804,11 +893,11 @@
       list.append(lh, rowsEl);
       const det = mk("div", "jr-pad-detail");
       const dh = mk("div", "jr-pad-dethead");
-      dh.appendChild(mk("span", "jr-pad-dlabel", quizzesView ? "Quiz index" : "Quiz information"));
+      dh.appendChild(mk("span", "jr-pad-dlabel", gm ? "Quiz Game information" : quizzesView ? "Quiz index" : "Quiz information"));
       det.appendChild(dh);
       const db = mk("div", "jr-pad-detbody");
       db.appendChild(statusEl);
-      if (!open) db.appendChild(mk("p", "hint", "Pick a quiz in the index, or make one with “+ New”."));
+      if (!open) db.appendChild(mk("p", "hint", gm ? "Pick one in the index, or make one with “+ New Quiz Game”." : "Pick a quiz in the index, or make one with “+ New”."));
       else if (selCourse === GAMES || (quizzesView && isGame(open.it))) db.appendChild(gameDetail(host, c, open.it, open.uses));
       else if (quizzesView) db.appendChild(quizDetail(host, c, open.it, open.uses));
       else if (!selCourse || selCourse === cid || selCourse === HOMELESS) db.appendChild(detail(host, c, open.it, open.uses));
@@ -850,9 +939,9 @@
   function fitSoon() { if (fitQ) return; fitQ = true; requestAnimationFrame(() => { fitQ = false; fit(); }); }
   window.addEventListener("resize", fitSoon);
 
-  CMX.quizLibrary = (host) => { host.classList.add("qts-root"); model = null; draw(host); };
+  CMX.quizLibrary = (host, opts) => { const g = !!(opts && opts.game); if (g !== gm) { page = null; padCtl = "filter"; } gm = g; host.classList.add("qts-root"); model = null; draw(host); };
   /** Opens a quiz in Class Material → Quizzes (view: "build" | "give" | "results", or null for its summary). */
-  CMX.openQuiz = (libId, view) => { sel = libId; selCourse = ScoringModule.currentCourseId; page = view ? { libId, view } : null; padCtl = "filter"; CMX.show("quiz"); };
+  CMX.openQuiz = (libId, view) => { gm = false; sel = libId; selCourse = ScoringModule.currentCourseId; page = view ? { libId, view } : null; padCtl = "filter"; CMX.show("quiz"); };
   // ---------- menus open inside the pad, under their button (not floating over the page) ----------
   // The dropdowns come from three places (quiz engine, quiz page, Style); each adds a floating list to the page.
   // One opened from a button in the pad is moved straight back into the pad, just below that button.
@@ -873,6 +962,7 @@
   const css = mk("style");
   css.textContent = `
 .cmq-note:empty { display:none; }
+.cmq-host .cmq-sortnote { font-weight:400; font-size:.72rem; opacity:.7; text-transform:none; letter-spacing:normal; flex:none !important; }
 /* the pad in every theme (Tron: Legacy also gets the journal pad's own styling, mirrored above) */
 .cmq-host .cmq-pad { border:1px solid var(--line); border-radius:12px; background:var(--card); padding:10px 14px 8px; }
 .cmq-host .jr-stage-head, .cmq-host .jr-stage-foot { display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:.8rem; color:var(--ink-soft); padding:2px 2px 8px; }
