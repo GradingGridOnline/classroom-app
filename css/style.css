@@ -2366,3 +2366,10 @@ body.qz-printing-scores #print-area .qz-score-sheet { page: qzscores; }
 .qz-send .mapping-row > label { flex: 0 0 120px; }
 .qz-send .mapping-row > input, .qz-send .mapping-row > select, .qz-send .mapping-row > textarea { flex: 1; width: auto; max-width: none; }
 .qz-send .panel-toolbar-buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+/* ===== No sideways scrolling of the page (any page, any theme) =====
+   The page never moves left/right: no sideways scroll, no sideways bounce, and no trackpad "swipe back" from
+   a sideways swipe. Wide tables and screens still scroll sideways inside their own box, and reaching their edge
+   doesn't carry on into the page. */
+html, body { overflow-x: hidden; overflow-x: clip; overscroll-behavior-x: none; }
+* { overscroll-behavior-x: contain; }
