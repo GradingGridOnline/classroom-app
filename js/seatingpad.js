@@ -142,7 +142,6 @@
     let h = window.innerHeight - top - rest - ring - 8;
     if (h < 380) h = window.innerHeight - rest - ring * 2 - 12; // starts low on the page: fill the window instead
     h = Math.max(380, Math.floor(h));
-    const snapH = window.GGOView && GGOView.padHeight(wrap, rest, ring); if (snapH) h = snapH; // View: Snap to datapad
     [screen, alt].forEach((x) => { x.style.height = `${h}px`; });
     if (screen.hidden) return;
     // Wide: the desks spread across the full width at their normal size (the screen scrolls).
