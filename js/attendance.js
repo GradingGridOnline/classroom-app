@@ -89,6 +89,7 @@ const AttendanceModule = {
           typeof saved.termClassCount === "number" ? saved.termClassCount : this.sessions.length,
         absenceLimit: typeof saved.absenceLimit === "number" ? saved.absenceLimit : null,
         exportTemplate: saved.exportTemplate || null,
+        schedule: saved.schedule && typeof saved.schedule === "object" ? saved.schedule : null,
       };
     } else {
       this.sessions = [];
@@ -138,6 +139,52 @@ const AttendanceModule = {
     }
 
     this.settings.termClassCount = count;
+    if (this.settings.schedule && this.settings.schedule.every) this.applySchedule(); // new classes get their dates
+  },
+
+  // ----- Term schedule: class dates made from a first date and how often the class meets -----
+  // settings.schedule = { every: "day"|"weekday"|"week"|"2weeks"|"month"|"", start: "YYYY-MM-DD", skip: [dates], periods: { date: periodId } }
+  SCHEDULE_STEPS: { "": "By hand (type each date in the table)", day: "1× a day", weekday: "1× a day, Mon–Fri", week: "1× a week", "2weeks": "1× every 2 weeks", month: "1× a month" },
+
+  /** The schedule's dates in order — skipped ones included — until there is one for every class. */
+  scheduleRows(sch = this.settings.schedule, count = this.sessions.length) {
+    const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((sch && sch.start) || "");
+    if (!sch || !sch.every || !m || !count) return [];
+    const skip = new Set(sch.skip || []), periods = sch.periods || {}, rows = [];
+    const y = +m[1], mo = +m[2] - 1, day = +m[3];
+    let n = 0;
+    for (let k = 0; n < count && k < 1000; k++) {
+      let d;
+      if (sch.every === "month") { d = new Date(y, mo + k, 1); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); }
+      else if (sch.every === "week" || sch.every === "2weeks") d = new Date(y, mo, day + k * (sch.every === "week" ? 7 : 14));
+      else d = new Date(y, mo, day + k);
+      if (sch.every === "weekday" && (d.getDay() === 0 || d.getDay() === 6)) continue;
+      const date = ymd(d), skipped = skip.has(date);
+      rows.push({ date, skip: skipped, n: skipped ? null : ++n, periodId: periods[date] || "" });
+    }
+    return rows;
+  },
+
+  /** Puts the schedule's dates (and periods) on the classes, in order. */
+  applySchedule() {
+    const rows = this.scheduleRows().filter((r) => !r.skip);
+    if (!rows.length) return;
+    this.sessions.forEach((s, i) => {
+      const r = rows[i]; if (!r) return;
+      s.date = r.date;
+      if (r.periodId) s.periodId = r.periodId; else delete s.periodId;
+    });
+  },
+
+  setSchedule(patch) {
+    this.settings.schedule = Object.assign({ every: "", start: "", skip: [], periods: {} }, this.settings.schedule || {}, patch);
+    this.applySchedule();
+  },
+
+  /** A class's period: its own (from the schedule) or else the course's. */
+  periodIdOf(session, course) {
+    return (session && session.periodId) || (course && course.periodId) || null;
   },
 
   setSessionDate(sessionId, date) {

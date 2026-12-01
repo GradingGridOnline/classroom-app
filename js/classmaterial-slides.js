@@ -31,9 +31,11 @@
     L.sort(linked ? (a, b) => (a.sessionId ? a.sn : 1e6) - (b.sessionId ? b.sn : 1e6) || (a.date || "9999").localeCompare(b.date || "9999") : (a, b) => (a.date || "9999").localeCompare(b.date || "9999"));
     L.forEach((l, i) => { l.n = l.sessionId ? l.sn : i + 1; });
   };
-  const linked = () => cal().lessons.some((l) => l.sessionId);
+  const follows = () => cal().follow !== "manual"; // the Lesson calendar follows Attendance's classes unless set by hand
+  const linked = () => follows() && cal().lessons.some((l) => l.sessionId);
   /** Makes the calendar follow the Attendance module: one lesson per attendance class meeting. Content you wrote is kept. */
   async function syncAttendance() {
+    if (!follows()) return false;
     let sessions = null;
     if (window.AttendanceModule && AttendanceModule.currentCourseId === CM.courseId && Array.isArray(AttendanceModule.sessions)) sessions = AttendanceModule.sessions;
     else { try { const d = await storage.loadFile(`attendance-${CM.courseId}.json`); if (d && Array.isArray(d.sessions)) sessions = d.sessions; } catch (e) {} }
@@ -50,6 +52,7 @@
       }
       if (!l) l = { id: uid(), title: "", goals: "", materials: "", homework: "" };
       l.sessionId = ss.id; l.sn = ss.number || i + 1; l.dateFromAttendance = !!ss.date; if (ss.date) l.date = ss.date; else if (l.date === undefined) l.date = "";
+      if (ss.periodId) l.periodId = ss.periodId; else delete l.periodId;
       return l;
     });
     const keep = loose.filter((x) => !used.has(x) && (x.title || x.goals || x.materials || x.homework)); // planned lessons with no matching class stay at the end
@@ -75,19 +78,26 @@
   function dayLabel(l) { const d = parse(l.date); return d ? `${DAYS[d.getDay()]} ${d.getMonth() + 1}/${d.getDate()}` : "no date"; }
   /** The calendar's unit label (set in Lesson calendar → Labels): a word ("Week", "Unit", …) and a number taken from the
    *  week of the term, the lesson number, or typed per lesson. */
-  const UNIT_MODES = { week: "Week of the term", lesson: "Lesson number", manual: "Typed for each lesson" };
+  const UNIT_MODES = { week: "Week of the term", day: "Day of the term (class days)", lesson: "Lesson number", class: "Class number (Attendance)", manual: "Typed for each lesson" };
+  const UNIT_WORDS = { week: "Week", day: "Day", lesson: "Lesson", class: "Class" };
   const unitWord = () => { const w = cal().unitWord; return w === undefined || w === null ? "Week" : String(w); };
   const unitMode = () => (UNIT_MODES[cal().unitMode] ? cal().unitMode : "week");
   function unitOf(l) {
     if (!l) return "";
     const m = unitMode();
     if (m === "lesson") return l.n ? String(l.n) : "";
+    if (m === "class") { const n = l.sessionId ? l.sn : l.n; return n ? String(n) : ""; }
+    if (m === "day") { // the nth date with a class (two lessons on one date share a day)
+      if (!l.date) return "";
+      const dates = [...new Set(cal().lessons.map((x) => x.date).filter(Boolean))].sort();
+      return String(dates.indexOf(l.date) + 1);
+    }
     if (m === "manual") return l.unit ? String(l.unit).trim() : "";
     const w = l.date ? weekOf(l.date) : ""; return w ? String(w) : "";
   }
   const unitLabel = (l) => { const n = unitOf(l); return n ? [unitWord().trim(), n].filter(Boolean).join(" ") : ""; };
   const termName = () => String(cal().termName || "").trim();
-  const lessonLabel = (l) => [`Lesson ${l.n}`, unitMode() !== "lesson" ? unitLabel(l) : "", parse(l.date) ? dayLabel(l) : ""].filter(Boolean).join(" · ");
+  const lessonLabel = (l) => [`Lesson ${l.n}`, unitMode() !== "lesson" && unitLabel(l) !== `Lesson ${l.n}` ? unitLabel(l) : "", parse(l.date) ? dayLabel(l) : ""].filter(Boolean).join(" · ");
   /** Makes a lesson for every meeting date in the term (keeps what you already wrote for dates that still exist). */
   function generate() {
     const c = cal(), s = parse(c.start), e = parse(c.end);
@@ -111,7 +121,25 @@
     const c = cal();
     if (!syncing) { syncing = true; syncAttendance().then((changed) => { syncing = false; if (changed) { saveSoon(); CMX.render(); } }, () => { syncing = false; }); }
     if (applyPlanned()) saveSoon();
-    host.appendChild(mk("p", "hint", linked() ? "This calendar follows the Attendance module: one lesson for each class meeting there. Change the number of classes or the dates in Attendance; plan each lesson here." : "Plan each lesson here. Slideshows tied to a lesson show it highlighted on their Calendar slide."));
+    // Lessons: follow Attendance's classes, or set by hand here
+    const fw = mk("div", "cm-row cm-setup cm-follow");
+    const fs = mk("select");
+    [["attendance", "Follow the Attendance calendar (one lesson per class)"], ["manual", "Set by hand here"]].forEach(([k, v]) => { const o = mk("option", "", v); o.value = k; fs.appendChild(o); });
+    fs.value = follows() ? "attendance" : "manual";
+    fs.addEventListener("change", async () => {
+      if (fs.value === "manual") {
+        c.follow = "manual";
+        c.lessons.forEach((l) => { delete l.sessionId; delete l.sn; delete l.dateFromAttendance; delete l.periodId; }); // dates stay; now editable
+        sortLessons();
+      } else {
+        delete c.follow;
+        try { await syncAttendance(); } catch (e) {}
+      }
+      saveSoon(); CMX.render();
+    });
+    const fl = mk("label", "", "Lessons"); fl.style.cssText = "display:flex;flex-direction:column;font-size:.78rem;gap:2px"; fl.appendChild(fs); fw.appendChild(fl);
+    host.appendChild(fw);
+    host.appendChild(mk("p", "hint", follows() && !linked() ? "Following Attendance, but it has no classes yet: set the number of classes (and their dates) in Attendance → Settings — or make lessons from term dates below." : linked() ? "This calendar follows the Attendance module: one lesson for each class meeting there. Change the number of classes or the dates in Attendance; plan each lesson here." : "Plan each lesson here. Slideshows tied to a lesson show it highlighted on their Calendar slide."));
     const setup = mk("div", "cm-row cm-setup");
     const field = (label, el) => { const l = mk(el.tagName === "DIV" ? "div" : "label", "", label); l.style.cssText = "display:flex;flex-direction:column;font-size:.78rem;gap:2px"; l.appendChild(el); setup.appendChild(l); return el; };
     const date = (k) => { const i = mk("input"); i.type = "date"; i.value = c[k]; i.addEventListener("change", () => { c[k] = i.value; saveSoon(); }); return i; };
@@ -137,8 +165,13 @@
     uw.addEventListener("input", () => { c.unitWord = uw.value; saveSoon(); draw(); });
     lf("Unit label", uw, "The word before the number, e.g. Week 7 or Unit 3").after(dl);
     const um = mk("select"); Object.entries(UNIT_MODES).forEach(([k, v]) => { const o = mk("option", "", v); o.value = k; um.appendChild(o); }); um.value = unitMode();
-    um.addEventListener("change", () => { c.unitMode = um.value; saveSoon(); draw(); });
-    lf("Unit number", um);
+    um.addEventListener("change", () => {
+      const was = unitWord().trim();
+      c.unitMode = um.value;
+      if (UNIT_WORDS[um.value] && (!was || Object.values(UNIT_WORDS).includes(was))) { c.unitWord = UNIT_WORDS[um.value]; uw.value = c.unitWord; } // the word follows unless you typed your own
+      saveSoon(); draw();
+    });
+    lf("Label by", um);
     host.appendChild(lab);
     host.appendChild(mk("span", "result cm-note", ""));
 
@@ -150,7 +183,8 @@
       c.lessons.forEach((l) => {
         const row = mk("div", "cm-lesson" + (l.date === today ? " today" : ""));
         row.appendChild(mk("div", "cm-ln", `Lesson ${l.n}`));
-        const wk = mk("div", "cm-lw", unitMode() === "manual" ? "" : unitLabel(l));
+        const per = l.periodId && window.PeriodsModule ? PeriodsModule.find(l.periodId) : null;
+        const wk = mk("div", "cm-lw", unitMode() === "manual" ? "" : [unitLabel(l) !== `Lesson ${l.n}` ? unitLabel(l) : "", per ? per.name : ""].filter(Boolean).join(" · "));
         if (unitMode() === "manual") { // the unit number is typed for each lesson
           const ui = mk("input"); ui.type = "text"; ui.value = l.unit || ""; ui.placeholder = `${unitWord().trim() || "Unit"} #`; ui.style.cssText = "width:100%;margin:0 0 4px";
           ui.addEventListener("input", () => { l.unit = ui.value; saveSoon(); }); wk.appendChild(ui);

@@ -2390,3 +2390,16 @@ body { overflow-wrap: break-word; }
 /* tables made of typing boxes (Roster, Group Assignments) can't shrink below usable columns: on a narrow window they
    scroll sideways inside their own box rather than being cut off */
 @media (max-width: 900px) { .roster-table { display: block; overflow-x: auto; max-width: 100%; } }
+
+/* Attendance Settings → class dates */
+.att-sched { margin-top:10px; }
+.att-sched-row { flex-wrap:wrap; gap:12px; align-items:flex-end; }
+.att-sched-field { display:flex; flex-direction:column; gap:2px; font-size:.8rem; }
+.att-sched-wrap { max-height:340px; overflow:auto; margin-top:8px; border:1px solid var(--line); border-radius:6px; max-width:560px; }
+.att-sched-table { width:100%; border-collapse:collapse; font-size:.85rem; }
+.att-sched-table th, .att-sched-table td { padding:3px 8px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; overflow-wrap:normal; }
+.att-sched-table thead th { position:sticky; top:0; background:var(--paper); z-index:1; }
+.att-sched-table tr.skipped td { opacity:.5; text-decoration:line-through; }
+.att-sched-table tr.skipped td:nth-child(4) { text-decoration:none; opacity:1; }
+.att-sched-table select { font-size:.8rem; padding:1px 4px; }
+.session-period { font-size:.7rem; opacity:.75; white-space:nowrap; }

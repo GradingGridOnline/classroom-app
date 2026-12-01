@@ -2057,6 +2057,13 @@ function buildAttendanceHeaderRow() {
     const inner = document.createElement("div");
     inner.className = "session-header-inner";
     inner.append(numberEl, dateInput, presentBtn);
+    if (session.periodId && window.PeriodsModule && PeriodsModule.find(session.periodId)) {
+      const pe = document.createElement("div");
+      pe.className = "session-period";
+      pe.textContent = PeriodsModule.find(session.periodId).name;
+      pe.title = "This class's own period (Attendance Settings → class dates)";
+      inner.appendChild(pe);
+    }
     th.appendChild(inner);
     tr.appendChild(th);
   });
@@ -2492,6 +2499,85 @@ el.toggleAttendanceSettingsBtn.addEventListener("click", () => {
   renderAttendanceSettings();
 });
 
+/** Attendance Settings → class dates: how often the class meets and the first date fill a table of dates;
+ *  "Skip" pushes the class to the next date; each date can have its own period (else the course's). */
+function buildClassSchedule() {
+  const A = AttendanceModule, sch = A.settings.schedule || {};
+  const box = document.createElement("div");
+  box.className = "att-sched";
+  const row = document.createElement("div");
+  row.className = "mapping-row att-sched-row";
+  const mkLabel = (text, input) => { const l = document.createElement("label"); l.className = "att-sched-field"; const t = document.createElement("span"); t.textContent = text; l.append(t, input); return l; };
+  const every = document.createElement("select");
+  Object.entries(A.SCHEDULE_STEPS).forEach(([k, v]) => { const o = document.createElement("option"); o.value = k; o.textContent = v; every.appendChild(o); });
+  every.value = sch.every || "";
+  const start = document.createElement("input");
+  start.type = "date";
+  start.value = sch.start || "";
+  const change = async (patch) => { A.setSchedule(patch); await saveAttendanceThen(renderAttendance); };
+  every.addEventListener("change", () => change({ every: every.value }));
+  start.addEventListener("change", () => change({ start: start.value }));
+  row.append(mkLabel("Class dates", every), mkLabel("First class", start));
+  box.appendChild(row);
+  if (!sch.every) {
+    const h = document.createElement("p"); h.className = "hint"; h.textContent = "Pick how often the class meets and the first class's date to fill in every class's date; or type the dates in the table's class columns.";
+    box.appendChild(h); return box;
+  }
+  if (!A.sessions.length || !sch.start) {
+    const h = document.createElement("p"); h.className = "hint"; h.textContent = !A.sessions.length ? "Set the number of classes first." : "Enter the first class's date.";
+    box.appendChild(h); return box;
+  }
+  const course = CoursesModule.find(AttendanceModule.currentCourseId);
+  const periods = (window.PeriodsModule && PeriodsModule.periods) || [];
+  const coursePeriod = course && course.periodId ? PeriodsModule.find(course.periodId) : null;
+  const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const wrap = document.createElement("div");
+  wrap.className = "att-sched-wrap";
+  const table = document.createElement("table");
+  table.className = "att-sched-table";
+  table.innerHTML = "<thead><tr><th>Class</th><th>Date</th><th>Day</th><th>Skip</th><th>Period</th></tr></thead>";
+  const tb = document.createElement("tbody");
+  A.scheduleRows().forEach((r) => {
+    const tr = document.createElement("tr");
+    if (r.skip) tr.className = "skipped";
+    const d = new Date(r.date + "T00:00");
+    const td = (x) => { const c = document.createElement("td"); if (x instanceof Node) c.appendChild(x); else c.textContent = x; tr.appendChild(c); return c; };
+    td(r.skip ? "—" : String(r.n));
+    td(r.date);
+    td(DAYS[d.getDay()]);
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = r.skip;
+    cb.title = "No class on this date: the class moves to the next date";
+    cb.addEventListener("change", () => {
+      const skip = new Set((A.settings.schedule.skip || []));
+      if (cb.checked) skip.add(r.date); else skip.delete(r.date);
+      change({ skip: [...skip].sort() });
+    });
+    td(cb);
+    const ps = document.createElement("select");
+    const o0 = document.createElement("option"); o0.value = ""; o0.textContent = coursePeriod ? `${coursePeriod.name} (course)` : "Course's period"; ps.appendChild(o0);
+    periods.forEach((p) => { const o = document.createElement("option"); o.value = p.id; o.textContent = p.name; ps.appendChild(o); });
+    ps.value = r.periodId || "";
+    ps.disabled = r.skip;
+    ps.addEventListener("change", () => {
+      const per = Object.assign({}, A.settings.schedule.periods || {});
+      if (ps.value) per[r.date] = ps.value; else delete per[r.date];
+      change({ periods: per });
+    });
+    td(ps);
+    tb.appendChild(tr);
+  });
+  table.appendChild(tb);
+  wrap.appendChild(table);
+  box.appendChild(wrap);
+  const h = document.createElement("p");
+  h.className = "hint";
+  h.textContent = "These dates fill the class columns (a date typed in the table is replaced the next time this schedule changes). A period chosen here is used for that class instead of the course's.";
+  box.appendChild(h);
+  return box;
+}
+
 function renderAttendanceSettings() {
   el.attendanceSettingsBody.innerHTML = "";
 
@@ -2538,6 +2624,7 @@ function renderAttendanceSettings() {
   termHint.textContent = "Sets how many class-session columns appear in the table.";
   termRow.append(termInput, termHint);
   termWrap.appendChild(termRow);
+  termWrap.appendChild(buildClassSchedule());
   el.attendanceSettingsBody.appendChild(termWrap);
 
   // ----- Edit mode: absence color limit -----
