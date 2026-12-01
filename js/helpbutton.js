@@ -195,7 +195,7 @@
 </ul>
 <h4>A quiz's page (in Class Material → Quizzes)</h4>
 <ul>
-<li>At the top: its name, type, questions and points, <b>Export ▾</b>, and <b>Bridge</b>: the Main Scores items (and Progress Tracker columns) its scores go into. <b>Choose… / Change…</b> ticks the items.</li>
+<li>At the top: its name, type, questions and points, <b>Export ▾</b>, and <b>Bridge</b>: the Main Scores items (and Progress Tracker columns) its scores go into. <b>Choose… / Change…</b> opens the Bridge in place (in Class Material → Quizzes → Quiz information): tick the items, and for each ticked item set its Sources — how much comes from this quiz, from scores typed into Main Scores (Manual), and from other scoring tools (should total 100%). <b>Done</b> closes it.</li>
 <li>Two steps: <b>1 Questions</b> (the editor) and <b>2 Results</b>. This course's QR forms have their own screen, <b>QR Form Details</b> (Quiz information → QR forms → <b>QR Form Details</b>).</li>
 </ul>
 <h4>Kinds of quiz</h4>

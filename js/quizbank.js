@@ -732,6 +732,21 @@
     return line;
   }
   /** Tick the Main Scores items this quiz feeds. A newly ticked item takes the quiz's score; typed-in scores are kept and blended. */
+  /** Connects (or disconnects) a quiz to one Main Scores item. Connecting starts it at 100% of the item, unless the item already
+   *  gets part of its score from this tool, and keeps typed-in scores only if there are any. */
+  function bridgeSet(toolId, testId, itemId, on) {
+    const src = ScoringModule.getItemScoreSources(itemId);
+    const was = src.testSelections[toolId] === testId;
+    if (on && !was) {
+      ScoringModule.setItemTestSelection(itemId, toolId, testId);
+      if (!(Number(src.toolWeights[toolId]) > 0)) ScoringModule.setItemToolWeight(itemId, toolId, 100);
+      if (!hasManualScores(itemId)) ScoringModule.setItemManualWeight(itemId, 0);
+    } else if (!on && was) {
+      ScoringModule.setItemTestSelection(itemId, toolId, "");
+      ScoringModule.setItemToolWeight(itemId, toolId, 0);
+      if (!Object.values(src.toolWeights).some((x) => Number(x) > 0) && !(Number(src.manualWeight) > 0)) ScoringModule.setItemManualWeight(itemId, 100);
+    }
+  }
   async function chooseItems(tool, container, test) {
     const cats = (ScoringModule.categories || []).filter((c) => (c.items || []).length);
     if (!cats.length) { alert("Main Scores has no items yet. Add a category and its items in Scoring → Main Scores first."); return; }
@@ -755,19 +770,7 @@
       box.appendChild(acts);
     });
     if (!picked) return;
-    cats.forEach((c) => c.items.forEach((i) => {
-      const src = ScoringModule.getItemScoreSources(i.id);
-      const was = src.testSelections[tool.id] === test.id, now = picked.has(i.id);
-      if (now && !was) {
-        ScoringModule.setItemTestSelection(i.id, tool.id, test.id);
-        if (!(Number(src.toolWeights[tool.id]) > 0)) ScoringModule.setItemToolWeight(i.id, tool.id, 100);
-        if (!hasManualScores(i.id)) ScoringModule.setItemManualWeight(i.id, 0);
-      } else if (!now && was) {
-        ScoringModule.setItemTestSelection(i.id, tool.id, "");
-        ScoringModule.setItemToolWeight(i.id, tool.id, 0);
-        if (!Object.values(src.toolWeights).some((x) => Number(x) > 0) && !(Number(src.manualWeight) > 0)) ScoringModule.setItemManualWeight(i.id, 100);
-      }
-    }));
+    cats.forEach((c) => c.items.forEach((i) => bridgeSet(tool.id, test.id, i.id, picked.has(i.id))));
     flush();
     redraw(tool, container);
   }
@@ -3094,7 +3097,10 @@
     kindName,
     /** The Bridge's links, as labels ("Category › Item"). */
     bridge(toolId, testId) { const tool = ScoringModule.findTool(toolId), test = ScoringModule.findTest(toolId, testId); return tool && test ? bridgeLinks(tool, test) : []; },
-    /** Opens the Bridge chooser; onDone() runs after a change. */
+    /** Bridge editing in place (Quiz information): connect a Main Scores item; does a student have typed-in scores in it? */
+    bridgeSet(toolId, testId, itemId, on) { bridgeSet(toolId, testId, itemId, on); flush(); },
+    hasManualScores: (itemId) => hasManualScores(itemId),
+    /** Opens the Bridge chooser (a pop-up); onDone() runs after a change. */
     chooseBridge(toolId, testId, onDone) {
       const tool = ScoringModule.findTool(toolId), test = ScoringModule.findTest(toolId, testId);
       const box = h("div"); hosts.set(box, { draw: onDone, back: onDone });

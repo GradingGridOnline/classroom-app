@@ -389,8 +389,10 @@
 
     // Bridge
     const links = isSurvey ? [] : QuizPage.bridge(here.toolId, here.id);
-    const br = section("Bridge · where its scores go", isSurvey ? null : b(links.length ? "Change…" : "Choose…", () => QuizPage.chooseBridge(here.toolId, here.id, () => draw(host, true)), "btn btn-ghost btn-small"), "cmq-bridge");
+    const editing = !isSurvey && bridgeOpen === it.id;
+    const br = section("Bridge · where its scores go", isSurvey ? null : b(editing ? "Done" : links.length ? "Change…" : "Choose…", () => { bridgeOpen = editing ? null : it.id; draw(host, true); }, editing ? "btn btn-primary btn-small" : "btn btn-ghost btn-small"), "cmq-bridge" + (editing ? " cmq-bridge-open" : ""));
     if (isSurvey) br.appendChild(mk("p", "hint", "Surveys aren't scored, so there's nothing to bridge."));
+    else if (editing) br.appendChild(bridgeEditor(host, here, quiz));
     else if (!links.length) br.appendChild(mk("p", "cmq-warn", "Not bridged yet: its scores don't reach Main Scores. Choose the items it should feed."));
     else links.forEach((l) => { const r = mk("div", "cmq-line cmq-bridge-link"); r.appendChild(mk("span", "", l.split(" › ").join(" > "))); br.appendChild(r); }); // "Category > Item"
     body.appendChild(br);
@@ -490,6 +492,70 @@
     body.appendChild(foot);
     return body;
   }
+  // ---------- Bridge, edited in place: which Main Scores items this quiz feeds, and each item's Sources (as in Main Scores) ----------
+  let bridgeOpen = null; // the quiz (library id) whose Bridge editor is open
+  function bridgeEditor(host, here, quiz) {
+    const box = mk("div", "cmq-bedit");
+    const cats = (ScoringModule.categories || []).filter((c) => (c.items || []).length);
+    if (!cats.length) { box.appendChild(mk("p", "hint", "Main Scores has no items yet. Add a category and its items in Scoring → Main Scores first.")); return box; }
+    const tool = ScoringModule.findTool(here.toolId), test = ScoringModule.findTest(here.toolId, here.id);
+    const redraw = async () => { await saveNow(); draw(host, true); };
+    box.appendChild(mk("p", "hint", `Tick the Main Scores items “${test.name}” feeds. Each item's Sources are its blend of scores: this quiz, the scores typed into Main Scores (Manual), and any other scoring tools. They should add up to 100%.`));
+    const num = (v, onSet, title) => { const i = mk("input"); i.type = "text"; i.inputMode = "numeric"; i.className = "cmq-w"; i.value = String(v); if (title) i.title = title;
+      i.addEventListener("change", () => { onSet(i.value); redraw(); }); return i; };
+    const totalWeight = (ScoringModule.categories || []).reduce((t, c) => t + (c.items || []).reduce((u, i) => u + (Number(i.weight) || 0), 0), 0) + (Number((ScoringModule.weights || {}).attendance) || 0);
+    cats.forEach((c) => {
+      box.appendChild(mk("div", "cmq-bcat", c.name));
+      c.items.forEach((item) => {
+        const src = ScoringModule.getItemScoreSources(item.id);
+        const sel = src.testSelections[tool.id], on = sel === test.id;
+        const other = sel && !on ? ScoringModule.findTest(tool.id, sel) : null;
+        const row = mk("div", "cmq-bitem" + (on ? " on" : ""));
+        const lab = mk("label", "cmq-bhead"), cb = mk("input"); cb.type = "checkbox"; cb.checked = on;
+        cb.addEventListener("change", () => {
+          if (cb.checked && other && !confirm(`“${item.name}” now takes its scores from “${other.name}”. Use “${test.name}” instead?`)) { cb.checked = false; return; }
+          QuizPage.bridgeSet(tool.id, test.id, item.id, cb.checked); redraw();
+        });
+        const share = totalWeight > 0 && Number(item.weight) > 0 ? ` · ${Math.round((1000 * Number(item.weight)) / totalWeight) / 10}% of the Total Score` : "";
+        lab.append(cb, mk("span", "cmq-bname", item.name), mk("span", "cmq-bfacts", `${item.maxPoints} pts${share}${other ? ` · now uses “${other.name}”` : ""}`));
+        row.appendChild(lab);
+        if (on) {
+          const g = mk("div", "cmq-bsrc");
+          const sum = (Number(src.manualWeight) || 0) + Object.values(src.toolWeights).reduce((t, w) => t + (Number(w) || 0), 0);
+          const line = (name, input, extra) => { const r = mk("div", "cmq-bsrow"); r.append(mk("span", "", name)); if (extra) r.appendChild(extra); r.append(input, mk("span", "cmq-pct", "%")); g.appendChild(r); };
+          line(`This quiz (${tool.name})`, num(src.toolWeights[tool.id] || 0, (v) => ScoringModule.setItemToolWeight(item.id, tool.id, v), "How much of the item's score comes from this quiz"));
+          line("Manual (scores typed into Main Scores)", num(src.manualWeight, (v) => ScoringModule.setItemManualWeight(item.id, v)), QuizPage.hasManualScores(item.id) ? mk("span", "cmq-bnote", "has typed-in scores") : null);
+          (ScoringModule.tools || []).filter((t) => t.id !== tool.id).forEach((t) => {
+            let extra = null;
+            if (t.type === "presentation" || t.type === "table") {
+              const projs = t.type === "table" ? ScoringModule.tableProjects(t.id) : ScoringModule.presentationProjects(t.id);
+              if (projs.length) {
+                const ps = mk("select", "cmq-bsel");
+                if (t.type !== "table") { const o = mk("option", "", "— project —"); o.value = ""; ps.appendChild(o); }
+                projs.forEach((p) => { const o = mk("option", "", p.name); o.value = p.id; ps.appendChild(o); });
+                ps.value = src.projectSelections[t.id] || (t.type === "table" ? projs[0].id : "");
+                ps.addEventListener("change", () => { ScoringModule.setItemProjectSelection(item.id, t.id, ps.value); redraw(); });
+                extra = ps;
+              }
+            } else if (t.type === "testbank") {
+              const tests = ScoringModule.testBankTests(t.id), ts = mk("select", "cmq-bsel");
+              const o0 = mk("option", "", "— test/quiz —"); o0.value = ""; ts.appendChild(o0);
+              tests.forEach((x) => { const o = mk("option", "", x.name); o.value = x.id; ts.appendChild(o); });
+              ts.value = src.testSelections[t.id] || "";
+              ts.addEventListener("change", () => { ScoringModule.setItemTestSelection(item.id, t.id, ts.value); redraw(); });
+              extra = ts;
+            }
+            line(t.name, num(src.toolWeights[t.id] || 0, (v) => ScoringModule.setItemToolWeight(item.id, t.id, v)), extra);
+          });
+          g.appendChild(mk("div", `cmq-bsum${sum === 100 ? " ok" : sum > 100 ? " over" : " under"}`, `Total ${sum}%${sum === 100 ? " ✓" : sum > 100 ? " — more than 100%" : " — less than 100%"}`));
+          row.appendChild(g);
+        }
+        box.appendChild(row);
+      });
+    });
+    return box;
+  }
+
   /** A quiz this course doesn't use (Homeless Quizzes, or picked with nothing here yet). */
   function notHereDetail(host, c, it, uses) {
     const body = mk("div", "cmq-det");
@@ -831,6 +897,21 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 .cmq-sec-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 8px; padding-bottom:6px; border-bottom:1px solid var(--line); }
 .cmq-sec-label { font-size:.74rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-soft); }
 .cmq-bridge { margin:4px 0 12px; }
+.cmq-info > .cmq-bridge > .cmq-bedit { order:3 !important; flex-basis:100%; width:100%; display:grid; gap:4px; margin-top:6px !important; }
+.cmq-bedit > .hint { margin:0 0 4px; }
+.cmq-bcat { font-size:.74rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft); margin:8px 0 2px; padding-bottom:3px; border-bottom:1px solid var(--line); }
+.cmq-bitem { padding:4px 0; border-bottom:1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.cmq-bhead { display:flex; align-items:center; gap:8px; cursor:pointer; flex-wrap:wrap; }
+.cmq-bname { font-weight:700; } .cmq-bfacts { color:var(--ink-soft); font-size:.8rem; }
+.cmq-bsrc { display:grid; gap:4px; margin:6px 0 4px 26px; padding:6px 10px; max-width:640px; border-left:2px solid var(--green); background:color-mix(in srgb, var(--green) 6%, transparent); }
+.cmq-bsrow { display:flex; align-items:center; gap:8px; font-size:.85rem; } .cmq-bsrow > span:first-child { flex:1; }
+.cmq-w { width:56px; text-align:right; padding:3px 6px; font:inherit; border:1px solid var(--line); border-radius:5px; background:var(--paper); color:var(--ink); }
+.cmq-bsel { max-width:180px; font:inherit; font-size:.8rem; padding:2px 4px; }
+.cmq-pct { width:12px; color:var(--ink-soft); } .cmq-bnote { font-size:.72rem; color:var(--ink-soft); }
+.cmq-bsum { font-size:.8rem; font-weight:700; text-align:right; } .cmq-bsum.ok { color:#1e9e4a; } .cmq-bsum.over { color:#d3302f; } .cmq-bsum.under { color:#b8860b; }
+[data-theme="tron-legacy"] .cmq-bcat { font-family:var(--font-heading); font-size:.58rem; font-weight:400; letter-spacing:.2em; color:#4fe0ff; border-bottom-color:rgba(0,217,255,.3); }
+[data-theme="tron-legacy"] .cmq-bsrc { border-left-color:#00d9ff; background:rgba(0,217,255,.05); }
+[data-theme="tron-legacy"] .cmq-bsum.ok { color:#3dff8f; } [data-theme="tron-legacy"] .cmq-bsum.over { color:#ff6b6b; } [data-theme="tron-legacy"] .cmq-bsum.under { color:#ffd479; }
 .cmq-grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; }
 .cmq-line { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:5px 0; border-top:1px solid color-mix(in srgb, var(--line) 60%, transparent); font-size:.9rem; }
 .cmq-sec-head + .cmq-line { border-top:0; }
