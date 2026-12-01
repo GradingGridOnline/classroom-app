@@ -1,0 +1,176 @@
+// ===== Seating Chart as a datapad (same layout and look as the journal pad and Class Material → Quizzes) =====
+// Index (left): the unseated students. Information (right): the desks and the seating arrangement.
+// The screen at the bottom shows Memory Banks, Group Assignments or Seating Settings — chosen with the pills along
+// the bottom edge. The existing parts are MOVED into the pad (not rebuilt), so everything that draws them by id
+// (renderSeating, renderBanks, the toolbar, print, pop-out) keeps working. Load AFTER app.js, seatingtoolbar.js, seatingprint.js.
+(function () {
+  const panel = document.getElementById("seating-panel");
+  if (!panel || panel.querySelector(".sc-pad")) return;
+  const $ = (id) => document.getElementById(id);
+  const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined && text !== null) n.textContent = text; return n; };
+
+  const toolbar = panel.querySelector(".panel-toolbar.module-toolbar") || panel.querySelector(".panel-toolbar");
+  const hint = [...panel.children].find((x) => x.matches && x.matches("p.hint"));
+  const layout = panel.querySelector(".seating-layout");
+  const unseatedPanel = panel.querySelector(".unseated-panel");
+  const grid = $("seating-grid");
+  const front = panel.querySelector(".front-label");
+  const banks = panel.querySelector(".banks-section");
+  const groups = panel.querySelector(".group-list-section");
+  const settings = $("seating-settings");
+  const status = $("seating-status");
+  if (!toolbar || !grid || !unseatedPanel) return;
+
+  // ----- the pad -----
+  panel.classList.add("cmq-host", "sc-host");
+  const wrap = mk("div", "jr-bookwrap jr-pad cmq-pad sc-pad");
+  const head = mk("div", "jr-stage-head");
+  const headR = mk("span", "sc-headr");
+  head.append(mk("span", "", "Seating Chart"), headR);
+
+  const stack = mk("div", "jr-pad-stack");
+  const cmd = mk("div", "jr-pad-cmd");
+  const ch = mk("div", "jr-pad-cmdhead"); ch.appendChild(mk("span", "", "Command"));
+  cmd.append(ch, toolbar);
+
+  const screen = mk("div", "jr-pad-screen sc-screen");
+  const list = mk("div", "jr-pad-list");
+  const lh = mk("div", "jr-pad-listhead");
+  const ucount = $("unseated-count");
+  lh.append(mk("span", "", "Unseated"));
+  if (ucount) lh.appendChild(ucount);
+  const rows = mk("div", "jr-pad-rows sc-rows");
+  const ul = $("unseated-list"); if (ul) rows.appendChild(ul);
+  list.append(lh, rows);
+
+  const det = mk("div", "jr-pad-detail");
+  const dh = mk("div", "jr-pad-dethead");
+  dh.append(mk("span", "jr-pad-dlabel", "Seating arrangement"), mk("span", "sc-dethint", "Click a student in the index, then a desk. Click a seated desk to unseat."));
+  const db = mk("div", "jr-pad-detbody sc-body");
+  if (status) db.appendChild(status);
+  db.appendChild(grid);
+  if (front) db.appendChild(front);
+  det.append(dh, db);
+  screen.append(list, det);
+
+  // ----- the screen at the bottom: Memory Banks / Group Assignments / Settings -----
+  const PAGES = [["banks", "Memory Banks", banks], ["groups", "Group Assignments", groups], ["settings", "Settings", settings]].filter((x) => x[2]);
+  let cur = "banks"; try { const v = localStorage.getItem("ggo-seat-pill"); if (PAGES.some((x) => x[0] === v)) cur = v; } catch (e) {}
+  const ctl = mk("div", "jr-sf jr-pad-ctl sc-ctl");
+  const ctop = mk("div", "jr-sf-top");
+  const ctitle = mk("b", "");
+  const csub = mk("span", "hint sc-ctlsub");
+  ctop.append(ctitle, csub);
+  const cbody = mk("div", "sc-ctlbody");
+  PAGES.forEach(([k, , node]) => { node.dataset.scPage = k; cbody.appendChild(node); });
+  ctl.append(ctop, cbody);
+  stack.append(cmd, screen, ctl);
+
+  const foot = mk("div", "jr-stage-foot");
+  const bars = mk("span", "jr-sf-bars jr-pad-bars"); bars.setAttribute("role", "tablist");
+  const footR = mk("span", "");
+  PAGES.forEach(([k, label]) => {
+    const x = mk("button", "jr-pad-bar"); x.type = "button"; x.dataset.k = k; x.setAttribute("role", "tab");
+    x.append(mk("i"), mk("span", "", label));
+    x.addEventListener("click", () => { cur = k; try { localStorage.setItem("ggo-seat-pill", k); } catch (e) {} show(); fitSoon(); });
+    bars.appendChild(x);
+  });
+  foot.append(mk("span", "", "Link"), bars, footR);
+  wrap.append(head, stack, foot);
+
+  const SUBS = { banks: "Saved arrangements: Load one onto the chart, or Save the chart into a slot (stored when you click Save Seating Chart).",
+    groups: "Every seated student, by group number. Updates live with the chart.", settings: "" };
+  function show() {
+    PAGES.forEach(([k, label, node]) => { node.hidden = k !== cur; if (k === cur) ctitle.textContent = label; });
+    csub.textContent = SUBS[cur] || "";
+    bars.querySelectorAll(".jr-pad-bar").forEach((x) => { const on = x.dataset.k === cur; x.classList.toggle("on", on); x.setAttribute("aria-selected", String(on)); });
+  }
+
+  // put it in place of the old layout
+  panel.insertBefore(wrap, panel.firstChild);
+  [hint, layout].forEach((x) => { if (x && x.parentNode) x.remove(); });
+  show();
+
+  // ----- readouts: seated / unseated -----
+  function readouts() {
+    const seated = parseInt(($("seated-count") || {}).textContent, 10) || 0, un = parseInt((ucount || {}).textContent, 10) || 0; // "3 / 30"
+    headR.textContent = `${seated} seated · ${un} unseated`;
+    footR.textContent = `${seated + un} student${seated + un === 1 ? "" : "s"}`;
+  }
+  if (typeof window.renderSeating === "function" && !window.renderSeating.__pad) {
+    const orig = window.renderSeating;
+    window.renderSeating = function () { const r = orig.apply(this, arguments); try { readouts(); fitSoon(); } catch (e) {} return r; };
+    window.renderSeating.__pad = true;
+  }
+  new MutationObserver(readouts).observe(ucount || head, { childList: true, characterData: true, subtree: true });
+  readouts();
+
+  // ----- the journal pad's Tron styling, scoped to this pad -----
+  function mirror() {
+    if (document.getElementById("sc-pad-mirror")) return;
+    const src = [...document.querySelectorAll("style")].find((x) => x.textContent.includes(".jr-pad-screen"));
+    if (!src || !src.sheet) return setTimeout(mirror, 500);
+    const want = /\.jr-(pad|stage|bookwrap|sf|blank)/;
+    const conv = (rules) => [...rules].map((r) => {
+      if (r.type === 1) return r.selectorText.includes("#journal-panel") && r.selectorText.includes("tron-legacy") && want.test(r.selectorText) ? `${r.selectorText.replace(/#journal-panel/g, ".sc-host")} { ${r.style.cssText} }` : "";
+      if (r.type === 4) { const inner = conv(r.cssRules); return inner ? `@media ${r.conditionText} { ${inner} }` : ""; }
+      return "";
+    }).filter(Boolean).join("\n");
+    const st = mk("style"); st.id = "sc-pad-mirror"; st.textContent = conv(src.sheet.cssRules);
+    document.head.appendChild(st);
+  }
+  mirror();
+
+  // ----- the pad fits the window -----
+  function fit() {
+    if (panel.hidden || !wrap.offsetHeight) return;
+    const ring = 8, top = wrap.getBoundingClientRect().top + window.scrollY, rest = wrap.offsetHeight - screen.offsetHeight;
+    let h = window.innerHeight - top - rest - ring - 8;
+    if (h < 380) h = window.innerHeight - rest - ring * 2 - 12; // starts low on the page: fill the window instead
+    h = Math.max(380, Math.floor(h));
+    if (Math.abs(screen.offsetHeight - h) > 1) screen.style.height = `${h}px`;
+    // desks sized so the whole room fits on the screen (down to a readable size; past that the screen scrolls)
+    const S = window.SeatingModule, r = (S && S.rows) || 6, c = (S && S.cols) || 6, gap = 8;
+    const cs = getComputedStyle(db), W = db.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const H = db.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - (front ? front.offsetHeight + 12 : 0) - (status && status.textContent ? status.offsetHeight + 8 : 0);
+    const dh = Math.max(88, Math.min(152, Math.floor((H - (r - 1) * gap) / r)));
+    grid.style.setProperty("--sc-desk-h", `${dh}px`);
+    grid.style.maxWidth = `${Math.min(W, c * Math.round(dh * 1.5) + (c - 1) * gap)}px`;
+  }
+  let q = false;
+  function fitSoon() { if (q) return; q = true; requestAnimationFrame(() => { q = false; fit(); }); }
+  window.addEventListener("resize", fitSoon);
+  new MutationObserver(() => { if (!panel.hidden) fitSoon(); }).observe(panel, { attributes: true, attributeFilter: ["hidden"] });
+  fitSoon();
+
+  const css = mk("style");
+  css.textContent = `
+.sc-host .sc-pad .jr-pad-cmd .panel-toolbar { margin:0; }
+.sc-host .jr-pad-screen.sc-screen { grid-template-columns:minmax(220px, 24%) 1fr; }
+.sc-host .jr-pad-listhead > .count-badge { margin-left:auto; flex:none !important; width:auto; }
+.sc-host .sc-dethint { font-weight:400; font-size:.75rem; color:var(--ink-soft); text-transform:none; letter-spacing:normal; font-family:inherit; }
+.sc-host .sc-rows .unseated-list { list-style:none; margin:0; padding:0; max-height:none; }
+.sc-host .sc-rows .unseated-item { margin:0; border:0; border-bottom:1px solid var(--line); border-radius:0; padding:8px 12px; background:none; box-shadow:none; }
+.sc-host .sc-rows .unseated-item:hover { background:color-mix(in srgb, var(--green) 8%, transparent); }
+.sc-host .sc-rows .unseated-item-selected { box-shadow:inset 3px 0 0 var(--green); }
+.sc-host .sc-rows .unseated-empty { padding:12px; color:var(--ink-soft); font-size:.85rem; }
+.sc-host .sc-body { display:flex; flex-direction:column; align-items:stretch; gap:8px; }
+.sc-host .sc-body > #seating-status { align-self:stretch; margin:0; min-height:0; }
+.sc-host .sc-body > #seating-status:empty { display:none; }
+.sc-host .sc-body > .seating-grid { flex:none; width:100%; max-width:1100px; margin:0 auto; }
+.sc-host #seating-grid .desk { min-height:var(--sc-desk-h, 9.5rem); }
+.sc-host .sc-body > .front-label { margin:4px 0 0; text-align:center; }
+.sc-host .sc-ctl { max-height:300px; display:flex; flex-direction:column; }
+.sc-host .sc-ctlbody { flex:1; min-height:0; overflow:auto; }
+.sc-host .sc-ctlsub { font-size:.78rem; }
+.sc-host .sc-ctlbody > * { margin:0 !important; padding:0 !important; border:0 !important; background:none !important; box-shadow:none !important; }
+.sc-host .sc-ctlbody .seat-subsection-head, .sc-host .sc-ctlbody .group-list-section > h3, .sc-host .sc-ctlbody .group-list-section > .hint,
+.sc-host .sc-ctlbody .attendance-settings-header > h3 { display:none; }
+.sc-host .sc-ctlbody .attendance-settings-header { display:flex; justify-content:flex-end; gap:6px; margin:0 0 6px; padding:0 !important; background:none !important; border:0 !important; box-shadow:none !important; }
+[data-theme="tron-legacy"] .sc-host .sc-rows .unseated-item { border-bottom-color:rgba(0,217,255,.18); }
+[data-theme="tron-legacy"] .sc-host .sc-rows .unseated-item-selected { box-shadow:inset 3px 0 0 #fff; }
+[data-theme="tron-legacy"] .sc-host .sc-dethint { color:#7fa9b3; }
+`;
+  document.head.appendChild(css);
+  window.SeatingPad = { fit: fitSoon, show: (k) => { cur = k; show(); } };
+})();
