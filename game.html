@@ -39,6 +39,7 @@
     .ch { display:flex; align-items:center; gap:10px; min-height:84px; padding:12px; color:#fff; text-align:left; font-size:1.05rem; font-weight:700; box-shadow:0 4px 0 rgba(0,0,0,.25); position:relative; }
     .ch .l { flex:none; width:38px; height:38px; border-radius:50%; background:rgba(255,255,255,.25); display:grid; place-items:center; font-weight:900; font-size:1.2rem; }
     .ch .x { overflow-wrap:anywhere; }
+    .ch.lonly { justify-content:center; font-size:2.2rem; } .ch.lonly .l { width:auto; height:auto; background:none; font-size:2.4rem; } .ch.lonly .x { display:none; }
     .ch.sel { outline:4px solid #fff; outline-offset:-4px; }
     .ch.sel::after { content:"✓"; position:absolute; top:6px; right:10px; font-size:1.2rem; }
     .ch:active { transform:translateY(2px); box-shadow:0 2px 0 rgba(0,0,0,.25); }
@@ -199,7 +200,7 @@
           ${q.text ? `<div class="qtext">${esc(q.text)}</div>` : ""}
           ${multi && !done ? `<p class="soft">Choose all that are correct, then press Send.</p>` : ""}
           <div class="choices${n > 4 || (q.choices || []).some((c) => String(c).length > 28) ? " many" : ""}${done ? " done" : ""}" id="ch">
-            ${(q.choices || []).map((c, i) => `<button type="button" class="ch" data-i="${i}" style="background:${COLORS[i % COLORS.length]}"><span class="l">${LETTER(i)}</span><span class="x">${esc(c)}</span></button>`).join("")}
+            ${(q.choices || []).map((c, i) => `<button type="button" class="ch${String(c).trim() ? "" : " lonly"}" data-i="${i}" style="background:${COLORS[i % COLORS.length]}"><span class="l">${LETTER(i)}</span><span class="x">${esc(c)}</span></button>`).join("")}
           </div>
           ${multi && !done ? `<button class="go" id="send" disabled>Send</button>` : ""}
           <p class="msg" id="msg">${done ? "Answer sent — wait for the results." : ""}</p>`);
@@ -233,7 +234,7 @@
         page(`<div class="center">${verdict}
           ${r.correct ? `<div class="big">+${Number(r.points).toLocaleString()}</div>` : ""}
           <p class="soft">Correct answer</p>
-          <div class="keyline">${key.map((i) => `<span class="ch" style="background:${COLORS[i % COLORS.length]}"><span class="l">${LETTER(i)}</span><span class="x">${esc(choices[i])}</span></span>`).join("")}</div>
+          <div class="keyline">${key.map((i) => `<span class="ch${String(choices[i] || "").trim() ? "" : " lonly"}" style="background:${COLORS[i % COLORS.length]}"><span class="l">${LETTER(i)}</span><span class="x">${esc(choices[i])}</span></span>`).join("")}</div>
           <span class="pill">${Number(st.score).toLocaleString()} points · #${st.rank} of ${st.players}</span></div>`);
       }
 

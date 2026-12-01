@@ -22,9 +22,9 @@
   function usable(quiz) {
     const out = []; let skipped = 0;
     (quiz.sections || []).forEach((s) => (s.questions || []).forEach((q) => {
-      const ok = (q.type === "mc" || q.type === "multi") && (q.choices || []).filter((c) => plain(c)).length >= 2;
+      const ok = (q.type === "mc" || q.type === "multi") && (q.choices || []).length >= 2; // choices may be just letters (the question is on a slide / paper)
       if (!ok) { skipped++; return; }
-      const html = window.QuizRich && QuizRich.show ? QuizRich.show(q) : esc(q.text);
+      let html = ""; try { html = quiz.kind === "answers" ? "" : window.QuizRich && QuizRich.show ? QuizRich.show(q) : esc(q.text); } catch (e) { html = esc(q.text); }
       out.push({ q, qid: q.id, type: q.type, html, text: plain(html), choices: q.choices.map((c) => plain(c)), key: q.type === "multi" ? multiSet(q.correctSet) : [Number(q.correct) || 0] });
     }));
     return { list: out, skipped };
@@ -37,12 +37,25 @@
   const saveOpts = (o) => { try { localStorage.setItem("ggo-game-opts", JSON.stringify(o)); } catch (e) {} };
   const teamList = (o) => { if (!o.teamCount) return []; const typed = String(o.teamNames || "").split(",").map((x) => x.trim()).filter(Boolean); return Array.from({ length: o.teamCount }, (_, i) => typed[i] || `Group ${i + 1}`); };
 
+  /** A small message box (alerts can be blocked by the browser). */
+  function notice(title, text) {
+    document.getElementById("qg-setup")?.remove();
+    const ov = mk("div"); ov.id = "qg-setup"; const win = mk("div", "qg-win"); ov.appendChild(win);
+    win.append(mk("h2", "", title), mk("p", "", text));
+    const foot = mk("div", "qg-foot"); foot.appendChild(btn("OK", () => ov.remove(), "qg-btn qg-primary")); win.appendChild(foot);
+    ov.addEventListener("click", (e) => { if (e.target === ov) ov.remove(); });
+    document.body.appendChild(ov);
+  }
   function open(toolId, testId) {
+    try { openSetup(toolId, testId); }
+    catch (e) { console.error(e); notice("Couldn't start the quiz game", e.message || String(e)); }
+  }
+  function openSetup(toolId, testId) {
     const test = ScoringModule.findTest(toolId, testId), quiz = ScoringModule.quizOf(toolId, testId);
     const { list, skipped } = usable(quiz);
-    if (!list.length) { alert("A quiz game needs multiple-choice or multiple-select questions. This quiz has none."); return; }
+    if (!list.length) return notice("No game questions", "A quiz game uses multiple-choice and multiple-select questions (with at least 2 choices). This quiz has none.");
     const ppl = people();
-    if (!ppl.length) { alert("No students on the roster have a School ID yet. Students log in to the game with their School ID."); return; }
+    if (!ppl.length) return notice("No School IDs", "No students on this course's roster have a School ID yet. Students log in to the game with their School ID — add them in Roster.");
     const o = loadOpts();
     document.getElementById("qg-setup")?.remove();
     const ov = mk("div"); ov.id = "qg-setup";
@@ -200,6 +213,7 @@
       q.choices.forEach((ch, i) => {
         const t = mk("div", "qg-tile"); t.style.background = COLORS[i % COLORS.length];
         t.append(mk("span", "qg-l", LETTER(i)), mk("span", "qg-x", ch));
+        if (!String(ch).trim()) t.classList.add("qg-letteronly");
         if (opt && opt.reveal) {
           const right = q.key.includes(i), n = S.answers.filter((a) => multiSet(a.choice).includes(i)).length;
           t.classList.add(right ? "qg-right" : "qg-wrong");
@@ -253,7 +267,7 @@
       const head = mk("div", "qg-qhead");
       head.append(mk("span", "qg-qn", `Question ${S.q + 1} of ${game.qs.length}${q.type === "multi" ? " · choose all that are correct" : ""}`));
       const clock = mk("span", "qg-clock"); head.appendChild(clock);
-      const text = mk("div", "qg-qtext"); text.innerHTML = q.html;
+      const text = mk("div", "qg-qtext"); text.innerHTML = q.html || `Question ${S.q + 1}`;
       const bar = mk("div", "qg-timebar"); const fill = mk("i"); bar.appendChild(fill);
       const cnt = mk("div", "qg-answered");
       body.append(head, text, bar, tiles(q), cnt);
@@ -265,7 +279,7 @@
     function drawReveal() {
       const q = game.qs[S.q];
       const head = mk("div", "qg-qhead"); head.append(mk("span", "qg-qn", `Question ${S.q + 1} of ${game.qs.length}`));
-      const text = mk("div", "qg-qtext qg-small"); text.innerHTML = q.html;
+      const text = mk("div", "qg-qtext qg-small"); text.innerHTML = q.html || `Question ${S.q + 1}`;
       const wrap = mk("div", "qg-reveal");
       const side = mk("div", "qg-side");
       const byId = new Map(S.players.map((p) => [p.id, p]));
@@ -409,6 +423,7 @@
 #qg-stage .qg-l { flex:none; width:48px; height:48px; border-radius:50%; background:rgba(255,255,255,.25); display:grid; place-items:center; font-size:1.4rem; font-weight:900; }
 #qg-stage .qg-x { flex:1; overflow-wrap:anywhere; }
 #qg-stage .qg-wrong { opacity:.35; }
+#qg-stage .qg-letteronly { justify-content:center; } #qg-stage .qg-letteronly .qg-x { display:none; } #qg-stage .qg-letteronly .qg-l { width:64px; height:64px; font-size:2rem; background:none; }
 #qg-stage .qg-right { transform:scale(1.02); box-shadow:0 0 0 4px #fff, 0 5px 0 rgba(0,0,0,.25); }
 #qg-stage .qg-tick { font-size:2rem; }
 #qg-stage .qg-count { flex:none; min-width:52px; text-align:center; background:rgba(0,0,0,.25); border-radius:10px; padding:6px 10px; font-size:1.5rem; }

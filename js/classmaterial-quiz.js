@@ -420,7 +420,7 @@
     if (!isSurvey && window.QuizGame) { // a live game on students' phones, from this quiz's multiple-choice questions
       const n = QuizGame.usable(quiz).list.length;
       const gb = b("▶ Quiz game", () => QuizGame.open(here.toolId, here.id), "btn btn-ghost btn-small", n ? `Play this quiz live: ${n} question${n === 1 ? "" : "s"} on the big screen, answers on students' phones` : "Needs multiple-choice or multiple-select questions");
-      gb.disabled = !n; qfBar.appendChild(gb);
+      qfBar.appendChild(gb); // (if it can't run, the button says why when clicked)
     }
     qf.appendChild(qfBar);
     grid.appendChild(qf);
