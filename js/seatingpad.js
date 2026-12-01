@@ -45,7 +45,13 @@
 
   const det = mk("div", "jr-pad-detail");
   const dh = mk("div", "jr-pad-dethead");
-  dh.append(mk("span", "jr-pad-dlabel", "Seating arrangement"), mk("span", "sc-dethint", "Click a student in the index, then a desk. Click a seated desk to unseat."));
+  // View: "fit" squeezes the whole room into the screen; "wide" spreads the desks across the full width (the screen scrolls)
+  let view = "fit"; try { if (localStorage.getItem("ggo-seat-view") === "wide") view = "wide"; } catch (e) {}
+  const vb = mk("button", "btn btn-ghost btn-small sc-viewbtn"); vb.type = "button";
+  const label = () => { vb.textContent = view === "fit" ? "⇔ Wide view" : "⤡ Fit to screen"; vb.title = view === "fit" ? "Spread the desks across the full width (scroll to see the rest)" : "Squeeze the whole room into the screen"; };
+  vb.addEventListener("click", () => { view = view === "fit" ? "wide" : "fit"; try { localStorage.setItem("ggo-seat-view", view); } catch (e) {} label(); fitSoon(); });
+  label();
+  dh.append(mk("span", "jr-pad-dlabel", "Seating arrangement"), mk("span", "sc-dethint", "Click a student in the index, then a desk. Click a seated desk to unseat."), vb);
   const db = mk("div", "jr-pad-detbody sc-body");
   if (status) db.appendChild(status);
   db.appendChild(grid);
@@ -138,13 +144,15 @@
     h = Math.max(380, Math.floor(h));
     [screen, alt].forEach((x) => { x.style.height = `${h}px`; });
     if (screen.hidden) return;
-    // desks sized so the whole room fits on the screen (down to a readable size; past that the screen scrolls)
-    const S = window.SeatingModule, r = (S && S.rows) || 6, c = (S && S.cols) || 6, gap = 8;
-    const cs = getComputedStyle(db), W = db.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    // Wide: the desks spread across the full width at their normal size (the screen scrolls).
+    // Fit: the same layout, scaled down so the whole room fits in the screen.
+    grid.style.transform = ""; grid.style.marginBottom = ""; grid.style.maxWidth = "none";
+    grid.classList.toggle("sc-fit", view === "fit");
+    if (view === "wide") return;
+    const cs = getComputedStyle(db);
     const H = db.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - (front ? front.offsetHeight + 12 : 0) - (status && status.textContent ? status.offsetHeight + 8 : 0);
-    const dh = Math.max(88, Math.min(152, Math.floor((H - (r - 1) * gap) / r)));
-    grid.style.setProperty("--sc-desk-h", `${dh}px`);
-    grid.style.maxWidth = `${Math.min(W, c * Math.round(dh * 1.5) + (c - 1) * gap)}px`;
+    const G = grid.offsetHeight, k = G > 0 ? Math.min(1, H / G) : 1;
+    if (k < 1) { grid.style.transformOrigin = "top center"; grid.style.transform = `scale(${k})`; grid.style.marginBottom = `${-Math.ceil(G * (1 - k))}px`; }
   }
   let q = false;
   function fitSoon() { if (q) return; q = true; requestAnimationFrame(() => { q = false; fit(); }); }
@@ -166,8 +174,10 @@
 .sc-host .sc-body { display:flex; flex-direction:column; align-items:stretch; gap:8px; }
 .sc-host .sc-body > #seating-status { align-self:stretch; margin:0; min-height:0; }
 .sc-host .sc-body > #seating-status:empty { display:none; }
-.sc-host .sc-body > .seating-grid { flex:none; width:100%; max-width:1100px; margin:0 auto; }
-.sc-host #seating-grid .desk { min-height:var(--sc-desk-h, 9.5rem); }
+.sc-host .sc-body > .seating-grid { flex:none; width:100%; margin:0 auto; }
+.sc-host #seating-grid.sc-fit .desk { min-height:0; aspect-ratio:auto; } /* Fit: desks only as tall as what's on them, then the room is scaled to the screen */
+.sc-host #seating-grid.sc-fit .desk:not(.desk-occupied) { min-height:4.5rem; }
+.sc-host .sc-viewbtn { margin-left:10px; flex:none; text-transform:none; letter-spacing:normal; }
 .sc-host .sc-body > .front-label { margin:4px 0 0; text-align:center; }
 .sc-host .sc-ctl { max-height:260px; display:flex; flex-direction:column; }
 .sc-host .jr-pad-screen.sc-alt { display:flex; flex-direction:column; grid-template-columns:none; }
