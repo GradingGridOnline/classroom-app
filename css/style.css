@@ -2373,3 +2373,20 @@ body.qz-printing-scores #print-area .qz-score-sheet { page: qzscores; }
    doesn't carry on into the page. */
 html, body { overflow-x: hidden; overflow-x: clip; overscroll-behavior-x: none; }
 * { overscroll-behavior-x: contain; }
+
+/* ===== What doesn't fit goes onto the next line (instead of being cut off at the window's edge) =====
+   Zero-specificity (:where) so any screen's own layout rules still win. */
+body { overflow-wrap: break-word; }
+:where(img, video, canvas, iframe, svg) { max-width: 100%; }
+:where(input, select, textarea) { max-width: 100%; min-width: 0; }
+/* rows of buttons, tabs and controls wrap */
+:where([class*="toolbar"], [class*="-row"], [class*="actions"], [class*="-btns"], .pad-group, .pad-main, .module-btn-stack) { flex-wrap: wrap; }
+/* ordinary tables: long cell text wraps so the table fits the window */
+:where(table) { max-width: 100%; }
+:where(td, th) { overflow-wrap: anywhere; }
+:where(td, th) input { min-width: 4em; }
+/* the big grids (Attendance, Main Scores) keep their columns and scroll sideways inside their own box */
+.attendance-table-wrap :where(td, th) { overflow-wrap: normal; }
+/* tables made of typing boxes (Roster, Group Assignments) can't shrink below usable columns: on a narrow window they
+   scroll sideways inside their own box rather than being cut off */
+@media (max-width: 900px) { .roster-table { display: block; overflow-x: auto; max-width: 100%; } }
