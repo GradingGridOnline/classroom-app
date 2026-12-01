@@ -181,6 +181,23 @@
 #classmaterial-panel .cm-title:hover { text-decoration:underline; }
 #classmaterial-panel .cm-meta { font-size:.8rem; color:var(--ink-soft,#777); }
 #classmaterial-panel .cm-sharedmeta { color:var(--green); font-weight:600; }
+/* the pad's main selector, top left: Quizzes · Slideshows · Worksheets */
+#classmaterial-panel .cm-selector { display:inline-flex; align-items:center; gap:2px; flex-wrap:wrap; }
+#classmaterial-panel .cm-sel { font:inherit; font-size:inherit; letter-spacing:inherit; text-transform:inherit; background:none; border:0; border-radius:4px; color:inherit; opacity:.55; cursor:pointer; padding:2px 8px; }
+#classmaterial-panel .cm-sel:hover { opacity:.85; } #classmaterial-panel .cm-sel.on { opacity:1; font-weight:700; color:var(--green); }
+#classmaterial-panel .cm-sel + .cm-sel { border-left:1px solid var(--line); border-radius:0; }
+[data-theme="tron-legacy"] #classmaterial-panel .cm-sel.on { color:#fff; text-shadow:0 0 8px rgba(0,217,255,.8); }
+[data-theme="tron-legacy"] #classmaterial-panel .cm-sel + .cm-sel { border-left-color:rgba(0,217,255,.3); }
+#classmaterial-panel .cmf-search { margin-left:auto; width:120px; font:inherit; font-size:.75rem; padding:2px 6px; border:1px solid var(--line); border-radius:4px; background:var(--paper); color:var(--ink); text-transform:none; letter-spacing:normal; }
+#classmaterial-panel .cmf-body { display:flex; flex-direction:column; gap:8px; }
+#classmaterial-panel .cmf-title { font-family:var(--font-heading); font-weight:700; font-size:1.25rem; color:var(--ink); text-decoration:none; }
+#classmaterial-panel .cmf-title:hover { text-decoration:underline; }
+#classmaterial-panel .cmf-host .cmf-acts { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; justify-content:flex-start !important; }
+#classmaterial-panel .cmf-host .jr-pad-screen.cmf-alt { display:flex !important; flex-direction:column; grid-template-columns:none !important; }
+#classmaterial-panel .cmf-host .cmf-alt > .jr-pad-dethead { flex:none; }
+#classmaterial-panel .cmf-host .cmf-alt > .cmf-altbody { flex:1; min-height:0; overflow:auto; }
+#classmaterial-panel .cmf-linked { color:var(--green); }
+#classmaterial-panel .cmf-host .jr-pad-row.gone .jr-pad-t { text-decoration:line-through; opacity:.6; }
 #classmaterial-panel .cm-item.gone { opacity:.6; }
 #classmaterial-panel a.btn { text-decoration:none; }
 #classmaterial-panel .cm-acts { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
@@ -206,35 +223,69 @@
 
   let view = "materials", section = "slides";
   const SECTIONS = [["quiz", "Quizzes"], ["slides", "Slideshows"], ["worksheets", "Worksheets"]];
+  /** The pad's top-left label: the main selector (Quizzes · Slideshows · Worksheets). */
+  function padSelector() {
+    const sp = mk("span", "cm-selector");
+    SECTIONS.forEach(([k, label]) => {
+      const b = btn(label, `cm-sel${section === k ? " on" : ""}`, () => { if (section === k) return; section = k; view = "materials"; render(); });
+      b.setAttribute("aria-pressed", String(section === k)); sp.appendChild(b);
+    });
+    return sp;
+  }
   function render() {
     panel.innerHTML = "";
     if (!CM.courseId) { panel.appendChild(mk("p", "hint", "Open a course to see its class material.")); return; }
-    const top = mk("div", "cm-row cm-sections");
-    SECTIONS.forEach(([k, label]) => { const b = btn(label, `btn ${section === k ? "btn-primary" : "btn-ghost"}`, () => { section = k; render(); }); b.setAttribute("aria-pressed", String(section === k)); top.appendChild(b); });
-    panel.appendChild(top);
     const body = mk("div"); panel.appendChild(body);
     if (section === "quiz") { if (API.quizLibrary) API.quizLibrary(body); else body.appendChild(mk("p", "hint", "Quizzes aren't available.")); return; }
-    if (section === "worksheets") { body.appendChild(mk("p", "hint", "Worksheets will be built later.")); return; }
-    const views = Object.assign({ materials: { label: "Materials" } }, API.views);
-    const seg = mk("div", "cm-row");
-    Object.entries(views).forEach(([k, v]) => { const b = btn(v.label, `btn btn-small ${view === k ? "btn-primary" : "btn-ghost"}`, () => { view = k; render(); }); b.setAttribute("aria-pressed", String(view === k)); seg.appendChild(b); });
-    if (Object.keys(views).length > 1) body.appendChild(seg);
-    const host = mk("div"); body.appendChild(host);
-    if (view !== "materials" && views[view]) { views[view].render(host); return; }
-    renderMaterials(host);
+    filesPad(body);
   }
-  function renderMaterials(host) {
+
+  // ---------- Slideshows / Worksheets: the same datapad as Quizzes ----------
+  // Index (left): this section's files. Information (right): the chosen file and what you can do with it.
+  // Slideshows' pills switch the big screen to the Lesson calendar, Pictures and the Materials Bank.
+  const SECTION_KINDS = { slides: ["slides"], worksheets: ["doc", "sheet"] };
+  const selected = {}; // section → item id
+  function itemActions(it, acts) {
+    const K = KINDS[it.kind] || KINDS.doc;
+    const open = mk("a", "btn btn-ghost btn-small", it.kind === "slides" ? "Open / Present" : "Open"); open.href = K.url(it.fileId); open.target = "_blank"; open.rel = "noopener"; acts.appendChild(open);
+    if (it.shared) {
+      acts.appendChild(btn("Make this course's own copy", "btn btn-primary btn-small", () => run("Making this course's own copy", () => (API.ownCopy ? API.ownCopy(it) : ownCopy(it)))));
+      acts.appendChild(btn("Remove from list", "btn btn-ghost btn-small", () => { if (confirm("Remove the link from this course's list? The file stays in your Google Drive (and in the template's other courses).")) { CM.items = CM.items.filter((x) => x !== it); CM.save().then(render); } }));
+      return;
+    }
+    if (API.itemActions) API.itemActions(it, acts);
+    acts.appendChild(btn("Rename", "btn btn-ghost btn-small", () => { const t = prompt("New name:", it.title); if (t && t.trim() && t.trim() !== it.title) run("Renaming", () => renameItem(it, t.trim())); }));
+    acts.appendChild(btn("Duplicate", "btn btn-ghost btn-small", () => run("Duplicating", () => duplicateItem(it))));
+    acts.appendChild(btn("Remove from list", "btn btn-ghost btn-small", () => { if (confirm("Remove from this list? The file stays in your Google Drive.")) { CM.items = CM.items.filter((x) => x !== it); CM.save().then(render); } }));
+    acts.appendChild(btn("Delete", "btn btn-ghost btn-small cmq-danger", () => { if (confirm(`Move "${it.title}" to the Google Drive trash?`)) run("Deleting", () => trashItem(it)); }));
+  }
+  function filesPad(body) {
+    if (API.mirrorPadCss) API.mirrorPadCss();
+    const kinds = SECTION_KINDS[section] || ["slides"], slides = section === "slides";
+    const host = mk("div", "cmq-host cmf-host"); body.appendChild(host);
+    const mine = CM.items.filter((i) => kinds.includes(i.kind));
+    const views = slides ? Object.assign({ materials: { label: "Slideshows" } }, API.views, API.afterMaterials ? { bank: { label: "Materials Bank", render: (h) => API.afterMaterials(h) } } : {}) : { materials: { label: "Worksheets" } };
+    if (!views[view]) view = "materials";
+
+    const wrap = mk("div", "jr-bookwrap jr-pad cmq-pad cmf-pad");
+    const head = mk("div", "jr-stage-head");
+    const linkedN = mine.filter((i) => i.shared).length;
+    head.append(padSelector(), mk("span", "", `${mine.length} ${slides ? "slideshow" : "worksheet"}${mine.length === 1 ? "" : "s"}${linkedN ? ` · ${linkedN} linked from the template` : ""}`));
+
+    // ----- Command -----
+    const cmd = mk("div", "jr-pad-cmd");
+    const ch = mk("div", "jr-pad-cmdhead"); ch.appendChild(mk("span", "", "Command")); cmd.appendChild(ch);
     const top = mk("div", "panel-toolbar pad-toolbar cm-toolbar");
-    const readout = mk("div", "pad-readout pad-readout-tron"); // item count, shown by the Tron: Legacy theme
-    readout.append(mk("span", "count-badge", String(CM.items.length)), mk("span", "pad-readout-label", "Items"));
+    const readout = mk("div", "pad-readout pad-readout-tron");
+    readout.append(mk("span", "count-badge", String(mine.length)), mk("span", "pad-readout-label", slides ? "Slideshows" : "Worksheets"));
     top.appendChild(readout);
     const main = mk("div", "panel-toolbar-buttons pad-main"); top.appendChild(main);
     const nm = mk("div", "cm-newmenu pad-group"); nm.dataset.label = "Create";
-    Object.entries(KINDS).forEach(([k, v]) => nm.appendChild(btn(`+ New ${v.label.toLowerCase()}`, "btn btn-ghost", () => {
+    kinds.forEach((k) => { const v = KINDS[k]; nm.appendChild(btn(`+ New ${v.label.toLowerCase()}`, "btn btn-ghost", () => {
       if (k === "slides" && API.newSlideshow) return API.newSlideshow();
       const t = prompt(`Name for the new ${v.label.toLowerCase()}:`, `${courseTitle()} – ${v.label}`);
       if (t && t.trim()) run(`Creating ${v.label.toLowerCase()}`, () => createItem(k, t.trim()));
-    })));
+    })); });
     main.appendChild(nm);
     const drive = mk("div", "pad-group"); drive.dataset.label = "Google Drive"; main.appendChild(drive);
     const linked = window.GoogleLink ? GoogleLink.email : "";
@@ -242,54 +293,90 @@
     drive.appendChild(linked
       ? btn("Change…", "btn btn-ghost btn-small", openGoogleSettings)
       : btn("Link Google account", "btn btn-ghost btn-small", async () => { try { await GoogleLink.pick(); note = ""; } catch (e) { note = e.message; } render(); }));
+    drive.appendChild(btn("↻ Refresh from Drive", "btn btn-ghost btn-small", () => run("Refreshing", refreshAll)));
     main.appendChild(mk("span", "result cm-note", note));
-    host.appendChild(top);
+    cmd.appendChild(top);
 
-    const bar = mk("div", "cm-row");
-    [["all", "All"], ...Object.entries(KINDS).map(([k, v]) => [k, v.plural])].forEach(([k, l]) => {
-      const n = k === "all" ? CM.items.length : CM.items.filter((i) => i.kind === k).length;
-      const b = btn(`${l} (${n})`, `btn btn-small ${filter === k ? "btn-primary" : "btn-ghost"}`, () => { filter = k; render(); }); b.setAttribute("aria-pressed", String(filter === k)); bar.appendChild(b);
-    });
-    const q = mk("input"); q.type = "search"; q.placeholder = "Search titles…"; q.value = query;
-    q.addEventListener("input", () => { query = q.value; drawList(); }); bar.appendChild(q);
-    bar.appendChild(btn("↻ Refresh from Drive", "btn btn-ghost btn-small", () => run("Refreshing", refreshAll)));
-    host.appendChild(bar);
-
-    const holder = mk("div"); host.appendChild(holder);
-    function drawList() {
-      holder.innerHTML = "";
-      const list = CM.items.filter((i) => (filter === "all" || i.kind === filter) && (!query.trim() || i.title.toLowerCase().includes(query.trim().toLowerCase())))
-        .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
-      if (!list.length) { holder.appendChild(mk("p", "hint", CM.items.length ? "Nothing matches." : "Nothing here yet. Create a slideshow, document or spreadsheet above — it's made in your own Google Drive.")); return; }
-      const ul = mk("ul", "cm-list");
-      list.forEach((it) => {
-        const K = KINDS[it.kind] || KINDS.doc, li = mk("li", "cm-item" + (it.missing ? " gone" : ""));
-        li.appendChild(mk("span", "cm-ico", K.icon));
-        const mid = mk("div");
-        const a = mk("a", "cm-title", it.title); a.href = K.url(it.fileId); a.target = "_blank"; a.rel = "noopener"; mid.appendChild(a);
-        if (it.shared) mid.appendChild(mk("div", "cm-meta cm-sharedmeta", "Linked from the template: the same Google file as the template's other courses. Make this course's own copy to change its class, day or period labels."));
-        mid.appendChild(mk("div", "cm-meta", `${K.label}${API.itemMeta ? API.itemMeta(it) : ""} · edited ${fmt(it.updatedAt)}${elsewhere(it) ? ` · in ${it.account}'s Drive (not the linked account)` : it.missing ? " · missing from Drive" : ""}`));
-        li.appendChild(mid);
-        const acts = mk("div", "cm-acts");
-        const open = mk("a", "btn btn-ghost btn-small", it.kind === "slides" ? "Open / Present" : "Open"); open.href = K.url(it.fileId); open.target = "_blank"; open.rel = "noopener"; acts.appendChild(open);
-        if (it.shared) {
-          acts.appendChild(btn("Make this course's own copy", "btn btn-primary btn-small", () => run("Making this course's own copy", () => (API.ownCopy ? API.ownCopy(it) : ownCopy(it)))));
-          acts.appendChild(btn("Remove from list", "btn btn-ghost btn-small", () => { if (confirm("Remove the link from this course's list? The file stays in your Google Drive (and in the template's other courses).")) { CM.items = CM.items.filter((x) => x !== it); CM.save().then(render); } }));
-          li.appendChild(acts); ul.appendChild(li); return;
-        }
-        if (API.itemActions) API.itemActions(it, acts);
-        acts.appendChild(btn("Rename", "btn btn-ghost btn-small", () => { const t = prompt("New name:", it.title); if (t && t.trim() && t.trim() !== it.title) run("Renaming", () => renameItem(it, t.trim())); }));
-        acts.appendChild(btn("Duplicate", "btn btn-ghost btn-small", () => run("Duplicating", () => duplicateItem(it))));
-        acts.appendChild(btn("Remove from list", "btn btn-ghost btn-small", () => { if (confirm("Remove from this list? The file stays in your Google Drive.")) { CM.items = CM.items.filter((x) => x !== it); CM.save().then(render); } }));
-        acts.appendChild(btn("Delete", "btn btn-ghost btn-small", () => { if (confirm(`Move "${it.title}" to the Google Drive trash?`)) run("Deleting", () => trashItem(it)); }));
-        li.appendChild(acts); ul.appendChild(li);
-      });
-      holder.appendChild(ul);
+    const stack = mk("div", "jr-pad-stack"); stack.appendChild(cmd);
+    let screen;
+    if (view === "materials") {
+      screen = mk("div", "jr-pad-screen cmf-screen");
+      // ----- Index -----
+      const list = mk("div", "jr-pad-list");
+      const lh = mk("div", "jr-pad-listhead"); lh.appendChild(mk("span", "", slides ? "Slideshow index" : "Worksheet index"));
+      const q = mk("input", "cmf-search"); q.type = "search"; q.placeholder = "Search…"; q.value = query;
+      lh.appendChild(q);
+      const rows = mk("div", "jr-pad-rows");
+      list.append(lh, rows);
+      const shown = () => mine.filter((i) => !query.trim() || i.title.toLowerCase().includes(query.trim().toLowerCase())).sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+      if (!mine.some((i) => i.id === selected[section])) selected[section] = (shown()[0] || {}).id || null;
+      const drawRows = () => {
+        rows.innerHTML = "";
+        const L = shown();
+        if (!L.length) { rows.appendChild(mk("div", "jr-blank jr-pad-empty", mine.length ? "Nothing matches." : `Nothing here yet. Use “+ New ${slides ? "slideshow" : "document"}” above — it's made in your own Google Drive.`)); return; }
+        L.forEach((it, i) => {
+          const K = KINDS[it.kind] || KINDS.doc, on = it.id === selected[section];
+          const r = mk("button", `jr-pad-row jr-pad-full${on ? " on" : ""}${it.missing ? " gone" : ""}`); r.type = "button"; r.setAttribute("aria-pressed", String(on));
+          const tp = mk("span", "jr-pad-rowtop");
+          tp.append(mk("span", "jr-pad-n", String(i + 1).padStart(2, "0")), mk("span", "jr-pad-d", K.label));
+          if (it.shared) tp.appendChild(mk("span", "jr-pad-task cmf-linked", "Linked"));
+          const meta = (API.itemMeta ? API.itemMeta(it) : "").replace(/^ · /, "");
+          r.append(tp, mk("span", "jr-pad-t", it.title), mk("span", "jr-pad-s", meta || `edited ${fmt(it.updatedAt)}`));
+          r.addEventListener("click", () => { selected[section] = it.id; render(); });
+          rows.appendChild(r);
+        });
+      };
+      q.addEventListener("input", () => { query = q.value; drawRows(); });
+      drawRows();
+      // ----- Information -----
+      const det = mk("div", "jr-pad-detail");
+      const it = mine.find((i) => i.id === selected[section]);
+      const dh = mk("div", "jr-pad-dethead"); dh.appendChild(mk("span", "jr-pad-dlabel", slides ? "Slideshow information" : "Worksheet information"));
+      const db = mk("div", "jr-pad-detbody cmf-body");
+      if (!it) db.appendChild(mk("p", "hint", mine.length ? "Pick one in the index." : `${slides ? "Slideshows" : "Documents and spreadsheets"} are made in your own Google Drive, in “GradingGrid Class Material / ${courseTitle()}”.`));
+      else {
+        const K = KINDS[it.kind] || KINDS.doc;
+        const a = mk("a", "cmf-title", it.title); a.href = K.url(it.fileId); a.target = "_blank"; a.rel = "noopener"; db.appendChild(a);
+        db.appendChild(mk("div", "cm-meta", `${K.label}${API.itemMeta ? API.itemMeta(it) : ""} · edited ${fmt(it.updatedAt)}${elsewhere(it) ? ` · in ${it.account}'s Drive (not the linked account)` : it.missing ? " · missing from Drive" : ""}`));
+        if (it.shared) db.appendChild(mk("p", "cm-meta cm-sharedmeta", "Linked from the template: the same Google file as the template's other courses. Make this course's own copy to change its class, day or period labels."));
+        const acts = mk("div", "cm-acts cmf-acts"); itemActions(it, acts); db.appendChild(acts);
+      }
+      det.append(dh, db);
+      screen.append(list, det);
+    } else { // a pill's page (Lesson calendar, Pictures, Materials Bank) fills the big screen
+      screen = mk("div", "jr-pad-screen cmf-alt");
+      const dh = mk("div", "jr-pad-dethead"); dh.appendChild(mk("span", "jr-pad-dlabel", views[view].label));
+      const db = mk("div", "jr-pad-detbody cmf-altbody");
+      screen.append(dh, db);
+      try { views[view].render(db); } catch (e) { db.appendChild(mk("p", "hint", e.message)); }
     }
-    drawList();
-    if (API.afterMaterials) API.afterMaterials(host);
-    host.appendChild(mk("div", "cm-soon", "Coming next: more slide types and adding course data (journal, quizzes)."));
+    stack.appendChild(screen);
+
+    // ----- pills: the big screen's pages -----
+    const foot = mk("div", "jr-stage-foot");
+    const bars = mk("span", "jr-sf-bars jr-pad-bars"); bars.setAttribute("role", "tablist");
+    Object.entries(views).forEach(([k, v]) => {
+      const x = mk("button", `jr-pad-bar${view === k ? " on" : ""}`); x.type = "button"; x.setAttribute("role", "tab"); x.setAttribute("aria-selected", String(view === k));
+      x.append(mk("i"), mk("span", "", v.label)); x.addEventListener("click", () => { view = k; render(); }); bars.appendChild(x);
+    });
+    foot.append(mk("span", "", "Link"), bars, mk("span", "", courseTitle()));
+    wrap.append(head, stack, foot);
+    host.appendChild(wrap);
+    fitSoon();
   }
+  // the pad fits the window (like the journal and Quizzes pads)
+  function fit() {
+    const wrap = panel.querySelector(".cmf-pad"), screen = wrap && wrap.querySelector(".jr-pad-stack > .jr-pad-screen");
+    if (!screen || !wrap.offsetHeight || panel.hidden) return;
+    const ring = 8, top = wrap.getBoundingClientRect().top + window.scrollY, rest = wrap.offsetHeight - screen.offsetHeight;
+    let h = window.innerHeight - top - rest - ring - 8;
+    if (h < 340) h = window.innerHeight - rest - ring * 2 - 12;
+    h = Math.max(340, Math.floor(h));
+    if (Math.abs(screen.offsetHeight - h) > 1) screen.style.height = `${h}px`;
+  }
+  let fitQ = false;
+  function fitSoon() { if (fitQ) return; fitQ = true; requestAnimationFrame(() => { fitQ = false; fit(); }); }
+  window.addEventListener("resize", fitSoon);
 
   async function ensureLoaded() {
     const cid = (window.AttendanceModule && AttendanceModule.currentCourseId) || (window.ScoringModule && ScoringModule.currentCourseId);
@@ -308,6 +395,6 @@
   tabBtn.addEventListener("click", () => window.showTab("classmaterial"));
   // Other files (classmaterial-slides.js) plug in through this object.
   const API = { views: {}, newSlideshow: null, itemMeta: null, itemActions: null, afterMaterials: null, quizLibrary: null };
-  Object.assign(API, { copyFile: ownCopy, show(k) { section = k; render(); }, showView(k) { section = "slides"; view = k; render(); }, render, run, say, ensureLoaded, G, CM, KINDS, mk, btn, courseTitle, createItem, fmt, courseFolder });
+  Object.assign(API, { copyFile: ownCopy, padSelector, show(k) { section = k; render(); }, showView(k) { section = "slides"; view = k; render(); }, render, run, say, ensureLoaded, G, CM, KINDS, mk, btn, courseTitle, createItem, fmt, courseFolder });
   window.ClassMaterial = API;
 })();

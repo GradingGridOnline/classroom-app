@@ -214,6 +214,7 @@
 
   /** The journal pad's Tron styling, applied to this pad too (same class names), so the two always match. Only the
    *  Tron: Legacy rules are copied: in other themes the journal is a book, and this pad uses its own plain layout. */
+  CMX.mirrorPadCss = () => mirrorPadCss(); // the Slideshows / Worksheets pads use the same look
   function mirrorPadCss() {
     if (document.getElementById("cmq-pad-mirror")) return;
     const src = [...document.querySelectorAll("style")].find((x) => x.textContent.includes(".jr-pad-screen"));
@@ -711,7 +712,7 @@
     const wrap = mk("div", "jr-bookwrap jr-pad cmq-pad");
     const head = mk("div", "jr-stage-head");
     const nOpen = all.filter((x) => { const h = hereOf(x.it.id); const sm = h && QuizPage.summary(h.toolId, h.id); return sm && sm.openForms.length; }).length;
-    head.append(mk("span", "", "Quizzes"), mk("span", "", `${all.filter(inHere).length} in this course${nOpen ? ` · ${nOpen} QR open` : ""} · ${all.length} in all`));
+    head.append(CMX.padSelector ? CMX.padSelector() : mk("span", "", "Quizzes"), mk("span", "", `${all.filter(inHere).length} in this course${nOpen ? ` · ${nOpen} QR open` : ""} · ${all.length} in all`));
     const stack = mk("div", "jr-pad-stack");
     stack.appendChild(commandStrip(host, shown.length));
     statusEl = mk("p", "result cmq-note", note); note = "";
