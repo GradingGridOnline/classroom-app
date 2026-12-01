@@ -1,7 +1,7 @@
 // ===== Seating Chart as a datapad (same layout and look as the journal pad and Class Material → Quizzes) =====
 // Index (left): the unseated students. Information (right): the desks and the seating arrangement.
-// The screen at the bottom shows Memory Banks, Group Assignments or Seating Settings — chosen with the pills along
-// the bottom edge. The existing parts are MOVED into the pad (not rebuilt), so everything that draws them by id
+// The screen at the bottom always holds the Memory Banks. The pills along the bottom edge switch the big screen between
+// the seating chart, Group Assignments and Seating Settings. The existing parts are MOVED into the pad (not rebuilt), so everything that draws them by id
 // (renderSeating, renderBanks, the toolbar, print, pop-out) keeps working. Load AFTER app.js, seatingtoolbar.js, seatingprint.js.
 (function () {
   const panel = document.getElementById("seating-panel");
@@ -53,18 +53,24 @@
   det.append(dh, db);
   screen.append(list, det);
 
-  // ----- the screen at the bottom: Memory Banks / Group Assignments / Settings -----
-  const PAGES = [["banks", "Memory Banks", banks], ["groups", "Group Assignments", groups], ["settings", "Settings", settings]].filter((x) => x[2]);
-  let cur = "banks"; try { const v = localStorage.getItem("ggo-seat-pill"); if (PAGES.some((x) => x[0] === v)) cur = v; } catch (e) {}
+  // ----- the big screen's other pages (Group Assignments, Settings), in the same place as the seating chart -----
+  const alt = mk("div", "jr-pad-screen sc-alt"); alt.hidden = true;
+  const ah = mk("div", "jr-pad-dethead"), atitle = mk("span", "jr-pad-dlabel"), asub = mk("span", "sc-dethint");
+  ah.append(atitle, asub);
+  const abody = mk("div", "jr-pad-detbody sc-altbody");
+  alt.append(ah, abody);
+  const PAGES = [["chart", "Seating Chart", null], ["groups", "Group Assignments", groups], ["settings", "Settings", settings]].filter((x) => x[0] === "chart" || x[2]);
+  PAGES.forEach(([k, , node]) => { if (node) { node.dataset.scPage = k; abody.appendChild(node); } });
+  let cur = "chart"; try { const v = localStorage.getItem("ggo-seat-pill"); if (PAGES.some((x) => x[0] === v)) cur = v; } catch (e) {}
+
+  // ----- the screen at the bottom: Memory Banks -----
   const ctl = mk("div", "jr-sf jr-pad-ctl sc-ctl");
   const ctop = mk("div", "jr-sf-top");
-  const ctitle = mk("b", "");
-  const csub = mk("span", "hint sc-ctlsub");
-  ctop.append(ctitle, csub);
+  ctop.append(mk("b", "", "Memory Banks"), mk("span", "hint sc-ctlsub", "Saved arrangements: Load one onto the chart, or Save the chart into a slot (stored when you click Save Seating Chart)."));
   const cbody = mk("div", "sc-ctlbody");
-  PAGES.forEach(([k, , node]) => { node.dataset.scPage = k; cbody.appendChild(node); });
+  if (banks) cbody.appendChild(banks);
   ctl.append(ctop, cbody);
-  stack.append(cmd, screen, ctl);
+  stack.append(cmd, screen, alt, ctl);
 
   const foot = mk("div", "jr-stage-foot");
   const bars = mk("span", "jr-sf-bars jr-pad-bars"); bars.setAttribute("role", "tablist");
@@ -78,11 +84,12 @@
   foot.append(mk("span", "", "Link"), bars, footR);
   wrap.append(head, stack, foot);
 
-  const SUBS = { banks: "Saved arrangements: Load one onto the chart, or Save the chart into a slot (stored when you click Save Seating Chart).",
-    groups: "Every seated student, by group number. Updates live with the chart.", settings: "" };
+  const SUBS = { groups: "Every seated student, by group number. Updates live with the chart.", settings: "" };
   function show() {
-    PAGES.forEach(([k, label, node]) => { node.hidden = k !== cur; if (k === cur) ctitle.textContent = label; });
-    csub.textContent = SUBS[cur] || "";
+    const chart = cur === "chart";
+    screen.hidden = !chart; alt.hidden = chart;
+    PAGES.forEach(([k, label, node]) => { if (node) node.hidden = k !== cur; if (k === cur) atitle.textContent = label; });
+    asub.textContent = SUBS[cur] || "";
     bars.querySelectorAll(".jr-pad-bar").forEach((x) => { const on = x.dataset.k === cur; x.classList.toggle("on", on); x.setAttribute("aria-selected", String(on)); });
   }
 
@@ -124,11 +131,13 @@
   // ----- the pad fits the window -----
   function fit() {
     if (panel.hidden || !wrap.offsetHeight) return;
-    const ring = 8, top = wrap.getBoundingClientRect().top + window.scrollY, rest = wrap.offsetHeight - screen.offsetHeight;
+    const vis = screen.hidden ? alt : screen;
+    const ring = 8, top = wrap.getBoundingClientRect().top + window.scrollY, rest = wrap.offsetHeight - vis.offsetHeight;
     let h = window.innerHeight - top - rest - ring - 8;
     if (h < 380) h = window.innerHeight - rest - ring * 2 - 12; // starts low on the page: fill the window instead
     h = Math.max(380, Math.floor(h));
-    if (Math.abs(screen.offsetHeight - h) > 1) screen.style.height = `${h}px`;
+    [screen, alt].forEach((x) => { x.style.height = `${h}px`; });
+    if (screen.hidden) return;
     // desks sized so the whole room fits on the screen (down to a readable size; past that the screen scrolls)
     const S = window.SeatingModule, r = (S && S.rows) || 6, c = (S && S.cols) || 6, gap = 8;
     const cs = getComputedStyle(db), W = db.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
@@ -160,13 +169,18 @@
 .sc-host .sc-body > .seating-grid { flex:none; width:100%; max-width:1100px; margin:0 auto; }
 .sc-host #seating-grid .desk { min-height:var(--sc-desk-h, 9.5rem); }
 .sc-host .sc-body > .front-label { margin:4px 0 0; text-align:center; }
-.sc-host .sc-ctl { max-height:300px; display:flex; flex-direction:column; }
+.sc-host .sc-ctl { max-height:260px; display:flex; flex-direction:column; }
+.sc-host .jr-pad-screen.sc-alt { display:flex; flex-direction:column; grid-template-columns:none; }
+.sc-host .jr-pad-screen[hidden] { display:none !important; }
+.sc-host .sc-altbody > * { margin:0 !important; border:0 !important; background:none !important; box-shadow:none !important; }
+.sc-host .sc-altbody .group-list-section > h3, .sc-host .sc-altbody .group-list-section > .hint, .sc-host .sc-altbody .attendance-settings-header > h3 { display:none; }
+.sc-host .sc-altbody .attendance-settings-header { display:flex; justify-content:flex-end; gap:6px; margin:0 0 6px; padding:0 !important; background:none !important; border:0 !important; box-shadow:none !important; }
 .sc-host .sc-ctlbody { flex:1; min-height:0; overflow:auto; }
 .sc-host .sc-ctlsub { font-size:.78rem; }
+.sc-host .sc-ctlbody .seat-subsection-head { display:none; }
 .sc-host .sc-ctlbody > * { margin:0 !important; padding:0 !important; border:0 !important; background:none !important; box-shadow:none !important; }
-.sc-host .sc-ctlbody .seat-subsection-head, .sc-host .sc-ctlbody .group-list-section > h3, .sc-host .sc-ctlbody .group-list-section > .hint,
-.sc-host .sc-ctlbody .attendance-settings-header > h3 { display:none; }
-.sc-host .sc-ctlbody .attendance-settings-header { display:flex; justify-content:flex-end; gap:6px; margin:0 0 6px; padding:0 !important; background:none !important; border:0 !important; box-shadow:none !important; }
+
+
 [data-theme="tron-legacy"] .sc-host .sc-rows .unseated-item { border-bottom-color:rgba(0,217,255,.18); }
 [data-theme="tron-legacy"] .sc-host .sc-rows .unseated-item-selected { box-shadow:inset 3px 0 0 #fff; }
 [data-theme="tron-legacy"] .sc-host .sc-dethint { color:#7fa9b3; }

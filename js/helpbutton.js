@@ -73,7 +73,7 @@
 <p>Click <b>Save Roster</b> when you finish (autosave also saves).</p>`);
 
   add("seating", "Course tabs", "Seating Chart", `
-<p>Laid out like the journal pad: <b>Command</b> at the top (Pop Out, Print, Set Up Desks, Auto-Fill, Clear, Save); the <b>Unseated</b> students on the left (the index); the <b>seating arrangement</b> on the right, sized to fit the screen; and a screen at the bottom showing <b>Memory Banks</b>, <b>Group Assignments</b> or <b>Settings</b> — switch with the pills along the bottom edge.</p>
+<p>Laid out like the journal pad: <b>Command</b> at the top (Pop Out, Print, Set Up Desks, Auto-Fill, Clear, Save); the <b>Unseated</b> students on the left (the index); the <b>seating arrangement</b> on the right, sized to fit the screen; and the <b>Memory Banks</b> in the screen at the bottom. The pills along the bottom edge switch the big screen between the <b>Seating Chart</b>, <b>Group Assignments</b> and <b>Settings</b>.</p>
 <h4>Set up the room</h4>
 <ol>
 <li>Click <b>Set Up Desks</b>. A small grid appears (top = back of the room, bottom = front).</li>
