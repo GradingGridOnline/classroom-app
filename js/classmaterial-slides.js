@@ -58,7 +58,21 @@
   }
   const lessonById = (id) => cal().lessons.find((l) => l.id === id);
   function dayLabel(l) { const d = parse(l.date); return d ? `${DAYS[d.getDay()]} ${d.getMonth() + 1}/${d.getDate()}` : "no date"; }
-  const lessonLabel = (l) => (parse(l.date) ? `Lesson ${l.n} · ${weekOf(l.date) ? `Week ${weekOf(l.date)} · ` : ""}${dayLabel(l)}` : `Lesson ${l.n}`);
+  /** The calendar's unit label (set in Lesson calendar → Labels): a word ("Week", "Unit", …) and a number taken from the
+   *  week of the term, the lesson number, or typed per lesson. */
+  const UNIT_MODES = { week: "Week of the term", lesson: "Lesson number", manual: "Typed for each lesson" };
+  const unitWord = () => { const w = cal().unitWord; return w === undefined || w === null ? "Week" : String(w); };
+  const unitMode = () => (UNIT_MODES[cal().unitMode] ? cal().unitMode : "week");
+  function unitOf(l) {
+    if (!l) return "";
+    const m = unitMode();
+    if (m === "lesson") return l.n ? String(l.n) : "";
+    if (m === "manual") return l.unit ? String(l.unit).trim() : "";
+    const w = l.date ? weekOf(l.date) : ""; return w ? String(w) : "";
+  }
+  const unitLabel = (l) => { const n = unitOf(l); return n ? [unitWord().trim(), n].filter(Boolean).join(" ") : ""; };
+  const termName = () => String(cal().termName || "").trim();
+  const lessonLabel = (l) => [`Lesson ${l.n}`, unitMode() !== "lesson" ? unitLabel(l) : "", parse(l.date) ? dayLabel(l) : ""].filter(Boolean).join(" · ");
   /** Makes a lesson for every meeting date in the term (keeps what you already wrote for dates that still exist). */
   function generate() {
     const c = cal(), s = parse(c.start), e = parse(c.end);
@@ -96,6 +110,20 @@
       try { if (c.lessons.length && !confirm("Rebuild the lesson list from these dates? Lessons you wrote on dates that still meet are kept.")) return; generate(); saveSoon(); CMX.render(); } catch (e) { CMX.say(e.message); }
     }));
     if (!linked()) host.appendChild(setup);
+    // Labels used on slides (cover: term name + unit label; calendar slide; lesson lists)
+    const lab = mk("div", "cm-row cm-setup cm-labels");
+    const lf = (label, el, hint) => { const l = mk("label", "", label); l.style.cssText = "display:flex;flex-direction:column;font-size:.78rem;gap:2px"; l.appendChild(el); if (hint) l.title = hint; lab.appendChild(l); return el; };
+    const tn = mk("input"); tn.type = "text"; tn.placeholder = "e.g. Semester 2"; tn.value = c.termName || "";
+    tn.addEventListener("input", () => { c.termName = tn.value; saveSoon(); });
+    lf("Term name", tn, "Shown at the top of the “Week + picture” cover");
+    const uw = mk("input"); uw.type = "text"; uw.placeholder = "Week"; uw.value = unitWord(); uw.setAttribute("list", "cm-unit-words"); uw.style.width = "110px";
+    const dl = mk("datalist"); dl.id = "cm-unit-words"; ["Week", "Unit", "Lesson", "Class", "Chapter", "Day"].forEach((w) => { const o = mk("option"); o.value = w; dl.appendChild(o); });
+    uw.addEventListener("input", () => { c.unitWord = uw.value; saveSoon(); draw(); });
+    lf("Unit label", uw, "The word before the number, e.g. Week 7 or Unit 3").after(dl);
+    const um = mk("select"); Object.entries(UNIT_MODES).forEach(([k, v]) => { const o = mk("option", "", v); o.value = k; um.appendChild(o); }); um.value = unitMode();
+    um.addEventListener("change", () => { c.unitMode = um.value; saveSoon(); draw(); });
+    lf("Unit number", um);
+    host.appendChild(lab);
     host.appendChild(mk("span", "result cm-note", ""));
 
     const list = mk("div"); host.appendChild(list);
@@ -106,7 +134,11 @@
       c.lessons.forEach((l) => {
         const row = mk("div", "cm-lesson" + (l.date === today ? " today" : ""));
         row.appendChild(mk("div", "cm-ln", `Lesson ${l.n}`));
-        const wk = mk("div", "cm-lw", weekOf(l.date) ? `Week ${weekOf(l.date)}` : "");
+        const wk = mk("div", "cm-lw", unitMode() === "manual" ? "" : unitLabel(l));
+        if (unitMode() === "manual") { // the unit number is typed for each lesson
+          const ui = mk("input"); ui.type = "text"; ui.value = l.unit || ""; ui.placeholder = `${unitWord().trim() || "Unit"} #`; ui.style.cssText = "width:100%;margin:0 0 4px";
+          ui.addEventListener("input", () => { l.unit = ui.value; saveSoon(); }); wk.appendChild(ui);
+        }
         const d = mk("input"); d.type = "date"; d.value = l.date || ""; if (l.sessionId && l.dateFromAttendance) { d.disabled = true; d.title = "Set in Attendance"; }
         d.addEventListener("change", () => { l.date = d.value; sortLessons(); saveSoon(); CMX.render(); });
         const left = mk("div"); left.append(wk, d);
@@ -127,8 +159,9 @@
 #classmaterial-panel .cm-lesson { display:grid; grid-template-columns:70px 150px 1fr 1fr auto; gap:8px 12px; align-items:start; background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:8px; }
 #classmaterial-panel .cm-lesson.today { border-color:var(--green); box-shadow:0 0 0 2px color-mix(in srgb, var(--green) 25%, transparent); }
 #classmaterial-panel .cm-lesson input, #classmaterial-panel .cm-lesson textarea { width:100%; margin:0 0 4px; font:inherit; }
-#classmaterial-panel .cm-lesson input, #classmaterial-panel .cm-lesson textarea, #classmaterial-panel .cm-setup input, #classmaterial-panel .cm-setup textarea { padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--paper); color:var(--ink); box-sizing:border-box; }
+#classmaterial-panel .cm-lesson input, #classmaterial-panel .cm-lesson textarea, #classmaterial-panel .cm-setup input, #classmaterial-panel .cm-setup textarea, #classmaterial-panel .cm-setup select { padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--paper); color:var(--ink); box-sizing:border-box; }
 #classmaterial-panel .cm-ln { font-family:var(--font-heading); font-weight:700; }
+#classmaterial-panel .cm-labels { margin-top:8px; }
 #classmaterial-panel .cm-lw { font-size:.8rem; color:var(--ink-soft,#777); }
 #cm-modal { position:fixed; inset:0; z-index:20003; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; padding:16px; }
 #cm-modal > div { background:var(--card,#fff); color:var(--ink,#222); width:min(460px,100%); border-radius:10px; border:2px solid var(--green); padding:16px 18px; box-shadow:0 12px 40px rgba(0,0,0,.5); display:grid; gap:10px; }
@@ -341,7 +374,7 @@
         sub: [o.showLesson && l ? lessonLabel(l) : "", o.subtitle || ""].filter(Boolean).join("   ·   "),
         course: o.showCourse ? ctx.course : "", n: l ? String(l.n) : "", image: ctx.image || null,
         // for "Week + picture"
-        term: o.term || "", big: l && l.date && weekOf(l.date) ? `Week ${weekOf(l.date)}` : l ? `Lesson ${l.n}` : "", extra: o.subtitle || "",
+        term: termName(), big: l ? unitLabel(l) || `Lesson ${l.n}` : "", extra: o.subtitle || "",
       });
     },
     goals(b, page, ctx) {
@@ -359,7 +392,7 @@
       if (L.length > MAX) from = Math.max(0, Math.min(L.length - MAX, (cur < 0 ? 0 : cur) - 4));
       const part = L.slice(from, from + MAX);
       const hw = !!ctx.opts.calendar.homework, one = (t) => String(t || "").split("\n").map((x) => x.trim()).filter(Boolean).join(" · ");
-      const rows = [["#", "Week · Date", "Class calendar — what we do"].concat(hw ? ["Homework"] : [])].concat(part.map((l) => [String(l.n), parse(l.date) ? `${weekOf(l.date) ? `Wk ${weekOf(l.date)} · ` : ""}${dayLabel(l)}` : "", clip([l.title, ctx.opts.calendar.goals ? one(l.goals) : ""].filter(Boolean).join(" — "), hw ? 62 : 90)].concat(hw ? [clip(one(l.homework), 48)] : [])));
+      const rows = [["#", `${unitMode() === "lesson" ? "" : (unitWord().trim() || "Unit") + " · "}Date`, "Class calendar — what we do"].concat(hw ? ["Homework"] : [])].concat(part.map((l) => [String(l.n), [unitMode() !== "lesson" ? unitOf(l) : "", parse(l.date) ? dayLabel(l) : ""].filter(Boolean).join(" · "), clip([l.title, ctx.opts.calendar.goals ? one(l.goals) : ""].filter(Boolean).join(" — "), hw ? 62 : 90)].concat(hw ? [clip(one(l.homework), 48)] : [])));
       b.table(page, 0, 0, hw ? [44, 128, 344, 204] : [48, 150, 522], rows, cur < 0 ? -1 : cur - from + 1, 405, 13, (HILITES[ctx.opts.calendar.highlight] || HILITES.amber).hex, part.map((l) => !!l.thick));
     },
   };
@@ -406,7 +439,7 @@
   const defaultOpts = () => ({
     order: ["title", "goals", "seating", "seatingGroups", "calendar"].map((t) => ({ type: t, on: true })),
     style: "classic", fonts: "brand",
-    title: { variant: "week", showCourse: true, showLesson: true, subtitle: "", term: "" },
+    title: { variant: "week", showCourse: true, showLesson: true, subtitle: "" },
     goals: { materials: true, homework: true },
     seating: { names: "full" },
     calendar: { goals: true, homework: false, highlight: "amber" },
@@ -717,9 +750,9 @@
         }
         right.appendChild(check("Show the course name", O.title, "showCourse"));
         if (O.title.variant === "week") {
-          const tl = mk("input"); tl.type = "text"; tl.value = O.title.term || ""; tl.placeholder = "e.g. Semester 2"; tl.addEventListener("input", () => { O.title.term = tl.value; });
-          right.appendChild(f("Top line (optional)", tl));
-          right.appendChild(mk("p", "hint", "The big number is the lesson’s week in the term (or its lesson number); the lesson’s title goes at the bottom."));
+          const l = st.lesson ? lessonById(st.lesson) : null;
+          right.appendChild(mk("p", "hint", `From the Lesson calendar (Labels): the term name at the top (${termName() ? `“${termName()}”` : "not set yet"}) and the unit label in the middle (${l ? `“${unitLabel(l) || "Lesson " + l.n}”` : `e.g. “${unitWord().trim() || "Week"} 7”`}). The lesson’s title goes at the bottom.`));
+          right.appendChild(btn("Open the Lesson calendar…", "btn btn-ghost btn-small", () => { close(); CMX.showView("calendar"); }));
         } else right.appendChild(check("Show the lesson / week / date line", O.title, "showLesson"));
         const sub = mk("input"); sub.type = "text"; sub.value = O.title.subtitle; sub.placeholder = "e.g. Unit 3 — Describing people"; sub.addEventListener("input", () => { O.title.subtitle = sub.value; });
         right.appendChild(f("Extra subtitle (optional)", sub));
