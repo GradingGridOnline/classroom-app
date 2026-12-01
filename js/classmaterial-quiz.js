@@ -417,6 +417,11 @@
     });
     const qfBar = mk("div", "cmq-acts cmq-foot");
     qfBar.appendChild(b(forms.length ? "＋ New QR form" : "＋ Launch QR form", act(host, async () => { const nm = await QuizPage.newForm(here.toolId, here.id); return nm ? `“${nm}” is open.` : ""; }), sm.questions ? "btn btn-primary btn-small" : "btn btn-ghost btn-small"));
+    if (!isSurvey && window.QuizGame) { // a live game on students' phones, from this quiz's multiple-choice questions
+      const n = QuizGame.usable(quiz).list.length;
+      const gb = b("▶ Quiz game", () => QuizGame.open(here.toolId, here.id), "btn btn-ghost btn-small", n ? `Play this quiz live: ${n} question${n === 1 ? "" : "s"} on the big screen, answers on students' phones` : "Needs multiple-choice or multiple-select questions");
+      gb.disabled = !n; qfBar.appendChild(gb);
+    }
     qf.appendChild(qfBar);
     grid.appendChild(qf);
 

@@ -244,6 +244,15 @@
 <li><b>Export CSV ▾</b> — Responses, Scores per question, or Question summary, opened in Excel.</li>
 <li><b>Send scores</b> (under the Results grid) — print a student's score page or email it to them as a PDF (one student or everyone). It uses the attempt that counts toward Main Scores, can list each question with their answer and points, and can show the correct answers. Students need an email address on the Roster.</li>
 </ul>
+<h4>Quiz game (live, on students' phones)</h4>
+<ul>
+<li>In Quiz information, <b>▶ Quiz game</b> plays the quiz's multiple-choice and multiple-select questions live. Choose the time per question, points (faster correct answers get more, or every correct answer the same), nicknames or real names, and optional groups.</li>
+<li>The big screen shows a QR code and a game code. Students log in with their School ID, pick a nickname (and group), and appear on the screen. Click a name to rename or remove them. Press <b>Start</b>.</li>
+<li>Each question shows on the screen; phones show the answer buttons. When everyone has answered or the time runs out, the screen shows the right answer, how many chose each answer, and who got it right with their points. Then the leaderboard (and group standings), and a podium at the end. Enter or → moves on.</li>
+<li>A phone that reloads or loses Wi-Fi rejoins where the game is. Answers are timed by the server.</li>
+<li><b>Save answers to Results</b> (at the end) adds everyone's answers to the quiz as a form in QR Form Details. It doesn't count toward scores until you tick it.</li>
+<li>One-time setup: run <b>sql/quiz-game.sql</b> in Supabase (SQL Editor).</li>
+</ul>
 <h4>Using a quiz in other courses</h4>
 <p>A quiz exists once: in Class Material → Quizzes, giving it in a course adds it there, and <b>Use in other courses…</b> picks more. Fixing a quiz changes it in every one of them and re-grades their answers.</p>`);
 
