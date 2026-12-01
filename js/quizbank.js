@@ -181,7 +181,7 @@
     normalizeQuiz(test) {
       const q = test && test.quiz;
       if (!q) return null;
-      if (q.kind !== "answers" && !isSurveyKind(q.kind) && q.kind !== "formative") q.kind = "standard";
+      if (q.kind !== "answers" && !isSurveyKind(q.kind) && q.kind !== "formative" && q.kind !== "game") q.kind = "standard"; // "game": a Quiz Game (played live, not graded in a course)
       if (!q.settings || typeof q.settings !== "object") q.settings = {};
       const st = q.settings;
       if (!LABEL_STYLES.some(([id]) => id === st.labelStyle)) st.labelStyle = "upper";
@@ -240,7 +240,7 @@
     setQuizKind(toolId, testId, kind) {
       const test = this.findTest(toolId, testId);
       const quiz = this.normalizeQuiz(test);
-      if (!quiz || !["standard", "answers", "survey", "formative"].includes(kind) || quiz.kind === kind) return;
+      if (!quiz || !["standard", "answers", "survey", "formative", "game"].includes(kind) || quiz.kind === kind) return;
       const wasSurvey = isSurveyKind(quiz.kind), willSurvey = isSurveyKind(kind);
       quiz.sections.forEach((sec) => sec.questions.forEach((x) => {
         if (!wasSurvey && willSurvey) x.keptPoints = x.points;
@@ -276,7 +276,7 @@
         id: newId("test"), name: (name || "").trim() || "Untitled quiz", maxPoints: 0, sourceFile: "Quiz editor",
         rows: [], scores: {}, unmatched: [],
         quiz: {
-          kind: kind === "answers" ? "answers" : kind === "survey" ? "survey" : kind === "formative" ? "formative" : "standard",
+          kind: kind === "answers" ? "answers" : kind === "survey" ? "survey" : kind === "formative" ? "formative" : kind === "game" ? "game" : "standard",
           settings: { labelStyle: "upper", defaultOptions: 4, timeLimit: 0, attemptsAllowed: 1, attemptRule: "best" },
           sections: [{ id: newId("sec"), title: "Section 1", questions: [] }],
           token: null, submissions: [],
@@ -693,7 +693,7 @@
     });
     return i;
   }
-  const kindName = (quiz) => (quiz.kind === "answers" ? "Answer Collection" : isSurveyKind(quiz.kind) ? "Research Survey" : quiz.kind === "formative" ? "Formative Survey" : "Quiz");
+  const kindName = (quiz) => (quiz.kind === "answers" ? "Answer Collection" : isSurveyKind(quiz.kind) ? "Research Survey" : quiz.kind === "formative" ? "Formative Survey" : quiz.kind === "game" ? "Quiz Game" : "Quiz");
 
   // ---------- shared editor header ----------
   // ---------- the quiz page: Questions · Results, plus the QR Form Details screen ----------
@@ -928,7 +928,7 @@
     const left = h("div", "panel-toolbar-buttons");
     left.appendChild(h("label", "", "Type:"));
     const typeSel = h("select");
-    [["standard", "Quiz"], ["answers", "Answer Collection"], ["survey", "Research Survey"], ["formative", "Formative Survey"]].forEach(([id, text]) => {
+    [["standard", "Quiz"], ["answers", "Answer Collection"], ["survey", "Research Survey"], ["formative", "Formative Survey"], ["game", "Quiz Game"]].forEach(([id, text]) => {
       const o = h("option", "", text); o.value = id; if (id === quiz.kind) o.selected = true; typeSel.appendChild(o);
     });
     typeSel.title = "Change this item between a Quiz, an Answer Collection and a Survey. Questions are kept; points are set aside for surveys and restored when you switch back.";

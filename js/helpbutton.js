@@ -251,6 +251,7 @@
 <li>Each question shows on the screen; phones show the answer buttons. When everyone has answered or the time runs out, the screen shows the right answer, how many chose each answer, and who got it right with their points. Then the leaderboard (and group standings), and a podium at the end. Enter or → moves on.</li>
 <li>A phone that reloads or loses Wi-Fi rejoins where the game is. Answers are timed by the server.</li>
 <li><b>Save answers to Results</b> (at the end) adds everyone's answers to the quiz as a form in QR Form Details. It doesn't count toward scores until you tick it.</li>
+<li><b>Quiz Games</b> (the last section of the Quiz index): <b>+ New ▸ Quiz Game</b> makes a quiz just for playing — it isn't graded or bridged, and its choices can be left blank (A, B, C… only) for questions on a slide or paper. Any quiz played as a game is listed here too. Pick one to play it with this course (<b>▶ Play with this course</b>), edit it, and see <b>Games played</b>: when, which course, how many played, and the top three.</li>
 <li>One-time setup: run <b>sql/quiz-game.sql</b> in Supabase (SQL Editor).</li>
 </ul>
 <h4>Using a quiz in other courses</h4>

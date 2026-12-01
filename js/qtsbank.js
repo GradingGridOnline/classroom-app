@@ -94,7 +94,7 @@ table.qts-grid .qts-link { cursor:pointer; text-decoration:underline; }
   }
 
 
-  const KIND_LABEL = { quiz: "Quiz", answers: "Answer Collection", survey: "Research Survey", formative: "Formative Survey", test: "Test" };
+  const KIND_LABEL = { quiz: "Quiz", answers: "Answer Collection", survey: "Research Survey", formative: "Formative Survey", game: "Quiz Game", test: "Test" };
   /** One-line facts about a full test object (what the index stores and the grid shows). */
   function describe(test) {
     const quizOn = !!test.quiz;
@@ -596,7 +596,7 @@ table.qts-grid .qts-link { cursor:pointer; text-decoration:underline; }
 
 
   // ---------- small helpers ----------
-  const kindKey = (k) => (k === "answers" ? "answers" : k === "formative" ? "formative" : isSurveyKind(k) ? "survey" : "quiz");
+  const kindKey = (k) => (k === "answers" ? "answers" : k === "formative" ? "formative" : isSurveyKind(k) ? "survey" : k === "game" ? "game" : "quiz");
   const qCount = (item) => (item.sections || []).reduce((a, sec) => a + (sec.questions || []).length, 0);
   const courseWord = (n) => `${n} course${n === 1 ? "" : "s"}`;
 

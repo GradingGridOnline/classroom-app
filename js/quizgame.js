@@ -46,12 +46,25 @@
     ov.addEventListener("click", (e) => { if (e.target === ov) ov.remove(); });
     document.body.appendChild(ov);
   }
+  /** A quiz in this course (its answers can be saved to the quiz's Results afterwards). */
   function open(toolId, testId) {
-    try { openSetup(toolId, testId); }
-    catch (e) { console.error(e); notice("Couldn't start the quiz game", e.message || String(e)); }
+    try {
+      const test = ScoringModule.findTest(toolId, testId);
+      openSetup({ quiz: ScoringModule.quizOf(toolId, testId), title: test.name, toolId, testId, libId: test.libId || null });
+    } catch (e) { console.error(e); notice("Couldn't start the quiz game", e.message || String(e)); }
   }
-  function openSetup(toolId, testId) {
-    const test = ScoringModule.findTest(toolId, testId), quiz = ScoringModule.quizOf(toolId, testId);
+  /** A quiz from the Library (a Quiz Game, or any quiz not used in this course): played with this course's students; nothing is saved to a course's Results. */
+  async function openLib(libId) {
+    try {
+      const core = window.QTSBank && QTSBank.core;
+      const item = core && (await core.fullOf({ courseId: core.LIB, id: libId }));
+      if (!item || !item.quiz) throw new Error("That quiz couldn't be found.");
+      const test = { name: item.name, quiz: JSON.parse(JSON.stringify(item.quiz)) }; ScoringModule.normalizeQuiz(test);
+      openSetup({ quiz: test.quiz, title: item.name, toolId: null, testId: null, libId });
+    } catch (e) { console.error(e); notice("Couldn't start the quiz game", e.message || String(e)); }
+  }
+  function openSetup(src) {
+    const { quiz } = src, test = { name: src.title };
     const { list, skipped } = usable(quiz);
     if (!list.length) return notice("No game questions", "A quiz game uses multiple-choice and multiple-select questions (with at least 2 choices). This quiz has none.");
     const ppl = people();
@@ -85,7 +98,7 @@
     foot.appendChild(btn("Cancel", close, "qg-btn qg-ghost"));
     const go = btn("Start the game ▶", async () => {
       go.disabled = true; note.textContent = "Starting…"; saveOpts(o);
-      try { const game = await create(toolId, testId, test.name, list, ppl, o); close(); stage(game); }
+      try { const game = await create(src, list, ppl, o); close(); stage(game); }
       catch (e) { note.textContent = explain(e).message; go.disabled = false; }
     }, "qg-btn qg-primary");
     foot.appendChild(go);
@@ -93,7 +106,8 @@
     document.body.appendChild(ov);
   }
 
-  async function create(toolId, testId, title, list, ppl, o) {
+  async function create(src, list, ppl, o) {
+    const { toolId, testId, title, libId } = src;
     const c = client();
     let qs = list.slice();
     if (o.shuffle) for (let i = qs.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [qs[i], qs[j]] = [qs[j], qs[i]]; }
@@ -110,7 +124,7 @@
       const b = new Uint8Array(6); crypto.getRandomValues(b);
       const code = Array.from(b, (x) => A[x % A.length]).join("");
       const { data, error } = await c.from("game_sessions").insert({ ...row, code }).select("id, code").single();
-      if (!error) return { id: data.id, code: data.code, title, qs, settings, toolId, testId };
+      if (!error) return { id: data.id, code: data.code, title, qs, settings, toolId, testId, libId };
       if (error.code !== "23505") throw explain(error); // 23505: that code is taken — try another
     }
     throw new Error("Couldn't make a game code. Try again.");
@@ -157,6 +171,7 @@
         if (phase === "question") S.answers = [];
         if (phase === "reveal") { await loadAnswers(S.q); await loadPlayers(); }
         if (phase === "board" || phase === "end") await loadPlayers();
+        if (phase === "end" && !S.recorded) { S.recorded = true; record(game, active()); }
         draw();
       } catch (e) { flash(e.message); }
       finally { S.busy = false; }
@@ -198,7 +213,7 @@
     function quit() {
       clearInterval(loop); try { c.removeChannel(channel); } catch (e) {} if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
       el.remove(); document.removeEventListener("keydown", onKey);
-      try { if (S.saved && window.ClassMaterial && ClassMaterial.render) ClassMaterial.render(); } catch (e) {}
+      try { if ((S.saved || S.recorded) && window.ClassMaterial && ClassMaterial.render) ClassMaterial.render(); } catch (e) {} // shows the new Results / Games played
     }
     const onKey = (e) => {
       if (!el.isConnected || document.getElementById("qg-setup")) return;
@@ -374,6 +389,20 @@
     loadPlayers().catch(() => {}).then(draw);
   }
 
+  /** Each game played is remembered with its quiz (Library): when, which course, how many played, the top three. Shown in Quiz Games. */
+  async function record(game, players) {
+    try {
+      const core = window.QTSBank && QTSBank.core; if (!core || !game.libId) return;
+      await core.libLoad(true);
+      const item = core.itemById(game.libId); if (!item) return;
+      const cid = ScoringModule.currentCourseId, co = (window.CoursesModule && (CoursesModule.courses || []).find((c) => c.id === cid)) || {};
+      const top = players.slice().sort((a, b) => b.score - a.score).slice(0, 3).map((p) => ({ n: p.nickname || p.name || p.school_id, s: p.score }));
+      item.games = [{ at: new Date().toISOString(), courseId: cid || "", courseName: co.name || "", players: players.length, questions: game.qs.length, top }, ...(item.games || [])].slice(0, 30);
+      await core.libSave();
+      window.dispatchEvent(new CustomEvent("ggo-quiz-game-played", { detail: { libId: game.libId } }));
+    } catch (e) { console.warn("game history", e); }
+  }
+
   const css = mk("style");
   css.textContent = `
 #qg-setup { position:fixed; inset:0; z-index:20004; background:rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center; padding:16px; }
@@ -452,5 +481,5 @@
 @media (max-width:900px) { #qg-stage .qg-ph-lobby, #qg-stage .qg-reveal { grid-template-columns:1fr; } #qg-stage .qg-body { padding:10px 16px; } }
 `;
   document.head.appendChild(css);
-  window.QuizGame = { open, usable };
+  window.QuizGame = { open, openLib, usable };
 })();
