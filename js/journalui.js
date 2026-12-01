@@ -785,6 +785,7 @@
     let h = window.innerHeight - top - rest - below - ring;
     if (h < PAD_MIN_SCREEN) h = window.innerHeight - rest - ring * 2 - 12; // starts too low: fill the window instead
     h = Math.max(PAD_MIN_SCREEN, Math.floor(h));
+    const snapH = window.GGOView && GGOView.padHeight(wrap, rest, ring); if (snapH) h = snapH; // View: Snap to datapad
     if (Math.abs(screen.offsetHeight - h) > 1) screen.style.height = `${h}px`;
   }
   let fitQueued = false;
