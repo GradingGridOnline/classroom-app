@@ -36,28 +36,88 @@
     spacer.style.height = `${Math.max(0, need)}px`;
   }
 
-  // ----- snapping -----
-  let lastY = window.scrollY, dir = 0, timer = null, auto = false;
-  const go = (y, smooth) => { auto = true; window.scrollTo({ top: y, behavior: smooth ? "smooth" : "auto" }); setTimeout(() => { auto = false; lastY = window.scrollY; }, smooth ? 650 : 50); };
-  window.addEventListener("scroll", () => {
-    const y = window.scrollY; if (y !== lastY) dir = y > lastY ? 1 : -1; lastY = y;
-    if (auto || !active()) return;
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      if (auto || !active()) return;
-      const s = snapY(), y2 = window.scrollY;
-      if (y2 > 1 && y2 < s - 1) go(dir > 0 ? s : 0, true); // between the top of the site and the pad: snap to one or the other
-    }, 140);
-  }, { passive: true });
+  // ----- snapping: while a pad is showing, the page rests only at the top of the site or on the pad -----
+  // The page itself doesn't scroll (html.ggo-snap-on hides its scrollbars); wheel, trackpad, keys and swipes move it
+  // between the two places. Lists and screens inside the pad still scroll; zooming and sideways scrolling are blocked.
+  let at = "pad", moving = false, quietUntil = 0;
+  const go = (y, smooth) => {
+    moving = true; window.scrollTo({ top: y, behavior: smooth ? "smooth" : "auto" });
+    setTimeout(() => { moving = false; quietUntil = Date.now() + 350; }, smooth ? 600 : 30); // the rest of a trackpad flick is ignored
+  };
+  const toTop = (smooth) => { at = "top"; go(0, smooth); };
+  const toPad = (smooth) => { at = "pad"; room(); go(snapY(), smooth); };
+  let wasOn = false;
+  function sync() { // turns the page's own scrolling off while a pad is showing
+    const on = active();
+    if (on && !wasOn) at = "pad"; // a pad has just appeared: it takes the screen
+    wasOn = on;
+    html.classList.toggle("ggo-snap-on", on);
+    if (on) { room(); if (!moving) window.scrollTo(0, at === "top" ? 0 : snapY()); }
+    else spacer.remove();
+  }
+  /** Can this element (or one inside the pad under the pointer) scroll further in that direction? */
+  function scrollsInside(target, dy, dx) {
+    for (let el = target; el && el !== document.body && el !== html; el = el.parentElement) {
+      const cs = getComputedStyle(el);
+      if (dy && /(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 1) {
+        if (dy < 0 ? el.scrollTop > 0 : el.scrollTop + el.clientHeight < el.scrollHeight - 1) return true;
+      }
+      if (dx && /(auto|scroll)/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 1) {
+        if (dx < 0 ? el.scrollLeft > 0 : el.scrollLeft + el.clientWidth < el.scrollWidth - 1) return true;
+      }
+    }
+    return false;
+  }
+  const inScroller = (target) => {
+    for (let el = target; el && el !== document.body && el !== html; el = el.parentElement) {
+      const cs = getComputedStyle(el);
+      if (/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 1) return true;
+    }
+    return false;
+  };
+  window.addEventListener("wheel", (e) => {
+    if (!html.classList.contains("ggo-snap-on")) return;
+    if (e.ctrlKey) { e.preventDefault(); return; } // pinch / Ctrl+wheel zoom
+    const dy = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : 0, dx = dy ? 0 : e.deltaX;
+    if (at === "top" && dy > 0) { e.preventDefault(); if (!moving && Date.now() >= quietUntil) toPad(true); return; } // from the top of the site, down always goes back to the pad
+    if (scrollsInside(e.target, dy, dx)) return; // a list or screen in the pad scrolls
+    e.preventDefault();
+    if (inScroller(e.target)) return; // at the end of a list: stay put (a flick that runs past its end doesn't snap the page)
+    if (!dy || moving || Date.now() < quietUntil || Math.abs(dy) < 3) return;
+    if (dy < 0 && at === "pad") toTop(true); else if (dy > 0 && at === "top") toPad(true);
+  }, { passive: false });
+  ["gesturestart", "gesturechange"].forEach((t) => document.addEventListener(t, (e) => { if (html.classList.contains("ggo-snap-on")) e.preventDefault(); })); // Safari pinch
+  document.addEventListener("keydown", (e) => {
+    if (!html.classList.contains("ggo-snap-on") || e.defaultPrevented) return;
+    if ((e.ctrlKey || e.metaKey) && ["+", "=", "-", "0"].includes(e.key)) { e.preventDefault(); return; } // zoom keys
+    if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.target.isContentEditable) return;
+    const up = ["PageUp", "Home"].includes(e.key) || (e.key === "ArrowUp" && !scrollsInside(e.target, -1, 0)) || (e.key === " " && e.shiftKey);
+    const down = ["PageDown", "End"].includes(e.key) || (e.key === "ArrowDown" && !scrollsInside(e.target, 1, 0)) || (e.key === " " && !e.shiftKey && e.target === document.body);
+    if (up && at === "pad") { e.preventDefault(); toTop(true); } else if (down && at === "top") { e.preventDefault(); toPad(true); }
+  });
+  let touchY = null;
+  document.addEventListener("touchstart", (e) => { touchY = e.touches.length === 1 ? e.touches[0].clientY : null; }, { passive: true });
+  document.addEventListener("touchmove", (e) => {
+    if (!html.classList.contains("ggo-snap-on") || touchY === null) return;
+    if (e.touches.length > 1) { e.preventDefault(); return; } // pinch
+    const dy = touchY - e.touches[0].clientY;
+    if (scrollsInside(e.target, dy, 0)) return;
+    e.preventDefault();
+    if (Math.abs(dy) > 40 && !moving) { touchY = null; if (dy < 0 && at === "pad") toTop(true); else if (dy > 0 && at === "top") toPad(true); }
+  }, { passive: false });
   /** Rests the page on the pad (used when snapping is turned on and when a module with a pad opens). */
-  function rest(smooth) { room(); if (active()) go(snapY(), smooth); }
+  function rest(smooth) { sync(); if (active()) toPad(smooth); }
 
-  // a module with a pad opened → rest on it; sizes change → fit again
+  // a module with a pad opened → rest on it; sizes change → fit again and stay where we were
   const refit = () => window.dispatchEvent(new Event("resize"));
   let restQ = null;
-  const restSoon = () => { clearTimeout(restQ); restQ = setTimeout(() => { refit(); requestAnimationFrame(() => { room(); if (active()) go(snapY(), false); }); }, 60); };
+  const restSoon = () => { clearTimeout(restQ); restQ = setTimeout(() => { refit(); requestAnimationFrame(() => { at = "pad"; sync(); }); }, 60); };
   document.addEventListener("click", (e) => { if (mode === "snap" && e.target.closest && e.target.closest(".main-tab-row .tab-btn")) restSoon(); }, true);
-  window.addEventListener("resize", () => { if (mode === "snap") requestAnimationFrame(room); });
+  window.addEventListener("resize", () => { if (mode === "snap") requestAnimationFrame(sync); });
+  // panels showing / hiding (opening a course, switching modules from elsewhere) — keep the page in step
+  let syncQ = null;
+  new MutationObserver(() => { if (mode !== "snap") return; clearTimeout(syncQ); syncQ = setTimeout(sync, 80); })
+    .observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden"] });
 
   // ----- Settings → View -----
   function renderList() {
@@ -68,7 +128,8 @@
       const l = document.createElement("span"); l.textContent = label;
       const c = document.createElement("span"); c.className = "theme-check"; c.textContent = id === mode ? "✓" : "";
       li.append(l, c);
-      li.addEventListener("click", () => { mode = id; try { localStorage.setItem(KEY, id); } catch (e) {} apply(); renderList(); refit(); requestAnimationFrame(() => (mode === "snap" ? room() : spacer.remove())); if (mode === "snap") setTimeout(() => rest(true), 120); });
+      li.addEventListener("click", () => { mode = id; try { localStorage.setItem(KEY, id); } catch (e) {} apply(); renderList(); refit();
+        if (mode === "snap") { at = "pad"; setTimeout(() => rest(true), 120); } else { html.classList.remove("ggo-snap-on"); spacer.remove(); } });
       list.appendChild(li);
     });
   }
@@ -80,6 +141,9 @@
 html[data-viewmode="snap"] .jr-pad .jr-pad-rows, html[data-viewmode="snap"] .jr-pad .jr-pad-detbody, html[data-viewmode="snap"] .jr-pad .sc-ctlbody,
 html[data-viewmode="snap"] .jr-pad .cmq-sec-body, html[data-viewmode="snap"] .jr-pad .jr-pad-alt-body { overscroll-behavior:contain; }
 #ggo-snap-spacer { width:1px; pointer-events:none; }
+/* while a pad is showing, the page itself doesn't scroll or zoom; it's moved between the top of the site and the pad */
+html.ggo-snap-on, html.ggo-snap-on body { overflow:hidden !important; overscroll-behavior:none; }
+html.ggo-snap-on body { touch-action:pan-y; }
 `;
   document.head.appendChild(css);
   window.GGOView = { get mode() { return mode; }, padHeight, rest, renderList };
