@@ -173,6 +173,7 @@
 .sc-host .jr-pad-screen.sc-alt { display:flex; flex-direction:column; grid-template-columns:none; }
 .sc-host .jr-pad-screen[hidden] { display:none !important; }
 .sc-host .sc-altbody > * { margin:0 !important; border:0 !important; background:none !important; box-shadow:none !important; }
+.sc-host #toggle-seating-settings-btn { display:none; }
 .sc-host .sc-altbody .group-list-section > h3, .sc-host .sc-altbody .group-list-section > .hint, .sc-host .sc-altbody .attendance-settings-header > h3 { display:none; }
 .sc-host .sc-altbody .attendance-settings-header { display:flex; justify-content:flex-end; gap:6px; margin:0 0 6px; padding:0 !important; background:none !important; border:0 !important; box-shadow:none !important; }
 .sc-host .sc-ctlbody { flex:1; min-height:0; overflow:auto; }

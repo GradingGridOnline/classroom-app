@@ -1761,7 +1761,7 @@ document.addEventListener("keydown", (ev) => {
 });
 
 // ----- Seating Settings: the label bank -----
-let seatingSettingsEditing = false;
+let seatingSettingsEditing = true; // Seating Settings are always open (the Seating pad shows them on their own page)
 
 el.toggleSeatingSettingsBtn = document.getElementById("toggle-seating-settings-btn");
 el.seatingSettingsBody = document.getElementById("seating-settings-body");
