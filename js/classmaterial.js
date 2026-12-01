@@ -21,7 +21,7 @@
 
   // ---------- data (one small file per course) ----------
   const CM = {
-    items: [], calendar: null, textbook: null, courseId: null,
+    items: [], calendar: null, textbook: null, slideDefaults: null, slideDefaultsFromTemplate: false, courseId: null,
     file: (id) => `classmaterial-${id}.json`,
     async load(courseId) {
       this.courseId = courseId;
@@ -29,8 +29,15 @@
       this.items = d && Array.isArray(d.items) ? d.items : [];
       this.calendar = d && d.calendar && typeof d.calendar === "object" ? d.calendar : null;
       this.textbook = d && d.textbook && d.textbook.fileId ? d.textbook : null;
+      this.slideDefaults = d && d.slideDefaults && typeof d.slideDefaults === "object" ? d.slideDefaults : null; // Setup's starting choices for new slideshows
+      this.slideDefaultsFromTemplate = !!(d && d.slideDefaultsFromTemplate);
     },
-    async save() { if (this.courseId) await storage.saveFile(this.file(this.courseId), { items: this.items, calendar: this.calendar, textbook: this.textbook }); },
+    async save() {
+      if (!this.courseId) return;
+      const out = { items: this.items, calendar: this.calendar, textbook: this.textbook };
+      if (this.slideDefaults) { out.slideDefaults = this.slideDefaults; out.slideDefaultsFromTemplate = this.slideDefaultsFromTemplate; }
+      await storage.saveFile(this.file(this.courseId), out);
+    },
     newId: () => `cm-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
   };
 
@@ -136,6 +143,13 @@
     CM.items.unshift({ id: CM.newId(), kind: it.kind, title: f.name, fileId: f.id, account: G.email || undefined, createdAt: now, updatedAt: f.modifiedTime || now, source: it.source || null });
     await CM.save();
   }
+  /** A file linked from a template becomes this course's own: a Google Drive copy in this course's folder (same name). */
+  async function ownCopy(it) {
+    const parent = await courseFolder();
+    const f = await G.api(`/files/${it.fileId}/copy?fields=${FIELDS}`, { method: "POST", body: { name: it.title, parents: [parent] } });
+    Object.assign(it, { fileId: f.id, title: f.name, account: G.email || undefined, updatedAt: f.modifiedTime || new Date().toISOString(), shared: false });
+    await CM.save(); return f;
+  }
   async function renameItem(it, title) {
     await G.api(`/files/${it.fileId}?fields=${FIELDS}`, { method: "PATCH", body: { name: title } });
     it.title = title; await CM.save();
@@ -166,6 +180,7 @@
 #classmaterial-panel .cm-title { font-family:var(--font-heading); font-weight:700; font-size:1.08rem; color:var(--ink); text-decoration:none; }
 #classmaterial-panel .cm-title:hover { text-decoration:underline; }
 #classmaterial-panel .cm-meta { font-size:.8rem; color:var(--ink-soft,#777); }
+#classmaterial-panel .cm-sharedmeta { color:var(--green); font-weight:600; }
 #classmaterial-panel .cm-item.gone { opacity:.6; }
 #classmaterial-panel a.btn { text-decoration:none; }
 #classmaterial-panel .cm-acts { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
@@ -252,10 +267,16 @@
         li.appendChild(mk("span", "cm-ico", K.icon));
         const mid = mk("div");
         const a = mk("a", "cm-title", it.title); a.href = K.url(it.fileId); a.target = "_blank"; a.rel = "noopener"; mid.appendChild(a);
+        if (it.shared) mid.appendChild(mk("div", "cm-meta cm-sharedmeta", "Linked from the template: the same Google file as the template's other courses. Make this course's own copy to change its class, day or period labels."));
         mid.appendChild(mk("div", "cm-meta", `${K.label}${API.itemMeta ? API.itemMeta(it) : ""} · edited ${fmt(it.updatedAt)}${elsewhere(it) ? ` · in ${it.account}'s Drive (not the linked account)` : it.missing ? " · missing from Drive" : ""}`));
         li.appendChild(mid);
         const acts = mk("div", "cm-acts");
         const open = mk("a", "btn btn-ghost btn-small", it.kind === "slides" ? "Open / Present" : "Open"); open.href = K.url(it.fileId); open.target = "_blank"; open.rel = "noopener"; acts.appendChild(open);
+        if (it.shared) {
+          acts.appendChild(btn("Make this course's own copy", "btn btn-primary btn-small", () => run("Making this course's own copy", () => (API.ownCopy ? API.ownCopy(it) : ownCopy(it)))));
+          acts.appendChild(btn("Remove from list", "btn btn-ghost btn-small", () => { if (confirm("Remove the link from this course's list? The file stays in your Google Drive (and in the template's other courses).")) { CM.items = CM.items.filter((x) => x !== it); CM.save().then(render); } }));
+          li.appendChild(acts); ul.appendChild(li); return;
+        }
         if (API.itemActions) API.itemActions(it, acts);
         acts.appendChild(btn("Rename", "btn btn-ghost btn-small", () => { const t = prompt("New name:", it.title); if (t && t.trim() && t.trim() !== it.title) run("Renaming", () => renameItem(it, t.trim())); }));
         acts.appendChild(btn("Duplicate", "btn btn-ghost btn-small", () => run("Duplicating", () => duplicateItem(it))));
@@ -287,6 +308,6 @@
   tabBtn.addEventListener("click", () => window.showTab("classmaterial"));
   // Other files (classmaterial-slides.js) plug in through this object.
   const API = { views: {}, newSlideshow: null, itemMeta: null, itemActions: null, afterMaterials: null, quizLibrary: null };
-  Object.assign(API, { show(k) { section = k; render(); }, showView(k) { section = "slides"; view = k; render(); }, render, run, say, ensureLoaded, G, CM, KINDS, mk, btn, courseTitle, createItem, fmt, courseFolder });
+  Object.assign(API, { copyFile: ownCopy, show(k) { section = k; render(); }, showView(k) { section = "slides"; view = k; render(); }, render, run, say, ensureLoaded, G, CM, KINDS, mk, btn, courseTitle, createItem, fmt, courseFolder });
   window.ClassMaterial = API;
 })();

@@ -43,6 +43,7 @@
 </ul>
 <h4>Templates</h4>
 <p>A template keeps a course's <i>setup</i> (attendance settings, scoring categories and tools, seating layout, report card choices) with no students or scores.</p>
+<p>It also carries <b>Class Material</b>: the Lesson calendar's meeting days, term name and unit label, each lesson's title, goals, materials and homework (by lesson number — each course keeps its own dates), the slideshow Setup defaults (<b>Use as this course's defaults</b> in Setup), the textbook picture, and the course's slideshows, documents and spreadsheets as <b>links to the same Google files</b>. Nothing a course already has or wrote is overwritten. To change a linked file's class, day or period labels for one course, use <b>Make this course's own copy</b>: it copies the file into that course's folder and rebuilds its generated slides with that course's name, lesson, date and seating.</p>
 <ol>
 <li>On a finished course click <b>Save as Template</b>.</li>
 <li>In <b>Course templates</b>, click <b>Create Course</b> to start a new course with that setup.</li>

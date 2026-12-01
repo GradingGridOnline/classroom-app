@@ -53,10 +53,25 @@
       return l;
     });
     const keep = loose.filter((x) => !used.has(x) && (x.title || x.goals || x.materials || x.homework)); // planned lessons with no matching class stay at the end
-    c.lessons = [...out, ...keep]; sortLessons();
+    c.lessons = [...out, ...keep]; sortLessons(); applyPlanned();
     return JSON.stringify(c.lessons) !== before;
   }
   const lessonById = (id) => cal().lessons.find((l) => l.id === id);
+  /** A template's lesson plans (calendar.planned, by lesson number) fill this course's own lessons — only what's empty,
+   *  once per template update — and slideshows linked from the template are tied to this course's lesson of that number. */
+  function applyPlanned() {
+    const c = cal(); let changed = false;
+    if (Array.isArray(c.planned) && c.planned.length) {
+      const byN = new Map(c.planned.map((p) => [p.n, p]));
+      c.lessons.forEach((l) => {
+        const p = byN.get(l.n); if (!p || l.planRev === c.plannedRev) return;
+        ["title", "goals", "materials", "homework", "unit"].forEach((k) => { if (p[k] && !String(l[k] || "").trim()) { l[k] = p[k]; changed = true; } });
+        l.planRev = c.plannedRev; changed = true;
+      });
+    }
+    CM.items.forEach((it) => { if (it.lessonN && !it.lessonId) { const l = c.lessons.find((x) => x.n === it.lessonN); if (l) { it.lessonId = l.id; changed = true; } } });
+    return changed;
+  }
   function dayLabel(l) { const d = parse(l.date); return d ? `${DAYS[d.getDay()]} ${d.getMonth() + 1}/${d.getDate()}` : "no date"; }
   /** The calendar's unit label (set in Lesson calendar → Labels): a word ("Week", "Unit", …) and a number taken from the
    *  week of the term, the lesson number, or typed per lesson. */
@@ -85,7 +100,7 @@
       out.push(have.get(k) || { id: uid(), n: 0, date: k, title: "", goals: "", materials: "", homework: "" });
     }
     const extra = c.lessons.filter((l) => !out.includes(l) && l.date && !(c.weekdays.includes(parse(l.date).getDay())) && (l.title || l.goals)); // manual lessons with content survive
-    c.lessons = [...out, ...extra]; sortLessons();
+    c.lessons = [...out, ...extra]; sortLessons(); applyPlanned();
   }
   let saveT = null;
   const saveSoon = () => { clearTimeout(saveT); saveT = setTimeout(() => CM.save().catch((e) => CMX.say(e.message)), 700); };
@@ -95,6 +110,7 @@
   function renderCalendar(host) {
     const c = cal();
     if (!syncing) { syncing = true; syncAttendance().then((changed) => { syncing = false; if (changed) { saveSoon(); CMX.render(); } }, () => { syncing = false; }); }
+    if (applyPlanned()) saveSoon();
     host.appendChild(mk("p", "hint", linked() ? "This calendar follows the Attendance module: one lesson for each class meeting there. Change the number of classes or the dates in Attendance; plan each lesson here." : "Plan each lesson here. Slideshows tied to a lesson show it highlighted on their Calendar slide."));
     const setup = mk("div", "cm-row cm-setup");
     const field = (label, el) => { const l = mk(el.tagName === "DIV" ? "div" : "label", "", label); l.style.cssText = "display:flex;flex-direction:column;font-size:.78rem;gap:2px"; l.appendChild(el); setup.appendChild(l); return el; };
@@ -673,7 +689,7 @@
     sortLessons();
     if (it && CMX.qrMigrate) CMX.qrMigrate(it); // QR slides made before they were part of Setup
     const wasBasic = !!(it && it.source && it.source.template === "basic");
-    const O = it ? getOpts(it) : defaultOpts();
+    const O = it ? getOpts(it) : CM.slideDefaults ? getOpts({ source: { options: CM.slideDefaults } }) : defaultOpts(); // a new one starts from this course's defaults
     if (it && !wasBasic) O.order.forEach((x) => { x.on = false; }); // a blank slideshow: nothing is added until you tick it (your own slides are kept)
     const st = { name: it ? it.title : `${CMX.courseTitle()} – Slideshow`, lesson: it ? it.lessonId || "" : "", tpl: "basic", sel: "title" };
     const ov = mk("div"); ov.id = "cm-setup";
@@ -776,6 +792,11 @@
     const draw = () => { drawLeft(); drawRight(); }; draw();
 
     foot.appendChild(mk("span", "hint", it ? (wasBasic ? "Saving rebuilds the generated slides; edits you made to them are replaced." : "Ticked slides are added at the start; the slides already in this slideshow are kept.") : ""));
+    foot.appendChild(btn("Use as this course's defaults", "btn btn-ghost", () => {
+      const d = clone(O); d.qr = {}; d.order = d.order.filter((x) => !isQr(x.type)); // QR slides belong to one slideshow
+      CM.slideDefaults = d; CM.slideDefaultsFromTemplate = false;
+      CM.save().then(() => CMX.say("Saved: new slideshows in this course start with these choices (style, cover, slide order and options). A template made from this course carries them."), (e) => CMX.say(e.message));
+    }, ));
     foot.appendChild(btn("Cancel", "btn btn-ghost", close));
     foot.appendChild(btn(it ? "Save & rebuild" : "Create slideshow", "btn btn-primary", () => {
       const title = st.name.trim(); if (!title) return;
@@ -799,7 +820,24 @@
   }
   CMX.newSlideshow = () => setupDialog(null);
   Object.assign(CMX, { buildBasic, refreshType, getOpts, TYPE_LABELS, STYLES, FONT_SETS, COVERS, MODERN_COVERS, SLIDES, Builder, applyStyle, withSharedImage, sid, fonts: () => ({ head: HEAD, body: BODY }) });
-  CMX.itemMeta = (it) => { const l = it.lessonId ? lessonById(it.lessonId) : null; return l ? ` · ${lessonLabel(l)}` : ""; };
+  CMX.itemMeta = (it) => { if (it.lessonN && !it.lessonId && applyPlanned()) saveSoon(); const l = it.lessonId ? lessonById(it.lessonId) : null; return l ? ` · ${lessonLabel(l)}` : ""; };
+  /** A slideshow linked from a template becomes this course's own: a Drive copy, then its generated slides are rebuilt
+   *  with this course's own name, lesson, date, unit and seating (hand-made slides are kept as they are). */
+  CMX.ownCopy = async (it) => {
+    const oldFile = it.fileId;
+    const basic = it.kind === "slides" && it.source && it.source.template === "basic";
+    let before = null;
+    if (basic) { const a = await G.call(`${SLIDES}${oldFile}?fields=slides.objectId`); before = (a.slides || []).map((x) => x.objectId); }
+    await CMX.copyFile(it);
+    if (!basic) return;
+    const b = await G.call(`${SLIDES}${it.fileId}?fields=slides.objectId`), after = (b.slides || []).map((x) => x.objectId), map = {};
+    before.forEach((id, i) => { if (after[i]) map[id] = after[i]; }); // a Drive copy keeps slide order
+    it.source.slideIds = (it.source.slideIds || []).map((x) => map[x]).filter(Boolean);
+    it.source.byType = Object.fromEntries(Object.entries(it.source.byType || {}).map(([k, v]) => [k, map[v]]).filter(([, v]) => v));
+    if (applyPlanned()) {} // tie it to this course's lesson first
+    await CM.save();
+    await buildBasic(it);
+  };
   CMX.itemActions = (it, acts) => {
     if (it.kind !== "slides") return;
     acts.appendChild(btn("▶ Present", "btn btn-primary btn-small", () => present(it)));

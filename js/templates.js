@@ -15,6 +15,10 @@
 //   seating:    { rows, cols, active, groups, labels, showGroupsInPopout }
 //                                — the desk layout, with nobody seated
 //   reportcard: { selectedItemIds }
+//   classmaterial: { calendar, items, slideDefaults, textbook } — the Lesson calendar's settings and each lesson's
+//                                plan (by lesson number, no dates), the course's slideshows / documents /
+//                                spreadsheets as links to the same Google files, the slideshow Setup defaults
+//                                and the textbook picture (see _cmFromCourse / _applyClassMaterial)
 // Not included: the roster, attendance records/notes, scores, seated
 // students, memory banks, and email-collection form tracking.
 //
@@ -88,8 +92,8 @@ const TemplatesModule = {
 
   /** Builds a template's contents from what's last saved for a course. */
   async _buildData(courseId) {
-    const [attendance, scoring, seating, reportcard] = await Promise.all(
-      ["attendance", "scoring", "seating", "reportcard"].map((prefix) =>
+    const [attendance, scoring, seating, reportcard, classmaterial] = await Promise.all(
+      ["attendance", "scoring", "seating", "reportcard", "classmaterial"].map((prefix) =>
         storage.loadFile(`${prefix}-${courseId}.json`)
       )
     );
@@ -190,11 +194,76 @@ const TemplatesModule = {
       data.reportcard = { selectedItemIds: [...reportcard.selectedItemIds] };
     }
 
+    const cm = this._cmFromCourse(classmaterial);
+    if (cm) data.classmaterial = cm;
+
     if (Object.keys(data).length === 0) {
       throw new Error("This course has nothing saved yet to make a template from — save something in it first.");
     }
 
     return data;
+  },
+
+  // ----- Class Material in templates -----
+  /** The part of a course's Class Material a template carries: calendar settings and lesson plans (by number, no dates),
+   *  the files as links, the slideshow Setup defaults and the textbook picture. null if there's nothing to carry. */
+  _cmFromCourse(d) {
+    if (!d || typeof d !== "object") return null;
+    const c = d.calendar || {}, lessons = Array.isArray(c.lessons) ? c.lessons : [];
+    const nById = new Map(lessons.map((l) => [l.id, l.n]));
+    const noQr = (o) => { // QR slides point at this course's quizzes: they don't travel
+      if (!o) return o;
+      const x = this._clone(o); x.qr = {};
+      if (Array.isArray(x.order)) x.order = x.order.filter((e) => !/^qr:/.test(String(e.type || "")));
+      return x;
+    };
+    const plan = lessons.filter((l) => l.title || l.goals || l.materials || l.homework || l.unit)
+      .map((l) => ({ n: l.n, title: l.title || "", goals: l.goals || "", materials: l.materials || "", homework: l.homework || "", unit: l.unit || "" }));
+    const items = (Array.isArray(d.items) ? d.items : []).filter((it) => it.fileId && !it.missing).map((it) => ({
+      tid: it.fromTemplate || it.id, kind: it.kind, title: it.title, fileId: it.fileId, account: it.account,
+      lessonN: it.lessonId ? nById.get(it.lessonId) || null : it.lessonN || null,
+      source: it.source ? { ...this._clone(it.source), options: noQr(it.source.options) } : null,
+    }));
+    const basic = (Array.isArray(d.items) ? d.items : []).filter((it) => it.source && it.source.template === "basic" && it.source.options)
+      .sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
+    const slideDefaults = noQr(d.slideDefaults || (basic[0] && basic[0].source.options) || null);
+    const calendar = { weekdays: Array.isArray(c.weekdays) ? [...c.weekdays] : [], termName: c.termName, unitWord: c.unitWord, unitMode: c.unitMode, lessons: plan };
+    if (!plan.length && !items.length && !slideDefaults && !c.termName && !calendar.weekdays.length) return null;
+    return { calendar, items, slideDefaults, textbook: d.textbook && d.textbook.fileId ? this._clone(d.textbook) : null, rev: new Date().toISOString() };
+  },
+  /** A course's Class Material with the template's added. Nothing the course already has or wrote is overwritten:
+   *  settings and lesson plans only fill what's empty, and files are added as links once (a course's own copy stays its own). */
+  _applyClassMaterial(t, old) {
+    const out = old && typeof old === "object" ? this._clone(old) : { items: [], calendar: null, textbook: null };
+    if (!Array.isArray(out.items)) out.items = [];
+    const tc = t.calendar || {};
+    const c = out.calendar && typeof out.calendar === "object" ? out.calendar : (out.calendar = { start: "", end: "", weekdays: [], skip: [], lessons: [] });
+    if (!Array.isArray(c.weekdays) || !c.weekdays.length) c.weekdays = [...(tc.weekdays || [])];
+    ["termName", "unitWord", "unitMode"].forEach((k) => { if ((c[k] === undefined || c[k] === null || c[k] === "") && tc[k] !== undefined && tc[k] !== null) c[k] = tc[k]; });
+    c.planned = this._clone(tc.lessons || []); c.plannedRev = t.rev || new Date().toISOString(); // applied to the course's own lessons by number (Class Material)
+    const now = new Date().toISOString();
+    (t.items || []).forEach((ti) => {
+      const mine = out.items.find((x) => x.fromTemplate === ti.tid);
+      if (!mine) {
+        out.items.push({ id: `cm-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, kind: ti.kind, title: ti.title, fileId: ti.fileId, account: ti.account,
+          createdAt: now, updatedAt: now, source: this._clone(ti.source), lessonId: null, lessonN: ti.lessonN || null, fromTemplate: ti.tid, shared: true });
+      } else if (mine.shared) { // still the template's file: follow it
+        Object.assign(mine, { kind: ti.kind, title: ti.title, fileId: ti.fileId, account: ti.account, source: this._clone(ti.source) });
+        if (!mine.lessonId) mine.lessonN = ti.lessonN || null;
+      }
+    });
+    if (t.slideDefaults && (!out.slideDefaults || out.slideDefaultsFromTemplate)) { out.slideDefaults = this._clone(t.slideDefaults); out.slideDefaultsFromTemplate = true; }
+    if (t.textbook && !(out.textbook && out.textbook.fileId)) out.textbook = this._clone(t.textbook);
+    return out;
+  },
+  /** Writes the template's Class Material into a course's file (and reloads it if that course is open in Class Material). */
+  async _syncClassMaterial(t, courseId) {
+    if (!t) return;
+    const file = `classmaterial-${courseId}.json`;
+    const out = this._applyClassMaterial(t, await storage.loadFile(file));
+    await storage.saveFile(file, out);
+    const CM = window.ClassMaterial && ClassMaterial.CM;
+    if (CM && CM.courseId === courseId) { try { await CM.load(courseId); if (ClassMaterial.render) ClassMaterial.render(); } catch (e) {} }
   },
 
   /** Replaces a template's structure with what's last saved for a course. The template's own seating layout is kept. */
@@ -440,6 +509,7 @@ const TemplatesModule = {
       });
     }
     if (RubricBankModule.dirty) await RubricBankModule.save();
+    if (data.classmaterial) await this._syncClassMaterial(data.classmaterial, courseId);
 
     CoursesModule.setTemplate(courseId, templateId);
     await CoursesModule.save();
@@ -484,6 +554,9 @@ const TemplatesModule = {
     if (data.reportcard && Array.isArray(data.reportcard.selectedItemIds)) {
       ReportCardModule.selectedItemIds = new Set(data.reportcard.selectedItemIds);
     }
+    // Class Material saves straight away (it has no Save button), so it's written to the course's file now
+    const cid = (window.ScoringModule && ScoringModule.currentCourseId) || (window.AttendanceModule && AttendanceModule.currentCourseId);
+    if (data.classmaterial && cid) await this._syncClassMaterial(data.classmaterial, cid);
   },
 
   /** Creates a new course from a template: the course is added to the list and its files are written, then the course list is saved. Rolls the course back out of the list if anything fails. */
@@ -542,6 +615,8 @@ const TemplatesModule = {
       if (data.reportcard) {
         await storage.saveFile(`reportcard-${id}.json`, this._clone(data.reportcard));
       }
+
+      if (data.classmaterial) await storage.saveFile(`classmaterial-${id}.json`, this._applyClassMaterial(data.classmaterial, null));
 
       if (RubricBankModule.dirty) await RubricBankModule.save();
       await CoursesModule.save();
