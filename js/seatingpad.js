@@ -112,7 +112,7 @@
     screen.hidden = !chart; alt.hidden = chart;
     PAGES.forEach(([k, label, node]) => { if (node) node.hidden = k !== cur; if (k === cur) atitle.textContent = label; });
     asub.textContent = SUBS[cur] || "";
-    ctl.hidden = cur === "groups" && gview === "full"; // Full list: Group Assignments gets the whole pad (no Memory Banks screen under it)
+    ctl.hidden = cur === "settings" || (cur === "groups" && gview === "full"); // Memory Banks only with the seating chart (and Group Assignments' Fit view)
     gvb.hidden = cur !== "groups";
     if (typeof fitSoon === "function") try { fitSoon(); } catch (e) {}
     bars.querySelectorAll(".jr-pad-bar").forEach((x) => { const on = x.dataset.k === cur; x.classList.toggle("on", on); x.setAttribute("aria-selected", String(on)); });
