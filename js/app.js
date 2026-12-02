@@ -123,7 +123,7 @@ const el = {
 };
 
 let selectedStudentId = null; // currently-selected student in the "Unseated" list
-let attendanceSettingsEditing = false;
+let attendanceSettingsEditing = true; // Attendance Settings has its own page in the Attendance pad: always open for editing
 let scoringSettingsEditing = true; // Scoring Settings has its own page in the Scoring pad: always open for editing
 // Which item ids currently have their "Sources" panel expanded in the
 // Main Scores header — UI state only, not persisted.

@@ -122,6 +122,7 @@
 <p>To keep a student out of the chart, use the <b>Seating</b> toggle beside their name on the Attendance tab.</p>`);
 
   add("attendance", "Course tabs", "Attendance", `
+<p>Attendance is a datapad: <b>Save Attendance</b> is in Command at the top, and the blue pills at the bottom switch the big screen between <b>Table</b>, <b>Seating Grid</b> and <b>Settings</b>.</p>
 <h4>Two views</h4>
 <ul>
 <li><b>Table</b> — one row per student, one column per class session. For each box pick a participation code, an infraction if any, and type a memo.</li>
@@ -136,7 +137,7 @@
 </ul>
 <h4>Per student buttons</h4>
 <p>The <b>Seating</b> and <b>Scoring</b> toggles next to a student exclude them from the seating chart or from scoring (click again to include them).</p>
-<h4>Attendance Settings (click Edit Settings)</h4>
+<h4>Attendance Settings (the Settings pill; always open for editing)</h4>
 <ul>
 <li><b>Number of classes in this term</b> — how many session columns appear.</li>
 <li><b>Class dates</b> (under the number of classes) — pick how often the class meets (1× a day, 1× a day Mon–Fri, 1× a week, 1× every 2 weeks, 1× a month) and the <b>First class</b> date; a table fills in every class's date. Tick <b>Skip</b> on a date with no class: that class moves to the next date. <b>Period</b> sets that date's period, used instead of the course's (it shows under the class number in the table). Choose <b>By hand</b> to type dates in the table yourself.</li>

@@ -1,0 +1,112 @@
+// ===== Attendance as a datapad (no index column) =====
+// Head: "Attendance" + counts. Command: Save Attendance. One big screen holds the attendance table, the seating grid
+// or Attendance Settings; the blue pills at the bottom switch between them. Settings is always open for editing.
+// Uses the Quizzes / Presentation Calc pad classes (cmq-host) so their plain styling applies; Tron is mirrored here.
+// Load AFTER app.js.
+(function () {
+  const panel = document.getElementById("attendance-panel");
+  if (!panel || typeof setAttendanceView !== "function") return;
+  const $ = (id) => document.getElementById(id);
+  const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined && text !== null) n.textContent = text; return n; };
+  const toolbar = panel.querySelector(":scope > .panel-toolbar");
+  const seatView = $("attendance-seating-view"), tableWrap = $("attendance-table-wrap"), settings = panel.querySelector(":scope > .attendance-settings");
+  if (!toolbar || !tableWrap || !settings) return;
+
+  function mirrorPadCss() {
+    if (document.getElementById("at-pad-mirror")) return true;
+    const src = [...document.querySelectorAll("style")].find((x) => x.textContent.includes(".jr-pad-screen"));
+    if (!src || !src.sheet) return false;
+    const want = /\.jr-(pad|stage|bookwrap|sf|blank)/;
+    const conv = (rules) => [...rules].map((r) => {
+      if (r.type === 1) return r.selectorText.includes("#journal-panel") && r.selectorText.includes("tron-legacy") && want.test(r.selectorText) ? `${r.selectorText.replace(/#journal-panel/g, "#attendance-panel .at-host")} { ${r.style.cssText} }` : "";
+      if (r.type === 4) { const inner = conv(r.cssRules); return inner ? `@media ${r.conditionText} { ${inner} }` : ""; }
+      return "";
+    }).filter(Boolean).join("\n");
+    const st = mk("style"); st.id = "at-pad-mirror"; st.textContent = conv(src.sheet.cssRules);
+    document.head.appendChild(st);
+    return true;
+  }
+
+  // ----- the pad -----
+  const host = mk("div", "cmq-host at-host");
+  const wrap = mk("div", "jr-bookwrap jr-pad at-pad");
+  const head = mk("div", "jr-stage-head");
+  const headR = mk("span", "");
+  head.append(mk("span", "", "Attendance"), headR);
+  const cmd = mk("div", "jr-pad-cmd");
+  const ch = mk("div", "jr-pad-cmdhead"); ch.appendChild(mk("span", "", "Command")); cmd.appendChild(ch);
+  const readout = mk("div", "pad-readout pad-readout-tron");
+  const nClasses = mk("span", "count-badge", "0");
+  readout.append(nClasses, mk("span", "pad-readout-label", "Classes"));
+  toolbar.prepend(readout);
+  cmd.appendChild(toolbar);
+  const stack = mk("div", "jr-pad-stack"); stack.appendChild(cmd);
+  const screen = mk("div", "jr-pad-screen at-screen");
+  const det = mk("div", "jr-pad-detail");
+  const dh = mk("div", "jr-pad-dethead"), dlabel = mk("span", "jr-pad-dlabel"), dsub = mk("span", "at-sub");
+  dh.append(dlabel, dsub);
+  const body = mk("div", "jr-pad-detbody at-body");
+  [seatView, tableWrap, settings].forEach((x) => { if (x) body.appendChild(x); });
+  det.append(dh, body); screen.appendChild(det); stack.appendChild(screen);
+  const foot = mk("div", "jr-stage-foot");
+  const bars = mk("span", "jr-sf-bars jr-pad-bars"); bars.setAttribute("role", "tablist");
+  const footR = mk("span", "");
+  foot.append(mk("span", "", "Link"), bars, footR);
+  wrap.append(head, stack, foot); host.appendChild(wrap);
+  panel.prepend(host);
+
+  // ----- pills: Table · Seating Grid · Settings -----
+  const PAGES = [["table", "Table"], ["seating", "Seating Grid"], ["settings", "Settings"]];
+  let page = typeof attendanceView !== "undefined" && attendanceView === "seating" ? "seating" : "table";
+  PAGES.forEach(([k, label]) => {
+    const x = mk("button", "jr-pad-bar"); x.type = "button"; x.setAttribute("role", "tab"); x.dataset.page = k;
+    x.append(mk("i"), mk("span", "", label));
+    x.addEventListener("click", () => {
+      page = k;
+      if (k !== "settings") setAttendanceView(k); else sync();
+      window.scrollTo({ top: Math.min(window.scrollY, host.getBoundingClientRect().top + window.scrollY - 8) });
+    });
+    bars.appendChild(x);
+  });
+
+  // ----- keep it in step -----
+  let mirrored = false;
+  function sync() {
+    if (!mirrored) mirrored = mirrorPadCss();
+    if (page !== "settings") page = typeof attendanceView !== "undefined" && attendanceView === "seating" ? "seating" : "table";
+    body.classList.toggle("at-page-settings", page === "settings");
+    body.classList.toggle("at-page-main", page !== "settings");
+    bars.querySelectorAll(".jr-pad-bar").forEach((x) => { const on = x.dataset.page === page; x.classList.toggle("on", on); x.setAttribute("aria-selected", String(on)); });
+    dlabel.textContent = page === "settings" ? "Attendance Settings" : page === "seating" ? "Seating grid" : "Attendance table";
+    const A = window.AttendanceModule, n = A && A.sessions ? A.sessions.length : 0, people = ((window.RosterModule && RosterModule.students) || []).length;
+    nClasses.textContent = String(n);
+    headR.textContent = `${n} class${n === 1 ? "" : "es"} · ${people} student${people === 1 ? "" : "s"}`;
+    dsub.textContent = page === "settings" ? "" : page === "seating" ? "· one class at a time, by desk" : "· every class";
+    const course = window.CoursesModule && window.RosterModule ? CoursesModule.find(RosterModule.currentCourseId) : null;
+    footR.textContent = (course && course.name) || "";
+  }
+  const origView = window.setAttendanceView;
+  window.setAttendanceView = function (v) { const r = origView.apply(this, arguments); page = v === "seating" ? "seating" : "table"; sync(); return r; };
+  let q = false;
+  const soon = () => { if (q) return; q = true; requestAnimationFrame(() => { q = false; sync(); }); };
+  new MutationObserver(soon).observe(tableWrap, { childList: true, subtree: true });
+  new MutationObserver(() => { if (!panel.hidden) soon(); }).observe(panel, { attributes: true, attributeFilter: ["hidden"] });
+  sync();
+
+  const css = mk("style");
+  css.textContent = `
+#attendance-panel .at-host .jr-pad-screen.at-screen, [data-theme] #attendance-panel .at-host .jr-pad-screen.at-screen { display:block !important; height:auto !important; min-height:260px; overflow:visible !important; grid-template-columns:none !important; }
+#attendance-panel .at-host .at-screen > .jr-pad-detail { display:block; height:auto; overflow:visible; }
+#attendance-panel .at-host .at-body { padding:14px 16px 18px !important; overflow:visible !important; height:auto !important; }
+#attendance-panel .at-host .at-sub { font-size:.75rem; opacity:.7; text-transform:none; letter-spacing:normal; margin-left:6px; flex:none !important; }
+#attendance-panel .at-host .jr-pad-cmd > .panel-toolbar { margin:0; border:0; background:none; box-shadow:none; }
+#attendance-panel .at-host .jr-pad-cmd .pad-group[data-label="View"] { display:none !important; } /* the pills switch the view */
+#attendance-panel .at-host .jr-pad-cmd .pad-save { margin-left:auto; }
+/* the pages */
+#attendance-panel .at-body.at-page-main > .attendance-settings { display:none !important; }
+#attendance-panel .at-body.at-page-settings > :not(.attendance-settings) { display:none !important; }
+#attendance-panel .at-body > .attendance-settings { margin-top:0 !important; }
+#attendance-panel .at-body #toggle-attendance-settings-btn { display:none !important; } /* Settings is its own page: always open */
+`;
+  document.head.appendChild(css);
+})();
