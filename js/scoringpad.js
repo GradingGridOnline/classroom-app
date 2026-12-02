@@ -42,7 +42,18 @@
   det.append(dh, body); screen.appendChild(det); stack.appendChild(screen);
   const foot = mk("div", "jr-stage-foot");
   const footR = mk("span", "");
-  foot.append(mk("span", "", "Link"), mk("span", "sg-footmid", "Scoring"), footR);
+  // Main Scores: blue pills switch the screen between the gradebook and Scoring Settings
+  const footMid = mk("span", "sg-footmid", "Scoring");
+  const bars = mk("span", "jr-sf-bars jr-pad-bars sg-bars"); bars.setAttribute("role", "tablist");
+  const ENTRY_PAGES = [["scores", "Main Scores"], ["settings", "Settings"]];
+  let entryPage = "scores";
+  ENTRY_PAGES.forEach(([k, label]) => {
+    const x = mk("button", "jr-pad-bar"); x.type = "button"; x.setAttribute("role", "tab"); x.dataset.page = k;
+    x.append(mk("i"), mk("span", "", label));
+    x.addEventListener("click", () => { entryPage = k; sync(); window.scrollTo({ top: Math.min(window.scrollY, host.getBoundingClientRect().top + window.scrollY - 8) }); });
+    bars.appendChild(x);
+  });
+  foot.append(mk("span", "", "Link"), footMid, bars, footR);
   wrap.append(head, stack, foot); host.appendChild(wrap);
   if (tabRow) tabRow.after(host); else panel.prepend(host);
   if (tabRow) tabRow.hidden = true;
@@ -76,7 +87,12 @@
       const inner = view && view.querySelector(".jr-pad > .jr-stage-head");
       host.classList.toggle("sg-bare", !!inner);
       const m = modes().find((x) => x.id === scoringMode) || modes()[0];
-      dlabel.textContent = m.name; dsub.textContent = m.sub ? `· ${m.sub}` : "";
+      const entry = scoringMode === "entry", ev = document.getElementById("scoring-mode-entry-view");
+      footMid.hidden = entry; bars.hidden = !entry;
+      bars.querySelectorAll(".jr-pad-bar").forEach((x) => { const on = x.dataset.page === entryPage; x.classList.toggle("on", on); x.setAttribute("aria-selected", String(on)); });
+      if (ev) { ev.classList.toggle("sg-page-settings", entryPage === "settings"); ev.classList.toggle("sg-page-scores", entryPage !== "settings"); }
+      dlabel.textContent = entry && entryPage === "settings" ? "Scoring Settings" : m.name;
+      dsub.textContent = entry && entryPage === "settings" ? "" : m.sub ? `· ${m.sub}` : "";
       const course = window.CoursesModule && window.RosterModule ? CoursesModule.find(RosterModule.currentCourseId) : null;
       footR.textContent = (course && course.name) || "";
       if (inner) { // a datapad tool: the selector replaces its title; Save goes on its right
@@ -113,6 +129,11 @@
 #scoring-panel .sg-host.sg-bare .sg-body { padding:0 !important; }
 #scoring-panel .sg-orig { display:none !important; }
 #scoring-panel > .scoring-tab-row[hidden] { display:none !important; }
+#scoring-panel .sg-footmid[hidden], #scoring-panel .sg-bars[hidden] { display:none !important; }
+/* Main Scores' two pages */
+#scoring-mode-entry-view.sg-page-scores > .attendance-settings { display:none !important; }
+#scoring-mode-entry-view.sg-page-settings > :not(.attendance-settings) { display:none !important; }
+#scoring-mode-entry-view.sg-page-settings > .attendance-settings { margin-top:0 !important; }
 /* the selector: Main Scores · tools */
 #scoring-panel .sg-selector { display:inline-flex; align-items:center; gap:2px; flex-wrap:wrap; flex:0 1 auto !important; }
 #scoring-panel .sg-sel { font:inherit; font-size:inherit; letter-spacing:inherit; text-transform:inherit; background:none; border:0; border-radius:4px; color:inherit; opacity:.55; cursor:pointer; padding:2px 8px; }

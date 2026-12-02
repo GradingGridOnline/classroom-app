@@ -148,7 +148,7 @@
 <p>Click <b>Save Attendance</b> when you finish (autosave also saves).</p>`);
 
   add("scoring", "Scoring", "Scoring — overview", `
-<p>Scoring is one datapad. Its top-left label is the main selector: <b>Main Scores</b> · then each <b>scoring tool</b> by its name (hover a name to see its type). <b>Save Scoring</b> is at the top right. Tools collect scores in their own way; Main Scores brings everything together into each student's grade. Presentation Calc is a datapad of its own, so the selector and Save Scoring move into its header.</p>
+<p>Scoring is one datapad. Its top-left label is the main selector: <b>Main Scores</b> · then each <b>scoring tool</b> by its name (hover a name to see its type). <b>Save Scoring</b> is at the top right. Tools collect scores in their own way; Main Scores brings everything together into each student's grade. Presentation Calc is a datapad of its own, so the selector and Save Scoring move into its header. In Main Scores, the blue pills at the bottom switch the screen between the gradebook (<b>Main Scores</b>) and <b>Settings</b> (Scoring Settings).</p>
 <h4>Set up (Scoring Settings → Edit Settings)</h4>
 <ol>
 <li><b>Categories</b> — add categories (e.g. Homework, Tests). Each has items; a category's weight is the sum of its items.</li>
