@@ -134,6 +134,7 @@
 #scoring-mode-entry-view.sg-page-scores > .attendance-settings { display:none !important; }
 #scoring-mode-entry-view.sg-page-settings > :not(.attendance-settings) { display:none !important; }
 #scoring-mode-entry-view.sg-page-settings > .attendance-settings { margin-top:0 !important; }
+#scoring-mode-entry-view #toggle-scoring-settings-btn { display:none !important; } /* Settings is its own page: always open */
 /* the selector: Main Scores · tools */
 #scoring-panel .sg-selector { display:inline-flex; align-items:center; gap:2px; flex-wrap:wrap; flex:0 1 auto !important; }
 #scoring-panel .sg-sel { font:inherit; font-size:inherit; letter-spacing:inherit; text-transform:inherit; background:none; border:0; border-radius:4px; color:inherit; opacity:.55; cursor:pointer; padding:2px 8px; }
