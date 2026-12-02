@@ -272,6 +272,9 @@
 .sc-host .sc-altbody > * { margin:0 !important; border:0 !important; background:none !important; box-shadow:none !important; }
 .sc-host #toggle-seating-settings-btn { display:none; }
 .sc-host .sc-altbody .group-list-section > h3, .sc-host .sc-altbody .group-list-section > .hint, .sc-host .sc-altbody .attendance-settings-header > h3 { display:none; }
+/* the old collapsible "Group Assignments" section may be saved as collapsed: in the pad it's a page of its own, always open */
+.sc-host .sc-altbody .group-list-section.ggo-collapsed > :not(.ggo-sec-head):not(h3):not(.hint) { display:revert !important; }
+.sc-host .sc-altbody .group-list-section.ggo-collapsed > .group-list-table { display:table !important; }
 .sc-host .sc-altbody .attendance-settings-header { display:flex; justify-content:flex-end; gap:6px; margin:0 0 6px; padding:0 !important; background:none !important; border:0 !important; box-shadow:none !important; }
 .sc-host .sc-ctlbody { flex:1; min-height:0; overflow:auto; }
 .sc-host .sc-ctlsub { font-size:.78rem; }
