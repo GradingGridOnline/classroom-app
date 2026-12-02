@@ -189,6 +189,12 @@
     h = Math.max(380, Math.floor(h));
     [screen, alt].forEach((x) => { x.style.height = `${h}px`; });
     if (screen.hidden) return;
+    if (deskSetup && !deskSetup.hidden) { // the drawing grid sizes to the width; the pad grows down to show all of it
+      sizeSetup();
+      const need = dh.offsetHeight + db.scrollHeight + 2;
+      if (need > screen.offsetHeight) screen.style.height = `${need}px`;
+      return;
+    }
     screen.classList.toggle("sc-expanded", view === "expand");
     // Wide: the desks spread across the full width at their normal size (the screen scrolls).
     // Fit: the same layout, scaled down so the whole room fits in the screen.
@@ -205,6 +211,22 @@
     const G = grid.offsetHeight, k = G > 0 ? Math.min(1, H / G) : 1;
     if (k < 1) { grid.style.transformOrigin = "top center"; grid.style.transform = `scale(${k})`; grid.style.marginBottom = `${-Math.ceil(G * (1 - k))}px`; }
   }
+  // Set Up Desks: the drawing grid grows with the screen's width (cells keep their desk shape, 30 : 26)
+  function sizeSetup() {
+    const g = deskSetup.querySelector(".ds-grid"); if (!g) return;
+    const n = Math.round(Math.sqrt(g.children.length)) || 1, gap = 4;
+    const cs = getComputedStyle(db);
+    const W = db.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 8;
+    const other = [...deskSetup.children].filter((x) => x !== g).reduce((a, x) => a + x.offsetHeight, 0);
+    let w = (W - gap * (n - 1)) / n;
+    w = Math.max(30, Math.min(64, Math.floor(w)));
+    deskSetup.style.setProperty("--ds-n", n);
+    deskSetup.style.setProperty("--ds-w", `${w}px`);
+    deskSetup.style.setProperty("--ds-h", `${Math.round(w * 26 / 30)}px`);
+    deskSetup.style.setProperty("--ds-f", `${Math.max(.7, w / 40).toFixed(2)}rem`);
+  }
+  // the grid is redrawn on every change: keep it sized
+  if (deskSetup) new MutationObserver(() => { if (!deskSetup.hidden) { sizeSetup(); fitSoon(); } }).observe(deskSetup, { childList: true });
   let q = false;
   function fitSoon() { if (q) return; q = true; requestAnimationFrame(() => { q = false; fit(); }); }
   window.addEventListener("resize", fitSoon);
@@ -239,7 +261,9 @@
 .sc-host .sc-done { margin-left:auto; flex:none !important; text-transform:none; letter-spacing:normal; padding:3px 10px; font-size:.78rem; }
 .sc-host .sc-body > #desk-setup, .sc-host .sc-body > #sep-setup { margin:0 !important; border:0 !important; background:none !important; padding:0 !important; }
 .sc-host .sc-body > #desk-setup > .hint:first-child { display:none; } /* the screen's heading says it */
-.sc-host .sc-body > #desk-setup .ds-grid { margin:6px auto; }
+.sc-host .sc-body > #desk-setup .ds-grid { margin:6px auto; gap:4px; grid-template-columns:repeat(var(--ds-n, 12), var(--ds-w, 30px)) !important; }
+.sc-host .sc-body > #desk-setup .ds-cell { width:var(--ds-w, 30px); height:var(--ds-h, 26px); font-size:var(--ds-f, .7rem); border-radius:6px; }
+.sc-host .sc-body > #desk-setup .ds-front { font-size:.95rem; }
 .sc-host .sc-body > #desk-setup .ds-front { text-align:center; min-width:0; width:auto; }
 .sc-host .sc-body > #desk-setup .ds-size { justify-content:center; }
 .sc-host .sc-ctl { max-height:260px; display:flex; flex-direction:column; }
