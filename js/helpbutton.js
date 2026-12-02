@@ -80,9 +80,9 @@
 <p>Laid out like the journal pad: <b>Command</b> at the top (Pop Out, Print, Set Up Desks, Auto-Fill, Clear, Save); the <b>Unseated</b> students on the left (the index); the <b>seating arrangement</b> on the right (<b>⤡ Fit</b> squeezes the whole room into the screen; <b>⇔ Wide</b> spreads the desks across the full width at their normal size, and the screen scrolls; <b>⤢ Expand screen</b> spreads them across the full width and makes the datapad tall enough to show the whole room — the page scrolls instead); and the <b>Memory Banks</b> in the screen at the bottom. The pills along the bottom edge switch the big screen between the <b>Seating Chart</b>, <b>Group Assignments</b> and <b>Settings</b>.</p>
 <h4>Set up the room</h4>
 <ol>
-<li>Click <b>Set Up Desks</b>. A small grid appears (top = back of the room, bottom = front).</li>
+<li>Click <b>Set Up Desks</b>. The drawing grid replaces the seating arrangement on the right (top = back of the room, bottom = front). A chart with nobody seated yet opens here by itself, so the desks are drawn before students are placed.</li>
 <li><b>Drag</b> across blank spaces to add desks; <b>drag across empty desks</b> to remove them; <b>click</b> one spot to add or remove a single desk. A desk with a student in it is never removed.</li>
-<li>The chart's size follows the desks you draw. Click <b>Set Up Desks</b> again to close the grid.</li>
+<li>The chart's size follows the desks you draw. Click <b>Done — seat students</b> (or <b>Set Up Desks</b> again) to go back to the arrangement. <b>Keep Students Apart…</b> (Auto-Fill ▾) opens in the same place.</li>
 <li>The <b>▾</b> on the button has <b>Trim Unused Desks</b>: it deletes rows and columns that have no seated students.</li>
 </ol>
 <h4>Seat students</h4>

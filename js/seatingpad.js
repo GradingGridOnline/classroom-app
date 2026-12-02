@@ -54,11 +54,16 @@
   VIEWS.forEach(([k, t, tip]) => { const b = mk("button", "", t); b.type = "button"; b.dataset.v = k; b.title = tip;
     b.addEventListener("click", () => { view = k; try { localStorage.setItem("ggo-seat-view", view); } catch (e) {} label(); fitSoon(); }); vb.appendChild(b); });
   label();
-  dh.append(mk("span", "jr-pad-dlabel", "Seating arrangement"), mk("span", "sc-dethint", "Click a student in the index, then a desk. Click a seated desk to unseat."), vb);
+  const dlabel = mk("span", "jr-pad-dlabel", "Seating arrangement"), dhint = mk("span", "sc-dethint", "Click a student in the index, then a desk. Click a seated desk to unseat.");
+  const done = mk("button", "btn btn-primary btn-small sc-done"); done.type = "button"; done.hidden = true;
+  dh.append(dlabel, dhint, vb, done);
   const db = mk("div", "jr-pad-detbody sc-body");
   if (status) db.appendChild(status);
   db.appendChild(grid);
   if (front) db.appendChild(front);
+  // Set Up Desks and Keep Students Apart open in place of the arrangement (not in a box under the pad)
+  const deskSetup = $("desk-setup"), sepSetup = $("sep-setup");
+  [deskSetup, sepSetup].forEach((x) => { if (x) db.appendChild(x); });
   det.append(dh, db);
   screen.append(list, det);
 
@@ -102,6 +107,30 @@
     bars.querySelectorAll(".jr-pad-bar").forEach((x) => { const on = x.dataset.k === cur; x.classList.toggle("on", on); x.setAttribute("aria-selected", String(on)); });
   }
 
+  // ----- tool screens: Set Up Desks / Keep Students Apart replace the arrangement while open -----
+  const TOOLS = [[deskSetup, "Set up desks", "Draw the desks before seating students: drag to add or remove desks; click for one.", "Done — seat students"],
+    [sepSetup, "Keep students apart", "Pairs of students Auto-Fill keeps at least one desk apart.", "Done"]].filter((t) => t[0]);
+  let lastTool = null, toolSync = false;
+  function toolMode() {
+    if (toolSync) return; toolSync = true;
+    try {
+      const open = TOOLS.filter((t) => !t[0].hidden);
+      if (open.length > 1) open.filter((t) => t[0] !== lastTool).forEach((t) => { t[0].hidden = true; }); // only one at a time: the newest
+      const t = TOOLS.find((x) => !x[0].hidden) || null;
+      lastTool = t ? t[0] : null;
+      if (t && cur !== "chart") { cur = "chart"; show(); }
+      [grid, front].forEach((x) => { if (x) x.hidden = !!t; });
+      vb.hidden = !!t; done.hidden = !t;
+      dlabel.textContent = t ? t[1] : "Seating arrangement";
+      dhint.textContent = t ? t[2] : "Click a student in the index, then a desk. Click a seated desk to unseat.";
+      if (t) done.textContent = t[3];
+      det.classList.toggle("sc-tooling", !!t);
+      fitSoon();
+    } finally { toolSync = false; }
+  }
+  done.addEventListener("click", () => { TOOLS.forEach((t) => { t[0].hidden = true; }); toolMode(); });
+  TOOLS.forEach((t) => new MutationObserver(() => { if (!t[0].hidden) lastTool = t[0]; toolMode(); }).observe(t[0], { attributes: true, attributeFilter: ["hidden"] }));
+
   // put it in place of the old layout
   panel.insertBefore(wrap, panel.firstChild);
   [hint, layout].forEach((x) => { if (x && x.parentNode) x.remove(); });
@@ -111,12 +140,25 @@
   function readouts() {
     const seated = parseInt(($("seated-count") || {}).textContent, 10) || 0, un = parseInt((ucount || {}).textContent, 10) || 0; // "3 / 30"
     headR.textContent = `${seated} seated · ${un} unseated`;
+    try { autoSetup(); } catch (e) {}
     footR.textContent = `${seated + un} student${seated + un === 1 ? "" : "s"}`;
   }
   if (typeof window.renderSeating === "function" && !window.renderSeating.__pad) {
     const orig = window.renderSeating;
-    window.renderSeating = function () { const r = orig.apply(this, arguments); try { readouts(); fitSoon(); } catch (e) {} return r; };
+    window.renderSeating = function () { const r = orig.apply(this, arguments); try { readouts(); autoSetup(); fitSoon(); } catch (e) {} return r; };
     window.renderSeating.__pad = true;
+  }
+  // a chart where nobody is seated yet starts on Set Up Desks: the desks are drawn before students are placed
+  const autoDone = new Set();
+  function autoSetup() {
+    const S = window.SeatingModule, cid = S && S.currentCourseId;
+    if (!cid || autoDone.has(cid) || !deskSetup || panel.hidden) return;
+    const seated = S.seatedStudentIds ? S.seatedStudentIds().size : 1, people = ((window.RosterModule && RosterModule.students) || []).length;
+    if (!people) return; // roster not loaded yet: decide on a later draw
+    autoDone.add(cid);
+    if (seated || !deskSetup.hidden) return;
+    const btn = [...panel.querySelectorAll(".split-btn > .btn:first-child")].find((x) => x.textContent.trim() === "Set Up Desks");
+    if (btn) setTimeout(() => btn.click(), 0);
   }
   new MutationObserver(readouts).observe(ucount || head, { childList: true, characterData: true, subtree: true });
   readouts();
@@ -166,7 +208,8 @@
   let q = false;
   function fitSoon() { if (q) return; q = true; requestAnimationFrame(() => { q = false; fit(); }); }
   window.addEventListener("resize", fitSoon);
-  new MutationObserver(() => { if (!panel.hidden) fitSoon(); }).observe(panel, { attributes: true, attributeFilter: ["hidden"] });
+  new MutationObserver(() => { if (!panel.hidden) { try { autoSetup(); } catch (e) {} fitSoon(); } }).observe(panel, { attributes: true, attributeFilter: ["hidden"] });
+  toolMode();
   fitSoon();
 
   const css = mk("style");
@@ -190,6 +233,15 @@
 .sc-host .sc-viewbtn .btn { text-transform:none; letter-spacing:normal; padding:3px 9px; font-size:.75rem; }
 .sc-host .sc-expanded .sc-body { overflow:visible; }
 .sc-host .sc-body > .front-label { margin:4px 0 0; text-align:center; }
+.sc-host .sc-body > .front-label[hidden], .sc-host .sc-body > .seating-grid[hidden], .sc-host .sc-viewbtn[hidden], .sc-host .sc-done[hidden] { display:none !important; }
+.sc-host .sc-pad .jr-pad-detail > .jr-pad-dethead > .jr-pad-dlabel { white-space:nowrap; flex:none !important; }
+.sc-host .sc-body > #sep-setup > div:first-child > strong, .sc-host .sc-body > #sep-setup > div:first-child > .btn-primary { display:none; } /* the screen's heading and Done say it */
+.sc-host .sc-done { margin-left:auto; flex:none !important; text-transform:none; letter-spacing:normal; padding:3px 10px; font-size:.78rem; }
+.sc-host .sc-body > #desk-setup, .sc-host .sc-body > #sep-setup { margin:0 !important; border:0 !important; background:none !important; padding:0 !important; }
+.sc-host .sc-body > #desk-setup > .hint:first-child { display:none; } /* the screen's heading says it */
+.sc-host .sc-body > #desk-setup .ds-grid { margin:6px auto; }
+.sc-host .sc-body > #desk-setup .ds-front { text-align:center; min-width:0; width:auto; }
+.sc-host .sc-body > #desk-setup .ds-size { justify-content:center; }
 .sc-host .sc-ctl { max-height:260px; display:flex; flex-direction:column; }
 .sc-host .jr-pad-screen.sc-alt { display:flex; flex-direction:column; grid-template-columns:none; }
 .sc-host .jr-pad-screen[hidden] { display:none !important; }
