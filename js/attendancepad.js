@@ -87,6 +87,10 @@
   }
   const origView = window.setAttendanceView;
   window.setAttendanceView = function (v) { const r = origView.apply(this, arguments); page = v === "seating" ? "seating" : "table"; sync(); return r; };
+  // Seating Grid: lock it to the screen's width (desks share the width instead of a 170px minimum that scrolls sideways)
+  const sgrid = $("attendance-seating-grid");
+  const lockGrid = () => { const v = sgrid.style.gridTemplateColumns; if (/minmax\(\s*\d+px/.test(v)) sgrid.style.gridTemplateColumns = v.replace(/minmax\(\s*\d+px\s*,/g, "minmax(0,"); };
+  if (sgrid) { new MutationObserver(lockGrid).observe(sgrid, { attributes: true, attributeFilter: ["style"] }); lockGrid(); }
   let q = false;
   const soon = () => { if (q) return; q = true; requestAnimationFrame(() => { q = false; sync(); }); };
   new MutationObserver(soon).observe(tableWrap, { childList: true, subtree: true });
@@ -106,6 +110,12 @@
 #attendance-panel .at-body.at-page-main > .attendance-settings { display:none !important; }
 #attendance-panel .at-body.at-page-settings > :not(.attendance-settings) { display:none !important; }
 #attendance-panel .at-body > .attendance-settings { margin-top:0 !important; }
+#attendance-panel .at-body .attendance-seating-scroll { overflow-x:hidden !important; }
+#attendance-panel .at-body .attendance-seating-grid { width:100%; }
+#attendance-panel .at-body .att-seat-card { container-type:inline-size; overflow:hidden; }
+#attendance-panel .at-body .att-seat-number { font-size:clamp(1rem, 16cqi, 1.9rem); }
+#attendance-panel .at-body .att-seat-name { font-size:clamp(.72rem, 8cqi, .92rem); }
+#attendance-panel .at-body .att-seat-card select, #attendance-panel .at-body .att-seat-card input[type="text"] { min-width:0 !important; font-size:clamp(.66rem, 7cqi, .8rem); }
 #attendance-panel .at-body #toggle-attendance-settings-btn { display:none !important; } /* Settings is its own page: always open */
 `;
   document.head.appendChild(css);
