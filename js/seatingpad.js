@@ -190,7 +190,13 @@
     if (h < 380) h = window.innerHeight - rest - ring * 2 - 12; // starts low on the page: fill the window instead
     h = Math.max(380, Math.floor(h));
     [screen, alt].forEach((x) => { x.style.height = `${h}px`; });
-    if (screen.hidden) return;
+    if (screen.hidden) {
+      if (cur === "groups") { // Group Assignments: the screen grows down to show every student
+        const need = [...alt.children].filter((x) => x !== abody).reduce((a, x) => a + x.offsetHeight, 0) + abody.scrollHeight + 2;
+        if (need > alt.offsetHeight) alt.style.height = `${need}px`;
+      }
+      return;
+    }
     if (deskSetup && !deskSetup.hidden) { // the drawing grid sizes to the width; the pad grows down to show all of it
       sizeSetup();
       const need = dh.offsetHeight + db.scrollHeight + 2;
@@ -229,6 +235,8 @@
   }
   // the grid is redrawn on every change: keep it sized
   if (deskSetup) new MutationObserver(() => { if (!deskSetup.hidden) { sizeSetup(); fitSoon(); } }).observe(deskSetup, { childList: true });
+  // the group list is redrawn as seats change: keep the screen sized to it
+  { const gt = $("group-list-tbody"); if (gt) new MutationObserver(() => { if (cur === "groups") fitSoon(); }).observe(gt, { childList: true }); }
   let q = false;
   function fitSoon() { if (q) return; q = true; requestAnimationFrame(() => { q = false; fit(); }); }
   window.addEventListener("resize", fitSoon);
