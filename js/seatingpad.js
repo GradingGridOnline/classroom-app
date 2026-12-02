@@ -70,7 +70,15 @@
   // ----- the big screen's other pages (Group Assignments, Settings), in the same place as the seating chart -----
   const alt = mk("div", "jr-pad-screen sc-alt"); alt.hidden = true;
   const ah = mk("div", "jr-pad-dethead"), atitle = mk("span", "jr-pad-dlabel"), asub = mk("span", "sc-dethint");
-  ah.append(atitle, asub);
+  // Group Assignments view: ⤢ Full list (the screen grows to every student, no Memory Banks) or ⤡ Fit (the window's height, Memory Banks below)
+  const GVIEWS = [["full", "⤢ Full list", "Show every student: the screen grows down and the Memory Banks screen hides"], ["fit", "⤡ Fit", "Fit the window (the list scrolls) with the Memory Banks screen below"]];
+  let gview = "full"; try { const v = localStorage.getItem("ggo-group-view"); if (GVIEWS.some((x) => x[0] === v)) gview = v; } catch (e) {}
+  const gvb = mk("span", "sc-viewbtn sc-gviewbtn");
+  const glabel = () => gvb.querySelectorAll("button").forEach((x) => { const on = x.dataset.v === gview; x.className = `btn btn-small ${on ? "btn-primary" : "btn-ghost"}`; x.setAttribute("aria-pressed", String(on)); });
+  GVIEWS.forEach(([k, t, tip]) => { const x = mk("button", "", t); x.type = "button"; x.dataset.v = k; x.title = tip;
+    x.addEventListener("click", () => { gview = k; try { localStorage.setItem("ggo-group-view", gview); } catch (e) {} glabel(); show(); }); gvb.appendChild(x); });
+  glabel();
+  ah.append(atitle, asub, gvb);
   const abody = mk("div", "jr-pad-detbody sc-altbody");
   alt.append(ah, abody);
   const PAGES = [["chart", "Seating Chart", null], ["groups", "Group Assignments", groups], ["settings", "Settings", settings]].filter((x) => x[0] === "chart" || x[2]);
@@ -104,7 +112,8 @@
     screen.hidden = !chart; alt.hidden = chart;
     PAGES.forEach(([k, label, node]) => { if (node) node.hidden = k !== cur; if (k === cur) atitle.textContent = label; });
     asub.textContent = SUBS[cur] || "";
-    ctl.hidden = cur === "groups"; // Group Assignments gets the whole pad (no Memory Banks screen under it)
+    ctl.hidden = cur === "groups" && gview === "full"; // Full list: Group Assignments gets the whole pad (no Memory Banks screen under it)
+    gvb.hidden = cur !== "groups";
     if (typeof fitSoon === "function") try { fitSoon(); } catch (e) {}
     bars.querySelectorAll(".jr-pad-bar").forEach((x) => { const on = x.dataset.k === cur; x.classList.toggle("on", on); x.setAttribute("aria-selected", String(on)); });
   }
@@ -191,7 +200,7 @@
     h = Math.max(380, Math.floor(h));
     [screen, alt].forEach((x) => { x.style.height = `${h}px`; });
     if (screen.hidden) {
-      if (cur === "groups") { // Group Assignments: the screen grows down to show every student
+      if (cur === "groups" && gview === "full") { // Group Assignments, Full list: the screen grows down to show every student
         const need = [...alt.children].filter((x) => x !== abody).reduce((a, x) => a + x.offsetHeight, 0) + abody.scrollHeight + 2;
         if (need > alt.offsetHeight) alt.style.height = `${need}px`;
       }
@@ -261,11 +270,12 @@
 .sc-host .sc-body > .seating-grid { flex:none; width:100%; margin:0 auto; }
 .sc-host #seating-grid.sc-fit .desk { min-height:0; aspect-ratio:auto; } /* Fit: desks only as tall as what's on them, then the room is scaled to the screen */
 .sc-host #seating-grid.sc-fit .desk:not(.desk-occupied) { min-height:4.5rem; }
+.sc-host .sc-viewbtn.sc-gviewbtn { margin-left:auto; }
 .sc-host .sc-viewbtn { margin-left:10px; flex:none !important; display:inline-flex; gap:4px; }
 .sc-host .sc-viewbtn .btn { text-transform:none; letter-spacing:normal; padding:3px 9px; font-size:.75rem; }
 .sc-host .sc-expanded .sc-body { overflow:visible; }
 .sc-host .sc-body > .front-label { margin:4px 0 0; text-align:center; }
-.sc-host .sc-body > .front-label[hidden], .sc-host .sc-body > .seating-grid[hidden], .sc-host .sc-viewbtn[hidden], .sc-host .sc-done[hidden] { display:none !important; }
+.sc-host .sc-body > .front-label[hidden], .sc-host .sc-body > .seating-grid[hidden], .sc-host .sc-viewbtn[hidden], .sc-host .sc-gviewbtn[hidden], .sc-host .sc-done[hidden] { display:none !important; }
 .sc-host .sc-pad .jr-pad-detail > .jr-pad-dethead > .jr-pad-dlabel { white-space:nowrap; flex:none !important; }
 .sc-host .sc-body > #sep-setup > div:first-child > strong, .sc-host .sc-body > #sep-setup > div:first-child > .btn-primary { display:none; } /* the screen's heading and Done say it */
 .sc-host .sc-done { margin-left:auto; flex:none !important; text-transform:none; letter-spacing:normal; padding:3px 10px; font-size:.78rem; }
