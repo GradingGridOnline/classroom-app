@@ -104,6 +104,8 @@
     screen.hidden = !chart; alt.hidden = chart;
     PAGES.forEach(([k, label, node]) => { if (node) node.hidden = k !== cur; if (k === cur) atitle.textContent = label; });
     asub.textContent = SUBS[cur] || "";
+    ctl.hidden = cur === "groups"; // Group Assignments gets the whole pad (no Memory Banks screen under it)
+    if (typeof fitSoon === "function") try { fitSoon(); } catch (e) {}
     bars.querySelectorAll(".jr-pad-bar").forEach((x) => { const on = x.dataset.k === cur; x.classList.toggle("on", on); x.setAttribute("aria-selected", String(on)); });
   }
 
@@ -267,6 +269,7 @@
 .sc-host .sc-body > #desk-setup .ds-front { text-align:center; min-width:0; width:auto; }
 .sc-host .sc-body > #desk-setup .ds-size { justify-content:center; }
 .sc-host .sc-ctl { max-height:260px; display:flex; flex-direction:column; }
+.sc-host .sc-ctl[hidden] { display:none !important; }
 .sc-host .jr-pad-screen.sc-alt { display:flex; flex-direction:column; grid-template-columns:none; }
 .sc-host .jr-pad-screen[hidden] { display:none !important; }
 .sc-host .sc-altbody > * { margin:0 !important; border:0 !important; background:none !important; box-shadow:none !important; }

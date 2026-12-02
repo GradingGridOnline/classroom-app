@@ -526,6 +526,36 @@
       td.appendChild(btn);
       tr.insertBefore(td, tr.children[5]);
     });
+    // under each column: "Copy all" puts the column on the clipboard, one per line in table order (like the Roster)
+    let tfoot = table.querySelector("tfoot");
+    if (!tfoot) { tfoot = document.createElement("tfoot"); table.appendChild(tfoot); }
+    tfoot.textContent = "";
+    const entries = computeGroupListEntries();
+    if (entries.length) {
+      const fr = document.createElement("tr");
+      fr.className = "roster-copy-row";
+      const cols = [["Class #", (e) => (e.student.classNumber == null ? "" : e.student.classNumber)], ["Name", (e) => e.student.name], ["Pronunciation", (e) => e.student.pronunciation],
+        ["School ID", (e) => e.student.schoolId], ["Email Address", (e) => e.student.email], null, ["Group", (e) => e.group || ""]];
+      cols.forEach((col) => {
+        const td = document.createElement("td");
+        if (col) {
+          const [label, get] = col;
+          const cb = document.createElement("button");
+          cb.type = "button";
+          cb.className = "btn btn-ghost btn-small roster-copy-btn";
+          cb.textContent = "Copy all";
+          cb.title = `Copy every ${label} (one per line, in this table's order) to paste somewhere else`;
+          cb.addEventListener("click", async () => {
+            const ok = await copy(entries.map((e) => String(get(e) ?? "").trim()).join("\n"));
+            cb.textContent = ok ? `Copied ✓ (${entries.length})` : "Couldn't copy";
+            setTimeout(() => { cb.textContent = "Copy all"; }, 1800);
+          });
+          td.appendChild(cb);
+        }
+        fr.appendChild(td);
+      });
+      tfoot.appendChild(fr);
+    }
     if (!bar.isConnected) table.parentNode.insertBefore(bar, table);
     bar.textContent = "";
     const groups = new Map();
