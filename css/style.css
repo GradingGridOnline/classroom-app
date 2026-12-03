@@ -2403,3 +2403,10 @@ body { overflow-wrap: break-word; }
 .att-sched-table tr.skipped td:nth-child(4) { text-decoration:none; opacity:1; }
 .att-sched-table select { font-size:.8rem; padding:1px 4px; }
 .session-period { font-size:.7rem; opacity:.75; white-space:nowrap; }
+
+/* Datapads: every pad, Command box and screen has round corners (all themes, every module) */
+html body .jr-bookwrap.jr-pad { border-radius:12px !important; --k:0px !important; } /* --k: the Tron corner brackets (square), not drawn on round pads */
+html body .jr-pad .jr-pad-cmd, html body .jr-pad .jr-pad-screen, html body .jr-pad .jr-sf.jr-pad-ctl, html body .jr-pad .jr-pad-alt { border-radius:10px !important; }
+html body .jr-pad .jr-pad-screen > .jr-pad-list:first-child { border-radius:10px 0 0 10px !important; }
+html body .jr-pad .jr-pad-screen > .jr-pad-detail:last-child { border-radius:0 10px 10px 0 !important; }
+html body .jr-pad .jr-pad-screen > .jr-pad-detail:only-child { border-radius:10px !important; }
