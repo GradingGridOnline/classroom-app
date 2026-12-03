@@ -184,7 +184,7 @@
 </ul>`);
 
   add("paper", "Scoring", "Paper Grader", `
-<p>Rates one student's (or group's) paper, worksheet or essay at a time against a list of rubrics. Add it in Main Scores → Settings (scoring tools). Each <b>paper</b> (one assignment) is a pill along the bottom; <b>+ New paper</b> starts one with the last paper's rubrics.</p>
+<p>Rates one student's (or group's) paper, worksheet or essay at a time against a list of rubrics. Add it in Main Scores → Settings (scoring tools). Each <b>paper</b> (one assignment) is listed in the index; <b>+ New paper</b> starts one with the last paper's rubrics.</p>
 <ul>
 <li><b>Students / Groups</b> — rate each student, or each Seating Chart group (everyone in a group shares the rating).</li>
 <li><b>The index</b> first lists your <b>papers</b>. Click one to see its <b>Paper information</b>: stats (graded, average, highest, lowest, comments, each rubric's average) and its <b>settings</b> — name, rate by students or groups, which bank rubrics it uses (tick them) with each one's points and weight, a new rubric, and Delete. Press <b>Grade ▸</b> on a paper (or <b>Grade this paper ▸</b>) and the index lists its students — class number, name, pronunciation and school ID, with their score; <b>◂ Papers</b> goes back.</li>

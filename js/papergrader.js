@@ -304,18 +304,10 @@
     stack.appendChild(screen);
     if (keepScroll && keepScroll[0] === db.dataset.k) requestAnimationFrame(() => { db.scrollTop = keepScroll[1]; });
 
-    // ----- Foot: one pill per paper -----
+    // ----- Foot (no pills: the index lists the papers) -----
     const foot = mk("div", "jr-stage-foot");
-    const bars = mk("span", "jr-sf-bars jr-pad-bars pcp-projects"); bars.setAttribute("role", "tablist");
-    cfg.papers.forEach((p) => {
-      const x = mk("button", `jr-pad-bar${p.id === s.paperId ? " on" : ""}`); x.type = "button"; x.title = p.name;
-      x.setAttribute("role", "tab"); x.setAttribute("aria-selected", String(p.id === s.paperId));
-      x.append(mk("i"), mk("span", "", p.name));
-      x.addEventListener("click", () => { s.paperId = p.id; s.sel = null; s.level = "students"; if (s.page === "bank") s.page = "grade"; rerender(); });
-      bars.appendChild(x);
-    });
     const at = cfg.papers.findIndex((p) => p.id === s.paperId);
-    foot.append(mk("span", "", "Link"), bars, mk("span", "", at >= 0 ? `Paper ${at + 1} of ${cfg.papers.length}` : "No papers"));
+    foot.append(mk("span", "", "Link"), mk("span", "", s.level === "students" && paper ? paper.name : ""), mk("span", "", at >= 0 ? `Paper ${at + 1} of ${cfg.papers.length}` : "No papers"));
     wrap.append(head, stack, foot);
     container.appendChild(wrap);
     fitSoon();
