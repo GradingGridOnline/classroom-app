@@ -187,6 +187,7 @@
 <p>Rates one student's (or group's) paper, worksheet or essay at a time against a list of rubrics. Add it in Main Scores → Settings (scoring tools). Each <b>paper</b> (one assignment) is a pill along the bottom; <b>+ New paper</b> starts one with the last paper's rubrics.</p>
 <ul>
 <li><b>Students / Groups</b> — rate each student, or each Seating Chart group (everyone in a group shares the rating).</li>
+<li><b>The index</b> first lists your <b>papers</b> (graded count, rubrics, average); the screen beside it compares them. Pick a paper and the index lists its students — class number, name, pronunciation and school ID, with their score — and <b>◂ Papers</b> goes back.</li>
 <li><b>✎ Rate</b> — pick a student in the index on the left. Click a score for each rubric (<b>E</b> = exempt: left out of their total; <b>clear</b> = no score), write a <b>Comment</b>, then <b>Next ▸</b>. The total shows at the top right and in the index.</li>
 <li>Change a rubric right there: <b>out of</b> (its points), its <b>%</b> weight (leave every weight blank to just add the points up; once any weight is set they should add up to 100%), <b>↑</b> to move it up, <b>✕</b> to take it off this paper. Double-click a rubric's wording to edit it.</li>
 <li><b>Add a rubric</b> from the bank with the menu, or type a new one and press <b>+ New rubric</b> (it goes into the bank too).</li>

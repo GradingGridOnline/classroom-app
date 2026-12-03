@@ -80,7 +80,7 @@
     /** Who gets rated: [{ key, n, label, sub, studentIds }] — every student, or every Seating Chart group. */
     paperTargets(paper) {
       const studs = ((window.RosterModule && RosterModule.students) || []).slice().sort((a, z) => (Number(a.classNumber) || 9999) - (Number(z.classNumber) || 9999) || String(a.name).localeCompare(String(z.name)));
-      if (paper.by !== "groups") return studs.map((s) => ({ key: s.id, n: s.classNumber != null && s.classNumber !== "" ? String(s.classNumber) : "", label: s.name || "(unnamed)", sub: s.schoolId || "", studentIds: [s.id] }));
+      if (paper.by !== "groups") return studs.map((s) => ({ key: s.id, n: s.classNumber != null && s.classNumber !== "" ? String(s.classNumber) : "", label: s.name || "(unnamed)", pron: s.pronunciation || "", sid: s.schoolId || "", sub: s.schoolId || "", studentIds: [s.id] }));
       const groups = new Map();
       studs.forEach((s) => { const g = this._studentGroupNumber(s.id); if (!g) return; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(s); });
       return [...groups.keys()].sort((a, z) => String(a).localeCompare(String(z), undefined, { numeric: true })).map((g) => ({
@@ -137,7 +137,8 @@
 
   // ---------- the pad ----------
   const state = new Map(); // toolId -> { paperId, sel: key, page: "grade" | "results" | "bank" }
-  const st = (tool) => { if (!state.has(tool.id)) state.set(tool.id, { paperId: null, sel: null, page: "grade" }); return state.get(tool.id); };
+  // level: "papers" (the index lists the papers) or "students" (inside a paper: the index lists who to rate)
+  const st = (tool) => { if (!state.has(tool.id)) state.set(tool.id, { paperId: null, sel: null, page: "grade", level: "papers" }); return state.get(tool.id); };
   const hosts = new Set();
 
   function mirrorPadCss() { // the journal pad's Tron look, scoped to .pcp-host (shared with Presentation Calc's pad)
@@ -181,7 +182,7 @@
     const addPaper = () => {
       const name = prompt("Name for the new paper (for example \"Essay 1\" or \"Worksheet 3\"):", `Paper ${cfg.papers.length + 1}`);
       if (name === null) return;
-      try { const p = S.addPaper(tool.id, name); s.paperId = p.id; s.page = "grade"; s.sel = null; } catch (e) { alert(e.message); return; }
+      try { const p = S.addPaper(tool.id, name); s.paperId = p.id; s.page = "grade"; s.sel = null; s.level = "students"; } catch (e) { alert(e.message); return; }
       flushNow(); rerender();
     };
 
@@ -222,11 +223,12 @@
 
     // ----- Screen -----
     const stack = mk("div", "jr-pad-stack"); stack.appendChild(cmd);
-    const screen = mk("div", `jr-pad-screen${s.page === "grade" && paper ? "" : " pg-wide"}`);
+    if (!paper) s.level = "papers";
+    const screen = mk("div", `jr-pad-screen${s.page === "grade" && cfg.papers.length ? "" : " pg-wide"}`);
     const det = mk("div", "jr-pad-detail");
     const dh = mk("div", "jr-pad-dethead");
     const db = mk("div", "jr-pad-detbody pg-body"); db.dataset.k = `${tool.id}|${s.paperId}|${s.page}|${s.page === "grade" ? s.sel : ""}`;
-    if (!paper && s.page !== "bank") {
+    if (!cfg.papers.length && s.page !== "bank") {
       dh.appendChild(mk("span", "jr-pad-dlabel", tool.name));
       db.appendChild(mk("p", "hint", "Make a paper with “+ New paper” (for example “Essay 1”). Then rate each student's (or group's) paper against its rubrics: click a score for each rubric, add a comment, and move to the next. Rubrics come from this tool's own rubric bank, and you can add new ones or change weights right on the rating screen."));
       det.append(dh, db); screen.appendChild(det);
@@ -238,10 +240,41 @@
       dh.appendChild(mk("span", "jr-pad-dlabel", "Rubric bank · Paper Grader"));
       db.appendChild(bankPage(tool, paper, rerender));
       det.append(dh, db); screen.appendChild(det);
-    } else {
-      // index: students / groups
+    } else if (s.level === "papers") {
+      // index: the papers to grade
       const list = mk("div", "jr-pad-list");
-      const lh = mk("div", "jr-pad-listhead"); lh.append(mk("span", "", paper.by === "groups" ? "Groups" : "Students"), mk("span", "pg-prog", `${graded}/${targets.length}`));
+      const lh = mk("div", "jr-pad-listhead"); lh.append(mk("span", "", "Papers"), mk("span", "pg-prog", String(cfg.papers.length)));
+      const rowsEl = mk("div", "jr-pad-rows pg-rows");
+      const stats = (p) => { const ts = S.paperTargets(p), done = ts.filter((t) => S.paperResult(p, t.key).total !== null);
+        const pcts = done.map((t) => { const r = S.paperResult(p, t.key); return r.max > 0 ? (r.total / r.max) * 100 : null; }).filter((x) => x !== null);
+        return { n: ts.length, done: done.length, avg: pcts.length ? Math.round(pcts.reduce((a, x) => a + x, 0) / pcts.length) : null }; };
+      cfg.papers.forEach((p, i) => {
+        const k = stats(p), on = p.id === s.paperId;
+        const r = mk("button", `jr-pad-row jr-pad-full${on ? " on" : ""}${k.n && k.done === k.n ? " pg-done" : ""}`); r.type = "button";
+        const top = mk("span", "jr-pad-rowtop");
+        top.append(mk("span", "jr-pad-n", String(i + 1).padStart(2, "0")), mk("span", "jr-pad-d", `${k.done}/${k.n} graded`));
+        r.append(top, mk("span", "jr-pad-t", p.name), mk("span", "jr-pad-s", [p.by === "groups" ? "by group" : "by student", plural(p.rubrics.length, "rubric"), k.avg !== null ? `average ${k.avg}%` : ""].filter(Boolean).join(" · ")));
+        r.addEventListener("click", () => { s.paperId = p.id; s.sel = null; s.level = "students"; rerender(); });
+        rowsEl.appendChild(r);
+      });
+      list.append(lh, rowsEl);
+      dh.appendChild(mk("span", "jr-pad-dlabel", "Papers"));
+      const tb = mk("table", "pg-overview");
+      const hr = mk("tr"); ["Paper", "Rate by", "Rubrics", "Graded", "Average"].forEach((x) => hr.appendChild(mk("th", "", x))); tb.appendChild(hr);
+      cfg.papers.forEach((p) => {
+        const k = stats(p), tr = mk("tr");
+        const nm = mk("td", "pg-link", p.name); nm.addEventListener("click", () => { s.paperId = p.id; s.sel = null; s.level = "students"; rerender(); });
+        tr.append(nm, mk("td", "", p.by === "groups" ? "group" : "student"), mk("td", "", String(p.rubrics.length)), mk("td", "", `${k.done} / ${k.n}`), mk("td", "", k.avg !== null ? `${k.avg}%` : "—"));
+        tb.appendChild(tr);
+      });
+      db.append(mk("p", "hint", "Pick a paper in the index to rate it: the index then lists your students (or groups)."), tb);
+      det.append(dh, db);
+      screen.append(list, det);
+    } else {
+      // index: students / groups in the open paper
+      const list = mk("div", "jr-pad-list");
+      const lh = mk("div", "jr-pad-listhead pg-lh");
+      lh.append(b("◂ Papers", () => { s.level = "papers"; rerender(); }, "jr-pad-back", "Back to the list of papers"), mk("span", "pg-lhname", paper.name), mk("span", "pg-prog", `${graded}/${targets.length}`));
       const rowsEl = mk("div", "jr-pad-rows pg-rows");
       if (!targets.length) rowsEl.appendChild(mk("div", "jr-blank jr-pad-empty", paper.by === "groups" ? "No groups yet: give desks group numbers in the Seating Chart." : "No students on the Roster yet."));
       targets.forEach((t) => {
@@ -250,7 +283,12 @@
         const top = mk("span", "jr-pad-rowtop");
         top.append(mk("span", "jr-pad-n", t.n ? (paper.by === "groups" ? `G${t.n}` : `#${t.n}`) : "—"), mk("span", "jr-pad-d", done ? "✓ graded" : ""));
         if ((paper.comments[t.key] || "").trim()) top.appendChild(mk("span", "jr-pad-task", "✎"));
-        r.append(top, mk("span", "jr-pad-t", t.label), mk("span", "jr-pad-s", scoreLine(paper, t.key)));
+        const t2 = mk("span", "jr-pad-t pg-tname"); t2.appendChild(mk("span", "", t.label));
+        if (t.pron) t2.appendChild(mk("span", "pg-pron", t.pron));
+        const info = paper.by === "groups" ? t.sub : t.sid ? `ID ${t.sid}` : "";
+        r.append(top, t2);
+        if (info) r.appendChild(mk("span", "jr-pad-s pg-info", info));
+        r.appendChild(mk("span", "jr-pad-s pg-score", scoreLine(paper, t.key)));
         r.addEventListener("click", () => { s.sel = t.key; rerender(); });
         rowsEl.appendChild(r);
       });
@@ -276,7 +314,7 @@
       const x = mk("button", `jr-pad-bar${p.id === s.paperId ? " on" : ""}`); x.type = "button"; x.title = p.name;
       x.setAttribute("role", "tab"); x.setAttribute("aria-selected", String(p.id === s.paperId));
       x.append(mk("i"), mk("span", "", p.name));
-      x.addEventListener("click", () => { s.paperId = p.id; s.sel = null; if (s.page === "bank") s.page = "grade"; rerender(); });
+      x.addEventListener("click", () => { s.paperId = p.id; s.sel = null; s.level = "students"; if (s.page === "bank") s.page = "grade"; rerender(); });
       bars.appendChild(x);
     });
     const at = cfg.papers.findIndex((p) => p.id === s.paperId);
@@ -290,7 +328,7 @@
   function ratePage(tool, paper, target, targets, s, rerender) {
     const box = mk("div", "pg-rate");
     const who = mk("div", "pg-who");
-    who.append(mk("div", "pg-name", target.label), mk("div", "pg-whosub", paper.by === "groups" ? target.sub : [target.n ? `#${target.n}` : "", target.sub].filter(Boolean).join(" · ")));
+    who.append(mk("div", "pg-name", target.label), mk("div", "pg-whosub", paper.by === "groups" ? target.sub : [target.n ? `#${target.n}` : "", target.pron, target.sid ? `ID ${target.sid}` : ""].filter(Boolean).join(" · ")));
     const tot = mk("div", "pg-total", scoreLine(paper, target.key));
     who.appendChild(tot);
     box.appendChild(who);
@@ -406,7 +444,7 @@
       const r = pad.querySelector(`.jr-pad-row[data-key="${CSS.escape(t.key)}"]`); if (!r) return;
       r.classList.toggle("pg-done", done);
       const d = r.querySelector(".jr-pad-d"); if (d) d.textContent = done ? "✓ graded" : "";
-      const sEl = r.querySelector(".jr-pad-s"); if (sEl) sEl.textContent = scoreLine(paper, t.key);
+      const sEl = r.querySelector(".pg-score"); if (sEl) sEl.textContent = scoreLine(paper, t.key);
       const hasC = !!(paper.comments[t.key] || "").trim(), top = r.querySelector(".jr-pad-rowtop"), mark = top && top.querySelector(".jr-pad-task");
       if (hasC && !mark && top) top.appendChild(mk("span", "jr-pad-task", "✎")); else if (!hasC && mark) mark.remove();
     });
@@ -580,6 +618,16 @@
 .pg-host .pg-body { flex:1; min-height:0; overflow:auto; padding:14px 18px 20px !important; }
 .pg-host .pg-rows { overflow:auto; }
 .pg-host .jr-pad-listhead .pg-prog { margin-left:auto; flex:none !important; opacity:.75; }
+.pg-host .pg-lh { gap:8px; }
+.pg-host .pg-lh .jr-pad-back { flex:none !important; }
+.pg-host .pg-lh .pg-lhname { flex:1 1 auto !important; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pg-host .pg-tname { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; }
+.pg-host .pg-pron { font-size:.78em; font-weight:400; opacity:.75; text-transform:none; letter-spacing:normal; }
+.pg-host .pg-info { opacity:.7; }
+.pg-overview { border-collapse:collapse; width:100%; max-width:760px; margin-top:8px; }
+.pg-overview th, .pg-overview td { text-align:left; padding:5px 10px; border-bottom:1px solid var(--line); }
+.pg-overview .pg-link { cursor:pointer; font-weight:700; text-decoration:underline; text-underline-offset:2px; }
+[data-theme="tron-legacy"] .pg-overview th, [data-theme="tron-legacy"] .pg-overview td { border-bottom-color:rgba(0,217,255,.2); }
 .pg-host .jr-pad-row.pg-done .jr-pad-d { color:var(--green); }
 .pg-host .pg-nav { margin-left:auto; display:inline-flex; gap:4px; flex:none !important; }
 .pg-host .pg-seg { display:inline-flex; gap:0; }
