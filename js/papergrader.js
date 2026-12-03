@@ -250,24 +250,21 @@
         return { n: ts.length, done: done.length, avg: pcts.length ? Math.round(pcts.reduce((a, x) => a + x, 0) / pcts.length) : null }; };
       cfg.papers.forEach((p, i) => {
         const k = stats(p), on = p.id === s.paperId;
-        const r = mk("button", `jr-pad-row jr-pad-full${on ? " on" : ""}${k.n && k.done === k.n ? " pg-done" : ""}`); r.type = "button";
+        const r = mk("div", `jr-pad-row jr-pad-full pg-paperrow${on ? " on" : ""}${k.n && k.done === k.n ? " pg-done" : ""}`);
+        r.tabIndex = 0; r.setAttribute("role", "button"); r.setAttribute("aria-pressed", String(on));
         const top = mk("span", "jr-pad-rowtop");
         top.append(mk("span", "jr-pad-n", String(i + 1).padStart(2, "0")), mk("span", "jr-pad-d", `${k.done}/${k.n} graded`));
+        const grade = b("Grade ▸", () => { s.paperId = p.id; s.sel = null; s.level = "students"; rerender(); }, "jr-pad-new pg-gradebtn", `Grade “${p.name}”: the index lists your ${p.by === "groups" ? "groups" : "students"}`);
+        top.appendChild(grade);
         r.append(top, mk("span", "jr-pad-t", p.name), mk("span", "jr-pad-s", [p.by === "groups" ? "by group" : "by student", plural(p.rubrics.length, "rubric"), k.avg !== null ? `average ${k.avg}%` : ""].filter(Boolean).join(" · ")));
-        r.addEventListener("click", () => { s.paperId = p.id; s.sel = null; s.level = "students"; rerender(); });
+        const pick = () => { if (s.paperId === p.id) return; s.paperId = p.id; s.sel = null; rerender(); };
+        r.addEventListener("click", pick);
+        r.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
         rowsEl.appendChild(r);
       });
       list.append(lh, rowsEl);
-      dh.appendChild(mk("span", "jr-pad-dlabel", "Papers"));
-      const tb = mk("table", "pg-overview");
-      const hr = mk("tr"); ["Paper", "Rate by", "Rubrics", "Graded", "Average"].forEach((x) => hr.appendChild(mk("th", "", x))); tb.appendChild(hr);
-      cfg.papers.forEach((p) => {
-        const k = stats(p), tr = mk("tr");
-        const nm = mk("td", "pg-link", p.name); nm.addEventListener("click", () => { s.paperId = p.id; s.sel = null; s.level = "students"; rerender(); });
-        tr.append(nm, mk("td", "", p.by === "groups" ? "group" : "student"), mk("td", "", String(p.rubrics.length)), mk("td", "", `${k.done} / ${k.n}`), mk("td", "", k.avg !== null ? `${k.avg}%` : "—"));
-        tb.appendChild(tr);
-      });
-      db.append(mk("p", "hint", "Pick a paper in the index to rate it: the index then lists your students (or groups)."), tb);
+      dh.append(mk("span", "jr-pad-dlabel", `Paper information · ${paper.name}`), b("Grade this paper ▸", () => { s.sel = null; s.level = "students"; rerender(); }, "jr-pad-new pg-dhgrade"));
+      db.appendChild(paperInfo(tool, paper, stats(paper), rerender));
       det.append(dh, db);
       screen.append(list, det);
     } else {
@@ -432,6 +429,112 @@
     if (i < targets.length - 1) nx.appendChild(b(`Next: ${targets[i + 1].label} ▸`, () => { s.sel = targets[i + 1].key; rerender(); }, "btn btn-primary btn-small"));
     else nx.appendChild(mk("span", "hint", "That's the last one."));
     box.appendChild(nx);
+    return box;
+  }
+
+  /** The highlighted paper's stats and settings (the papers level of the index). */
+  function paperInfo(tool, paper, k, rerender) {
+    const box = mk("div", "pg-info-page");
+    // ----- stats -----
+    const targets = S.paperTargets(paper);
+    const res = targets.map((t) => ({ t, r: S.paperResult(paper, t.key) })).filter((x) => x.r.total !== null && x.r.max > 0);
+    const pcts = res.map((x) => (x.r.total / x.r.max) * 100);
+    const stat = mk("div", "pg-stats");
+    const tile = (label, val) => { const d = mk("div", "pg-stat"); d.append(mk("span", "pg-statv", val), mk("span", "pg-statl", label)); stat.appendChild(d); };
+    tile("graded", `${k.done} / ${k.n}`);
+    tile("average", pcts.length ? `${Math.round(pcts.reduce((a, x) => a + x, 0) / pcts.length)}%` : "—");
+    tile("highest", pcts.length ? `${Math.round(Math.max(...pcts))}%` : "—");
+    tile("lowest", pcts.length ? `${Math.round(Math.min(...pcts))}%` : "—");
+    tile("comments", String(targets.filter((t) => (paper.comments[t.key] || "").trim()).length));
+    box.appendChild(stat);
+    if (paper.rubrics.length && res.length) {
+      const tb = mk("table", "pg-overview");
+      const hr = mk("tr"); ["Rubric", "Average", "Out of", "Weight"].forEach((x) => hr.appendChild(mk("th", "", x))); tb.appendChild(hr);
+      paper.rubrics.forEach((e) => {
+        const vals = targets.map((t) => (paper.scores[t.key] || {})[e.id]).filter((v) => typeof v === "number");
+        const tr = mk("tr");
+        tr.append(mk("td", "", rubricText(e)), mk("td", "", vals.length ? String(round(vals.reduce((a, x) => a + x, 0) / vals.length)) : "—"), mk("td", "", String(e.points)), mk("td", "", e.weight === null ? "—" : `${e.weight}%`));
+        tb.appendChild(tr);
+      });
+      box.appendChild(tb);
+    }
+
+    // ----- settings -----
+    box.appendChild(mk("h4", "pg-h", "Settings"));
+    const nm = mk("input"); nm.type = "text"; nm.value = paper.name;
+    nm.addEventListener("change", () => { if (!nm.value.trim()) { nm.value = paper.name; return; } paper.name = nm.value.trim(); flushNow(); rerender(); });
+    const f1 = mk("label", "pg-field"); f1.append(mk("span", "", "Name"), nm); box.appendChild(f1);
+    const by = mk("div", "pg-seg pg-byrow");
+    by.appendChild(mk("span", "pg-fl", "Rate by"));
+    [["students", "Students"], ["groups", "Groups (Seating Chart)"]].forEach(([key, l]) => {
+      by.appendChild(b(l, () => {
+        if (paper.by === key) return;
+        if (Object.keys(paper.scores).length && !confirm(`Rate this paper by ${key} instead? Scores already given stay saved but only show again if you switch back.`)) return;
+        paper.by = key; flushNow(); rerender();
+      }, `btn btn-small ${paper.by === key ? "btn-primary" : "btn-ghost"}`));
+    });
+    box.appendChild(by);
+
+    // which rubrics: every bank rubric, ticked = on this paper (with its points and weight)
+    box.appendChild(mk("h4", "pg-h", "Rubrics on this paper"));
+    box.appendChild(mk("p", "hint", "Tick the bank's rubrics this paper uses. Set each one's points and weight (leave every weight blank to simply add the points up)."));
+    const rl = mk("div", "pg-rublist");
+    const inPaper = (rid) => paper.rubrics.find((e) => e.rubricId === rid);
+    const ordered = [...paper.rubrics.map((e) => PaperRubricBank.find(e.rubricId) || { id: e.rubricId, text: "(rubric removed from the bank)" }), ...PaperRubricBank.rubrics.filter((r) => !inPaper(r.id))];
+    if (!ordered.length) rl.appendChild(mk("p", "hint", "The bank is empty: add a rubric below."));
+    ordered.forEach((r) => {
+      const e = inPaper(r.id);
+      const row = mk("div", `pg-rubpick${e ? " on" : ""}`);
+      const cb = mk("input"); cb.type = "checkbox"; cb.checked = !!e;
+      cb.addEventListener("change", () => {
+        if (cb.checked) {
+          if (paper.rubrics.length >= MAX_RUBRICS_PER_PAPER) { cb.checked = false; alert(`A paper can have up to ${MAX_RUBRICS_PER_PAPER} rubrics.`); return; }
+          paper.rubrics.push({ id: uid("pr"), rubricId: r.id, points: 5, weight: null });
+        } else {
+          const used = Object.values(paper.scores).some((m) => m[e.id] !== undefined);
+          if (used && !confirm("Take this rubric off this paper? Scores given for it on this paper are removed (it stays in the bank).")) { cb.checked = true; return; }
+          paper.rubrics.splice(paper.rubrics.indexOf(e), 1); Object.values(paper.scores).forEach((m) => delete m[e.id]);
+        }
+        flushNow(); rerender();
+      });
+      const lab = mk("label", "pg-rubpickl"); lab.append(cb, mk("span", "", r.text || "(no description yet)"));
+      row.appendChild(lab);
+      if (e) {
+        const meta = mk("span", "pg-rubmeta");
+        const ps = mk("select");
+        for (let n = 1; n <= MAX_POINTS; n++) { const o = mk("option", "", `out of ${n}`); o.value = String(n); ps.appendChild(o); }
+        ps.value = String(e.points);
+        ps.addEventListener("change", () => { e.points = Number(ps.value); Object.values(paper.scores).forEach((m) => { if (typeof m[e.id] === "number" && m[e.id] > e.points) m[e.id] = e.points; }); flushNow(); rerender(); });
+        const wi = mk("input"); wi.type = "number"; wi.min = "0"; wi.max = "100"; wi.placeholder = "—"; wi.value = e.weight === null ? "" : String(e.weight);
+        wi.addEventListener("change", () => { const v = wi.value.trim(); e.weight = v === "" ? null : Math.max(0, Math.min(100, Number(v) || 0)); flushNow(); rerender(); });
+        const wl = mk("label", "pg-w"); wl.append(wi, mk("span", "", "%"));
+        const i = paper.rubrics.indexOf(e);
+        meta.append(ps, wl, b("↑", () => { if (i > 0) { [paper.rubrics[i - 1], paper.rubrics[i]] = [paper.rubrics[i], paper.rubrics[i - 1]]; flushNow(); rerender(); } }, "btn btn-ghost btn-small pg-mini", "Move up"));
+        row.appendChild(meta);
+      }
+      rl.appendChild(row);
+    });
+    box.appendChild(rl);
+    if (paper.rubrics.some((r) => r.weight !== null)) {
+      const sum = paper.rubrics.reduce((a, r) => a + (r.weight > 0 ? r.weight : 0), 0);
+      box.appendChild(mk("p", Math.round(sum) === 100 ? "hint" : "pg-warn", `Weights add up to ${round(sum)}%${Math.round(sum) === 100 ? "." : " (they should add up to 100%)."}`));
+    }
+    const add = mk("div", "pg-add");
+    const nt = mk("input"); nt.type = "text"; nt.placeholder = "New rubric, e.g. “Clear thesis statement”";
+    const make = async () => {
+      const t = nt.value.trim(); if (!t) { nt.focus(); return; }
+      let r; try { r = PaperRubricBank.add(); } catch (e) { alert(e.message); return; }
+      PaperRubricBank.setText(r.id, t); await saveBank();
+      if (paper.rubrics.length < MAX_RUBRICS_PER_PAPER) paper.rubrics.push({ id: uid("pr"), rubricId: r.id, points: 5, weight: null });
+      flushNow(); rerender();
+    };
+    nt.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); make(); } });
+    add.append(nt, b("+ New rubric", make, "btn btn-ghost btn-small", "Adds it to the bank and ticks it for this paper"));
+    box.appendChild(add);
+
+    const del = mk("div", "pg-actrow pg-del");
+    del.appendChild(b("Delete this paper", () => { if (!confirm(`Delete "${paper.name}"? Its ratings and comments are removed, and Main Scores items pulling from it lose those scores.`)) return; S.removePaper(tool.id, paper.id); flushNow(); rerender(); }, "btn btn-ghost btn-small cmq-danger"));
+    box.appendChild(del);
     return box;
   }
 
@@ -625,6 +728,24 @@
 .pg-host .pg-pron { font-size:.78em; font-weight:400; opacity:.75; text-transform:none; letter-spacing:normal; }
 .pg-host .pg-info { opacity:.7; }
 .pg-overview { border-collapse:collapse; width:100%; max-width:760px; margin-top:8px; }
+.pg-host .pg-paperrow { cursor:pointer; }
+.pg-host .pg-gradebtn { margin-left:auto; flex:none !important; }
+.pg-host .pg-dhgrade { margin-left:auto; flex:none !important; }
+.pg-info-page { display:flex; flex-direction:column; gap:10px; max-width:860px; }
+.pg-stats { display:flex; flex-wrap:wrap; gap:10px; }
+.pg-stat { display:flex; flex-direction:column; align-items:flex-start; border:1px solid var(--line); border-radius:10px; padding:6px 14px; min-width:96px; }
+.pg-statv { font-size:1.35rem; font-weight:700; } .pg-statl { font-size:.72rem; text-transform:uppercase; letter-spacing:.08em; opacity:.7; }
+.pg-h { margin:12px 0 0; }
+.pg-byrow { align-items:center; gap:0; } .pg-fl { font-size:.85rem; margin-right:10px; }
+.pg-rublist { display:flex; flex-direction:column; gap:4px; }
+.pg-rubpick { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:4px 8px; border:1px solid transparent; border-radius:8px; }
+.pg-rubpick.on { border-color:var(--line); }
+.pg-rubpickl { display:flex; align-items:center; gap:8px; flex:1 1 260px; cursor:pointer; }
+.pg-rubpick:not(.on) .pg-rubpickl span { opacity:.7; }
+.pg-del { margin-top:10px; }
+[data-theme="tron-legacy"] .pg-stat { border-color:rgba(0,217,255,.3); background:rgba(0,217,255,.04); }
+[data-theme="tron-legacy"] .pg-statv { color:#7fe6ff; }
+[data-theme="tron-legacy"] .pg-rubpick.on { border-color:rgba(0,217,255,.3); background:rgba(0,217,255,.03); }
 .pg-overview th, .pg-overview td { text-align:left; padding:5px 10px; border-bottom:1px solid var(--line); }
 .pg-overview .pg-link { cursor:pointer; font-weight:700; text-decoration:underline; text-underline-offset:2px; }
 [data-theme="tron-legacy"] .pg-overview th, [data-theme="tron-legacy"] .pg-overview td { border-bottom-color:rgba(0,217,255,.2); }
