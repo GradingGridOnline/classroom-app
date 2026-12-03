@@ -188,7 +188,7 @@
 
     const wrap = mk("div", "jr-bookwrap jr-pad cmq-pad pcp-pad pg-pad");
     const head = mk("div", "jr-stage-head");
-    head.append(mk("span", "", tool.name), mk("span", "", paper ? `${paper.name} · ${graded} of ${plural(targets.length, paper.by === "groups" ? "group" : "student")} graded` : plural(cfg.papers.length, "paper")));
+    head.append(mk("span", "", tool.name), mk("span", "pg-headinfo", paper ? `${paper.name} · ${graded} of ${plural(targets.length, paper.by === "groups" ? "group" : "student")} graded` : plural(cfg.papers.length, "paper")));
 
     // ----- Command -----
     const cmd = mk("div", "jr-pad-cmd");
@@ -286,14 +286,14 @@
         r.append(top, t2);
         if (info) r.appendChild(mk("span", "jr-pad-s pg-info", info));
         r.appendChild(mk("span", "jr-pad-s pg-score", scoreLine(paper, t.key)));
-        r.addEventListener("click", () => { s.sel = t.key; rerender(); });
+        r.addEventListener("click", () => { s.sel = t.key; s.ri = 0; flushNow(); rerender(); });
         rowsEl.appendChild(r);
       });
       list.append(lh, rowsEl);
       const target = targets.find((t) => t.key === s.sel);
       const i = targets.indexOf(target);
       const nav = mk("span", "pg-nav");
-      nav.append(b("◂", () => { if (i > 0) { s.sel = targets[i - 1].key; rerender(); } }, "jr-pad-back", "Previous"), b("▸", () => { if (i < targets.length - 1) { s.sel = targets[i + 1].key; rerender(); } }, "jr-pad-back", "Next"));
+      nav.append(b("◂", () => { if (i > 0) { s.sel = targets[i - 1].key; s.ri = 0; flushNow(); rerender(); } }, "jr-pad-back", "Previous"), b("▸", () => { if (i < targets.length - 1) { s.sel = targets[i + 1].key; s.ri = 0; flushNow(); rerender(); } }, "jr-pad-back", "Next"));
       dh.append(mk("span", "jr-pad-dlabel", "Rating"), nav);
       if (target) db.appendChild(ratePage(tool, paper, target, targets, s, rerender));
       else db.appendChild(mk("p", "hint", "Pick a student in the index."));
@@ -321,8 +321,9 @@
     const tot = mk("div", "pg-total", scoreLine(paper, target.key));
     who.appendChild(tot);
     box.appendChild(who);
-    const sc = paper.scores[target.key] || (paper.scores[target.key] = {});
+    const sc = paper.scores[target.key] || {};
     const touched = () => {
+      if (Object.keys(sc).length) paper.scores[target.key] = sc;
       if (!Object.keys(sc).length) { delete paper.scores[target.key]; delete paper.gradedAt[target.key]; } else paper.gradedAt[target.key] = new Date().toISOString();
       tot.textContent = scoreLine(paper, target.key);
       refreshIndex(box.closest(".pg-pad"), paper, targets);
@@ -332,6 +333,7 @@
 
     // rubrics
     const rl = mk("div", "pg-rubrics");
+    const kbRows = []; // { entry, row, draw } — for keyboard rating
     if (!paper.rubrics.length) rl.appendChild(mk("p", "hint", "No rubrics on this paper yet: add one below (from the bank, or type a new one)."));
     paper.rubrics.forEach((entry, ri) => {
       const row = mk("div", "pg-rub");
@@ -376,6 +378,7 @@
       if (cur !== undefined) draw();
       row.append(top, btns);
       rl.appendChild(row);
+      kbRows.push({ entry, row, draw });
     });
     box.appendChild(rl);
     if (weighted) {
@@ -418,9 +421,67 @@
 
     const i = targets.indexOf(target);
     const nx = mk("div", "pg-next");
-    if (i < targets.length - 1) nx.appendChild(b(`Next: ${targets[i + 1].label} ▸`, () => { s.sel = targets[i + 1].key; rerender(); }, "btn btn-primary btn-small"));
+    const kbHint = mk("span", "pg-kbhint");
+    nx.appendChild(kbHint);
+    if (i < targets.length - 1) nx.appendChild(b(`Next: ${targets[i + 1].label} ▸`, () => { s.sel = targets[i + 1].key; s.ri = 0; flushNow(); rerender(); }, "btn btn-primary btn-small"));
     else nx.appendChild(mk("span", "hint", "That's the last one."));
     box.appendChild(nx);
+
+    // ----- keyboard rating: click in the box (yellow outline) to score with the keys -----
+    // numbers score the outlined rubric (10 and up: type the digits in turn, e.g. 1 then 4 = 14) · Enter = next rubric
+    // (after the last: the next student) · ↓ → next student · ↑ ← previous · E exempt · Backspace clear · Esc stop
+    box.tabIndex = 0;
+    const setActive = (ri) => {
+      s.ri = Math.max(0, Math.min(kbRows.length - 1, ri || 0)); s.buf = "";
+      kbRows.forEach((x, k) => x.row.classList.toggle("pg-kbrub", !!s.kb && k === s.ri));
+      const r = kbRows[s.ri]; if (s.kb && r) r.row.scrollIntoView({ block: "nearest" });
+    };
+    const setKb = (on) => {
+      s.kb = on; box.classList.toggle("pg-kb", on);
+      kbHint.textContent = on ? "Keys: numbers score · Enter next rubric · ↓ → next student · ↑ ← previous · E exempt · Backspace clear · Esc stop" : "Click inside this box to rate with the keyboard.";
+      setActive(s.ri);
+    };
+    const go = (d) => {
+      const j = i + d; if (j < 0 || j >= targets.length) return;
+      flushNow(); s.sel = targets[j].key; s.ri = 0; rerender();
+    };
+    const put = (v) => {
+      const r = kbRows[s.ri]; if (!r) return;
+      if (v === null) delete sc[r.entry.id]; else sc[r.entry.id] = v;
+      r.draw(); touched();
+    };
+    box.addEventListener("mousedown", (e) => {
+      const idx = kbRows.findIndex((x) => x.row.contains(e.target));
+      if (idx >= 0) s.ri = idx;
+      if (!s.kb) setKb(true); else setActive(s.ri);
+      if (!e.target.closest("input, textarea, select, button, a")) { e.preventDefault(); box.focus({ preventScroll: true }); }
+    });
+    box.addEventListener("keydown", (e) => {
+      if (!s.kb || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.target.closest("input, textarea, select")) { if (e.key === "Escape") { e.target.blur(); box.focus({ preventScroll: true }); } return; } // typing a comment or a weight
+      const k = e.key;
+      if (k === "ArrowDown" || k === "ArrowRight") { e.preventDefault(); go(1); }
+      else if (k === "ArrowUp" || k === "ArrowLeft") { e.preventDefault(); go(-1); }
+      else if (/^[0-9]$/.test(k)) {
+        e.preventDefault();
+        const r = kbRows[s.ri]; if (!r) return;
+        let cand = (s.buf && s.buf !== "0" ? s.buf : "") + k;
+        if (Number(cand) > r.entry.points) cand = k; // too big to continue: start again with this digit
+        if (Number(cand) > r.entry.points) return;
+        s.buf = cand; put(Number(cand));
+      } else if (k === "Enter") {
+        e.preventDefault();
+        if (s.ri < kbRows.length - 1) setActive(s.ri + 1); else go(1);
+      } else if (k === "e" || k === "E") { e.preventDefault(); s.buf = ""; put("E"); }
+      else if (k === "Backspace" || k === "Delete") { e.preventDefault(); s.buf = ""; put(null); }
+      else if (k === "Escape") { e.preventDefault(); setKb(false); box.blur(); }
+    });
+    const outside = (e) => {
+      if (!box.isConnected) { document.removeEventListener("mousedown", outside, true); return; }
+      if (s.kb && !box.contains(e.target)) setKb(false);
+    };
+    document.addEventListener("mousedown", outside, true);
+    requestAnimationFrame(() => { setKb(!!s.kb); if (s.kb) box.focus({ preventScroll: true }); });
     return box;
   }
 
@@ -524,10 +585,47 @@
     add.append(nt, b("+ New rubric", make, "btn btn-ghost btn-small", "Adds it to the bank and ticks it for this paper"));
     box.appendChild(add);
 
+    box.appendChild(bankBlock(rerender));
+
     const del = mk("div", "pg-actrow pg-del");
     del.appendChild(b("Delete this paper", () => { if (!confirm(`Delete "${paper.name}"? Its ratings and comments are removed, and Main Scores items pulling from it lose those scores.`)) return; S.removePaper(tool.id, paper.id); flushNow(); rerender(); }, "btn btn-ghost btn-small cmq-danger"));
     box.appendChild(del);
     return box;
+  }
+
+  /** The Paper Grader's Rubric Bank, laid out like Presentation Calc's (a separate bank: never shared with it). */
+  function bankBlock(rerender) {
+    const block = mk("div", "rubric-bank-block pg-bankblock");
+    block.appendChild(mk("h5", "", "Rubric Bank (shared by every paper and course — not by Presentation Calc)"));
+    const table = mk("table", "rubric-bank-grid");
+    table.innerHTML = "<thead><tr><th>Rubric</th><th></th></tr></thead>";
+    const tbody = mk("tbody");
+    if (!PaperRubricBank.rubrics.length) { const tr = mk("tr"), td = mk("td", "hint", "No rubrics yet — click “+ Add Rubric” below to write one."); td.colSpan = 2; tr.appendChild(td); tbody.appendChild(tr); }
+    PaperRubricBank.rubrics.forEach((r) => {
+      const tr = mk("tr"), t1 = mk("td"), t2 = mk("td");
+      const inp = mk("input"); inp.type = "text"; inp.value = r.text; inp.placeholder = "Describe the rubric…";
+      inp.addEventListener("change", async () => { PaperRubricBank.setText(r.id, inp.value.trim()); await saveBank(); rerender(); });
+      t1.appendChild(inp);
+      t2.appendChild(b("×", async () => {
+        if (!confirm("Remove this rubric from the Paper Grader's bank? It disappears for every course; papers using it lose it.")) return;
+        PaperRubricBank.remove(r.id);
+        S.tools.filter((t) => t.type === "paper").forEach((t) => S.paperList(t.id).forEach((p) => {
+          const gone = p.rubrics.filter((e) => e.rubricId === r.id).map((e) => e.id);
+          if (!gone.length) return;
+          p.rubrics = p.rubrics.filter((e) => e.rubricId !== r.id);
+          Object.values(p.scores).forEach((m) => gone.forEach((id) => delete m[id]));
+        }));
+        await saveBank(); flushNow(); rerender();
+      }, "btn btn-ghost btn-small", "Remove this rubric from the shared bank"));
+      tr.append(t1, t2); tbody.appendChild(tr);
+    });
+    table.appendChild(tbody); block.appendChild(table);
+    block.appendChild(b("+ Add Rubric", async () => {
+      try { PaperRubricBank.add(); } catch (e) { alert(e.message); return; }
+      await saveBank(); rerender();
+      requestAnimationFrame(() => { const ins = document.querySelectorAll(".pg-bankblock input"); const last = ins[ins.length - 1]; if (last) last.focus(); });
+    }));
+    return block;
   }
 
   /** Updates the index rows and counts in place (no redraw while grading). */
@@ -545,7 +643,7 @@
     });
     const prog = pad.querySelector(".pg-prog"); if (prog) prog.textContent = `${n}/${targets.length}`;
     const badge = pad.querySelector(".jr-pad-cmd .count-badge"); if (badge) badge.textContent = `${n}/${targets.length}`;
-    const hr = pad.querySelector(".jr-stage-head > span:last-child"); if (hr && !hr.classList.contains("scoring-save")) hr.textContent = `${paper.name} · ${n} of ${plural(targets.length, paper.by === "groups" ? "group" : "student")} graded`;
+    const hr = pad.querySelector(".jr-stage-head > .pg-headinfo"); if (hr) hr.textContent = `${paper.name} · ${n} of ${plural(targets.length, paper.by === "groups" ? "group" : "student")} graded`;
   }
 
   // ----- the bank page -----
@@ -745,7 +843,15 @@
 .pg-host .pg-nav { margin-left:auto; display:inline-flex; gap:4px; flex:none !important; }
 .pg-host .pg-seg { display:inline-flex; gap:0; }
 .pg-host .pg-seg .btn { border-radius:0; } .pg-host .pg-seg .btn:first-child { border-radius:6px 0 0 6px; } .pg-host .pg-seg .btn:last-child { border-radius:0 6px 6px 0; }
-.pg-rate { display:flex; flex-direction:column; gap:12px; }
+.pg-rate { display:flex; flex-direction:column; gap:12px; padding:10px 12px; margin:-10px -12px; border-radius:12px; outline:none; border:2px solid transparent; transition:border-color .15s, box-shadow .15s; }
+.pg-rate.pg-kb { border-color:#ffe14a; box-shadow:0 0 0 1px rgba(255,225,74,.5), 0 0 16px rgba(255,214,0,.55), inset 0 0 12px rgba(255,214,0,.12); }
+.pg-rate.pg-kb .pg-rub.pg-kbrub { border-color:#ffe14a !important; box-shadow:0 0 0 1px #ffe14a, 0 0 14px rgba(255,214,0,.6); }
+.pg-kbhint { font-size:.78rem; opacity:.75; margin-right:auto; }
+.pg-rate.pg-kb .pg-kbhint { color:#c9a400; opacity:1; }
+[data-theme="tron-legacy"] .pg-rate.pg-kb .pg-kbhint { color:#ffe14a; }
+.pg-bankblock { margin-top:16px; }
+.pg-bankblock .rubric-bank-grid { width:100%; }
+.pg-bankblock .rubric-bank-grid input { width:100%; }
 .pg-who { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 14px; border-bottom:1px solid var(--line); padding-bottom:8px; }
 .pg-name { font-family:var(--font-heading); font-size:1.4rem; font-weight:700; }
 .pg-whosub { font-size:.85rem; opacity:.75; }
@@ -769,7 +875,7 @@
 .pg-add select { max-width:320px; } .pg-add input { flex:1 1 220px; min-width:0; }
 .pg-comment { display:flex; flex-direction:column; gap:4px; font-weight:600; }
 .pg-comment textarea { font:inherit; font-weight:400; width:100%; }
-.pg-next { display:flex; justify-content:flex-end; }
+.pg-next { display:flex; justify-content:flex-end; align-items:center; gap:10px; flex-wrap:wrap; }
 .pg-bank, .pg-results { display:flex; flex-direction:column; gap:10px; max-width:860px; }
 .pg-bankrow { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
 .pg-bankrow input { flex:1 1 300px; min-width:0; }
