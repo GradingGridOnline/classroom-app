@@ -126,7 +126,7 @@
 <h4>Two views</h4>
 <ul>
 <li><b>Table</b> — one row per student, one column per class session. For each box pick a participation code, an infraction if any, and type a memo.</li>
-<li><b>Seating Grid</b> — your seating chart, with a card on each desk. Choose the <b>Class</b> and <b>Date</b> at the top, then mark each card. <b>Mark all present (P)</b> does everyone at once.</li>
+<li><b>Seating Grid</b> — your seating chart, with a card on each desk. Choose the <b>Class</b> and <b>Date</b> in Command at the top, then mark each card. <b>Mark all present (P)</b> does everyone at once; its <b>▾</b> marks everyone with another code (A, L, E…) or clears them. <b>Export to LMS</b> is there too.</li>
 </ul>
 <h4>Seating Grid details</h4>
 <ul>

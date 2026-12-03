@@ -55,6 +55,52 @@
   wrap.append(head, stack, foot); host.appendChild(wrap);
   panel.prepend(host);
 
+  // ----- Seating Grid controls live in Command: Class, Date, Mark all (▾ other codes), Export to LMS -----
+  const seatSel = $("att-seating-session"), seatDate = $("att-seating-date"), presentBtn = $("att-seating-present-btn"), exportBtn = $("att-seating-export-btn");
+  const seatGroups = [];
+  if (seatSel && presentBtn) {
+    const grp = (label) => { const g = mk("div", "pad-group at-seatgrp"); g.dataset.label = label; seatGroups.push(g); return g; };
+    const gClass = grp("Class");
+    const lab = (text, input) => { const l = mk("label", "at-cmdfield"); l.append(mk("span", "", text), input); return l; };
+    gClass.append(seatSel); // the group's label already says "Class"
+    if (seatDate) gClass.append(lab("Date", seatDate));
+    panel.querySelectorAll('label[for="att-seating-session"], label[for="att-seating-date"]').forEach((x) => x.remove());
+    const gMark = grp("Mark");
+    const split = mk("span", "split-btn");
+    const caret = mk("button", "btn btn-ghost split-caret", "▾"); caret.type = "button"; caret.title = "Mark everyone with another code"; caret.setAttribute("aria-haspopup", "true");
+    let menu = null;
+    const closeMenu = () => { if (menu) { menu.remove(); menu = null; } };
+    const markAll = (code) => {
+      const sid = typeof attendanceSeatingSessionId !== "undefined" ? attendanceSeatingSessionId : null;
+      if (!sid) return;
+      if (code === "P") AttendanceModule.markAllPresent(sid, RosterModule.students.map((x) => x.id));
+      else RosterModule.students.forEach((x) => AttendanceModule.setRecord(x.id, sid, { code }));
+      renderAttendance();
+    };
+    caret.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (menu) { closeMenu(); return; }
+      menu = mk("div", "split-menu");
+      const codes = (AttendanceModule.settings && AttendanceModule.settings.participationTypes) || ["P", "A"];
+      codes.forEach((c) => { const x = mk("button", "btn btn-ghost btn-small", `Mark all ${c}${c === "P" ? " (present)" : c === "A" ? " (absent)" : ""}`); x.type = "button"; x.addEventListener("click", (ev) => { ev.stopPropagation(); closeMenu(); markAll(c); }); menu.appendChild(x); });
+      const clr = mk("button", "btn btn-ghost btn-small", "Clear all (not recorded)"); clr.type = "button";
+      clr.addEventListener("click", (ev) => { ev.stopPropagation(); closeMenu(); if (confirm("Clear everyone's code for this class? Infractions and memos stay.")) markAll(""); });
+      menu.appendChild(clr);
+      document.body.appendChild(menu);
+      const r = split.getBoundingClientRect();
+      menu.style.top = `${r.bottom + 4}px`;
+      menu.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - menu.offsetWidth - 8))}px`;
+    });
+    document.addEventListener("click", (e) => { if (menu && !menu.contains(e.target)) closeMenu(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
+    window.addEventListener("scroll", closeMenu, true);
+    split.append(presentBtn, caret);
+    gMark.appendChild(split);
+    if (exportBtn) grp("LMS").appendChild(exportBtn);
+    const saveBox = toolbar.querySelector(".pad-save");
+    seatGroups.forEach((g) => toolbar.insertBefore(g, saveBox));
+  }
+
   // ----- pills: Table · Seating Grid · Settings -----
   const PAGES = [["table", "Table"], ["seating", "Seating Grid"], ["settings", "Settings"]];
   let page = typeof attendanceView !== "undefined" && attendanceView === "seating" ? "seating" : "table";
@@ -76,6 +122,7 @@
     if (page !== "settings") page = typeof attendanceView !== "undefined" && attendanceView === "seating" ? "seating" : "table";
     body.classList.toggle("at-page-settings", page === "settings");
     body.classList.toggle("at-page-main", page !== "settings");
+    seatGroups.forEach((g) => { g.hidden = page !== "seating"; }); // the Seating Grid's controls show with it
     bars.querySelectorAll(".jr-pad-bar").forEach((x) => { const on = x.dataset.page === page; x.classList.toggle("on", on); x.setAttribute("aria-selected", String(on)); });
     dlabel.textContent = page === "settings" ? "Attendance Settings" : page === "seating" ? "Seating grid" : "Attendance table";
     const A = window.AttendanceModule, n = A && A.sessions ? A.sessions.length : 0, people = ((window.RosterModule && RosterModule.students) || []).length;
@@ -106,6 +153,11 @@
 #attendance-panel .at-host .jr-pad-cmd > .panel-toolbar { margin:0; border:0; background:none; box-shadow:none; }
 #attendance-panel .at-host .jr-pad-cmd .pad-group[data-label="View"] { display:none !important; } /* the pills switch the view */
 #attendance-panel .at-host .jr-pad-cmd .pad-save { margin-left:auto; }
+#attendance-panel .at-host .jr-pad-cmd .at-seatgrp[hidden] { display:none !important; }
+#attendance-panel .at-host .jr-pad-cmd .at-seatgrp { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+#attendance-panel .at-host .at-cmdfield { display:inline-flex; align-items:center; gap:6px; font-size:.8rem; }
+#attendance-panel .at-host .at-cmdfield select { min-width:9em; }
+#attendance-panel .at-host .jr-pad-cmd .split-btn .btn { white-space:nowrap; }
 /* the pages */
 #attendance-panel .at-body.at-page-main > .attendance-settings { display:none !important; }
 #attendance-panel .at-body.at-page-settings > :not(.attendance-settings) { display:none !important; }
