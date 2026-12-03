@@ -3260,15 +3260,15 @@ function buildItemScoreSourcesPanel(item) {
           await saveScoringThen(renderScoring);
         });
         addGridWideRow(testSelect);
-      } else if (tool.type === "presentation" || tool.type === "table") {
+      } else if (tool.type === "presentation" || tool.type === "table" || tool.type === "paper") {
         const projectSelect = document.createElement("select");
         projectSelect.style.width = "100%";
         projectSelect.style.marginBottom = "6px";
         const blankProject = document.createElement("option");
         blankProject.value = "";
-        blankProject.textContent = "— choose a project —";
+        blankProject.textContent = tool.type === "paper" ? "— choose a paper —" : "— choose a project —";
         projectSelect.appendChild(blankProject);
-        (tool.type === "table" ? ScoringModule.tableProjects(tool.id) : ScoringModule.presentationProjects(tool.id)).forEach((project, pi) => {
+        (tool.type === "table" ? ScoringModule.tableProjects(tool.id) : tool.type === "paper" ? ScoringModule.paperList(tool.id) : ScoringModule.presentationProjects(tool.id)).forEach((project, pi) => {
           const opt = document.createElement("option");
           opt.value = project.id;
           opt.textContent = project.name;
@@ -3862,7 +3862,7 @@ function setScoringTabLabel(btn, tool) {
   btn.textContent = tool.name;
   const sub = document.createElement("span");
   sub.className = "tab-sub";
-  sub.textContent = { table: "tracker", presentation: "presentation", testbank: "quizzes · uploads" }[tool.type] || (SCORING_TOOL_TYPES[tool.type] || "").toLowerCase();
+  sub.textContent = { table: "tracker", presentation: "presentation", testbank: "quizzes · uploads", paper: "papers · rubrics" }[tool.type] || (SCORING_TOOL_TYPES[tool.type] || "").toLowerCase();
   btn.appendChild(sub);
 }
 

@@ -1,0 +1,626 @@
+// ===== Paper Grader: a scoring tool for rating one student's (or group's) paper, worksheet, essay… =====
+// tool.config = { papers: [paper] }. A paper (one assignment) holds:
+//   { id, name, by: "students" | "groups",
+//     rubrics: [{ id, rubricId, points, weight }]   — weight is a percentage (null = not set), as in Presentation Calc,
+//     scores:  { key: { entryId: number | "E" } }   — key = a student's id, or "g<group number>" (Seating Chart groups),
+//     comments: { key: text }, gradedAt: { key: iso },
+//     email: { subject, message }, deliveries: [DeliveryLog entries] }
+// Rubric texts come from the Paper Grader's own shared bank (paperrubricbank.json): the same system as Presentation
+// Calc's bank (RubricBankModule), but a separate bank. Main Scores pulls one chosen paper per item (Score Sources);
+// a student's score there = their paper's total ÷ its maximum × the item's points.
+// The pad (index of students on the left, the rating screen on the right) follows Presentation Calc's datapad.
+// Load AFTER app.js, scoring.js, rubricbank.js, prescalcpad.js and scoringpad.js.
+(function () {
+  if (typeof ScoringModule === "undefined" || typeof SCORING_TOOL_TYPES === "undefined") return;
+  const S = ScoringModule;
+  SCORING_TOOL_TYPES.paper = "Paper Grader";
+  const MAX_POINTS = 20, MAX_PAPERS = 60, MAX_RUBRICS_PER_PAPER = 30;
+  const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined && text !== null) n.textContent = text; return n; };
+  const b = (label, fn, cls, title) => { const x = mk("button", cls || "btn btn-ghost btn-small", label); x.type = "button"; if (title) x.title = title; x.addEventListener("click", (e) => { e.stopPropagation(); fn(e); }); return x; };
+  const uid = (p) => `${p}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  const round = (x) => Math.round(x * 100) / 100;
+  const flushNow = () => { try { if (window.GGOAutosave && GGOAutosave.enabled()) GGOAutosave.flush(); } catch (e) {} };
+  let flushT = null;
+  const flush = () => { clearTimeout(flushT); flushT = setTimeout(flushNow, 700); }; // many quick clicks while grading: save once they pause
+
+  // ---------- the Paper Grader's own rubric bank (same system as Presentation Calc's, another file) ----------
+  const PaperRubricBank = Object.assign(Object.create(RubricBankModule), {
+    rubrics: [], loaded: false, dirty: false,
+    async load() { const d = await storage.loadFile("paperrubricbank.json"); this.rubrics = d && Array.isArray(d.rubrics) ? d.rubrics : []; this.loaded = true; this.dirty = false; },
+    async save() { await storage.saveFile("paperrubricbank.json", { rubrics: this.rubrics }); this.dirty = false; },
+  });
+  window.PaperRubricBank = PaperRubricBank;
+  const saveBank = async () => { try { await PaperRubricBank.save(); } catch (e) { alert(`Couldn't save the rubric bank: ${e.message}`); } };
+
+  // ---------- data ----------
+  function normPaper(p) {
+    if (!p.id) p.id = uid("paper");
+    if (typeof p.name !== "string" || !p.name.trim()) p.name = "Paper";
+    if (p.by !== "groups") p.by = "students";
+    if (!Array.isArray(p.rubrics)) p.rubrics = [];
+    p.rubrics.forEach((r) => {
+      if (!r.id) r.id = uid("pr");
+      r.points = Math.max(1, Math.min(MAX_POINTS, Math.round(Number(r.points) || 5)));
+      if (typeof r.weight !== "number" || !(r.weight >= 0)) r.weight = null;
+    });
+    ["scores", "comments", "gradedAt"].forEach((k) => { if (!p[k] || typeof p[k] !== "object") p[k] = {}; });
+    if (!p.email || typeof p.email !== "object") p.email = {};
+    if (typeof p.email.subject !== "string") p.email.subject = "";
+    if (typeof p.email.message !== "string") p.email.message = "";
+    p.deliveries = window.DeliveryLog ? DeliveryLog.clean(p.deliveries) : Array.isArray(p.deliveries) ? p.deliveries : [];
+    return p;
+  }
+  Object.assign(S, {
+    paperConfig(toolId) {
+      const t = this.findTool(toolId);
+      if (!t || t.type !== "paper") return null;
+      if (!t.config || typeof t.config !== "object") t.config = {};
+      if (!Array.isArray(t.config.papers)) t.config.papers = [];
+      t.config.papers.forEach(normPaper);
+      return t.config;
+    },
+    paperList(toolId) { const c = this.paperConfig(toolId); return c ? c.papers : []; },
+    getPaper(toolId, paperId) { return this.paperList(toolId).find((p) => p.id === paperId) || null; },
+    addPaper(toolId, name) {
+      const c = this.paperConfig(toolId);
+      if (!c) throw new Error("That Paper Grader no longer exists.");
+      if (c.papers.length >= MAX_PAPERS) throw new Error(`You've reached the limit of ${MAX_PAPERS} papers.`);
+      const last = c.papers[c.papers.length - 1];
+      const p = normPaper({ name: (name || "").trim() || `Paper ${c.papers.length + 1}`, by: last ? last.by : "students",
+        rubrics: last ? last.rubrics.map((r) => ({ rubricId: r.rubricId, points: r.points, weight: r.weight })) : [] }); // a new paper starts with the last one's rubrics
+      c.papers.push(p);
+      return p;
+    },
+    removePaper(toolId, paperId) {
+      const c = this.paperConfig(toolId); if (!c) return;
+      c.papers = c.papers.filter((p) => p.id !== paperId);
+      this.categories.forEach((cat) => cat.items.forEach((item) => { const s = item.scoreSources; if (s && s.projectSelections && s.projectSelections[toolId] === paperId) delete s.projectSelections[toolId]; }));
+    },
+    /** Who gets rated: [{ key, n, label, sub, studentIds }] — every student, or every Seating Chart group. */
+    paperTargets(paper) {
+      const studs = ((window.RosterModule && RosterModule.students) || []).slice().sort((a, z) => (Number(a.classNumber) || 9999) - (Number(z.classNumber) || 9999) || String(a.name).localeCompare(String(z.name)));
+      if (paper.by !== "groups") return studs.map((s) => ({ key: s.id, n: s.classNumber != null && s.classNumber !== "" ? String(s.classNumber) : "", label: s.name || "(unnamed)", sub: s.schoolId || "", studentIds: [s.id] }));
+      const groups = new Map();
+      studs.forEach((s) => { const g = this._studentGroupNumber(s.id); if (!g) return; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(s); });
+      return [...groups.keys()].sort((a, z) => String(a).localeCompare(String(z), undefined, { numeric: true })).map((g) => ({
+        key: `g${g}`, n: String(g), label: `Group ${g}`, sub: groups.get(g).map((s) => s.name).join(", "), studentIds: groups.get(g).map((s) => s.id) }));
+    },
+    paperKeyFor(paper, studentId) {
+      if (paper.by !== "groups") return studentId;
+      const g = this._studentGroupNumber(studentId);
+      return g ? `g${g}` : null;
+    },
+    /** { total, max } for one student/group (blank = 0 once anything is scored; "E" leaves that rubric out). total null = not graded. */
+    paperResult(paper, key) {
+      const sc = (paper.scores && paper.scores[key]) || {};
+      const cols = paper.rubrics.map((r) => ({ id: r.id, points: r.points, weight: r.weight }));
+      if (!cols.length) return { total: null, max: 0 };
+      const r = this._weightedTotal(cols, (col) => {
+        const v = sc[col.id];
+        if (v === undefined || v === null || v === "") return null;
+        if (String(v).toUpperCase() === "E") return "E";
+        const n = Number(v); return Number.isNaN(n) ? null : n;
+      });
+      return { total: r.total, max: r.max };
+    },
+    /** This student's paper score on a Main Scores item's scale (total ÷ maximum × the item's points), or null. */
+    paperItemPoints(paper, studentId, item) {
+      const key = this.paperKeyFor(paper, studentId);
+      if (!key) return null;
+      const r = this.paperResult(paper, key);
+      if (r.total === null || !(r.max > 0)) return null;
+      return (r.total / r.max) * item.maxPoints;
+    },
+  });
+
+  // a Paper Grader is never a tracker: keep the tracker code from rewriting its config
+  const origTable = S.getTableConfig;
+  S.getTableConfig = function (toolId, projectId) { const t = this.findTool(toolId); if (t && t.type === "paper") return null; return origTable.call(this, toolId, projectId); };
+  // Main Scores: an item pulling from a Paper Grader gets the chosen paper's score
+  const origBreak = S.itemSourceBreakdown;
+  S.itemSourceBreakdown = function (studentId, item) {
+    const res = origBreak.call(this, studentId, item);
+    const cfg = this.getItemScoreSources(item.id);
+    Object.entries(cfg.toolWeights || {}).forEach(([toolId, weight]) => {
+      if (!(weight > 0)) return;
+      const tool = this.findTool(toolId);
+      if (!tool || tool.type !== "paper") return;
+      const paper = this.getPaper(toolId, (cfg.projectSelections || {})[toolId]);
+      if (!paper) return;
+      const pts = this.paperItemPoints(paper, studentId, item);
+      if (pts === null) return;
+      res.sources.push({ key: toolId, label: tool.name, weight, points: pts, contribution: (pts * weight) / 100 });
+    });
+    return res;
+  };
+
+  // ---------- the pad ----------
+  const state = new Map(); // toolId -> { paperId, sel: key, page: "grade" | "results" | "bank" }
+  const st = (tool) => { if (!state.has(tool.id)) state.set(tool.id, { paperId: null, sel: null, page: "grade" }); return state.get(tool.id); };
+  const hosts = new Set();
+
+  function mirrorPadCss() { // the journal pad's Tron look, scoped to .pcp-host (shared with Presentation Calc's pad)
+    if (document.getElementById("pcp-pad-mirror")) return;
+    const src = [...document.querySelectorAll("style")].find((x) => x.textContent.includes(".jr-pad-screen"));
+    if (!src || !src.sheet) return;
+    const want = /\.jr-(pad|stage|bookwrap|sf|blank)/;
+    const conv = (rules) => [...rules].map((r) => {
+      if (r.type === 1) return r.selectorText.includes("#journal-panel") && r.selectorText.includes("tron-legacy") && want.test(r.selectorText) ? `${r.selectorText.replace(/#journal-panel/g, ".pcp-host")} { ${r.style.cssText} }` : "";
+      if (r.type === 4) { const inner = conv(r.cssRules); return inner ? `@media ${r.conditionText} { ${inner} }` : ""; }
+      return "";
+    }).filter(Boolean).join("\n");
+    const s = mk("style"); s.id = "pcp-pad-mirror"; s.textContent = conv(src.sheet.cssRules);
+    document.head.appendChild(s);
+  }
+
+  const rubricText = (entry) => { const r = PaperRubricBank.find(entry.rubricId); return r ? r.text || "(no description yet)" : "(rubric removed from the bank)"; };
+  const scoreLine = (paper, key) => {
+    const r = S.paperResult(paper, key);
+    if (r.total === null) return "not graded";
+    return `${round(r.total)} / ${round(r.max)}${r.max > 0 ? ` · ${Math.round((r.total / r.max) * 100)}%` : ""}`;
+  };
+
+  async function render(tool, container) {
+    if (!PaperRubricBank.loaded) { container.innerHTML = ""; container.appendChild(mk("p", "hint", "Loading the rubric bank…")); try { await PaperRubricBank.ensureLoaded(); } catch (e) {} }
+    const cfg = S.paperConfig(tool.id); if (!cfg) return;
+    const s = st(tool);
+    const oldBody = container.querySelector(".pg-body"); const keepScroll = oldBody ? [oldBody.dataset.k, oldBody.scrollTop] : null;
+    const oldIdx = container.querySelector(".pg-rows"); const keepIdx = oldIdx ? oldIdx.scrollTop : 0;
+    container.innerHTML = "";
+    mirrorPadCss();
+    container.classList.add("cmq-host", "pcp-host", "pg-host");
+    hosts.add(container);
+    const rerender = () => render(tool, container);
+    if (!cfg.papers.some((p) => p.id === s.paperId)) s.paperId = cfg.papers.length ? cfg.papers[cfg.papers.length - 1].id : null;
+    const paper = S.getPaper(tool.id, s.paperId);
+    const targets = paper ? S.paperTargets(paper) : [];
+    if (paper && !targets.some((t) => t.key === s.sel)) s.sel = targets.length ? targets[0].key : null;
+    const graded = paper ? targets.filter((t) => S.paperResult(paper, t.key).total !== null).length : 0;
+
+    const addPaper = () => {
+      const name = prompt("Name for the new paper (for example \"Essay 1\" or \"Worksheet 3\"):", `Paper ${cfg.papers.length + 1}`);
+      if (name === null) return;
+      try { const p = S.addPaper(tool.id, name); s.paperId = p.id; s.page = "grade"; s.sel = null; } catch (e) { alert(e.message); return; }
+      flushNow(); rerender();
+    };
+
+    const wrap = mk("div", "jr-bookwrap jr-pad cmq-pad pcp-pad pg-pad");
+    const head = mk("div", "jr-stage-head");
+    head.append(mk("span", "", tool.name), mk("span", "", paper ? `${paper.name} · ${graded} of ${plural(targets.length, paper.by === "groups" ? "group" : "student")} graded` : plural(cfg.papers.length, "paper")));
+
+    // ----- Command -----
+    const cmd = mk("div", "jr-pad-cmd");
+    const strip = mk("div", "jr-pad-cmdhead"); strip.append(mk("span", "", "Command"));
+    const bar = mk("div", "panel-toolbar pad-toolbar cmq-bar");
+    const ro = mk("div", "pad-readout pad-readout-tron");
+    ro.append(mk("span", "count-badge", paper ? `${graded}/${targets.length}` : "0"), mk("span", "pad-readout-label", paper ? "Graded" : "Papers"));
+    const main = mk("div", "panel-toolbar-buttons pad-main");
+    const gp = mk("div", "pad-group"); gp.dataset.label = "Paper";
+    if (paper) {
+      const by = mk("span", "pg-seg");
+      [["students", "Students"], ["groups", "Groups"]].forEach(([k, l]) => {
+        const x = b(l, () => {
+          if (paper.by === k) return;
+          if (Object.keys(paper.scores).length && !confirm(`Rate this paper by ${l.toLowerCase()} instead? Scores already given stay saved but only show again if you switch back.`)) return;
+          paper.by = k; s.sel = null; flushNow(); rerender();
+        }, `btn btn-small ${paper.by === k ? "btn-primary" : "btn-ghost"}`, k === "groups" ? "One rating per Seating Chart group: everyone in the group shares it" : "One rating per student");
+        by.appendChild(x);
+      });
+      gp.append(by,
+        b("Rename", () => { const n = prompt("Rename paper:", paper.name); if (n === null || !n.trim()) return; paper.name = n.trim(); flushNow(); rerender(); }),
+        b("Delete", () => { if (!confirm(`Delete "${paper.name}"? Its ratings and comments are removed, and Main Scores items pulling from it lose those scores.`)) return; S.removePaper(tool.id, paper.id); flushNow(); rerender(); }, "btn btn-ghost btn-small cmq-danger"));
+    } else gp.appendChild(mk("span", "hint", "No paper yet"));
+    const cr = mk("div", "pad-group"); cr.dataset.label = "Create";
+    cr.appendChild(b("+ New paper", addPaper, null, "A new paper or worksheet to rate (it starts with the last paper's rubrics)"));
+    const go = mk("div", "pad-group"); go.dataset.label = "Screen";
+    [["grade", "✎ Rate"], ["results", "🖨 Print / ✉ Email"], ["bank", "Rubric bank"]].forEach(([k, l]) => {
+      const x = b(l, () => { s.page = k; rerender(); }, `btn btn-small ${s.page === k ? "btn-primary" : "btn-ghost"}`);
+      x.setAttribute("aria-pressed", String(s.page === k)); go.appendChild(x);
+    });
+    main.append(gp, cr, go); bar.append(ro, main); cmd.append(strip, bar);
+
+    // ----- Screen -----
+    const stack = mk("div", "jr-pad-stack"); stack.appendChild(cmd);
+    const screen = mk("div", `jr-pad-screen${s.page === "grade" && paper ? "" : " pg-wide"}`);
+    const det = mk("div", "jr-pad-detail");
+    const dh = mk("div", "jr-pad-dethead");
+    const db = mk("div", "jr-pad-detbody pg-body"); db.dataset.k = `${tool.id}|${s.paperId}|${s.page}|${s.page === "grade" ? s.sel : ""}`;
+    if (!paper && s.page !== "bank") {
+      dh.appendChild(mk("span", "jr-pad-dlabel", tool.name));
+      db.appendChild(mk("p", "hint", "Make a paper with “+ New paper” (for example “Essay 1”). Then rate each student's (or group's) paper against its rubrics: click a score for each rubric, add a comment, and move to the next. Rubrics come from this tool's own rubric bank, and you can add new ones or change weights right on the rating screen."));
+      det.append(dh, db); screen.appendChild(det);
+    } else if (s.page === "results") {
+      dh.appendChild(mk("span", "jr-pad-dlabel", `Print / email · ${paper.name}`));
+      db.appendChild(resultsPage(tool, paper, targets, rerender));
+      det.append(dh, db); screen.appendChild(det);
+    } else if (s.page === "bank") {
+      dh.appendChild(mk("span", "jr-pad-dlabel", "Rubric bank · Paper Grader"));
+      db.appendChild(bankPage(tool, paper, rerender));
+      det.append(dh, db); screen.appendChild(det);
+    } else {
+      // index: students / groups
+      const list = mk("div", "jr-pad-list");
+      const lh = mk("div", "jr-pad-listhead"); lh.append(mk("span", "", paper.by === "groups" ? "Groups" : "Students"), mk("span", "pg-prog", `${graded}/${targets.length}`));
+      const rowsEl = mk("div", "jr-pad-rows pg-rows");
+      if (!targets.length) rowsEl.appendChild(mk("div", "jr-blank jr-pad-empty", paper.by === "groups" ? "No groups yet: give desks group numbers in the Seating Chart." : "No students on the Roster yet."));
+      targets.forEach((t) => {
+        const on = t.key === s.sel, done = S.paperResult(paper, t.key).total !== null;
+        const r = mk("button", `jr-pad-row jr-pad-full${on ? " on" : ""}${done ? " pg-done" : ""}`); r.type = "button"; r.setAttribute("aria-pressed", String(on)); r.dataset.key = t.key;
+        const top = mk("span", "jr-pad-rowtop");
+        top.append(mk("span", "jr-pad-n", t.n ? (paper.by === "groups" ? `G${t.n}` : `#${t.n}`) : "—"), mk("span", "jr-pad-d", done ? "✓ graded" : ""));
+        if ((paper.comments[t.key] || "").trim()) top.appendChild(mk("span", "jr-pad-task", "✎"));
+        r.append(top, mk("span", "jr-pad-t", t.label), mk("span", "jr-pad-s", scoreLine(paper, t.key)));
+        r.addEventListener("click", () => { s.sel = t.key; rerender(); });
+        rowsEl.appendChild(r);
+      });
+      list.append(lh, rowsEl);
+      const target = targets.find((t) => t.key === s.sel);
+      const i = targets.indexOf(target);
+      const nav = mk("span", "pg-nav");
+      nav.append(b("◂", () => { if (i > 0) { s.sel = targets[i - 1].key; rerender(); } }, "jr-pad-back", "Previous"), b("▸", () => { if (i < targets.length - 1) { s.sel = targets[i + 1].key; rerender(); } }, "jr-pad-back", "Next"));
+      dh.append(mk("span", "jr-pad-dlabel", "Rating"), nav);
+      if (target) db.appendChild(ratePage(tool, paper, target, targets, s, rerender));
+      else db.appendChild(mk("p", "hint", "Pick a student in the index."));
+      det.append(dh, db);
+      screen.append(list, det);
+      requestAnimationFrame(() => { rowsEl.scrollTop = keepIdx; const on = rowsEl.querySelector(".on"); if (on && (on.offsetTop < rowsEl.scrollTop || on.offsetTop > rowsEl.scrollTop + rowsEl.clientHeight - 40)) on.scrollIntoView({ block: "nearest" }); });
+    }
+    stack.appendChild(screen);
+    if (keepScroll && keepScroll[0] === db.dataset.k) requestAnimationFrame(() => { db.scrollTop = keepScroll[1]; });
+
+    // ----- Foot: one pill per paper -----
+    const foot = mk("div", "jr-stage-foot");
+    const bars = mk("span", "jr-sf-bars jr-pad-bars pcp-projects"); bars.setAttribute("role", "tablist");
+    cfg.papers.forEach((p) => {
+      const x = mk("button", `jr-pad-bar${p.id === s.paperId ? " on" : ""}`); x.type = "button"; x.title = p.name;
+      x.setAttribute("role", "tab"); x.setAttribute("aria-selected", String(p.id === s.paperId));
+      x.append(mk("i"), mk("span", "", p.name));
+      x.addEventListener("click", () => { s.paperId = p.id; s.sel = null; if (s.page === "bank") s.page = "grade"; rerender(); });
+      bars.appendChild(x);
+    });
+    const at = cfg.papers.findIndex((p) => p.id === s.paperId);
+    foot.append(mk("span", "", "Link"), bars, mk("span", "", at >= 0 ? `Paper ${at + 1} of ${cfg.papers.length}` : "No papers"));
+    wrap.append(head, stack, foot);
+    container.appendChild(wrap);
+    fitSoon();
+  }
+
+  // ----- the rating screen: one student's (or group's) paper -----
+  function ratePage(tool, paper, target, targets, s, rerender) {
+    const box = mk("div", "pg-rate");
+    const who = mk("div", "pg-who");
+    who.append(mk("div", "pg-name", target.label), mk("div", "pg-whosub", paper.by === "groups" ? target.sub : [target.n ? `#${target.n}` : "", target.sub].filter(Boolean).join(" · ")));
+    const tot = mk("div", "pg-total", scoreLine(paper, target.key));
+    who.appendChild(tot);
+    box.appendChild(who);
+    const sc = paper.scores[target.key] || (paper.scores[target.key] = {});
+    const touched = () => {
+      if (!Object.keys(sc).length) { delete paper.scores[target.key]; delete paper.gradedAt[target.key]; } else paper.gradedAt[target.key] = new Date().toISOString();
+      tot.textContent = scoreLine(paper, target.key);
+      refreshIndex(box.closest(".pg-pad"), paper, targets);
+      flush();
+    };
+    const weighted = paper.rubrics.some((r) => r.weight !== null);
+
+    // rubrics
+    const rl = mk("div", "pg-rubrics");
+    if (!paper.rubrics.length) rl.appendChild(mk("p", "hint", "No rubrics on this paper yet: add one below (from the bank, or type a new one)."));
+    paper.rubrics.forEach((entry, ri) => {
+      const row = mk("div", "pg-rub");
+      const top = mk("div", "pg-rubtop");
+      const txt = mk("div", "pg-rubtext", rubricText(entry));
+      txt.title = "Double-click to edit this rubric's wording (in the bank: every paper using it changes)";
+      txt.addEventListener("dblclick", async () => {
+        const r = PaperRubricBank.find(entry.rubricId); if (!r) return;
+        const t = prompt("Rubric wording (shared by every paper that uses it):", r.text); if (t === null) return;
+        PaperRubricBank.setText(r.id, t.trim()); await saveBank(); rerender();
+      });
+      const meta = mk("div", "pg-rubmeta");
+      const ps = mk("select"); ps.title = "Points this rubric is worth";
+      for (let n = 1; n <= MAX_POINTS; n++) { const o = mk("option", "", `out of ${n}`); o.value = String(n); ps.appendChild(o); }
+      ps.value = String(entry.points);
+      ps.addEventListener("change", () => {
+        entry.points = Number(ps.value);
+        Object.values(paper.scores).forEach((m) => { if (typeof m[entry.id] === "number" && m[entry.id] > entry.points) m[entry.id] = entry.points; });
+        flushNow(); rerender();
+      });
+      const wi = mk("input"); wi.type = "number"; wi.min = "0"; wi.max = "100"; wi.step = "1"; wi.placeholder = "—"; wi.title = "Weight: the percentage this rubric counts for in the total (leave every weight blank to simply add the points up)";
+      wi.value = entry.weight === null ? "" : String(entry.weight);
+      wi.addEventListener("change", () => { const v = wi.value.trim(); entry.weight = v === "" ? null : Math.max(0, Math.min(100, Number(v) || 0)); flushNow(); rerender(); });
+      const wl = mk("label", "pg-w"); wl.append(wi, mk("span", "", "%"));
+      const up = b("↑", () => { if (ri > 0) { [paper.rubrics[ri - 1], paper.rubrics[ri]] = [paper.rubrics[ri], paper.rubrics[ri - 1]]; flushNow(); rerender(); } }, "btn btn-ghost btn-small pg-mini", "Move up");
+      const rm = b("✕", () => {
+        const used = Object.values(paper.scores).some((m) => m[entry.id] !== undefined);
+        if (used && !confirm("Take this rubric off this paper? Scores given for it on this paper are removed (it stays in the bank).")) return;
+        paper.rubrics.splice(ri, 1); Object.values(paper.scores).forEach((m) => delete m[entry.id]); flushNow(); rerender();
+      }, "btn btn-ghost btn-small pg-mini cmq-danger", "Remove from this paper");
+      meta.append(ps, wl, up, rm);
+      top.append(txt, meta);
+      // score buttons 0..points, E (exempt), clear
+      const btns = mk("div", "pg-scores");
+      const cur = sc[entry.id];
+      const draw = () => btns.querySelectorAll("button").forEach((x) => x.classList.toggle("on", String(sc[entry.id]) === x.dataset.v));
+      for (let n = 0; n <= entry.points; n++) {
+        const x = b(String(n), () => { sc[entry.id] = n; draw(); touched(); }, "pg-sb"); x.dataset.v = String(n); btns.appendChild(x);
+      }
+      const ex = b("E", () => { sc[entry.id] = "E"; draw(); touched(); }, "pg-sb pg-sbE", "Exempt: leave this rubric out of this student's total"); ex.dataset.v = "E"; btns.appendChild(ex);
+      btns.appendChild(b("clear", () => { delete sc[entry.id]; draw(); touched(); }, "pg-sb pg-sbclr", "No score for this rubric"));
+      if (cur !== undefined) draw();
+      row.append(top, btns);
+      rl.appendChild(row);
+    });
+    box.appendChild(rl);
+    if (weighted) {
+      const sum = paper.rubrics.reduce((a, r) => a + (r.weight > 0 ? r.weight : 0), 0);
+      if (Math.round(sum) !== 100) box.appendChild(mk("p", "pg-warn", `Weights add up to ${round(sum)}% (they should add up to 100%). A rubric with no weight doesn't count while any weight is set.`));
+    }
+
+    // add a rubric: from the bank, or a brand-new one
+    const add = mk("div", "pg-add");
+    const pick = mk("select");
+    const unused = PaperRubricBank.rubrics.filter((r) => !paper.rubrics.some((e) => e.rubricId === r.id));
+    const o0 = mk("option", "", unused.length ? "+ Add a rubric from the bank…" : "(every bank rubric is on this paper)"); o0.value = ""; pick.appendChild(o0);
+    unused.forEach((r) => { const o = mk("option", "", r.text || "(no description yet)"); o.value = r.id; pick.appendChild(o); });
+    pick.disabled = !unused.length;
+    pick.addEventListener("change", () => {
+      if (!pick.value) return;
+      if (paper.rubrics.length >= MAX_RUBRICS_PER_PAPER) { alert(`A paper can have up to ${MAX_RUBRICS_PER_PAPER} rubrics.`); return; }
+      paper.rubrics.push({ id: uid("pr"), rubricId: pick.value, points: 5, weight: null }); flushNow(); rerender();
+    });
+    const nt = mk("input"); nt.type = "text"; nt.placeholder = "New rubric, e.g. “Clear thesis statement”";
+    const make = async () => {
+      const t = nt.value.trim(); if (!t) { nt.focus(); return; }
+      if (paper.rubrics.length >= MAX_RUBRICS_PER_PAPER) { alert(`A paper can have up to ${MAX_RUBRICS_PER_PAPER} rubrics.`); return; }
+      let r; try { r = PaperRubricBank.add(); } catch (e) { alert(e.message); return; }
+      PaperRubricBank.setText(r.id, t); await saveBank();
+      paper.rubrics.push({ id: uid("pr"), rubricId: r.id, points: 5, weight: null }); flushNow(); rerender();
+    };
+    nt.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); make(); } });
+    add.append(pick, nt, b("+ New rubric", make, "btn btn-ghost btn-small", "Adds it to the bank and to this paper"));
+    box.appendChild(add);
+
+    // comment
+    const cl = mk("label", "pg-comment");
+    cl.appendChild(mk("span", "", "Comment"));
+    const ta = mk("textarea"); ta.rows = 4; ta.placeholder = "Comment for this student (printed and emailed with the scores)…";
+    ta.value = paper.comments[target.key] || "";
+    ta.addEventListener("input", () => { const v = ta.value; if (v.trim()) paper.comments[target.key] = v; else delete paper.comments[target.key]; refreshIndex(box.closest(".pg-pad"), paper, targets); flush(); });
+    cl.appendChild(ta);
+    box.appendChild(cl);
+
+    const i = targets.indexOf(target);
+    const nx = mk("div", "pg-next");
+    if (i < targets.length - 1) nx.appendChild(b(`Next: ${targets[i + 1].label} ▸`, () => { s.sel = targets[i + 1].key; rerender(); }, "btn btn-primary btn-small"));
+    else nx.appendChild(mk("span", "hint", "That's the last one."));
+    box.appendChild(nx);
+    return box;
+  }
+
+  /** Updates the index rows and counts in place (no redraw while grading). */
+  function refreshIndex(pad, paper, targets) {
+    if (!pad) return;
+    let n = 0;
+    targets.forEach((t) => {
+      const done = S.paperResult(paper, t.key).total !== null; if (done) n++;
+      const r = pad.querySelector(`.jr-pad-row[data-key="${CSS.escape(t.key)}"]`); if (!r) return;
+      r.classList.toggle("pg-done", done);
+      const d = r.querySelector(".jr-pad-d"); if (d) d.textContent = done ? "✓ graded" : "";
+      const sEl = r.querySelector(".jr-pad-s"); if (sEl) sEl.textContent = scoreLine(paper, t.key);
+      const hasC = !!(paper.comments[t.key] || "").trim(), top = r.querySelector(".jr-pad-rowtop"), mark = top && top.querySelector(".jr-pad-task");
+      if (hasC && !mark && top) top.appendChild(mk("span", "jr-pad-task", "✎")); else if (!hasC && mark) mark.remove();
+    });
+    const prog = pad.querySelector(".pg-prog"); if (prog) prog.textContent = `${n}/${targets.length}`;
+    const badge = pad.querySelector(".jr-pad-cmd .count-badge"); if (badge) badge.textContent = `${n}/${targets.length}`;
+    const hr = pad.querySelector(".jr-stage-head > span:last-child"); if (hr && !hr.classList.contains("scoring-save")) hr.textContent = `${paper.name} · ${n} of ${plural(targets.length, paper.by === "groups" ? "group" : "student")} graded`;
+  }
+
+  // ----- the bank page -----
+  function bankPage(tool, paper, rerender) {
+    const box = mk("div", "pg-bank");
+    box.appendChild(mk("p", "hint", "Rubrics shared by every Paper Grader in every course (separate from Presentation Calc's bank). Changing a rubric's wording changes it on every paper that uses it."));
+    const list = mk("div", "pg-banklist");
+    if (!PaperRubricBank.rubrics.length) list.appendChild(mk("p", "hint", "The bank is empty. Add rubrics here, or type a new one on the rating screen."));
+    const usedBy = (id) => S.tools.filter((t) => t.type === "paper").reduce((a, t) => a + S.paperList(t.id).filter((p) => p.rubrics.some((e) => e.rubricId === id)).length, 0);
+    PaperRubricBank.rubrics.forEach((r) => {
+      const row = mk("div", "pg-bankrow");
+      const inp = mk("input"); inp.type = "text"; inp.value = r.text; inp.placeholder = "Rubric description";
+      inp.addEventListener("change", async () => { PaperRubricBank.setText(r.id, inp.value.trim()); await saveBank(); });
+      const n = usedBy(r.id);
+      row.append(inp, mk("span", "hint", n ? `on ${plural(n, "paper")} here` : "not used here"));
+      if (paper && !paper.rubrics.some((e) => e.rubricId === r.id)) row.appendChild(b(`+ Add to ${paper.name}`, () => { paper.rubrics.push({ id: uid("pr"), rubricId: r.id, points: 5, weight: null }); flushNow(); rerender(); }));
+      row.appendChild(b("Delete", async () => {
+        if (!confirm(`Delete "${r.text || "this rubric"}" from the bank?${n ? " Papers using it keep their scores, but the rubric shows as removed." : ""}`)) return;
+        PaperRubricBank.remove(r.id); await saveBank(); rerender();
+      }, "btn btn-ghost btn-small cmq-danger"));
+      list.appendChild(row);
+    });
+    box.appendChild(list);
+    box.appendChild(b("+ Add a rubric", async () => {
+      const t = prompt("Rubric description:"); if (!t || !t.trim()) return;
+      try { const r = PaperRubricBank.add(); PaperRubricBank.setText(r.id, t.trim()); } catch (e) { alert(e.message); return; }
+      await saveBank(); rerender();
+    }, "btn btn-primary btn-small"));
+    return box;
+  }
+
+  // ----- print / email -----
+  function buildPage(paper, target) {
+    const page = createPresentationPrintPage();
+    const course = CoursesModule.find(RosterModule.currentCourseId);
+    const f = page.fit;
+    f.appendChild(mk("p", "report-sheet-course", course ? course.name : ""));
+    const h = mk("h2", "", paper.name); h.style.cssText = "font-size:1.6em;margin:0 0 2px;"; f.appendChild(h);
+    const sub = mk("p", "", paper.by === "groups" ? `${target.label} — ${target.sub}` : `${target.label}${target.n ? ` (#${target.n})` : ""}`); sub.style.cssText = "font-size:.95em;color:#333;margin:0 0 10px;"; f.appendChild(sub);
+    const weighted = paper.rubrics.some((r) => r.weight !== null);
+    const tb = mk("table"); tb.style.cssText = "width:100%;border-collapse:collapse;margin:0 0 10px;";
+    const cell = (tag, text, css) => { const c = mk(tag, "", text); c.style.cssText = `border:1px solid #999;padding:4px 6px;text-align:left;${css || ""}`; return c; };
+    const hr = mk("tr"); hr.append(cell("th", "Rubric"), cell("th", "Score", "width:14%;text-align:center"), weighted ? cell("th", "Weight", "width:12%;text-align:center") : ""); tb.appendChild(hr);
+    const sc = paper.scores[target.key] || {};
+    paper.rubrics.forEach((e) => {
+      const v = sc[e.id];
+      const tr = mk("tr");
+      tr.append(cell("td", rubricText(e)), cell("td", v === "E" ? "exempt" : v === undefined ? `— / ${e.points}` : `${v} / ${e.points}`, "text-align:center"), weighted ? cell("td", e.weight === null ? "—" : `${e.weight}%`, "text-align:center") : "");
+      tb.appendChild(tr);
+    });
+    const r = S.paperResult(paper, target.key);
+    const tr = mk("tr"); const t1 = cell("td", "Total", "font-weight:700"); const t2 = cell("td", r.total === null ? "—" : `${round(r.total)} / ${round(r.max)}${r.max > 0 ? ` (${Math.round((r.total / r.max) * 100)}%)` : ""}`, "text-align:center;font-weight:700");
+    if (weighted) t2.colSpan = 2;
+    tr.append(t1, t2); tb.appendChild(tr);
+    f.appendChild(tb);
+    const c = (paper.comments[target.key] || "").trim();
+    if (c) { const ch = mk("h3", "", "Comment"); ch.style.cssText = "font-size:1.1em;margin:6px 0 4px;"; f.appendChild(ch); const p = mk("p", "", c); p.style.cssText = "white-space:pre-wrap;margin:0;"; page.columns.appendChild(p); }
+    f.appendChild(page.columns);
+    page.key = target.key;
+    return page;
+  }
+  function resultsPage(tool, paper, targets, rerender) {
+    const box = mk("div", "pg-results");
+    const done = targets.filter((t) => S.paperResult(paper, t.key).total !== null);
+    box.appendChild(mk("p", "hint", `One page per ${paper.by === "groups" ? "group" : "student"}: each rubric's score, the total and the comment. Only ${paper.by === "groups" ? "groups" : "students"} with a rating are included (${done.length} of ${targets.length}).${paper.by === "groups" ? " Emails go to every student in the group." : ""}`));
+    const status = mk("p", "result");
+    const pickWrap = mk("div", "pg-pickrow");
+    const who = mk("select");
+    const oa = mk("option", "", `Everyone rated (${done.length})`); oa.value = ""; who.appendChild(oa);
+    done.forEach((t) => { const o = mk("option", "", t.label); o.value = t.key; who.appendChild(o); });
+    pickWrap.append(mk("span", "", "For:"), who);
+    box.appendChild(pickWrap);
+    const chosen = () => done.filter((t) => !who.value || t.key === who.value);
+    const nameLines = (list) => list.map((t) => (paper.by === "groups" ? `${t.label}: ${t.sub}` : t.label));
+    // print
+    const pr = mk("div", "pg-actrow");
+    pr.appendChild(b("🖨 Print", () => {
+      const list = chosen(); if (!list.length) { status.textContent = "Nobody has been rated yet."; return; }
+      printPresentationPages(list.map((t) => buildPage(paper, t)), `${paper.name} results`);
+      DeliveryLog.record(paper.deliveries, { kind: "results", method: "print", recipients: nameLines(list) }); flushNow(); printLog.refresh();
+    }, "btn btn-primary"));
+    box.appendChild(pr);
+    // email
+    const course = CoursesModule.find(RosterModule.currentCourseId);
+    const eh = mk("h4", "", "Email (each student gets their page as a PDF, sent from your Google account)"); box.appendChild(eh);
+    const subj = mk("input"); subj.type = "text"; subj.placeholder = "{course}: {project} — {report}"; subj.value = paper.email.subject;
+    subj.addEventListener("change", () => { paper.email.subject = subj.value; flushNow(); });
+    const msg = mk("textarea"); msg.rows = 3; msg.placeholder = "Hello {name},\n\nAttached is your {report} for {project}."; msg.value = paper.email.message;
+    msg.addEventListener("change", () => { paper.email.message = msg.value; flushNow(); });
+    const lab = (t, x) => { const l = mk("label", "pg-field"); l.append(mk("span", "", t), x); return l; };
+    box.append(lab("Subject", subj), lab("Message", msg), mk("p", "hint", "{name} = the student, {project} = this paper, {course} = the course, {report} = “Results”."));
+    const test = mk("input"); test.type = "email"; test.placeholder = "your address (optional)";
+    const er = mk("div", "pg-actrow");
+    er.append(b("✉ Email", () => sendAll(paper, chosen(), "", status, () => { printLog.refresh(); emailLog.refresh(); }), "btn btn-primary"), mk("span", "", "or send one test to"), test,
+      b("Send test", () => { if (!test.value.trim()) { test.focus(); return; } sendAll(paper, chosen(), test.value.trim(), status, () => emailLog.refresh()); }));
+    box.append(er, status);
+    const printLog = DeliveryLog.indicator(paper.deliveries, { kinds: [["results", paper.name]], method: "print", title: "Printed" });
+    const emailLog = DeliveryLog.indicator(paper.deliveries, { kinds: [["results", paper.name]], method: "email", title: "Emailed" });
+    box.append(printLog, emailLog);
+    return box;
+
+    async function sendAll(paper, list, testAddress, status, after) {
+      if (typeof html2canvas === "undefined" || !window.jspdf) { status.textContent = "The PDF tools didn't load — check your internet connection and reload the page."; return; }
+      if (!list.length) { status.textContent = "Nobody has been rated yet."; return; }
+      const studentsById = new Map(((window.RosterModule && RosterModule.students) || []).map((x) => [x.id, x]));
+      let jobs = [];
+      const skipped = [];
+      list.forEach((t) => t.studentIds.forEach((id) => {
+        const stu = studentsById.get(id); if (!stu) return;
+        const to = /@/.test(stu.email || "") ? stu.email.trim() : "";
+        if (!to && !testAddress) { skipped.push(stu.name || "(unnamed)"); return; }
+        jobs.push({ t, stu, to });
+      }));
+      if (testAddress) jobs = jobs.slice(0, 1).map((j) => ({ ...j, to: testAddress, isTest: true }));
+      if (!jobs.length) { status.textContent = skipped.length ? `None of them has an email address on the Roster (${skipped.join(", ")}).` : "There is nobody to send to."; return; }
+      const ok = confirm(testAddress ? `Send ONE test email with a PDF to ${testAddress}?` : `Send ${jobs.length} email(s), each with a PDF of the results?${skipped.length ? `\n\nNo email address on the Roster, so skipped: ${skipped.join(", ")}.` : ""}`);
+      if (!ok) return;
+      try { status.textContent = "Signing in to Google…"; await storage.getAccessToken(); } catch (err) { status.textContent = `Couldn't sign in to Google (${err.message}). Allow pop-ups for this site and try again.`; return; }
+      const stage = mk("div"); stage.id = "ggo-pdf-stage"; stage.style.cssText = "position:fixed;left:-10000px;top:0;background:#fff;"; document.body.appendChild(stage);
+      const pdfs = new Map(), sentTo = [], failures = [];
+      const subjT = paper.email.subject.trim() || DEFAULT_EMAIL_SUBJECT, msgT = paper.email.message.trim() ? paper.email.message : DEFAULT_EMAIL_MESSAGE;
+      try {
+        for (const j of jobs) {
+          status.textContent = `Sending ${sentTo.length + failures.length + 1} of ${jobs.length}…`;
+          try {
+            if (!pdfs.has(j.t.key)) pdfs.set(j.t.key, await renderPageToPdfBytes(buildPage(paper, j.t), stage));
+            const values = { name: j.stu.name || "", group: paper.by === "groups" ? j.t.n : "", report: "Results", project: paper.name, course: course ? course.name : "" };
+            const safe = (x) => String(x).replace(/[\\/:*?"<>|]/g, "").trim();
+            await sendGmailMessage(buildPdfEmailMessage({ to: j.to, subject: (j.isTest ? "[TEST] " : "") + fillEmailTemplate(subjT, values), body: fillEmailTemplate(msgT, values),
+              filename: `${[safe(values.course), safe(paper.name), safe(j.stu.name || "student")].filter(Boolean).join(" ")}.pdf`, pdfBytes: pdfs.get(j.t.key) }));
+            sentTo.push(`${j.stu.name || "(unnamed)"} — ${j.to}`);
+          } catch (err) {
+            failures.push(`${j.stu.name || "(unnamed)"}: ${err.message}`);
+            if (/allowed this app to send email/.test(err.message)) break;
+          }
+          await new Promise((r) => setTimeout(r, 250));
+        }
+      } finally { stage.remove(); }
+      if (sentTo.length) { DeliveryLog.record(paper.deliveries, { kind: "results", method: "email", recipients: sentTo, test: !!testAddress }); flushNow(); if (after) after(); }
+      status.textContent = `Sent ${sentTo.length} email(s).${failures.length ? ` Couldn't send: ${failures.join("; ")}` : ""}${skipped.length && !testAddress ? ` No email address: ${skipped.join(", ")}.` : ""}`;
+    }
+  }
+
+  // ---------- fit the pad to the window (like Presentation Calc's) ----------
+  function fitOne(host) {
+    const wrap = host.querySelector(".pg-pad"), screen = wrap && wrap.querySelector(".jr-pad-stack > .jr-pad-screen");
+    if (!screen || !wrap.offsetHeight) return;
+    const top = wrap.getBoundingClientRect().top + window.scrollY, rest = wrap.offsetHeight - screen.offsetHeight;
+    let h = Math.floor(window.innerHeight - top - rest - 12);
+    if (h < 380) h = Math.floor(window.innerHeight - rest - 24);
+    h = Math.max(380, h);
+    if (Math.abs(screen.offsetHeight - h) > 1) screen.style.height = `${h}px`;
+  }
+  let fq = false;
+  function fitSoon() { if (fq) return; fq = true; requestAnimationFrame(() => { fq = false; hosts.forEach((h) => { if (!h.isConnected) hosts.delete(h); else if (h.offsetParent) fitOne(h); }); }); }
+  window.addEventListener("resize", fitSoon);
+
+  SCORING_TOOL_RENDERERS.paper = (tool, container) => { render(tool, container); };
+
+  const css = mk("style");
+  css.textContent = `
+.pg-host .jr-pad-screen.pg-wide, [data-theme] .pg-host .jr-pad-screen.pg-wide { display:flex !important; flex-direction:column; grid-template-columns:none !important; }
+.pg-host .jr-pad-screen.pg-wide > .jr-pad-detail { flex:1; min-height:0; display:flex; flex-direction:column; }
+.pg-host .jr-pad-detail { display:flex; flex-direction:column; min-height:0; }
+.pg-host .pg-body { flex:1; min-height:0; overflow:auto; padding:14px 18px 20px !important; }
+.pg-host .pg-rows { overflow:auto; }
+.pg-host .jr-pad-listhead .pg-prog { margin-left:auto; flex:none !important; opacity:.75; }
+.pg-host .jr-pad-row.pg-done .jr-pad-d { color:var(--green); }
+.pg-host .pg-nav { margin-left:auto; display:inline-flex; gap:4px; flex:none !important; }
+.pg-host .pg-seg { display:inline-flex; gap:0; }
+.pg-host .pg-seg .btn { border-radius:0; } .pg-host .pg-seg .btn:first-child { border-radius:6px 0 0 6px; } .pg-host .pg-seg .btn:last-child { border-radius:0 6px 6px 0; }
+.pg-rate { display:flex; flex-direction:column; gap:12px; }
+.pg-who { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 14px; border-bottom:1px solid var(--line); padding-bottom:8px; }
+.pg-name { font-family:var(--font-heading); font-size:1.4rem; font-weight:700; }
+.pg-whosub { font-size:.85rem; opacity:.75; }
+.pg-total { margin-left:auto; font-weight:700; font-size:1.1rem; color:var(--green); }
+.pg-rubrics { display:flex; flex-direction:column; gap:10px; }
+.pg-rub { border:1px solid var(--line); border-radius:10px; padding:8px 10px; display:flex; flex-direction:column; gap:6px; }
+.pg-rubtop { display:flex; gap:10px; align-items:flex-start; flex-wrap:wrap; }
+.pg-rubtext { flex:1 1 240px; font-weight:600; cursor:text; }
+.pg-rubmeta { display:flex; gap:6px; align-items:center; flex:none; }
+.pg-rubmeta select { font-size:.8rem; padding:2px 4px; }
+.pg-w { display:inline-flex; align-items:center; gap:2px; font-size:.8rem; }
+.pg-w input { width:4.2em; font-size:.8rem; padding:2px 4px; }
+.pg-mini { padding:2px 7px !important; min-width:0; }
+.pg-scores { display:flex; flex-wrap:wrap; gap:4px; }
+.pg-sb { min-width:2.3em; padding:5px 8px; border:1px solid var(--line); border-radius:6px; background:var(--paper); color:var(--ink); font:inherit; font-weight:700; cursor:pointer; }
+.pg-sb:hover { border-color:var(--green); }
+.pg-sb.on { background:var(--green); border-color:var(--green); color:#fff; }
+.pg-sbE { font-style:italic; } .pg-sbclr { font-weight:400; opacity:.7; }
+.pg-warn { color:#b45309; font-size:.85rem; margin:0; }
+.pg-add { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.pg-add select { max-width:320px; } .pg-add input { flex:1 1 220px; min-width:0; }
+.pg-comment { display:flex; flex-direction:column; gap:4px; font-weight:600; }
+.pg-comment textarea { font:inherit; font-weight:400; width:100%; }
+.pg-next { display:flex; justify-content:flex-end; }
+.pg-bank, .pg-results { display:flex; flex-direction:column; gap:10px; max-width:860px; }
+.pg-bankrow { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.pg-bankrow input { flex:1 1 300px; min-width:0; }
+.pg-pickrow, .pg-actrow { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.pg-field { display:flex; flex-direction:column; gap:2px; font-size:.85rem; }
+.pg-field input, .pg-field textarea { font:inherit; width:100%; }
+.pg-results h4 { margin:10px 0 0; }
+[data-theme="tron-legacy"] .pg-sb { background:rgba(0,217,255,.06); border-color:rgba(0,217,255,.35); color:#bff3ff; border-radius:4px; }
+[data-theme="tron-legacy"] .pg-sb.on { background:#00d9ff; color:#001218; border-color:#00d9ff; box-shadow:0 0 10px rgba(0,217,255,.6); }
+[data-theme="tron-legacy"] .pg-rub { border-color:rgba(0,217,255,.3); background:rgba(0,217,255,.03); }
+[data-theme="tron-legacy"] .pg-total { color:#7fe6ff; }
+[data-theme="tron-legacy"] .pg-who { border-bottom-color:rgba(0,217,255,.3); }
+`;
+  document.head.appendChild(css);
+})();

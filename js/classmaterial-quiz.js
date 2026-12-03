@@ -633,11 +633,11 @@
           line("Manual (scores typed into Main Scores)", num(src.manualWeight, (v) => ScoringModule.setItemManualWeight(item.id, v)), QuizPage.hasManualScores(item.id) ? mk("span", "cmq-bnote", "has typed-in scores") : null);
           (ScoringModule.tools || []).filter((t) => t.id !== tool.id).forEach((t) => {
             let extra = null;
-            if (t.type === "presentation" || t.type === "table") {
-              const projs = t.type === "table" ? ScoringModule.tableProjects(t.id) : ScoringModule.presentationProjects(t.id);
+            if (t.type === "presentation" || t.type === "table" || t.type === "paper") {
+              const projs = t.type === "table" ? ScoringModule.tableProjects(t.id) : t.type === "paper" ? ScoringModule.paperList(t.id) : ScoringModule.presentationProjects(t.id);
               if (projs.length) {
                 const ps = mk("select", "cmq-bsel");
-                if (t.type !== "table") { const o = mk("option", "", "— project —"); o.value = ""; ps.appendChild(o); }
+                if (t.type !== "table") { const o = mk("option", "", t.type === "paper" ? "— paper —" : "— project —"); o.value = ""; ps.appendChild(o); }
                 projs.forEach((p) => { const o = mk("option", "", p.name); o.value = p.id; ps.appendChild(o); });
                 ps.value = src.projectSelections[t.id] || (t.type === "table" ? projs[0].id : "");
                 ps.addEventListener("change", () => { ScoringModule.setItemProjectSelection(item.id, t.id, ps.value); redraw(); });

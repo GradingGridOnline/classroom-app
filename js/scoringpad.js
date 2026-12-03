@@ -8,7 +8,7 @@
   const panel = document.getElementById("scoring-panel");
   if (!panel || typeof showScoringMode !== "function") return;
   const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined && text !== null) n.textContent = text; return n; };
-  const TYPE = { table: "tracker", presentation: "presentation", testbank: "quizzes · uploads" };
+  const TYPE = { table: "tracker", presentation: "presentation", testbank: "quizzes · uploads", paper: "papers · rubrics" };
   const tabRow = panel.querySelector(".scoring-tab-row");
   const save = panel.querySelector(".scoring-save");
 

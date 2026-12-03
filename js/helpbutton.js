@@ -183,6 +183,17 @@
 <li><b>Assign Multiple Scores</b> — tick the <b>Columns</b> and the <b>Rows</b> (or sub-rows) to fill, then click the button: everyone gets the column's maximum score in those boxes. If the tracker has sub-rows, only sub-rows are offered. Columns with no maximum use the box “Score for columns without a maximum”.</li>
 </ul>`);
 
+  add("paper", "Scoring", "Paper Grader", `
+<p>Rates one student's (or group's) paper, worksheet or essay at a time against a list of rubrics. Add it in Main Scores → Settings (scoring tools). Each <b>paper</b> (one assignment) is a pill along the bottom; <b>+ New paper</b> starts one with the last paper's rubrics.</p>
+<ul>
+<li><b>Students / Groups</b> — rate each student, or each Seating Chart group (everyone in a group shares the rating).</li>
+<li><b>✎ Rate</b> — pick a student in the index on the left. Click a score for each rubric (<b>E</b> = exempt: left out of their total; <b>clear</b> = no score), write a <b>Comment</b>, then <b>Next ▸</b>. The total shows at the top right and in the index.</li>
+<li>Change a rubric right there: <b>out of</b> (its points), its <b>%</b> weight (leave every weight blank to just add the points up; once any weight is set they should add up to 100%), <b>↑</b> to move it up, <b>✕</b> to take it off this paper. Double-click a rubric's wording to edit it.</li>
+<li><b>Add a rubric</b> from the bank with the menu, or type a new one and press <b>+ New rubric</b> (it goes into the bank too).</li>
+<li><b>Rubric bank</b> — the Paper Grader's own bank, shared by every course (separate from Presentation Calc's): edit wording, add to the open paper, delete.</li>
+<li><b>🖨 Print / ✉ Email</b> — one page per student (or group): each rubric's score, the total and the comment. Print everyone rated or one person, or email each student their page as a PDF from your Google account (with a test send). Printed and emailed results are logged.</li>
+<li><b>Main Scores</b> — in an item's Score Sources, give the Paper Grader a weight and choose the paper: the student's score is their total ÷ the paper's maximum × the item's points.</li>
+</ul>`);
   add("presentation", "Scoring", "Presentation Calc", `
 <p>Scores group presentations from several sources and combines them. It works like a datapad: <b>projects</b> are the pills along the bottom (<b>+ New Project</b>, Rename and Delete are under Command). The <b>Index</b> on the left lists the open project's pages — Scores first, then the others, which you can reorder by dragging <b>≡</b> (or Alt+↑/↓) — and <b>Shared Projects</b>. The chosen page opens in the big screen on the right, which scrolls.</p>
 <ul>
@@ -416,6 +427,8 @@
         const mainBtn = document.getElementById("scoring-mode-entry-btn");
         if (mainBtn && mainBtn.classList.contains("tab-btn-active")) return "mainscores";
         const panel = document.getElementById("scoring-panel");
+        const vis = [...panel.querySelectorAll(".scoring-mode-view")].find((v) => !v.hidden);
+        if (vis && vis.querySelector(".pg-pad")) return "paper";
         if (panel.querySelector(".qz-sec-list, .qz-sec-shared")) return "testbank";
         if (panel.querySelector(".tracker-fullcredit, .tracker-mode-row")) return "tracker";
         if (panel.querySelector(".level4-row, .rubric-bank-block")) return "presentation";

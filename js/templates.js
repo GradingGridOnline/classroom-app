@@ -145,6 +145,10 @@ const TemplatesModule = {
           if (tool.type === "testbank") {
             tool.config.tests = []; // uploaded tests/quizzes and their scores
           }
+          if (tool.type === "paper" && Array.isArray(tool.config.papers)) {
+            // Each paper keeps its rubrics and weights; ratings, comments and the delivery log belong to one course.
+            tool.config.papers.forEach((p) => { p.scores = {}; p.comments = {}; p.gradedAt = {}; p.deliveries = []; });
+          }
           if (tool.type === "table") {
             // Each tracker project keeps its columns but loses entered scores and test links.
             (Array.isArray(tool.config.projects) ? tool.config.projects : [tool.config]).forEach((pc) => {
@@ -409,6 +413,8 @@ const TemplatesModule = {
         nc.projects = merged;
       } else if (nt.type === "testbank") {
         nc.tests = Array.isArray(oc.tests) ? oc.tests : [];
+      } else if (nt.type === "paper") {
+        if (Array.isArray(oc.papers) && oc.papers.length) nc.papers = oc.papers; // the course keeps its own papers and ratings
       } else if (nt.type === "presentation") {
         const oldProjects = Array.isArray(oc.projects) ? oc.projects : [];
         const tmplProjects = Array.isArray(nc.projects) ? nc.projects : [];
