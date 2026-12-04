@@ -110,6 +110,7 @@
     x.addEventListener("click", () => {
       page = k;
       if (k !== "settings") setAttendanceView(k); else sync();
+      if (k === "table") requestAnimationFrame(() => { sizeTail(); scrollToLatest(true); });
       window.scrollTo({ top: Math.min(window.scrollY, host.getBoundingClientRect().top + window.scrollY - 8) });
     });
     bars.appendChild(x);
@@ -131,7 +132,7 @@
     dsub.textContent = page === "settings" ? "" : page === "seating" ? "· one class at a time, by desk" : "· every class";
     const course = window.CoursesModule && window.RosterModule ? CoursesModule.find(RosterModule.currentCourseId) : null;
     footR.textContent = (course && course.name) || "";
-    requestAnimationFrame(sizeTail);
+    requestAnimationFrame(() => { sizeTail(); scrollToLatest(false); });
   }
   const origView = window.setAttendanceView;
   window.setAttendanceView = function (v) { const r = origView.apply(this, arguments); page = v === "seating" ? "seating" : "table"; sync(); return r; };
@@ -151,7 +152,23 @@
     const tail = Math.max(0, Math.floor(tableWrap.clientWidth - first - last - 2));
     tableWrap.style.setProperty("--att-tail", `${tail}px`);
   }
-  if (atTable) new MutationObserver(() => requestAnimationFrame(sizeTail)).observe(atTable, { childList: true, subtree: true });
+  // Opening a course's attendance: scroll so the latest class held (its date is today or earlier) sits next to the student column
+  let scrolledFor = null;
+  function scrollToLatest(force) {
+    const cid = window.RosterModule && RosterModule.currentCourseId;
+    if (!atTable || tableWrap.hidden || panel.hidden || !tableWrap.clientWidth || (!force && scrolledFor === cid)) return;
+    const row = atTable.querySelector("thead tr:last-child") || atTable.querySelector("tr");
+    const cells = row ? [...row.children] : [];
+    if (cells.length < 2) return;
+    const d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    let target = null;
+    cells.slice(1).forEach((c) => { const inp = c.querySelector('input[type="date"]'); if (inp && inp.value && inp.value <= today) target = c; });
+    scrolledFor = cid;
+    if (!target) return; // no class held yet: stay at the start
+    tableWrap.scrollLeft = Math.max(0, tableWrap.scrollLeft + target.getBoundingClientRect().left - cells[0].getBoundingClientRect().right);
+  }
+  if (atTable) new MutationObserver(() => requestAnimationFrame(() => { sizeTail(); scrollToLatest(false); })).observe(atTable, { childList: true, subtree: true });
+  new MutationObserver(() => { if (panel.hidden) scrolledFor = null; }).observe(panel, { attributes: true, attributeFilter: ["hidden"] }); // each visit to Attendance starts at the latest class
   window.addEventListener("resize", () => requestAnimationFrame(sizeTail));
   let q = false;
   const soon = () => { if (q) return; q = true; requestAnimationFrame(() => { q = false; sync(); }); };

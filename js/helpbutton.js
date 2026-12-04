@@ -122,7 +122,7 @@
 <p>To keep a student out of the chart, use the <b>Seating</b> toggle beside their name on the Attendance tab.</p>`);
 
   add("attendance", "Course tabs", "Attendance", `
-<p>Attendance is a datapad: <b>Save Attendance</b> is in Command at the top, and the blue pills at the bottom switch the big screen between <b>Table</b>, <b>Seating Grid</b> and <b>Settings</b>.</p>
+<p>Attendance is a datapad: <b>Save Attendance</b> is in Command at the top. The table opens scrolled to the latest class held (dated today or earlier), next to the student names, and can scroll until the last class sits there; and the blue pills at the bottom switch the big screen between <b>Table</b>, <b>Seating Grid</b> and <b>Settings</b>.</p>
 <h4>Two views</h4>
 <ul>
 <li><b>Table</b> — one row per student, one column per class session. For each box pick a participation code, an infraction if any, and type a memo.</li>
