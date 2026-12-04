@@ -131,6 +131,7 @@
     dsub.textContent = page === "settings" ? "" : page === "seating" ? "· one class at a time, by desk" : "· every class";
     const course = window.CoursesModule && window.RosterModule ? CoursesModule.find(RosterModule.currentCourseId) : null;
     footR.textContent = (course && course.name) || "";
+    requestAnimationFrame(sizeTail);
   }
   const origView = window.setAttendanceView;
   window.setAttendanceView = function (v) { const r = origView.apply(this, arguments); page = v === "seating" ? "seating" : "table"; sync(); return r; };
@@ -138,6 +139,20 @@
   const sgrid = $("attendance-seating-grid");
   const lockGrid = () => { const v = sgrid.style.gridTemplateColumns; if (/minmax\(\s*\d+px/.test(v)) sgrid.style.gridTemplateColumns = v.replace(/minmax\(\s*\d+px\s*,/g, "minmax(0,"); };
   if (sgrid) { new MutationObserver(lockGrid).observe(sgrid, { attributes: true, attributeFilter: ["style"] }); lockGrid(); }
+  // The table scrolls far enough for its last class column to sit right next to the frozen student column
+  // (a spacer after the table, as wide as the visible area minus those two columns).
+  const atTable = $("attendance-table");
+  function sizeTail() {
+    if (!atTable || tableWrap.hidden || !tableWrap.clientWidth) return;
+    const row = atTable.querySelector("thead tr:last-child") || atTable.querySelector("tr");
+    const cells = row ? [...row.children] : [];
+    if (cells.length < 2) { tableWrap.style.setProperty("--att-tail", "0px"); return; }
+    const first = cells[0].getBoundingClientRect().width, last = cells[cells.length - 1].getBoundingClientRect().width;
+    const tail = Math.max(0, Math.floor(tableWrap.clientWidth - first - last - 2));
+    tableWrap.style.setProperty("--att-tail", `${tail}px`);
+  }
+  if (atTable) new MutationObserver(() => requestAnimationFrame(sizeTail)).observe(atTable, { childList: true, subtree: true });
+  window.addEventListener("resize", () => requestAnimationFrame(sizeTail));
   let q = false;
   const soon = () => { if (q) return; q = true; requestAnimationFrame(() => { q = false; sync(); }); };
   new MutationObserver(soon).observe(tableWrap, { childList: true, subtree: true });
@@ -168,6 +183,10 @@
 #attendance-panel .at-body .att-seat-number { font-size:clamp(1rem, 16cqi, 1.9rem); }
 #attendance-panel .at-body .att-seat-name { font-size:clamp(.72rem, 8cqi, .92rem); }
 #attendance-panel .at-body .att-seat-card select, #attendance-panel .at-body .att-seat-card input[type="text"] { min-width:0 !important; font-size:clamp(.66rem, 7cqi, .8rem); }
+#attendance-panel .at-body > #attendance-table-wrap { display:flex; align-items:flex-start; }
+#attendance-panel .at-body > #attendance-table-wrap[hidden] { display:none !important; }
+#attendance-panel .at-body > #attendance-table-wrap > table { flex:none; }
+#attendance-panel .at-body > #attendance-table-wrap::after { content:""; flex:none; width:var(--att-tail, 0px); height:1px; }
 #attendance-panel .at-body #toggle-attendance-settings-btn { display:none !important; } /* Settings is its own page: always open */
 `;
   document.head.appendChild(css);
