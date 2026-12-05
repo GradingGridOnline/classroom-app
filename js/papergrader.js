@@ -49,6 +49,11 @@
     if (typeof p.email.subject !== "string") p.email.subject = "";
     if (typeof p.email.message !== "string") p.email.message = "";
     p.deliveries = window.DeliveryLog ? DeliveryLog.clean(p.deliveries) : Array.isArray(p.deliveries) ? p.deliveries : [];
+    // optional extras on top of the basic system (grading the paper you hold): a typed paragraph and/or a worksheet photo, sent by students through a QR link
+    if (!p.extras || typeof p.extras !== "object") p.extras = p.collect && p.collect.settings ? { ...p.collect.settings } : { text: false, photos: false, maxPhotos: 4, prompt: "" };
+    p.extras.text = !!p.extras.text; p.extras.photos = !!p.extras.photos;
+    p.extras.maxPhotos = Math.max(1, Math.min(10, Number(p.extras.maxPhotos) || 4));
+    if (typeof p.extras.prompt !== "string") p.extras.prompt = "";
     return p;
   }
   Object.assign(S, {
@@ -170,8 +175,10 @@
       return token;
     },
     async update(paper, patch) {
-      const { error } = await this.db().from("paper_collections").update(Object.assign({ title: this.title(paper), people: this.people(), settings: paper.collect.settings }, patch || {})).eq("token", paper.collect.token);
+      const settings = { text: paper.extras.text, photos: paper.extras.photos, maxPhotos: paper.extras.maxPhotos, prompt: paper.extras.prompt };
+      const { error } = await this.db().from("paper_collections").update(Object.assign({ title: this.title(paper), people: this.people(), settings }, patch || {})).eq("token", paper.collect.token);
       if (error) throw this.explain(error);
+      paper.collect.settings = settings;
     },
     async rows(paper, force) {
       const tk = paper.collect && paper.collect.token; if (!tk) return [];
@@ -572,7 +579,7 @@
     ta.addEventListener("input", () => { const v = ta.value; if (v.trim()) paper.comments[target.key] = v; else delete paper.comments[target.key]; refreshIndex(box.closest(".pg-pad"), paper, targets); flush(); });
     cl.appendChild(ta);
     box.appendChild(cl);
-    if (paper.collect && paper.collect.token) box.appendChild(workBlock(paper, target, rerender));
+    if ((paper.extras.text || paper.extras.photos) && paper.collect && paper.collect.token) box.appendChild(workBlock(paper, target, rerender));
 
     const i = targets.indexOf(target);
     const nx = mk("div", "pg-next");
@@ -682,6 +689,22 @@
       }, `btn btn-small ${paper.by === key ? "btn-primary" : "btn-ghost"}`));
     });
     box.appendChild(by);
+    const ex = mk("div", "pg-extras");
+    ex.appendChild(mk("span", "pg-fl", "Also grade"));
+    const exCk = (label, key, tip) => {
+      const l = mk("label", "pg-check"); l.title = tip;
+      const x = mk("input"); x.type = "checkbox"; x.checked = paper.extras[key];
+      x.addEventListener("change", async () => {
+        paper.extras[key] = x.checked; flushNow();
+        if (paper.collect && paper.collect.token) { try { await UP.update(paper); } catch (e) {} } // the open link asks for what's on now
+        rerender();
+      });
+      l.append(x, mk("span", "", label)); return l;
+    };
+    ex.append(exCk("Paragraph textbox", "text", "Students type their paragraph on their phone (QR link); you see it under the rubrics"),
+      exCk("Worksheet photo", "photos", "Students photograph their worksheet on their phone (QR link); you see it under the rubrics"));
+    box.appendChild(ex);
+    box.appendChild(mk("p", "hint pg-exhint", paper.extras.text || paper.extras.photos ? "Students send these through the upload link (QR) below." : "Off: grade the paper you're holding (the basic way). Turn one on to have students send it through a QR link."));
 
     // which rubrics: every bank rubric, ticked = on this paper (with its points and weight)
     box.appendChild(mk("h4", "pg-h", "Rubrics on this paper"));
@@ -740,7 +763,7 @@
     add.append(nt, b("+ New rubric", make, "btn btn-ghost btn-small", "Adds it to the bank and ticks it for this paper"));
     box.appendChild(add);
 
-    box.appendChild(uploadsBlock(tool, paper, rerender));
+    if (paper.extras.text || paper.extras.photos || (paper.collect && paper.collect.token)) box.appendChild(uploadsBlock(tool, paper, rerender));
     box.appendChild(bankBlock(rerender));
 
     const del = mk("div", "pg-actrow pg-del");
@@ -766,13 +789,15 @@
       one.appendChild(mk("p", "hint pg-sentat", row.submitted_at ? `Sent ${ago(row.submitted_at)}` : "Not sent yet"));
       // typed paragraph
       const tx = (row.text || "").trim();
-      if (tx) {
+      if (paper.extras.text && !tx) one.appendChild(mk("p", "hint", "No paragraph typed."));
+      if (paper.extras.text && tx) {
         const n = tx.split(/\s+/).length;
         one.appendChild(mk("div", "pg-label", `Typed paragraph · ${n} word${n === 1 ? "" : "s"}`));
         one.appendChild(mk("div", "pg-typed", row.text));
       }
       // photos
       const photos = row.photos || [];
+      if (!paper.extras.photos) { box.appendChild(one); return; }
       const pl = mk("div", "pg-photohead");
       pl.appendChild(mk("div", "pg-label", photos.length ? `Photo${photos.length === 1 ? "" : "s"} of the worksheet` : "No photo sent"));
       const rq = b(row.full_request ? "Full-quality photo requested ✕" : "Request full-quality photo", async () => {
@@ -825,17 +850,21 @@
     const status = mk("p", "result");
     const busy = async (label, fn) => { status.textContent = `${label}…`; try { await fn(); status.textContent = ""; flushNow(); rerender(); } catch (e) { status.textContent = e.message; } };
     const c = paper.collect;
+    // how many photos and the instructions (the paragraph box / photo switches are in Settings above)
+    const opts = mk("div", "pg-actrow");
+    if (paper.extras.photos) {
+      const mp = mk("select"); for (let n = 1; n <= 10; n++) { const o = mk("option", "", `up to ${n} photo${n === 1 ? "" : "s"}`); o.value = String(n); mp.appendChild(o); } mp.value = String(paper.extras.maxPhotos);
+      mp.addEventListener("change", async () => { paper.extras.maxPhotos = Number(mp.value); flushNow(); if (c && c.token) { try { await UP.update(paper); } catch (e) {} } });
+      opts.append(mk("span", "", "Photos:"), mp);
+    }
+    const pr = mk("textarea"); pr.rows = 2; pr.placeholder = "Instructions for students (optional), e.g. “Type your paragraph exactly as you wrote it.”"; pr.value = paper.extras.prompt;
+    pr.addEventListener("change", async () => { paper.extras.prompt = pr.value; flushNow(); if (c && c.token) { try { await UP.update(paper); } catch (e) {} } });
+    box.append(opts, pr);
     if (!c || !c.token) {
-      box.appendChild(mk("p", "hint", "Students scan a QR code, enter their School ID, type their paragraph and photograph their worksheet. Photos are shrunk on the phone (still readable) and saved to your Google Drive."));
-      const st = { text: true, photos: true, maxPhotos: 4, prompt: "" };
-      const ck = (label, key) => { const l = mk("label", "pg-check"); const x = mk("input"); x.type = "checkbox"; x.checked = st[key]; x.addEventListener("change", () => { st[key] = x.checked; }); l.append(x, mk("span", "", label)); return l; };
-      const mp = mk("select"); for (let n = 1; n <= 10; n++) { const o = mk("option", "", `up to ${n} photo${n === 1 ? "" : "s"}`); o.value = String(n); mp.appendChild(o); } mp.value = "4";
-      mp.addEventListener("change", () => { st.maxPhotos = Number(mp.value); });
-      const pr = mk("textarea"); pr.rows = 2; pr.placeholder = "Instructions for students (optional), e.g. “Type your paragraph exactly as you wrote it.”";
-      pr.addEventListener("input", () => { st.prompt = pr.value; });
-      const row = mk("div", "pg-actrow"); row.append(ck("Typed paragraph box", "text"), ck("Photos of the worksheet", "photos"), mp);
-      box.append(row, pr, b("Open upload link (QR)", () => {
-        if (!st.text && !st.photos) { status.textContent = "Choose the typed paragraph, photos, or both."; return; }
+      box.appendChild(mk("p", "hint", "Students scan a QR code, enter their School ID, then type their paragraph and/or photograph their worksheet. Photos are shrunk on the phone (still readable) and saved to your Google Drive."));
+      box.append(b("Open upload link (QR)", () => {
+        const st = { text: paper.extras.text, photos: paper.extras.photos, maxPhotos: paper.extras.maxPhotos, prompt: paper.extras.prompt };
+        if (!st.text && !st.photos) { status.textContent = "Turn on the paragraph textbox or the worksheet photo first (Settings)."; return; }
         busy("Opening", async () => { await UP.open(paper, st); window.open(`presqr.html?k=quiz&u=${encodeURIComponent(UP.url(paper.collect.token))}${window.qrCourseQuery ? window.qrCourseQuery() : ""}`, "ggo-paper-qr", "width=480,height=620"); });
       }, "btn btn-primary btn-small"), status);
       return box;
@@ -1116,6 +1145,8 @@
 [data-theme="tron-legacy"] .pg-rate.pg-kb .pg-kbhint { color:#ffe14a; }
 .pg-bankblock { margin-top:16px; }
 .pg-upblock { display:flex; flex-direction:column; gap:8px; }
+.pg-extras { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+.pg-exhint { margin:0; }
 .pg-upblock textarea { font:inherit; width:100%; }
 .pg-check { display:inline-flex; align-items:center; gap:6px; }
 .pg-work { display:flex; flex-direction:column; gap:10px; border-top:1px solid var(--line); padding-top:10px; }
