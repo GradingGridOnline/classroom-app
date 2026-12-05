@@ -135,6 +135,147 @@
     return res;
   };
 
+  // ---------- student uploads: a QR link per paper (sql/paper-uploads.sql, paperform.html) ----------
+  // paper.collect = { token, open, settings: { text, photos, maxPhotos, prompt } }. What students send lives in
+  // Supabase (paper_submissions); photos wait in the private "paper-uploads" bucket until GGO moves them to the
+  // teacher's Google Drive (folder "GradingGrid Student Uploads / <course> / <paper>"), then they're deleted there.
+  const UP = {
+    cache: new Map(), // token -> { rows, at, err }
+    busy: new Set(),  // tokens being fetched
+    urls: new Map(),  // photo key -> object URL
+    db() { if (typeof storage === "undefined" || !storage || !storage.client) throw new Error("Not signed in."); return storage.client; },
+    explain(e) {
+      const t = `${(e && e.code) || ""} ${(e && e.message) || ""}`;
+      if (/PGRST20[25]|42P01|42883|schema cache|does not exist|Could not find|Bucket not found/i.test(t)) return new Error("Supabase needs the student-upload setup: run sql/paper-uploads.sql in Supabase (SQL Editor), then try again.");
+      return new Error((e && e.message) || "Something went wrong.");
+    },
+    newToken() { const A = "abcdefghjkmnpqrstuvwxyz23456789", r = new Uint8Array(8); crypto.getRandomValues(r); return Array.from(r, (x) => A[x % A.length]).join(""); },
+    url(token) { return new URL(`paperform.html?c=${encodeURIComponent(token)}`, location.href).href; },
+    people() {
+      return ((window.RosterModule && RosterModule.students) || []).filter((x) => String(x.schoolId || "").trim()).map((x) => ({ sid: String(x.schoolId).trim(), name: x.name || "" }));
+    },
+    title(paper) { const c = CoursesModule.find(RosterModule.currentCourseId); return `${c ? `${c.name} — ` : ""}${paper.name}`; },
+    async open(paper, settings) {
+      const people = this.people();
+      if (!people.length) throw new Error("No students on the Roster have a School ID yet.");
+      let token = this.newToken(), error = null;
+      for (let i = 0; i < 4; i++) {
+        ({ error } = await this.db().from("paper_collections").insert({ token, title: this.title(paper), people, settings }));
+        if (!error) break;
+        if (/23505|duplicate/i.test(`${error.code} ${error.message}`)) { token = this.newToken(); continue; }
+        break;
+      }
+      if (error) throw this.explain(error);
+      paper.collect = { token, open: true, settings };
+      return token;
+    },
+    async update(paper, patch) {
+      const { error } = await this.db().from("paper_collections").update(Object.assign({ title: this.title(paper), people: this.people(), settings: paper.collect.settings }, patch || {})).eq("token", paper.collect.token);
+      if (error) throw this.explain(error);
+    },
+    async rows(paper, force) {
+      const tk = paper.collect && paper.collect.token; if (!tk) return [];
+      const c = this.cache.get(tk);
+      if (c && !force && Date.now() - c.at < 60000) { if (c.err) throw c.err; return c.rows; }
+      try {
+        const db = this.db();
+        const col = await db.from("paper_collections").select("id, open").eq("token", tk).maybeSingle();
+        if (col.error) throw this.explain(col.error);
+        if (!col.data) throw new Error("This upload link no longer exists in Supabase.");
+        const r = await db.from("paper_submissions").select("id, school_id, name, text, photos, full_request, submitted_at, updated_at").eq("collection_id", col.data.id);
+        if (r.error) throw this.explain(r.error);
+        const rows = (r.data || []).filter((x) => x.submitted_at || x.full_request);
+        this.cache.set(tk, { rows, at: Date.now() });
+        return rows;
+      } catch (e) { this.cache.set(tk, { rows: [], at: Date.now(), err: e }); throw e; }
+    },
+    cached(paper) { const c = paper.collect && this.cache.get(paper.collect.token); return c && !c.err ? c.rows : null; },
+    rowsFor(paper, target) {
+      const rows = this.cached(paper) || [];
+      const studs = new Map(((window.RosterModule && RosterModule.students) || []).map((x) => [x.id, x]));
+      return target.studentIds.map((id) => { const st = studs.get(id); const sid = st && String(st.schoolId || "").trim(); return { student: st, row: sid ? rows.find((r) => r.school_id === sid) : null }; });
+    },
+    async requestFull(row, on) {
+      const { error } = await this.db().from("paper_submissions").update({ full_request: on }).eq("id", row.id);
+      if (error) throw this.explain(error);
+      row.full_request = on;
+    },
+    /** An object URL for a photo: straight from Supabase while it waits there, or from the teacher's Drive. */
+    async photoUrl(ph) {
+      const k = ph.drive ? `d:${ph.drive}` : `s:${ph.path}`;
+      if (this.urls.has(k)) return this.urls.get(k);
+      let blob;
+      if (ph.drive) {
+        const G = window.ClassMaterial && ClassMaterial.G; if (!G) throw new Error("Google Drive isn't available.");
+        const res = await G.authed(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(ph.drive)}?alt=media`);
+        if (!res.ok) throw new Error(res.status === 404 ? "This photo is no longer in your Google Drive." : `Google Drive said ${res.status}.`);
+        blob = await res.blob();
+      } else {
+        const r = await this.db().storage.from("paper-uploads").download(ph.path);
+        if (r.error) throw this.explain(r.error);
+        blob = r.data;
+      }
+      const u = URL.createObjectURL(blob); this.urls.set(k, u); return u;
+    },
+    waiting(paper) { return (this.cached(paper) || []).reduce((a, r) => a + (r.photos || []).filter((p) => p.path).length, 0); },
+    /** Moves every waiting photo of this paper into the teacher's Google Drive, then deletes it from Supabase. */
+    async toDrive(paper, onStep) {
+      const G = window.ClassMaterial && ClassMaterial.G; if (!G) throw new Error("Google Drive isn't available.");
+      await G.connect();
+      const rows = await this.rows(paper, true);
+      const todo = rows.filter((r) => (r.photos || []).some((p) => p.path));
+      if (!todo.length) return 0;
+      const course = CoursesModule.find(RosterModule.currentCourseId);
+      const clean = (x) => String(x || "").replace(/[\\/:*?"<>|]/g, "").trim() || "untitled";
+      const root = await G.folder("GradingGrid Student Uploads");
+      const cf = await G.folder(clean(course ? course.name : "Course"), root);
+      const pf = await G.folder(clean(paper.name), cf);
+      const studs = (window.RosterModule && RosterModule.students) || [];
+      let moved = 0;
+      for (const r of todo) {
+        const st = studs.find((x) => String(x.schoolId || "").trim() === r.school_id);
+        const base = `${st && st.classNumber != null && st.classNumber !== "" ? `${st.classNumber} ` : ""}${clean(r.name || r.school_id)}`;
+        const done = [];
+        const photos = [];
+        for (let i = 0; i < r.photos.length; i++) {
+          const ph = r.photos[i];
+          if (!ph.path) { photos.push(ph); continue; }
+          if (onStep) onStep(`Saving ${r.name || r.school_id}'s photo ${i + 1}…`);
+          const dl = await this.db().storage.from("paper-uploads").download(ph.path);
+          if (dl.error) throw this.explain(dl.error);
+          const name = `${base} p${i + 1}${ph.full ? " (full)" : ""}.jpg`;
+          const form = new FormData();
+          form.append("metadata", new Blob([JSON.stringify({ name, parents: [pf] })], { type: "application/json" }));
+          form.append("file", dl.data, name);
+          const res = await G.authed("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name", { method: "POST", body: form });
+          if (!res.ok) throw new Error(`Google Drive refused the upload (${res.status}).`);
+          const f = await res.json();
+          photos.push({ drive: f.id, name: f.name, full: !!ph.full, at: ph.at });
+          done.push(ph.path); moved++;
+        }
+        const u = await this.db().from("paper_submissions").update({ photos }).eq("id", r.id);
+        if (u.error) throw this.explain(u.error);
+        r.photos = photos;
+        if (done.length) await this.db().storage.from("paper-uploads").remove(done); // gone from Supabase once it's in Drive
+      }
+      return moved;
+    },
+    /** Deletes the link and everything sent through it from Supabase (photos already in Drive stay there). */
+    async remove(paper) {
+      const tk = paper.collect && paper.collect.token; if (!tk) return;
+      try {
+        const rows = await this.rows(paper, true);
+        const paths = rows.flatMap((r) => (r.photos || []).filter((p) => p.path).map((p) => p.path));
+        if (paths.length) await this.db().storage.from("paper-uploads").remove(paths);
+      } catch (e) {}
+      const { error } = await this.db().from("paper_collections").delete().eq("token", tk);
+      if (error) throw this.explain(error);
+      this.cache.delete(tk); delete paper.collect;
+    },
+  };
+  window.PaperUploads = UP;
+  const ago = (iso) => { const d = iso ? new Date(iso) : null; return d && !isNaN(d) ? d.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : ""; };
+
   // ---------- the pad ----------
   const state = new Map(); // toolId -> { paperId, sel: key, page: "grade" | "results" | "bank" }
   // level: "papers" (the index lists the papers) or "students" (inside a paper: the index lists who to rate)
@@ -178,6 +319,15 @@
     const targets = paper ? S.paperTargets(paper) : [];
     if (paper && !targets.some((t) => t.key === s.sel)) s.sel = targets.length ? targets[0].key : null;
     const graded = paper ? targets.filter((t) => S.paperResult(paper, t.key).total !== null).length : 0;
+    const upC = paper && paper.collect && paper.collect.token ? UP.cache.get(paper.collect.token) : null;
+    if (paper && paper.collect && paper.collect.token && s.level === "students" && !UP.busy.has(paper.collect.token) && (!upC || Date.now() - upC.at > 60000)) {
+      const tk = paper.collect.token; UP.busy.add(tk);
+      UP.rows(paper, true).finally(() => UP.busy.delete(tk)).then(async () => {
+        const G = window.ClassMaterial && ClassMaterial.G;
+        if (G && G.connected() && UP.waiting(paper)) { try { await UP.toDrive(paper); } catch (e) {} } // Google already connected: move new photos to Drive now
+        if (container.isConnected) rerender();
+      }, () => { if (container.isConnected) rerender(); });
+    }
 
     const addPaper = () => {
       const name = prompt("Name for the new paper (for example \"Essay 1\" or \"Worksheet 3\"):", `Paper ${cfg.papers.length + 1}`);
@@ -254,7 +404,7 @@
         r.tabIndex = 0; r.setAttribute("role", "button"); r.setAttribute("aria-pressed", String(on));
         const top = mk("span", "jr-pad-rowtop");
         top.append(mk("span", "jr-pad-n", String(i + 1).padStart(2, "0")), mk("span", "jr-pad-d", `${k.done}/${k.n} graded`));
-        const grade = b("Grade ▸", () => { s.paperId = p.id; s.sel = null; s.level = "students"; rerender(); }, "jr-pad-new pg-gradebtn", `Grade “${p.name}”: the index lists your ${p.by === "groups" ? "groups" : "students"}`);
+        const grade = b("Grade ▸", () => { s.paperId = p.id; s.sel = null; s.level = "students"; if (p.collect) UP.cache.delete(p.collect.token); rerender(); }, "jr-pad-new pg-gradebtn", `Grade “${p.name}”: the index lists your ${p.by === "groups" ? "groups" : "students"}`);
         top.appendChild(grade);
         r.append(top, mk("span", "jr-pad-t", p.name), mk("span", "jr-pad-s", [p.by === "groups" ? "by group" : "by student", plural(p.rubrics.length, "rubric"), k.avg !== null ? `average ${k.avg}%` : ""].filter(Boolean).join(" · ")));
         const pick = () => { if (s.paperId === p.id) return; s.paperId = p.id; s.sel = null; rerender(); };
@@ -263,7 +413,7 @@
         rowsEl.appendChild(r);
       });
       list.append(lh, rowsEl);
-      dh.append(mk("span", "jr-pad-dlabel", `Paper information · ${paper.name}`), b("Grade this paper ▸", () => { s.sel = null; s.level = "students"; rerender(); }, "jr-pad-new pg-dhgrade"));
+      dh.append(mk("span", "jr-pad-dlabel", `Paper information · ${paper.name}`), b("Grade this paper ▸", () => { s.sel = null; s.level = "students"; if (paper.collect) UP.cache.delete(paper.collect.token); rerender(); }, "jr-pad-new pg-dhgrade"));
       db.appendChild(paperInfo(tool, paper, stats(paper), rerender));
       det.append(dh, db);
       screen.append(list, det);
@@ -280,6 +430,10 @@
         const top = mk("span", "jr-pad-rowtop");
         top.append(mk("span", "jr-pad-n", t.n ? (paper.by === "groups" ? `G${t.n}` : `#${t.n}`) : "—"), mk("span", "jr-pad-d", done ? "✓ graded" : ""));
         if ((paper.comments[t.key] || "").trim()) top.appendChild(mk("span", "jr-pad-task", "✎"));
+        if (paper.collect && UP.cached(paper)) {
+          const sent = UP.rowsFor(paper, t).filter((x) => x.row);
+          if (sent.length) top.appendChild(mk("span", `jr-pad-task pg-sent${sent.some((x) => x.row.full_request) ? " pg-req" : ""}`, sent.some((x) => x.row.full_request) ? "📎 full photo asked" : "📎 sent"));
+        }
         const t2 = mk("span", "jr-pad-t pg-tname"); t2.appendChild(mk("span", "", t.label));
         if (t.pron) t2.appendChild(mk("span", "pg-pron", t.pron));
         const info = paper.by === "groups" ? t.sub : t.sid ? `ID ${t.sid}` : "";
@@ -418,6 +572,7 @@
     ta.addEventListener("input", () => { const v = ta.value; if (v.trim()) paper.comments[target.key] = v; else delete paper.comments[target.key]; refreshIndex(box.closest(".pg-pad"), paper, targets); flush(); });
     cl.appendChild(ta);
     box.appendChild(cl);
+    if (paper.collect && paper.collect.token) box.appendChild(workBlock(paper, target, rerender));
 
     const i = targets.indexOf(target);
     const nx = mk("div", "pg-next");
@@ -431,15 +586,15 @@
     // numbers score the outlined rubric (10 and up: type the digits in turn, e.g. 1 then 4 = 14) · Enter = next rubric
     // (after the last: the next student) · ↓ → next student · ↑ ← previous · E exempt · Backspace clear · Esc stop
     box.tabIndex = 0;
-    const setActive = (ri) => {
+    const setActive = (ri, quiet) => { // quiet: a mouse click (don't scroll the page under the pointer)
       s.ri = Math.max(0, Math.min(kbRows.length - 1, ri || 0)); s.buf = "";
       kbRows.forEach((x, k) => x.row.classList.toggle("pg-kbrub", !!s.kb && k === s.ri));
-      const r = kbRows[s.ri]; if (s.kb && r) r.row.scrollIntoView({ block: "nearest" });
+      const r = kbRows[s.ri]; if (s.kb && r && !quiet) r.row.scrollIntoView({ block: "nearest" });
     };
-    const setKb = (on) => {
+    const setKb = (on, quiet) => {
       s.kb = on; box.classList.toggle("pg-kb", on);
       kbHint.textContent = on ? "Keys: numbers score · Enter next rubric · ↓ → next student · ↑ ← previous · E exempt · Backspace clear · Esc stop" : "Click inside this box to rate with the keyboard.";
-      setActive(s.ri);
+      setActive(s.ri, quiet);
     };
     const go = (d) => {
       const j = i + d; if (j < 0 || j >= targets.length) return;
@@ -453,8 +608,8 @@
     box.addEventListener("mousedown", (e) => {
       const idx = kbRows.findIndex((x) => x.row.contains(e.target));
       if (idx >= 0) s.ri = idx;
-      if (!s.kb) setKb(true); else setActive(s.ri);
-      if (!e.target.closest("input, textarea, select, button, a")) { e.preventDefault(); box.focus({ preventScroll: true }); }
+      if (!s.kb) setKb(true, true); else setActive(s.ri, true);
+      if (!e.target.closest("input, textarea, select, button, a, img")) { e.preventDefault(); box.focus({ preventScroll: true }); }
     });
     box.addEventListener("keydown", (e) => {
       if (!s.kb || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -478,10 +633,10 @@
     });
     const outside = (e) => {
       if (!box.isConnected) { document.removeEventListener("mousedown", outside, true); return; }
-      if (s.kb && !box.contains(e.target)) setKb(false);
+      if (s.kb && !box.contains(e.target) && !e.target.closest(".pg-lightbox")) setKb(false, true);
     };
     document.addEventListener("mousedown", outside, true);
-    requestAnimationFrame(() => { setKb(!!s.kb); if (s.kb) box.focus({ preventScroll: true }); });
+    requestAnimationFrame(() => { setKb(!!s.kb, !s.kb); if (s.kb) box.focus({ preventScroll: true }); });
     return box;
   }
 
@@ -585,11 +740,121 @@
     add.append(nt, b("+ New rubric", make, "btn btn-ghost btn-small", "Adds it to the bank and ticks it for this paper"));
     box.appendChild(add);
 
+    box.appendChild(uploadsBlock(tool, paper, rerender));
     box.appendChild(bankBlock(rerender));
 
     const del = mk("div", "pg-actrow pg-del");
     del.appendChild(b("Delete this paper", () => { if (!confirm(`Delete "${paper.name}"? Its ratings and comments are removed, and Main Scores items pulling from it lose those scores.`)) return; S.removePaper(tool.id, paper.id); flushNow(); rerender(); }, "btn btn-ghost btn-small cmq-danger"));
     box.appendChild(del);
+    return box;
+  }
+
+  /** On the rating screen, under the comment: what the student (or each group member) sent — typed text, then photos. */
+  function workBlock(paper, target, rerender) {
+    const box = mk("div", "pg-work");
+    const head = mk("div", "pg-workhead");
+    head.append(mk("h4", "", "Student's work"), b("↻ Check for new work", async () => { try { await UP.rows(paper, true); } catch (e) {} rerender(); }, "btn btn-ghost btn-small"));
+    box.appendChild(head);
+    const c = paper.collect && UP.cache.get(paper.collect.token);
+    if (!c) { box.appendChild(mk("p", "hint", "Loading what students sent…")); return box; }
+    if (c.err) { box.appendChild(mk("p", "pg-warn", c.err.message)); return box; }
+    UP.rowsFor(paper, target).forEach(({ student, row }) => {
+      const one = mk("div", "pg-one");
+      if (paper.by === "groups") one.appendChild(mk("div", "pg-onename", student ? student.name : ""));
+      if (!student || !String(student.schoolId || "").trim()) { one.appendChild(mk("p", "hint", "No School ID on the Roster, so this student can't use the upload link.")); box.appendChild(one); return; }
+      if (!row) { one.appendChild(mk("p", "hint", "Nothing sent yet.")); box.appendChild(one); return; }
+      one.appendChild(mk("p", "hint pg-sentat", row.submitted_at ? `Sent ${ago(row.submitted_at)}` : "Not sent yet"));
+      // typed paragraph
+      const tx = (row.text || "").trim();
+      if (tx) {
+        const n = tx.split(/\s+/).length;
+        one.appendChild(mk("div", "pg-label", `Typed paragraph · ${n} word${n === 1 ? "" : "s"}`));
+        one.appendChild(mk("div", "pg-typed", row.text));
+      }
+      // photos
+      const photos = row.photos || [];
+      const pl = mk("div", "pg-photohead");
+      pl.appendChild(mk("div", "pg-label", photos.length ? `Photo${photos.length === 1 ? "" : "s"} of the worksheet` : "No photo sent"));
+      const rq = b(row.full_request ? "Full-quality photo requested ✕" : "Request full-quality photo", async () => {
+        try { await UP.requestFull(row, !row.full_request); } catch (e) { alert(e.message); return; }
+        rerender();
+      }, row.full_request ? "btn btn-small pg-reqon" : "btn btn-ghost btn-small", row.full_request ? "Cancel the request" : "The student's page asks them to take the photo again; the next photo they send isn't shrunk");
+      pl.appendChild(rq);
+      one.appendChild(pl);
+      if (row.full_request) one.appendChild(mk("p", "hint", "Waiting for the student to take the photo again (their page shows the request)."));
+      const grid = mk("div", "pg-photos");
+      photos.forEach((ph, i) => {
+        const fig = mk("figure", "pg-photo");
+        const cap = mk("figcaption", "", `Page ${i + 1}${ph.full ? " · full quality" : ""}${ph.drive ? " · in your Google Drive" : ""}`);
+        const G = window.ClassMaterial && ClassMaterial.G;
+        const show = async (holder) => {
+          holder.textContent = ""; holder.appendChild(mk("span", "hint", "Loading…"));
+          try {
+            const u = await UP.photoUrl(ph);
+            const im = mk("img"); im.src = u; im.alt = `Page ${i + 1}`; im.title = "Click to view full size";
+            im.addEventListener("click", () => lightbox(u));
+            holder.textContent = ""; holder.appendChild(im);
+          } catch (e) { holder.textContent = ""; holder.appendChild(mk("span", "pg-warn", e.message)); }
+        };
+        const holder = mk("div", "pg-photobox");
+        if (ph.drive && !(G && G.connected()) && !UP.urls.has(`d:${ph.drive}`)) holder.appendChild(b("Show photo (Google Drive)", () => show(holder), "btn btn-ghost btn-small"));
+        else show(holder);
+        fig.append(holder, cap);
+        grid.appendChild(fig);
+      });
+      one.appendChild(grid);
+      box.appendChild(one);
+    });
+    return box;
+  }
+  function lightbox(url) {
+    const ov = mk("div", "pg-lightbox"); ov.tabIndex = -1;
+    const im = mk("img"); im.src = url;
+    const close = () => ov.remove();
+    im.addEventListener("click", (e) => { e.stopPropagation(); ov.classList.toggle("zoom"); });
+    ov.addEventListener("click", close);
+    ov.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+    ov.append(im, mk("div", "pg-lbhint", "Click the photo to zoom · click outside or Esc to close"));
+    document.body.appendChild(ov); ov.focus();
+  }
+
+  /** Paper information: the student upload link (QR) for this paper. */
+  function uploadsBlock(tool, paper, rerender) {
+    const box = mk("div", "pg-upblock");
+    box.appendChild(mk("h4", "pg-h", "Student uploads (QR)"));
+    const status = mk("p", "result");
+    const busy = async (label, fn) => { status.textContent = `${label}…`; try { await fn(); status.textContent = ""; flushNow(); rerender(); } catch (e) { status.textContent = e.message; } };
+    const c = paper.collect;
+    if (!c || !c.token) {
+      box.appendChild(mk("p", "hint", "Students scan a QR code, enter their School ID, type their paragraph and photograph their worksheet. Photos are shrunk on the phone (still readable) and saved to your Google Drive."));
+      const st = { text: true, photos: true, maxPhotos: 4, prompt: "" };
+      const ck = (label, key) => { const l = mk("label", "pg-check"); const x = mk("input"); x.type = "checkbox"; x.checked = st[key]; x.addEventListener("change", () => { st[key] = x.checked; }); l.append(x, mk("span", "", label)); return l; };
+      const mp = mk("select"); for (let n = 1; n <= 10; n++) { const o = mk("option", "", `up to ${n} photo${n === 1 ? "" : "s"}`); o.value = String(n); mp.appendChild(o); } mp.value = "4";
+      mp.addEventListener("change", () => { st.maxPhotos = Number(mp.value); });
+      const pr = mk("textarea"); pr.rows = 2; pr.placeholder = "Instructions for students (optional), e.g. “Type your paragraph exactly as you wrote it.”";
+      pr.addEventListener("input", () => { st.prompt = pr.value; });
+      const row = mk("div", "pg-actrow"); row.append(ck("Typed paragraph box", "text"), ck("Photos of the worksheet", "photos"), mp);
+      box.append(row, pr, b("Open upload link (QR)", () => {
+        if (!st.text && !st.photos) { status.textContent = "Choose the typed paragraph, photos, or both."; return; }
+        busy("Opening", async () => { await UP.open(paper, st); window.open(`presqr.html?k=quiz&u=${encodeURIComponent(UP.url(paper.collect.token))}${window.qrCourseQuery ? window.qrCourseQuery() : ""}`, "ggo-paper-qr", "width=480,height=620"); });
+      }, "btn btn-primary btn-small"), status);
+      return box;
+    }
+    const rows = UP.cached(paper), cErr = UP.cache.get(c.token) && UP.cache.get(c.token).err;
+    if (cErr) box.appendChild(mk("p", "pg-warn", cErr.message));
+    const sent = rows ? rows.filter((r) => r.submitted_at).length : null, waiting = rows ? UP.waiting(paper) : 0;
+    box.appendChild(mk("p", "", `${c.open ? "🟢 Open" : "⚪ Closed"} · ${sent === null ? "…" : `${sent} of ${UP.people().length} sent`}${waiting ? ` · ${waiting} photo${waiting === 1 ? "" : "s"} waiting to go to your Google Drive` : ""}`));
+    const acts = mk("div", "pg-actrow");
+    acts.append(
+      b("Show QR", () => window.open(`presqr.html?k=quiz&u=${encodeURIComponent(UP.url(c.token))}${window.qrCourseQuery ? window.qrCourseQuery() : ""}`, "ggo-paper-qr", "width=480,height=620")),
+      b("Copy link", async () => { try { await navigator.clipboard.writeText(UP.url(c.token)); status.textContent = "Link copied."; } catch (e) { status.textContent = UP.url(c.token); } }),
+      b(c.open ? "Close" : "Reopen", () => busy(c.open ? "Closing" : "Reopening", async () => { await UP.update(paper, { open: !c.open }); c.open = !c.open; }), null, c.open ? "Students can't send any more (what they sent stays)" : "Students can send again"),
+      b("Update student list", () => busy("Updating", () => UP.update(paper)), null, "Send the current Roster (School IDs) and these settings to the link"),
+      b("↻ Check for new work", () => busy("Checking", () => UP.rows(paper, true))),
+      b(waiting ? `Save ${waiting} photo${waiting === 1 ? "" : "s"} to Google Drive` : "Save photos to Google Drive", () => busy("Saving to Google Drive", async () => { const n = await UP.toDrive(paper, (t) => { status.textContent = t; }); if (!n) throw new Error("No photos are waiting."); }), waiting ? "btn btn-primary btn-small" : null, "Moves the photos into “GradingGrid Student Uploads / course / paper” in your Google Drive, then deletes them from Supabase"),
+      b("Delete link", () => { if (!confirm("Delete this upload link and everything students sent through it from Supabase? Photos already saved to your Google Drive stay there.")) return; busy("Deleting", () => UP.remove(paper)); }, "btn btn-ghost btn-small cmq-danger"));
+    box.append(acts, status);
+    if (!rows) UP.rows(paper).then(() => rerender(), () => {});
     return box;
   }
 
@@ -850,6 +1115,30 @@
 .pg-rate.pg-kb .pg-kbhint { color:#c9a400; opacity:1; }
 [data-theme="tron-legacy"] .pg-rate.pg-kb .pg-kbhint { color:#ffe14a; }
 .pg-bankblock { margin-top:16px; }
+.pg-upblock { display:flex; flex-direction:column; gap:8px; }
+.pg-upblock textarea { font:inherit; width:100%; }
+.pg-check { display:inline-flex; align-items:center; gap:6px; }
+.pg-work { display:flex; flex-direction:column; gap:10px; border-top:1px solid var(--line); padding-top:10px; }
+.pg-workhead { display:flex; align-items:center; gap:10px; } .pg-workhead h4 { margin:0; flex:1; }
+.pg-one { display:flex; flex-direction:column; gap:8px; }
+.pg-onename { font-weight:700; }
+.pg-sentat { margin:0; }
+.pg-label { font-size:.72rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; opacity:.75; }
+.pg-typed { white-space:pre-wrap; border:1px solid var(--line); border-radius:8px; padding:12px 14px; line-height:1.7; font-size:1rem; background:var(--paper); max-height:none; user-select:text; }
+.pg-photohead { display:flex; align-items:center; gap:10px; flex-wrap:wrap; } .pg-photohead .pg-label { flex:1; }
+.pg-reqon { background:#ffe14a !important; color:#3a3000 !important; border-color:#e0b800 !important; }
+.pg-photos { display:flex; flex-direction:column; gap:12px; }
+.pg-photo { margin:0; }
+.pg-photobox img { width:100%; max-width:900px; border-radius:8px; border:1px solid var(--line); cursor:zoom-in; display:block; }
+.pg-photo figcaption { font-size:.8rem; opacity:.75; margin-top:4px; }
+.pg-host .pg-sent { color:var(--green); } .pg-host .pg-req { color:#c9a400; }
+.pg-lightbox { position:fixed; inset:0; z-index:30000; background:rgba(0,0,0,.88); display:flex; align-items:center; justify-content:center; overflow:auto; outline:none; }
+.pg-lightbox img { max-width:96vw; max-height:92vh; cursor:zoom-in; box-shadow:0 0 30px rgba(0,0,0,.6); }
+.pg-lightbox.zoom { align-items:flex-start; justify-content:flex-start; }
+.pg-lightbox.zoom img { max-width:none; max-height:none; cursor:zoom-out; }
+.pg-lbhint { position:fixed; bottom:10px; left:0; right:0; text-align:center; color:#ddd; font-size:.85rem; pointer-events:none; }
+[data-theme="tron-legacy"] .pg-typed { background:rgba(0,217,255,.04); border-color:rgba(0,217,255,.3); color:#e6fbff; }
+[data-theme="tron-legacy"] .pg-work { border-top-color:rgba(0,217,255,.3); }
 .pg-bankblock .rubric-bank-grid { width:100%; }
 .pg-bankblock .rubric-bank-grid input { width:100%; }
 .pg-who { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 14px; border-bottom:1px solid var(--line); padding-bottom:8px; }

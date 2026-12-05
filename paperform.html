@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Hand in your work</title>
+  <style>
+    :root { --paper:#f6f5f1; --ink:#2b2a28; --soft:#6b6560; --green:#2f5233; --dark:#223d26; --line:#ddd8cd; --bad:#b3261e; --good:#1e7a3c; --warn:#8a5a00; }
+    * { box-sizing: border-box; }
+    body { margin:0; min-height:100vh; background:var(--paper); color:var(--ink); font:17px/1.5 -apple-system,"Segoe UI",Roboto,"Hiragino Sans","Noto Sans JP",sans-serif; display:flex; justify-content:center; padding:20px 12px 40px; }
+    .card { width:100%; max-width:620px; background:#fff; border:1px solid var(--line); border-radius:10px; padding:22px 18px; align-self:flex-start; }
+    h1 { font:700 1.3rem Georgia,serif; color:var(--dark); margin:0 0 4px; }
+    h2 { font:700 1.05rem Georgia,serif; color:var(--dark); margin:18px 0 6px; }
+    .sub { color:var(--soft); margin:0 0 16px; font-size:.95rem; white-space:pre-wrap; }
+    input[type=text] { width:100%; font:inherit; padding:12px; border:1.5px solid var(--line); border-radius:8px; }
+    textarea { width:100%; font:inherit; padding:12px; border:1.5px solid var(--line); border-radius:8px; min-height:260px; resize:vertical; line-height:1.6; }
+    input:focus, textarea:focus { outline:none; border-color:var(--green); box-shadow:0 0 0 3px rgba(47,82,51,.18); }
+    .hint { color:var(--soft); font-size:.88rem; margin:6px 0 0; }
+    .msg { min-height:1.4em; margin:0 0 12px; font-size:.95rem; } .msg.bad { color:var(--bad); }
+    button.primary { width:100%; font:inherit; font-weight:600; padding:13px; border:0; border-radius:8px; background:var(--green); color:#fff; cursor:pointer; margin-top:12px; }
+    button.primary:disabled { opacity:.6; cursor:default; }
+    button.ghost { font:inherit; font-size:.95rem; padding:9px 12px; border:1.5px solid var(--green); border-radius:8px; background:#fff; color:var(--green); cursor:pointer; }
+    button.link { background:none; border:0; color:var(--green); font:inherit; font-size:.9rem; text-decoration:underline; cursor:pointer; padding:0; margin-top:10px; }
+    .request { border:2px solid #e0a800; background:#fff8db; color:var(--warn); border-radius:10px; padding:12px; margin:0 0 14px; font-weight:600; }
+    .camrow { display:flex; gap:8px; flex-wrap:wrap; margin:6px 0; }
+    .shots { display:flex; flex-direction:column; gap:14px; margin-top:10px; }
+    .shot { border:1.5px solid var(--line); border-radius:10px; padding:10px; }
+    .shot img { width:100%; border-radius:6px; display:block; background:#eee; }
+    .shot .bar { display:flex; gap:8px; align-items:center; margin-top:8px; flex-wrap:wrap; }
+    .shot .bar span { flex:1; font-size:.9rem; color:var(--soft); }
+    .count { font-size:.88rem; color:var(--soft); }
+    .done { text-align:center; padding:10px 0; } .tick { font-size:3rem; color:var(--good); line-height:1; }
+    .progress { font-weight:600; }
+    [hidden] { display:none !important; }
+  </style>
+  <script src="js/qrapply.js?v=7c9d948c"></script>
+</head>
+<body>
+  <main class="card">
+    <h1 id="title">Hand in your work</h1>
+    <p id="sub" class="sub"></p>
+    <p id="msg" class="msg" aria-live="polite"></p>
+
+    <form id="id-form" novalidate hidden>
+      <label for="sid" style="font-weight:600;display:block;margin-bottom:6px">Your School ID</label>
+      <input id="sid" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" />
+      <p class="hint">You need your School ID to continue.</p>
+      <button id="id-btn" class="primary" type="submit">Continue</button>
+    </form>
+
+    <form id="work-form" novalidate hidden>
+      <p id="who" style="font-weight:600;margin:0 0 10px"></p>
+      <div id="request" class="request" hidden>Your teacher asked for a <b>full-quality photo</b>. Please take the photo again and send it.</div>
+      <section id="text-sec" hidden>
+        <h2>Type your paragraph</h2>
+        <p class="hint" style="margin:0 0 6px">Type what you wrote by hand, exactly as it is on your paper.</p>
+        <textarea id="text" maxlength="20000"></textarea>
+        <p class="hint" id="words"></p>
+      </section>
+      <section id="photo-sec" hidden>
+        <h2>Photo of your worksheet</h2>
+        <p class="hint" style="margin:0 0 6px">Lay the paper flat in good light, with the whole page in the picture. Check that you can read it before sending.</p>
+        <p id="before" class="count" hidden></p>
+        <div class="camrow">
+          <button type="button" class="ghost" id="cam">📷 Take a photo</button>
+          <button type="button" class="ghost" id="pick">Choose a photo</button>
+        </div>
+        <input id="cam-in" type="file" accept="image/*" capture="environment" hidden />
+        <input id="pick-in" type="file" accept="image/*" hidden />
+        <p id="count" class="count"></p>
+        <div id="shots" class="shots"></div>
+      </section>
+      <p id="progress" class="progress" hidden></p>
+      <button id="send" class="primary" type="submit">Send to my teacher</button>
+      <button id="change" class="link" type="button">That's not me / change ID</button>
+    </form>
+
+    <div id="done" class="done" hidden>
+      <div class="tick">✓</div>
+      <h2>Sent!</h2>
+      <p class="sub" id="done-msg">Your teacher has your work.</p>
+      <button id="again" class="primary" type="button">Change or send again</button>
+    </div>
+  </main>
+
+  <script src="js/config.js?v=3b907427"></script>
+  <script>
+    (function () {
+      const cfg = (typeof APP_CONFIG !== "undefined" && APP_CONFIG.supabase) || {};
+      const token = new URLSearchParams(location.search).get("c") || "";
+      const $ = (id) => document.getElementById(id);
+      const MSG = {
+        bad_id: "That School ID isn't on the list. Check it and try again.",
+        closed: "This link isn't active any more. Ask your teacher for a new QR code.",
+        bad_slot: "Something went wrong. Reload the page and try again.",
+        bad_photos: "Your photos couldn't be saved. Reload the page and try again.",
+        too_many: "That's too many photos. Remove some and try again.",
+        network: "Couldn't reach the server. Check your connection and try again.",
+        upload: "A photo couldn't be uploaded. Check your connection and try again.",
+      };
+      const say = (t, bad) => { $("msg").textContent = t || ""; $("msg").className = "msg" + (bad ? " bad" : ""); };
+      const headers = () => { const h = { apikey: cfg.anonKey }; if (String(cfg.anonKey).startsWith("eyJ")) h.Authorization = "Bearer " + cfg.anonKey; return h; };
+      async function rpc(fn, args) {
+        const res = await fetch(cfg.url + "/rest/v1/rpc/" + fn, { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, headers()), body: JSON.stringify(args) });
+        if (!res.ok) throw new Error("http " + res.status);
+        return res.json();
+      }
+      const store = (fn) => { try { return fn(window.localStorage); } catch (e) { return null; } };
+      const sidKey = () => "ggo-pf-sid-" + token, textKey = () => "ggo-pf-text-" + token + "-" + sid;
+
+      let sid = "", me = null, shots = [], busy = false, poll = null;
+      const step = (w) => { $("id-form").hidden = w !== "id"; $("work-form").hidden = w !== "work"; $("done").hidden = w !== "done"; };
+      const maxPhotos = () => Math.max(1, Math.min(10, Number((me && me.settings && me.settings.maxPhotos) || 4)));
+      const fullMode = () => !!(me && me.full_request);
+
+      // ----- photos: shrunk on the phone (about 2200 px on the long side) unless the teacher asked for full quality -----
+      function loadImage(file) {
+        return new Promise((res, rej) => { const url = URL.createObjectURL(file); const im = new Image(); im.onload = () => res({ im, url }); im.onerror = () => { URL.revokeObjectURL(url); rej(new Error("bad image")); }; im.src = url; });
+      }
+      async function prepare(file) {
+        const { im, url } = await loadImage(file);
+        const long = fullMode() ? 4000 : 2200, q = fullMode() ? 0.92 : 0.85;
+        const k = Math.min(1, long / Math.max(im.naturalWidth, im.naturalHeight));
+        const c = document.createElement("canvas"); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+        c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", q));
+        if (!blob) throw new Error("bad image");
+        return { blob, url: URL.createObjectURL(blob), full: fullMode() };
+      }
+      function drawShots() {
+        const box = $("shots"); box.textContent = "";
+        shots.forEach((s, i) => {
+          const d = document.createElement("div"); d.className = "shot";
+          const im = document.createElement("img"); im.src = s.url; im.alt = "Page " + (i + 1);
+          const bar = document.createElement("div"); bar.className = "bar";
+          const t = document.createElement("span"); t.textContent = "Page " + (i + 1) + (s.full ? " · full quality" : "") + " — can you read it?";
+          const re = document.createElement("button"); re.type = "button"; re.className = "ghost"; re.textContent = "Retake";
+          re.addEventListener("click", () => { retakeAt = i; $("cam-in").click(); });
+          const rm = document.createElement("button"); rm.type = "button"; rm.className = "ghost"; rm.textContent = "Remove";
+          rm.addEventListener("click", () => { URL.revokeObjectURL(s.url); shots.splice(i, 1); drawShots(); });
+          bar.append(t, re, rm); d.append(im, bar); box.appendChild(d);
+        });
+        const n = shots.length, m = maxPhotos();
+        $("count").textContent = n ? `${n} of up to ${m} page${m === 1 ? "" : "s"}` : `Up to ${m} page${m === 1 ? "" : "s"}.`;
+        $("cam").disabled = $("pick").disabled = n >= m;
+      }
+      let retakeAt = -1;
+      async function took(input) {
+        const f = input.files && input.files[0]; input.value = "";
+        if (!f) { retakeAt = -1; return; }
+        say("Getting the photo ready…");
+        try {
+          const s = await prepare(f);
+          if (retakeAt >= 0 && shots[retakeAt]) { URL.revokeObjectURL(shots[retakeAt].url); shots[retakeAt] = s; }
+          else if (shots.length < maxPhotos()) shots.push(s);
+          say("");
+        } catch (e) { say("That photo couldn't be opened. Try taking it again.", true); }
+        retakeAt = -1; drawShots();
+      }
+      $("cam").addEventListener("click", () => { retakeAt = -1; $("cam-in").click(); });
+      $("pick").addEventListener("click", () => { retakeAt = -1; $("pick-in").click(); });
+      $("cam-in").addEventListener("change", () => took($("cam-in")));
+      $("pick-in").addEventListener("change", () => took($("pick-in")));
+
+      const words = () => { const t = $("text").value.trim(); const n = t ? t.split(/\s+/).length : 0; $("words").textContent = n ? `${n} word${n === 1 ? "" : "s"}` : ""; };
+      $("text").addEventListener("input", () => { words(); store((l) => l.setItem(textKey(), $("text").value)); });
+
+      function showWork() {
+        const st = me.settings || {};
+        $("who").textContent = me.name ? "Hello, " + me.name : "";
+        $("request").hidden = !fullMode();
+        $("text-sec").hidden = st.text === false;
+        $("photo-sec").hidden = st.photos === false;
+        const draft = store((l) => l.getItem(textKey()));
+        $("text").value = draft !== null && draft !== undefined ? draft : me.text || "";
+        words();
+        $("before").hidden = !me.photos;
+        $("before").textContent = me.photos ? `You already sent ${me.photos} photo${me.photos === 1 ? "" : "s"}. New photos replace ${me.photos === 1 ? "it" : "them"}; send without photos to keep ${me.photos === 1 ? "it" : "them"}.` : "";
+        if (fullMode()) $("before").textContent = "Take the photo again: your teacher needs it at full quality.";
+        drawShots(); say(""); step("work");
+      }
+
+      async function open(value) {
+        $("id-btn").disabled = true; say("Checking…");
+        try {
+          const r = await rpc("paper_open", { p_token: token, p_school_id: value });
+          if (r && r.status === "ok") {
+            sid = value; me = r; store((l) => l.setItem(sidKey(), sid));
+            if (r.sent && !r.full_request) { $("done-msg").textContent = "Your teacher has your work. You can change it and send it again."; say(""); step("done"); watch(); }
+            else showWork();
+          } else {
+            say(MSG[r && r.status] || MSG.network, true);
+            if (r && r.status === "closed") { $("id-form").hidden = true; }
+          }
+        } catch (e) { say(MSG.network, true); } finally { $("id-btn").disabled = false; }
+      }
+
+      // after sending: check now and then whether the teacher asked for a full-quality photo
+      function watch() {
+        clearInterval(poll);
+        poll = setInterval(async () => {
+          if ($("done").hidden || !sid) { clearInterval(poll); return; }
+          try { const r = await rpc("paper_open", { p_token: token, p_school_id: sid }); if (r && r.status === "ok" && r.full_request) { clearInterval(poll); me = r; showWork(); } } catch (e) {}
+        }, 30000);
+      }
+
+      async function upload(blob) {
+        const name = Array.from(crypto.getRandomValues(new Uint8Array(9)), (x) => x.toString(16).padStart(2, "0")).join("") + ".jpg";
+        const path = `${token}/${me.slot}/${name}`;
+        const res = await fetch(`${cfg.url}/storage/v1/object/paper-uploads/${path}`, { method: "POST", headers: Object.assign({ "Content-Type": "image/jpeg", "x-upsert": "false" }, headers()), body: blob });
+        if (!res.ok) throw new Error("upload " + res.status);
+        return path;
+      }
+
+      $("work-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (busy) return;
+        const st = me.settings || {};
+        const text = $("text").value;
+        if (fullMode() && !shots.length) { say("Take the photo again first: your teacher asked for a full-quality photo.", true); return; }
+        if (st.text !== false && !text.trim() && !shots.length && !me.photos) { say("Type your paragraph or add a photo first.", true); return; }
+        if (st.photos !== false && !shots.length && !me.photos && !confirm("Send without a photo of your worksheet?")) return;
+        busy = true; $("send").disabled = true; $("progress").hidden = false;
+        try {
+          const paths = [];
+          for (let i = 0; i < shots.length; i++) {
+            $("progress").textContent = `Uploading photo ${i + 1} of ${shots.length}…`;
+            let p = null;
+            for (let t = 0; t < 3 && !p; t++) { try { p = await upload(shots[i].blob); } catch (err) { if (t === 2) throw err; await new Promise((r) => setTimeout(r, 1500)); } }
+            paths.push(p);
+          }
+          $("progress").textContent = "Sending…";
+          const r = await rpc("paper_submit", { p_token: token, p_school_id: sid, p_slot: me.slot, p_text: text, p_paths: paths, p_full: shots.some((s) => s.full), p_keep: true });
+          if (r === "ok") {
+            store((l) => l.removeItem(textKey()));
+            shots.forEach((s) => URL.revokeObjectURL(s.url)); shots = [];
+            me.full_request = false; me.photos = paths.length || me.photos; me.text = text;
+            $("done-msg").textContent = "Your teacher has your work."; say(""); step("done"); watch();
+          } else {
+            say(MSG[r] || MSG.network, true);
+            if (r === "bad_id") { sid = ""; step("id"); }
+          }
+        } catch (err) { say(/upload/.test(String(err && err.message)) ? MSG.upload : MSG.network, true); }
+        finally { busy = false; $("send").disabled = false; $("progress").hidden = true; }
+      });
+      $("again").addEventListener("click", () => { clearInterval(poll); showWork(); });
+      $("change").addEventListener("click", () => { store((l) => l.removeItem(sidKey())); sid = ""; me = null; shots = []; say(""); step("id"); $("sid").select(); });
+      $("id-form").addEventListener("submit", (e) => { e.preventDefault(); const v = $("sid").value.trim(); if (!v) { say("Type your School ID.", true); return; } open(v); });
+
+      (async function start() {
+        if (!token || !cfg.url) { say(MSG.closed, true); return; }
+        say("Loading…");
+        try {
+          const info = await rpc("paper_info", { p_token: token });
+          if (!info) { say(MSG.closed, true); return; }
+          $("title").textContent = info.title || "Hand in your work"; document.title = info.title || document.title;
+          $("sub").textContent = (info.settings && info.settings.prompt) || "";
+          say(""); step("id"); $("sid").focus();
+          const saved = store((l) => l.getItem(sidKey()));
+          if (saved) { $("sid").value = saved; open(saved); }
+        } catch (e) { say(MSG.network, true); }
+      })();
+    })();
+  </script>
+</body>
+</html>

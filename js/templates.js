@@ -147,7 +147,7 @@ const TemplatesModule = {
           }
           if (tool.type === "paper" && Array.isArray(tool.config.papers)) {
             // Each paper keeps its rubrics and weights; ratings, comments and the delivery log belong to one course.
-            tool.config.papers.forEach((p) => { p.scores = {}; p.comments = {}; p.gradedAt = {}; p.deliveries = []; });
+            tool.config.papers.forEach((p) => { p.scores = {}; p.comments = {}; p.gradedAt = {}; p.deliveries = []; delete p.collect; }); // an upload link (QR) belongs to one course
           }
           if (tool.type === "table") {
             // Each tracker project keeps its columns but loses entered scores and test links.
