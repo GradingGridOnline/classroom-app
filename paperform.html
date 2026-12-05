@@ -54,12 +54,13 @@
       <div id="request" class="request" hidden>Your teacher asked for a <b>full-quality photo</b>. Please take the photo again and send it.</div>
       <section id="text-sec" hidden>
         <h2>Type your paragraph</h2>
-        <p class="hint" style="margin:0 0 6px">Type what you wrote by hand, exactly as it is on your paper.</p>
+        <p class="hint" id="text-hint" style="margin:0 0 6px;white-space:pre-wrap">Type what you wrote by hand, exactly as it is on your paper.</p>
         <textarea id="text" maxlength="20000"></textarea>
         <p class="hint" id="words"></p>
       </section>
       <section id="photo-sec" hidden>
         <h2>Photo of your worksheet</h2>
+        <p class="hint" id="photo-hint" style="margin:0 0 6px;white-space:pre-wrap"></p>
         <p class="hint" style="margin:0 0 6px">Lay the paper flat in good light, with the whole page in the picture. Check that you can read it before sending.</p>
         <p id="before" class="count" hidden></p>
         <div class="camrow">
@@ -164,11 +165,14 @@
       $("cam-in").addEventListener("change", () => took($("cam-in")));
       $("pick-in").addEventListener("change", () => took($("pick-in")));
 
-      const words = () => { const t = $("text").value.trim(); const n = t ? t.split(/\s+/).length : 0; $("words").textContent = n ? `${n} word${n === 1 ? "" : "s"}` : ""; };
+      const wordCount = () => { const t = $("text").value.trim(); return t ? t.split(/\s+/).length : 0; };
+      const words = () => { const n = wordCount(), min = Number((me && me.settings && me.settings.minWords) || 0); $("words").textContent = (n ? `${n} word${n === 1 ? "" : "s"}` : "") + (min ? `${n ? " · " : ""}at least ${min} words` : ""); };
       $("text").addEventListener("input", () => { words(); store((l) => l.setItem(textKey(), $("text").value)); });
 
       function showWork() {
         const st = me.settings || {};
+        if (st.textPrompt) $("text-hint").textContent = st.textPrompt;
+        $("photo-hint").textContent = st.photoPrompt || ""; $("photo-hint").hidden = !st.photoPrompt;
         $("who").textContent = me.name ? "Hello, " + me.name : "";
         $("request").hidden = !fullMode();
         $("text-sec").hidden = st.text === false;
@@ -221,6 +225,7 @@
         const text = $("text").value;
         if (fullMode() && !shots.length) { say("Take the photo again first: your teacher asked for a full-quality photo.", true); return; }
         if (st.text !== false && !text.trim() && !shots.length && !me.photos) { say("Type your paragraph or add a photo first.", true); return; }
+        if (st.text !== false && Number(st.minWords) > 0 && wordCount() < Number(st.minWords) && !confirm(`Your paragraph has ${wordCount()} words; your teacher asked for at least ${st.minWords}. Send it anyway?`)) return;
         if (st.photos !== false && !shots.length && !me.photos && !confirm("Send without a photo of your worksheet?")) return;
         busy = true; $("send").disabled = true; $("progress").hidden = false;
         try {
