@@ -782,7 +782,7 @@
       P.body.append(field("Photos", mp), field("Instructions for students", pp), mk("p", "hint", "Photos go to your Google Drive: GradingGrid Student Uploads / course / paper."));
     }
     // 4. AI feedback: a large box on the student's form for pasting the feedback an AI tool gave on their writing
-    const F = switchQuad("AI feedback", "feedback", "Off. Turn on to give the student's form a large box where they paste the feedback an AI tool (ChatGPT, Claude…) gave on their writing; you see it on the rating screen under their paragraph.", "pg-q-fb");
+    const F = switchQuad("Pasted AI feedback box", "feedback", "Off. Turn on to give the student's form a large box where they paste the feedback an AI tool (ChatGPT, Claude…) gave on their writing; you see it on the rating screen under their paragraph.", "pg-q-fb");
     if (paper.extras.feedback) {
       const fp = mk("textarea"); fp.rows = 3; fp.placeholder = "Instructions above the box, e.g. “Ask the AI: ‘Give feedback on my grammar and organisation, but don't rewrite my paragraph.’ Paste its whole answer.”"; fp.value = paper.extras.feedbackPrompt;
       fp.addEventListener("change", () => { paper.extras.feedbackPrompt = fp.value; flushNow(); syncLink(); });
@@ -841,7 +841,7 @@
       if (paper.extras.feedback) {
         const fb = (row.feedback || "").trim();
         if (!fb) one.appendChild(mk("p", "hint", row.feedback === undefined ? "AI feedback: run sql/paper-uploads-feedback.sql in Supabase to see it." : "No AI feedback pasted."));
-        else { one.appendChild(mk("div", "pg-label", "AI feedback (pasted by the student)")); one.appendChild(mk("div", "pg-typed pg-aifb", row.feedback)); }
+        else { one.appendChild(mk("div", "pg-label", "AI feedback the student pasted")); one.appendChild(mk("div", "pg-typed pg-aifb", row.feedback)); }
       }
       // photos
       const photos = row.photos || [];
@@ -898,7 +898,7 @@
     const busy = async (label, fn) => { status.textContent = `${label}…`; try { await fn(); status.textContent = ""; flushNow(); rerender(); } catch (e) { status.textContent = e.message; } };
     const c = paper.collect;
     if (!c || !c.token) {
-      box.appendChild(mk("p", "hint", `Students scan the QR code, enter their School ID, then ${listAnd([paper.extras.text ? "type their paragraph" : "", paper.extras.photos ? "photograph their worksheet" : "", paper.extras.feedback ? "paste the AI feedback on their writing" : ""].filter(Boolean))}.`));
+      box.appendChild(mk("p", "hint", `Students scan the QR code, enter their School ID, then ${listAnd([paper.extras.text ? "type their paragraph" : "", paper.extras.photos ? "photograph their worksheet" : "", paper.extras.feedback ? "paste the AI feedback they got on their writing" : ""].filter(Boolean))}.`));
       box.append(b("Open QR form", () => {
         const st = UP.settingsOf(paper);
         if (!st.text && !st.photos && !st.feedback) { status.textContent = "Turn on the paragraph textbox, worksheet photo or AI feedback first."; return; }
