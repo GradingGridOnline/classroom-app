@@ -75,6 +75,8 @@
     if (typeof p.extras.textPrompt !== "string") p.extras.textPrompt = p.extras.prompt || "";
     if (typeof p.extras.photoPrompt !== "string") p.extras.photoPrompt = "";
     p.extras.minWords = Math.max(0, Math.min(2000, Number(p.extras.minWords) || 0));
+    p.extras.feedback = !!p.extras.feedback;
+    if (typeof p.extras.feedbackPrompt !== "string") p.extras.feedbackPrompt = "";
     return p;
   }
   Object.assign(S, {
@@ -172,6 +174,7 @@
     db() { if (typeof storage === "undefined" || !storage || !storage.client) throw new Error("Not signed in."); return storage.client; },
     explain(e) {
       const t = `${(e && e.code) || ""} ${(e && e.message) || ""}`;
+      if (/feedback|paper_send/i.test(t) && /42703|PGRST202|does not exist|Could not find/i.test(t)) return new Error("The AI feedback box needs one more step in Supabase: run sql/paper-uploads-feedback.sql (SQL Editor), then try again.");
       if (/PGRST20[25]|42P01|42883|schema cache|does not exist|Could not find|Bucket not found/i.test(t)) return new Error("Supabase needs the student-upload setup: run sql/paper-uploads.sql in Supabase (SQL Editor), then try again.");
       return new Error((e && e.message) || "Something went wrong.");
     },
@@ -180,7 +183,9 @@
     people() {
       return ((window.RosterModule && RosterModule.students) || []).filter((x) => String(x.schoolId || "").trim()).map((x) => ({ sid: String(x.schoolId).trim(), name: x.name || "" }));
     },
-    settingsOf(paper) { const e = paper.extras; return { text: e.text, photos: e.photos, maxPhotos: e.maxPhotos, textPrompt: e.textPrompt, photoPrompt: e.photoPrompt, minWords: e.minWords, prompt: "" }; },
+    settingsOf(paper) { const e = paper.extras; return { text: e.text, photos: e.photos, maxPhotos: e.maxPhotos, textPrompt: e.textPrompt, photoPrompt: e.photoPrompt, minWords: e.minWords, feedback: e.feedback, feedbackPrompt: e.feedbackPrompt, prompt: "" }; },
+    /** Does this paper ask students for anything through the QR form? */
+    asks(paper) { const e = paper.extras; return e.text || e.photos || e.feedback; },
     title(paper) { const c = CoursesModule.find(RosterModule.currentCourseId); return `${c ? `${c.name} — ` : ""}${paper.name}`; },
     async open(paper, settings) {
       const people = this.people();
@@ -211,7 +216,7 @@
         const col = await db.from("paper_collections").select("id, open").eq("token", tk).maybeSingle();
         if (col.error) throw this.explain(col.error);
         if (!col.data) throw new Error("This upload link no longer exists in Supabase.");
-        const r = await db.from("paper_submissions").select("id, school_id, name, text, photos, full_request, submitted_at, updated_at").eq("collection_id", col.data.id);
+        const r = await db.from("paper_submissions").select(`id, school_id, name, text, ${paper.extras.feedback ? "feedback, " : ""}photos, full_request, submitted_at, updated_at`).eq("collection_id", col.data.id);
         if (r.error) throw this.explain(r.error);
         const rows = (r.data || []).filter((x) => x.submitted_at || x.full_request);
         this.cache.set(tk, { rows, at: Date.now() });
@@ -601,7 +606,7 @@
     ta.addEventListener("input", () => { const v = ta.value; if (v.trim()) paper.comments[target.key] = v; else delete paper.comments[target.key]; refreshIndex(box.closest(".pg-pad"), paper, targets); flush(); });
     cl.appendChild(ta);
     box.appendChild(cl);
-    if ((paper.extras.text || paper.extras.photos) && paper.collect && paper.collect.token) box.appendChild(workBlock(paper, target, rerender));
+    if (UP.asks(paper) && paper.collect && paper.collect.token) box.appendChild(workBlock(paper, target, rerender));
 
     const i = targets.indexOf(target);
     const nx = mk("div", "pg-next");
@@ -669,8 +674,8 @@
     return box;
   }
 
-  /** The highlighted paper's information: a header (stats, name, rate by) and four quadrants —
-   *  Rubrics · Paragraph textbox · Worksheet photo · QR form manager (opens once the textbox or photo is on). */
+  /** The highlighted paper's information: a header (stats, name, rate by), then a list of sections —
+   *  Rubrics · Paragraph textbox · Worksheet photo · AI feedback · QR form manager (opens once any of the middle three is on). */
   function paperInfo(tool, paper, k, rerender, s) {
     const box = mk("div", "pg-info-page");
     // ----- header: stats + name + rate by -----
@@ -704,7 +709,8 @@
 
     // ----- the four quadrants -----
     const grid = mk("div", "pg-quads");
-    const quad = (title, cls) => { const q = mk("section", `pg-quad ${cls || ""}`); const h = mk("div", "pg-quadhead"); h.appendChild(mk("span", "pg-quadtitle", title)); const body = mk("div", "pg-quadbody"); q.append(h, body); grid.appendChild(q); return { q, h, body }; };
+    let qn = 0;
+    const quad = (title, cls) => { const q = mk("section", `pg-quad ${cls || ""}`); const h = mk("div", "pg-quadhead"); h.append(mk("span", "pg-quadnum", String(++qn)), mk("span", "pg-quadtitle", title)); const body = mk("div", "pg-quadbody"); q.append(h, body); grid.appendChild(q); return { q, h, body }; };
     const syncLink = () => { if (paper.collect && paper.collect.token) UP.update(paper).catch(() => {}); };
 
     // 1. Rubrics: which set / rubrics this paper uses, with points and weights; Edit opens the bank
@@ -775,18 +781,26 @@
       pp.addEventListener("change", () => { paper.extras.photoPrompt = pp.value; flushNow(); syncLink(); });
       P.body.append(field("Photos", mp), field("Instructions for students", pp), mk("p", "hint", "Photos go to your Google Drive: GradingGrid Student Uploads / course / paper."));
     }
-    // 4. QR form manager (opens once the textbox or the photo is on)
-    if (paper.extras.text || paper.extras.photos || (paper.collect && paper.collect.token)) {
+    // 4. AI feedback: a large box on the student's form for pasting the feedback an AI tool gave on their writing
+    const F = switchQuad("AI feedback", "feedback", "Off. Turn on to give the student's form a large box where they paste the feedback an AI tool (ChatGPT, Claude…) gave on their writing; you see it on the rating screen under their paragraph.", "pg-q-fb");
+    if (paper.extras.feedback) {
+      const fp = mk("textarea"); fp.rows = 3; fp.placeholder = "Instructions above the box, e.g. “Ask the AI: ‘Give feedback on my grammar and organisation, but don't rewrite my paragraph.’ Paste its whole answer.”"; fp.value = paper.extras.feedbackPrompt;
+      fp.addEventListener("change", () => { paper.extras.feedbackPrompt = fp.value; flushNow(); syncLink(); });
+      F.body.append(field("Instructions for students", fp), mk("p", "hint", "Needs sql/paper-uploads-feedback.sql run once in Supabase."));
+    }
+    // 5. QR form manager (opens once the textbox, photo or AI feedback is on)
+    if (UP.asks(paper) || (paper.collect && paper.collect.token)) {
       const Qr = quad("QR form manager", "pg-q-qr");
       Qr.body.appendChild(uploadsBlock(tool, paper, rerender));
     } else {
       const ph = mk("section", "pg-quad pg-q-empty");
-      ph.appendChild(mk("p", "hint", "The QR form manager opens here when the paragraph textbox or the worksheet photo is on."));
+      ph.appendChild(mk("p", "hint", "5 · The QR form manager opens here when the paragraph textbox, worksheet photo or AI feedback is on."));
       grid.appendChild(ph);
     }
     box.appendChild(grid);
     return box;
   }
+  const listAnd = (a) => a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}`;
   /** Which bank set(s) this paper's rubrics come from. */
   function setSummary(paper) {
     if (!paper.rubrics.length) return "No set chosen.";
@@ -822,6 +836,12 @@
         const n = tx.split(/\s+/).length;
         one.appendChild(mk("div", "pg-label", `Typed paragraph · ${n} word${n === 1 ? "" : "s"}`));
         one.appendChild(mk("div", "pg-typed", row.text));
+      }
+      // AI feedback the student pasted
+      if (paper.extras.feedback) {
+        const fb = (row.feedback || "").trim();
+        if (!fb) one.appendChild(mk("p", "hint", row.feedback === undefined ? "AI feedback: run sql/paper-uploads-feedback.sql in Supabase to see it." : "No AI feedback pasted."));
+        else { one.appendChild(mk("div", "pg-label", "AI feedback (pasted by the student)")); one.appendChild(mk("div", "pg-typed pg-aifb", row.feedback)); }
       }
       // photos
       const photos = row.photos || [];
@@ -878,10 +898,10 @@
     const busy = async (label, fn) => { status.textContent = `${label}…`; try { await fn(); status.textContent = ""; flushNow(); rerender(); } catch (e) { status.textContent = e.message; } };
     const c = paper.collect;
     if (!c || !c.token) {
-      box.appendChild(mk("p", "hint", `Students scan the QR code, enter their School ID, then ${[paper.extras.text ? "type their paragraph" : "", paper.extras.photos ? "photograph their worksheet" : ""].filter(Boolean).join(" and ")}.`));
+      box.appendChild(mk("p", "hint", `Students scan the QR code, enter their School ID, then ${listAnd([paper.extras.text ? "type their paragraph" : "", paper.extras.photos ? "photograph their worksheet" : "", paper.extras.feedback ? "paste the AI feedback on their writing" : ""].filter(Boolean))}.`));
       box.append(b("Open QR form", () => {
         const st = UP.settingsOf(paper);
-        if (!st.text && !st.photos) { status.textContent = "Turn on the paragraph textbox or the worksheet photo first."; return; }
+        if (!st.text && !st.photos && !st.feedback) { status.textContent = "Turn on the paragraph textbox, worksheet photo or AI feedback first."; return; }
         busy("Opening", async () => { await UP.open(paper, st); window.open(`presqr.html?k=quiz&u=${encodeURIComponent(UP.url(paper.collect.token))}${window.qrCourseQuery ? window.qrCourseQuery() : ""}`, "ggo-paper-qr", "width=480,height=620"); });
       }, "btn btn-primary btn-small"), status);
       return box;
@@ -889,7 +909,7 @@
     const rows = UP.cached(paper), cErr = UP.cache.get(c.token) && UP.cache.get(c.token).err;
     if (cErr) box.appendChild(mk("p", "pg-warn", cErr.message));
     const sent = rows ? rows.filter((r) => r.submitted_at).length : null, waiting = rows ? UP.waiting(paper) : 0;
-    if (!paper.extras.text && !paper.extras.photos) box.appendChild(mk("p", "pg-warn", "The textbox and photo are both off: the form asks students for nothing. Close or delete it, or turn one back on."));
+    if (!UP.asks(paper)) box.appendChild(mk("p", "pg-warn", "The textbox, photo and AI feedback are all off: the form asks students for nothing. Close or delete it, or turn one back on."));
     box.appendChild(mk("p", "", `${c.open ? "🟢 Open" : "⚪ Closed"} · ${sent === null ? "…" : `${sent} of ${UP.people().length} sent`}${waiting ? ` · ${waiting} photo${waiting === 1 ? "" : "s"} waiting to go to your Google Drive` : ""}`));
     const acts = mk("div", "pg-actrow");
     acts.append(
@@ -1190,19 +1210,27 @@
 .pg-rate.pg-kb .pg-kbhint { color:#c9a400; opacity:1; }
 [data-theme="tron-legacy"] .pg-rate.pg-kb .pg-kbhint { color:#ffe14a; }
 /* paper information: header + quadrants */
-.pg-host .pg-body:has(> .pg-info-page) { display:flex; flex-direction:column; }
-.pg-info-page { display:flex; flex-direction:column; gap:10px; flex:1 1 auto; min-height:0; max-width:none !important; }
+.pg-info-page { display:flex; flex-direction:column; gap:12px; max-width:none !important; }
 .pg-infohead { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; }
 .pg-infohead .pg-stats { gap:8px; } .pg-infohead .pg-stat { padding:4px 12px; min-width:80px; } .pg-infohead .pg-statv { font-size:1.15rem; }
 .pg-infometa { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; margin-left:auto; }
 .pg-inl { display:inline-flex; align-items:center; gap:6px; font-size:.8rem; } .pg-inl input { width:14em; font:inherit; font-size:.9rem; }
-.pg-quads { flex:1 1 auto; min-height:460px; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr) minmax(0,1fr); gap:10px; }
-.pg-quad { border:1px solid var(--line); border-radius:10px; display:flex; flex-direction:column; min-height:0; overflow:hidden; }
-.pg-quadhead { display:flex; align-items:center; gap:8px; padding:6px 10px; border-bottom:1px solid var(--line); flex:none; }
-.pg-quadtitle { flex:1; font-size:.75rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase; }
-.pg-quadbody { flex:1 1 auto; min-height:0; overflow:auto; padding:8px 12px 12px; display:flex; flex-direction:column; gap:8px; }
+.pg-quads { display:flex; flex-direction:column; gap:14px; }
+.pg-quad { border:1px solid var(--line); border-left:5px solid var(--line); border-radius:10px; display:flex; flex-direction:column; overflow:hidden; }
+.pg-quadhead { display:flex; align-items:center; gap:12px; padding:10px 14px; border-bottom:1px solid var(--line); background:rgba(0,0,0,.03); flex:none; }
+.pg-quadnum { width:28px; height:28px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-weight:800; font-size:.95rem; background:var(--green); color:#fff; flex:none; }
+.pg-quadtitle { flex:1; font-size:1.25rem; font-weight:800; letter-spacing:.02em; }
+.pg-quadbody { max-height:52vh; overflow:auto; padding:10px 16px 14px; display:flex; flex-direction:column; gap:8px; }
 .pg-quadbody > p { margin:0; }
-.pg-q-empty { border-style:dashed; align-items:center; justify-content:center; padding:16px; text-align:center; }
+.pg-q-rub { border-left-color:#3d6fb6; } .pg-q-rub .pg-quadnum { background:#3d6fb6; }
+.pg-q-text { border-left-color:#2f8f6b; } .pg-q-text .pg-quadnum { background:#2f8f6b; }
+.pg-q-photo { border-left-color:#c07a1c; } .pg-q-photo .pg-quadnum { background:#c07a1c; }
+.pg-q-fb { border-left-color:#8a4fbf; } .pg-q-fb .pg-quadnum { background:#8a4fbf; }
+.pg-q-qr { border-left-color:#b4443c; } .pg-q-qr .pg-quadnum { background:#b4443c; }
+.pg-q-sw:not(.on) .pg-quadhead { border-bottom:0; } .pg-q-sw:not(.on) .pg-quadbody { padding-top:0; }
+.pg-q-sw:not(.on) .pg-quadtitle { opacity:.75; }
+.pg-q-empty { border:1px dashed var(--line); border-radius:10px; padding:12px 16px; }
+.pg-aifb { border-left:3px solid #8a4fbf; }
 .pg-setline { font-weight:700; }
 .pg-rubtable { border-collapse:collapse; width:100%; font-size:.88rem; }
 .pg-rubtable th { text-align:left; font-size:.68rem; letter-spacing:.08em; text-transform:uppercase; opacity:.7; padding:2px 4px; }
@@ -1215,7 +1243,7 @@
 .pg-track::after { content:""; position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%; background:#fff; transition:left .15s; }
 .pg-switch input:checked + .pg-track { background:var(--green); } .pg-switch input:checked + .pg-track::after { left:18px; }
 .pg-switch input:focus-visible + .pg-track { outline:2px solid var(--green); outline-offset:2px; }
-.pg-q-sw.on { border-color:var(--green); }
+.pg-q-sw.on { border-top-color:var(--green); border-right-color:var(--green); border-bottom-color:var(--green); }
 .pg-onnote { color:var(--green); font-weight:700; }
 .pg-quadbody .pg-field textarea, .pg-quadbody .pg-field input { font:inherit; font-size:.9rem; width:100%; }
 .pg-quadbody .pg-field input[type=number] { width:7em; }
@@ -1232,8 +1260,16 @@
 .pg-setname { font-weight:700; }
 [data-theme="tron-legacy"] .pg-quad, [data-theme="tron-legacy"] .pg-set { border-color:rgba(0,217,255,.3); background:rgba(0,217,255,.025); }
 [data-theme="tron-legacy"] .pg-quadhead, [data-theme="tron-legacy"] .pg-setbody { border-color:rgba(0,217,255,.25); }
-[data-theme="tron-legacy"] .pg-quadtitle { color:#7fe6ff; }
-[data-theme="tron-legacy"] .pg-q-sw.on, [data-theme="tron-legacy"] .pg-set.used { border-color:#00d9ff; box-shadow:0 0 8px rgba(0,217,255,.25); }
+[data-theme="tron-legacy"] .pg-quadtitle { color:#7fe6ff; text-shadow:0 0 8px rgba(0,217,255,.35); }
+[data-theme="tron-legacy"] .pg-quadhead { background:rgba(0,217,255,.06); }
+[data-theme="tron-legacy"] .pg-quadnum { color:#001018; box-shadow:0 0 8px currentColor; }
+[data-theme="tron-legacy"] .pg-q-rub { border-left-color:#00d9ff; } [data-theme="tron-legacy"] .pg-q-rub .pg-quadnum { background:#00d9ff; }
+[data-theme="tron-legacy"] .pg-q-text { border-left-color:#3dffb0; } [data-theme="tron-legacy"] .pg-q-text .pg-quadnum { background:#3dffb0; }
+[data-theme="tron-legacy"] .pg-q-photo { border-left-color:#ffb347; } [data-theme="tron-legacy"] .pg-q-photo .pg-quadnum { background:#ffb347; }
+[data-theme="tron-legacy"] .pg-q-fb { border-left-color:#c792ff; } [data-theme="tron-legacy"] .pg-q-fb .pg-quadnum { background:#c792ff; }
+[data-theme="tron-legacy"] .pg-q-qr { border-left-color:#ff6b6b; } [data-theme="tron-legacy"] .pg-q-qr .pg-quadnum { background:#ff6b6b; }
+[data-theme="tron-legacy"] .pg-set.used { border-color:#00d9ff; box-shadow:0 0 8px rgba(0,217,255,.25); }
+[data-theme="tron-legacy"] .pg-q-sw.on { border-top-color:#00d9ff; border-right-color:#00d9ff; border-bottom-color:#00d9ff; box-shadow:0 0 8px rgba(0,217,255,.25); }
 [data-theme="tron-legacy"] .pg-switch input:checked + .pg-track { background:#00d9ff; }
 [data-theme="tron-legacy"] .pg-onnote { color:#7fe6ff; }
 [data-theme="tron-legacy"] .pg-rubtable td { border-top-color:rgba(0,217,255,.18); }

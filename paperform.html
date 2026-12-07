@@ -58,6 +58,11 @@
         <textarea id="text" maxlength="20000"></textarea>
         <p class="hint" id="words"></p>
       </section>
+      <section id="fb-sec" hidden>
+        <h2>AI feedback on your writing</h2>
+        <p class="hint" id="fb-hint" style="margin:0 0 6px;white-space:pre-wrap">Paste the feedback an AI tool (for example ChatGPT or Claude) gave you on your writing.</p>
+        <textarea id="fb" maxlength="30000" placeholder="Paste here…"></textarea>
+      </section>
       <section id="photo-sec" hidden>
         <h2>Photo of your worksheet</h2>
         <p class="hint" id="photo-hint" style="margin:0 0 6px;white-space:pre-wrap"></p>
@@ -108,7 +113,7 @@
         return res.json();
       }
       const store = (fn) => { try { return fn(window.localStorage); } catch (e) { return null; } };
-      const sidKey = () => "ggo-pf-sid-" + token, textKey = () => "ggo-pf-text-" + token + "-" + sid;
+      const sidKey = () => "ggo-pf-sid-" + token, textKey = () => "ggo-pf-text-" + token + "-" + sid, fbKey = () => "ggo-pf-fb-" + token + "-" + sid;
 
       let sid = "", me = null, shots = [], busy = false, poll = null;
       const step = (w) => { $("id-form").hidden = w !== "id"; $("work-form").hidden = w !== "work"; $("done").hidden = w !== "done"; };
@@ -168,6 +173,7 @@
       const wordCount = () => { const t = $("text").value.trim(); return t ? t.split(/\s+/).length : 0; };
       const words = () => { const n = wordCount(), min = Number((me && me.settings && me.settings.minWords) || 0); $("words").textContent = (n ? `${n} word${n === 1 ? "" : "s"}` : "") + (min ? `${n ? " · " : ""}at least ${min} words` : ""); };
       $("text").addEventListener("input", () => { words(); store((l) => l.setItem(textKey(), $("text").value)); });
+      $("fb").addEventListener("input", () => store((l) => l.setItem(fbKey(), $("fb").value)));
 
       function showWork() {
         const st = me.settings || {};
@@ -177,6 +183,10 @@
         $("request").hidden = !fullMode();
         $("text-sec").hidden = st.text === false;
         $("photo-sec").hidden = st.photos === false;
+        $("fb-sec").hidden = !st.feedback;
+        if (st.feedbackPrompt) $("fb-hint").textContent = st.feedbackPrompt;
+        const fdraft = store((l) => l.getItem(fbKey()));
+        $("fb").value = fdraft !== null && fdraft !== undefined ? fdraft : me.feedback || "";
         const draft = store((l) => l.getItem(textKey()));
         $("text").value = draft !== null && draft !== undefined ? draft : me.text || "";
         words();
@@ -224,7 +234,9 @@
         const st = me.settings || {};
         const text = $("text").value;
         if (fullMode() && !shots.length) { say("Take the photo again first: your teacher asked for a full-quality photo.", true); return; }
-        if (st.text !== false && !text.trim() && !shots.length && !me.photos) { say("Type your paragraph or add a photo first.", true); return; }
+        const fb = st.feedback ? $("fb").value : "";
+        if (!text.trim() && !shots.length && !me.photos && !fb.trim()) { say(st.text === false ? "Add your work first." : "Type your paragraph or add your work first.", true); return; }
+        if (st.feedback && !fb.trim() && !(me.feedback || "").trim() && !confirm("Send without the AI feedback?")) return;
         if (st.text !== false && Number(st.minWords) > 0 && wordCount() < Number(st.minWords) && !confirm(`Your paragraph has ${wordCount()} words; your teacher asked for at least ${st.minWords}. Send it anyway?`)) return;
         if (st.photos !== false && !shots.length && !me.photos && !confirm("Send without a photo of your worksheet?")) return;
         busy = true; $("send").disabled = true; $("progress").hidden = false;
@@ -237,9 +249,10 @@
             paths.push(p);
           }
           $("progress").textContent = "Sending…";
-          const r = await rpc("paper_submit", { p_token: token, p_school_id: sid, p_slot: me.slot, p_text: text, p_paths: paths, p_full: shots.some((s) => s.full), p_keep: true });
+          const args = { p_token: token, p_school_id: sid, p_slot: me.slot, p_text: text, p_paths: paths, p_full: shots.some((s) => s.full), p_keep: true };
+          const r = st.feedback ? await rpc("paper_send", Object.assign({ p_feedback: fb }, args)) : await rpc("paper_submit", args);
           if (r === "ok") {
-            store((l) => l.removeItem(textKey()));
+            store((l) => l.removeItem(textKey())); store((l) => l.removeItem(fbKey())); me.feedback = fb || me.feedback;
             shots.forEach((s) => URL.revokeObjectURL(s.url)); shots = [];
             me.full_request = false; me.photos = paths.length || me.photos; me.text = text;
             $("done-msg").textContent = "Your teacher has your work."; say(""); step("done"); watch();
