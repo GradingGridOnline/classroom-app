@@ -49,6 +49,25 @@
     addTo(sectionId, text) { const r = this.add(); r.section = sectionId; if (text) this.setText(r.id, text); return r; },
   });
   window.PaperRubricBank = PaperRubricBank;
+  /** Full-screen grading: which blocks go on the left and right half. One setting per user, for every paper. */
+  const LAYOUT_BLOCKS = [["rubrics", "Rubrics & scores"], ["comment", "Comment"], ["paragraph", "Typed paragraph"], ["feedback", "Pasted AI feedback"], ["photos", "Worksheet photos"]];
+  const LAYOUT_DEFAULT = { left: ["photos", "paragraph", "feedback"], right: ["rubrics", "comment"] };
+  const GradePrefs = {
+    layout: null, loaded: false,
+    norm(l) {
+      const ids = LAYOUT_BLOCKS.map((x) => x[0]), seen = new Set();
+      const side = (a) => (Array.isArray(a) ? a : []).filter((id) => ids.includes(id) && !seen.has(id) && seen.add(id));
+      const out = { left: side(l && l.left), right: side(l && l.right) };
+      ids.forEach((id) => { if (!seen.has(id)) out[LAYOUT_DEFAULT.left.includes(id) ? "left" : "right"].push(id); });
+      return out;
+    },
+    async ensure() {
+      if (this.loaded) return;
+      try { const d = await storage.loadFile("papergrader-prefs.json"); this.layout = this.norm((d && d.layout) || LAYOUT_DEFAULT); } catch (e) { this.layout = this.norm(LAYOUT_DEFAULT); }
+      this.loaded = true;
+    },
+    async save() { try { await storage.saveFile("papergrader-prefs.json", { layout: this.layout }); } catch (e) { alert(`Couldn't save the arrangement: ${e.message}`); } },
+  };
   const saveBank = async () => { try { await PaperRubricBank.save(); } catch (e) { alert(`Couldn't save the rubric bank: ${e.message}`); } };
 
   // ---------- data ----------
@@ -339,9 +358,11 @@
 
   async function render(tool, container) {
     if (!PaperRubricBank.loaded) { container.innerHTML = ""; container.appendChild(mk("p", "hint", "Loading the rubric bank…")); try { await PaperRubricBank.ensureLoaded(); } catch (e) {} }
+    if (!GradePrefs.loaded) await GradePrefs.ensure();
     const cfg = S.paperConfig(tool.id); if (!cfg) return;
     const s = st(tool);
     const oldBody = container.querySelector(".pg-body"); const keepScroll = oldBody ? [oldBody.dataset.k, oldBody.scrollTop] : null;
+    if (oldBody && oldBody.classList.contains("pg-fullrate")) oldBody.__cols = [...oldBody.querySelectorAll(".pg-col")].map((c) => c.scrollTop);
     const oldIdx = container.querySelector(".pg-rows"); const keepIdx = oldIdx ? oldIdx.scrollTop : 0;
     container.innerHTML = "";
     mirrorPadCss();
@@ -361,6 +382,18 @@
         if (G && G.connected() && UP.waiting(paper)) { try { await UP.toDrive(paper); } catch (e) {} } // Google already connected: move new photos to Drive now
         if (container.isConnected) rerender();
       }, () => { if (container.isConnected) rerender(); });
+    }
+
+    // ----- full-screen grading: the rating screen alone, filling the screen in two halves -----
+    const fullTarget = s.full && paper && s.level === "students" && s.page === "grade" ? targets.find((t) => t.key === s.sel) : null;
+    container.classList.toggle("pg-fullmode", !!fullTarget);
+    if (!fullTarget && s.full) { s.full = false; leaveFullscreen(container); }
+    if (fullTarget) {
+      const keep = keepScroll && keepScroll[0] === `${tool.id}|${s.paperId}|full|${s.sel}`;
+      const old = oldBody; // (columns keep their scroll while you score the same student)
+      container.appendChild(ratePage(tool, paper, fullTarget, targets, s, rerender));
+      if (keep) requestAnimationFrame(() => { const cs = container.querySelectorAll(".pg-col"); (old.__cols || []).forEach((y, k) => { if (cs[k]) cs[k].scrollTop = y; }); });
+      return;
     }
 
     const addPaper = () => {
@@ -482,7 +515,9 @@
       const i = targets.indexOf(target);
       const nav = mk("span", "pg-nav");
       nav.append(b("◂", () => { if (i > 0) { s.sel = targets[i - 1].key; s.ri = 0; flushNow(); rerender(); } }, "jr-pad-back", "Previous"), b("▸", () => { if (i < targets.length - 1) { s.sel = targets[i + 1].key; s.ri = 0; flushNow(); rerender(); } }, "jr-pad-back", "Next"));
-      dh.append(mk("span", "jr-pad-dlabel", "Rating"), nav);
+      const fsb = b("⛶ Full screen", () => { s.full = true; enterFullscreen(container); rerender(); }, "jr-pad-new pg-fsbtn", "Full-screen grading: the student's work on one half of the screen, the rubrics on the other (⇄ Arrange chooses which goes where)");
+      if (!target) fsb.disabled = true;
+      dh.append(mk("span", "jr-pad-dlabel", "Rating"), nav, fsb);
       if (target) db.appendChild(ratePage(tool, paper, target, targets, s, rerender));
       else db.appendChild(mk("p", "hint", "Pick a student in the index."));
       det.append(dh, db);
@@ -501,20 +536,28 @@
     fitSoon();
   }
 
+  // browser full screen (hides the browser's bars) when allowed; the page fills the window either way
+  function enterFullscreen(el) { try { if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => {}); } catch (e) {} }
+  function leaveFullscreen(el) { try { if (document.fullscreenElement && (!el || document.fullscreenElement === el)) document.exitFullscreen().catch(() => {}); } catch (e) {} }
+
   // ----- the rating screen: one student's (or group's) paper -----
   function ratePage(tool, paper, target, targets, s, rerender) {
-    const box = mk("div", "pg-rate");
+    const full = !!s.full;
+    const box = mk("div", full ? "pg-rate pg-fullrate pg-body" : "pg-rate");
+    if (full) box.dataset.k = `${tool.id}|${paper.id}|full|${target.key}`;
+    const progText = () => `${targets.filter((t) => S.paperResult(paper, t.key).total !== null).length}/${targets.length} graded`;
     const who = mk("div", "pg-who");
     who.append(mk("div", "pg-name", target.label), mk("div", "pg-whosub", paper.by === "groups" ? target.sub : [target.n ? `#${target.n}` : "", target.pron, target.sid ? `ID ${target.sid}` : ""].filter(Boolean).join(" · ")));
     const tot = mk("div", "pg-total", scoreLine(paper, target.key));
     who.appendChild(tot);
-    box.appendChild(who);
+    if (!full) box.appendChild(who);
     const sc = paper.scores[target.key] || {};
     const touched = () => {
       if (Object.keys(sc).length) paper.scores[target.key] = sc;
       if (!Object.keys(sc).length) { delete paper.scores[target.key]; delete paper.gradedAt[target.key]; } else paper.gradedAt[target.key] = new Date().toISOString();
       tot.textContent = scoreLine(paper, target.key);
       refreshIndex(box.closest(".pg-pad"), paper, targets);
+      if (full) { const pr = box.querySelector(".pg-fprog"); if (pr) pr.textContent = progText(); }
       flush();
     };
     const weighted = paper.rubrics.some((r) => r.weight !== null);
@@ -568,10 +611,11 @@
       rl.appendChild(row);
       kbRows.push({ entry, row, draw });
     });
-    box.appendChild(rl);
+    const rubBlk = mk("div", "pg-rubblk");
+    rubBlk.appendChild(rl);
     if (weighted) {
       const sum = paper.rubrics.reduce((a, r) => a + (r.weight > 0 ? r.weight : 0), 0);
-      if (Math.round(sum) !== 100) box.appendChild(mk("p", "pg-warn", `Weights add up to ${round(sum)}% (they should add up to 100%). A rubric with no weight doesn't count while any weight is set.`));
+      if (Math.round(sum) !== 100) rubBlk.appendChild(mk("p", "pg-warn", `Weights add up to ${round(sum)}% (they should add up to 100%). A rubric with no weight doesn't count while any weight is set.`));
     }
 
     // add a rubric: from the bank, or a brand-new one
@@ -596,7 +640,7 @@
     };
     nt.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); make(); } });
     add.append(pick, nt, b("+ New rubric", make, "btn btn-ghost btn-small", "Adds it to the bank and to this paper"));
-    box.appendChild(add);
+    rubBlk.appendChild(add);
 
     // comment
     const cl = mk("label", "pg-comment");
@@ -605,8 +649,8 @@
     ta.value = paper.comments[target.key] || "";
     ta.addEventListener("input", () => { const v = ta.value; if (v.trim()) paper.comments[target.key] = v; else delete paper.comments[target.key]; refreshIndex(box.closest(".pg-pad"), paper, targets); flush(); });
     cl.appendChild(ta);
-    box.appendChild(cl);
-    if (UP.asks(paper) && paper.collect && paper.collect.token) box.appendChild(workBlock(paper, target, rerender));
+    const hasLink = UP.asks(paper) && paper.collect && paper.collect.token;
+    if (!full) { box.append(rubBlk, cl); if (hasLink) box.appendChild(workBlock(paper, target, rerender)); }
 
     const i = targets.indexOf(target);
     const nx = mk("div", "pg-next");
@@ -614,7 +658,8 @@
     nx.appendChild(kbHint);
     if (i < targets.length - 1) nx.appendChild(b(`Next: ${targets[i + 1].label} ▸`, () => { s.sel = targets[i + 1].key; s.ri = 0; flushNow(); rerender(); }, "btn btn-primary btn-small"));
     else nx.appendChild(mk("span", "hint", "That's the last one."));
-    box.appendChild(nx);
+    if (!full) box.appendChild(nx);
+    else fullLayout(box, { tool, paper, target, targets, s, rerender, who, rubBlk, cl, nx, hasLink, i, progText });
 
     // ----- keyboard rating: click in the box (yellow outline) to score with the keys -----
     // numbers score the outlined rubric (10 and up: type the digits in turn, e.g. 1 then 4 = 14) · Enter = next rubric
@@ -643,10 +688,11 @@
       const idx = kbRows.findIndex((x) => x.row.contains(e.target));
       if (idx >= 0) s.ri = idx;
       if (!s.kb) setKb(true, true); else setActive(s.ri, true);
-      if (!e.target.closest("input, textarea, select, button, a, img")) { e.preventDefault(); box.focus({ preventScroll: true }); }
+      if (e.target.closest(".pg-arrange")) return;
+      if (!e.target.closest("input, textarea, select, button, a, img, .pg-typed")) { e.preventDefault(); box.focus({ preventScroll: true }); }
     });
     box.addEventListener("keydown", (e) => {
-      if (!s.kb || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (!s.kb || e.metaKey || e.ctrlKey || e.altKey || e.target.closest(".pg-arrange")) return;
       if (e.target.closest("input, textarea, select")) { if (e.key === "Escape") { e.target.blur(); box.focus({ preventScroll: true }); } return; } // typing a comment or a weight
       const k = e.key;
       if (k === "ArrowDown" || k === "ArrowRight") { e.preventDefault(); go(1); }
@@ -672,6 +718,88 @@
     document.addEventListener("mousedown", outside, true);
     requestAnimationFrame(() => { setKb(!!s.kb, !s.kb); if (s.kb) box.focus({ preventScroll: true }); });
     return box;
+  }
+
+  /** Full-screen grading: a top bar, then the blocks in two halves as the user arranged them (GradePrefs.layout). */
+  function fullLayout(box, o) {
+    const { paper, target, targets, s, rerender, who, rubBlk, cl, nx, hasLink, i, progText } = o;
+    const go = (j) => { if (j < 0 || j >= targets.length) return; flushNow(); s.sel = targets[j].key; s.ri = 0; rerender(); };
+    // top bar: student, total, moving between students, the tools
+    const bar = mk("div", "pg-fbar");
+    const left = mk("div", "pg-fbarwho");
+    left.append(mk("span", "pg-fpaper", paper.name), who);
+    const ctl = mk("div", "pg-fbarctl");
+    const pick = mk("select"); pick.title = "Go to a student";
+    targets.forEach((t, k) => { const op = mk("option", "", `${t.n ? (paper.by === "groups" ? `G${t.n}` : `#${t.n}`) + " " : ""}${t.label}${S.paperResult(paper, t.key).total !== null ? " ✓" : ""}`); op.value = String(k); pick.appendChild(op); });
+    pick.value = String(i); pick.addEventListener("change", () => go(Number(pick.value)));
+    ctl.append(mk("span", "pg-fprog", progText()),
+      b("◂", () => go(i - 1), "btn btn-ghost btn-small", "Previous"), pick, b("▸", () => go(i + 1), "btn btn-ghost btn-small", "Next"));
+    if (hasLink) ctl.appendChild(b("↻ Check for new work", async () => { try { await UP.rows(paper, true); } catch (e) {} rerender(); }, "btn btn-ghost btn-small"));
+    ctl.append(b("⇄ Arrange", () => box.appendChild(arrangePanel(rerender)), "btn btn-ghost btn-small", "Choose which blocks go on the left and the right (kept for every paper)"),
+      b("✕ Exit full screen", () => { s.full = false; leaveFullscreen(box.parentElement); rerender(); }, "btn btn-primary btn-small"));
+    bar.append(left, ctl);
+    // the blocks this paper uses
+    const used = { rubrics: true, comment: true, paragraph: paper.extras.text, feedback: paper.extras.feedback, photos: paper.extras.photos };
+    const make = (id) => {
+      if (!used[id]) return null;
+      const name = (LAYOUT_BLOCKS.find((x) => x[0] === id) || [id, id])[1];
+      const sec = mk("section", `pg-fblk pg-fb-${id}`);
+      sec.appendChild(mk("h3", "pg-fblkhead", name));
+      if (id === "rubrics") sec.appendChild(rubBlk);
+      else if (id === "comment") { cl.firstChild.remove(); sec.appendChild(cl); }
+      else if (!hasLink) sec.appendChild(mk("p", "hint", "No QR form yet: open one in the paper's information (QR form manager)."));
+      else sec.appendChild(workBlock(paper, target, rerender, id));
+      return sec;
+    };
+    const L = GradePrefs.layout;
+    const lc = mk("div", "pg-col pg-col-left"), rc = mk("div", "pg-col pg-col-right");
+    L.left.forEach((id) => { const x = make(id); if (x) lc.appendChild(x); });
+    L.right.forEach((id) => { const x = make(id); if (x) rc.appendChild(x); });
+    const cols = mk("div", "pg-cols");
+    [lc, rc].forEach((c) => { if (c.childNodes.length) cols.appendChild(c); });
+    if (cols.childNodes.length === 1) cols.classList.add("one");
+    (rc.childNodes.length ? rc : lc).appendChild(nx);
+    box.append(bar, cols);
+  }
+  /** ⇄ Arrange: move blocks between the two halves and up/down. Saved for this user, for every paper. */
+  function arrangePanel(rerender) {
+    const ov = mk("div", "pg-arrange");
+    const card = mk("div", "pg-arrcard");
+    const L = { left: GradePrefs.layout.left.slice(), right: GradePrefs.layout.right.slice() };
+    const name = (id) => (LAYOUT_BLOCKS.find((x) => x[0] === id) || [id, id])[1];
+    const body = mk("div", "pg-arrcols");
+    const draw = () => {
+      body.textContent = "";
+      [["left", "Left half"], ["right", "Right half"]].forEach(([side, label]) => {
+        const col = mk("div", "pg-arrcol");
+        col.appendChild(mk("h4", "", label));
+        if (!L[side].length) col.appendChild(mk("p", "hint", "Empty: the other half fills the screen."));
+        L[side].forEach((id, k) => {
+          const it = mk("div", "pg-arritem");
+          const other = side === "left" ? "right" : "left";
+          const mv = (d) => { const a = L[side], j = k + d; if (j < 0 || j >= a.length) return; [a[k], a[j]] = [a[j], a[k]]; draw(); };
+          it.append(
+            side === "right" ? b("◂", () => { L[side].splice(k, 1); L[other].push(id); draw(); }, "btn btn-ghost btn-small", "Move to the left half") : mk("span"),
+            mk("span", "pg-arrname", name(id)),
+            b("↑", () => mv(-1), "btn btn-ghost btn-small pg-mini", "Up"), b("↓", () => mv(1), "btn btn-ghost btn-small pg-mini", "Down"),
+            side === "left" ? b("▸", () => { L[side].splice(k, 1); L[other].push(id); draw(); }, "btn btn-ghost btn-small", "Move to the right half") : mk("span"));
+          col.appendChild(it);
+        });
+        body.appendChild(col);
+      });
+    };
+    draw();
+    const close = () => ov.remove();
+    const foot = mk("div", "pg-arrfoot");
+    foot.append(b("Reset", () => { L.left = LAYOUT_DEFAULT.left.slice(); L.right = LAYOUT_DEFAULT.right.slice(); draw(); }, "btn btn-ghost btn-small", "Back to: work on the left, rubrics and comment on the right"),
+      b("Cancel", close, "btn btn-ghost btn-small"),
+      b("Save arrangement", async () => { GradePrefs.layout = GradePrefs.norm(L); close(); await GradePrefs.save(); rerender(); }, "btn btn-primary btn-small"));
+    card.append(mk("h3", "", "Arrange full-screen grading"), mk("p", "hint", "Choose what goes on each half of the screen. This is kept for all your papers until you arrange it again."), body, foot);
+    ov.appendChild(card);
+    ov.addEventListener("mousedown", (e) => { if (e.target === ov) close(); });
+    ov.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } });
+    requestAnimationFrame(() => { const x = card.querySelector("button"); if (x) x.focus(); });
+    return ov;
   }
 
   /** The highlighted paper's information: a header (stats, name, rate by), then a list of sections —
@@ -827,11 +955,14 @@
   }
 
   /** On the rating screen, under the comment: what the student (or each group member) sent — typed text, then photos. */
-  function workBlock(paper, target, rerender) {
-    const box = mk("div", "pg-work");
-    const head = mk("div", "pg-workhead");
-    head.append(mk("h4", "", "Student's work"), b("↻ Check for new work", async () => { try { await UP.rows(paper, true); } catch (e) {} rerender(); }, "btn btn-ghost btn-small"));
-    box.appendChild(head);
+  function workBlock(paper, target, rerender, only) { // only: "paragraph" | "feedback" | "photos" (full screen: one block)
+    const want = (part) => !only || only === part;
+    const box = mk("div", only ? "pg-work pg-workpart" : "pg-work");
+    if (!only) {
+      const head = mk("div", "pg-workhead");
+      head.append(mk("h4", "", "Student's work"), b("↻ Check for new work", async () => { try { await UP.rows(paper, true); } catch (e) {} rerender(); }, "btn btn-ghost btn-small"));
+      box.appendChild(head);
+    }
     const c = paper.collect && UP.cache.get(paper.collect.token);
     if (!c) { box.appendChild(mk("p", "hint", "Loading what students sent…")); return box; }
     if (c.err) { box.appendChild(mk("p", "pg-warn", c.err.message)); return box; }
@@ -841,23 +972,24 @@
       if (!student || !String(student.schoolId || "").trim()) { one.appendChild(mk("p", "hint", "No School ID on the Roster, so this student can't use the upload link.")); box.appendChild(one); return; }
       if (!row) { one.appendChild(mk("p", "hint", "Nothing sent yet.")); box.appendChild(one); return; }
       one.appendChild(mk("p", "hint pg-sentat", row.submitted_at ? `Sent ${ago(row.submitted_at)}` : "Not sent yet"));
+      if (only && only !== "photos") one.lastChild.remove();
       // typed paragraph
       const tx = (row.text || "").trim();
-      if (paper.extras.text && !tx) one.appendChild(mk("p", "hint", "No paragraph typed."));
-      if (paper.extras.text && tx) {
+      if (want("paragraph") && paper.extras.text && !tx) one.appendChild(mk("p", "hint", "No paragraph typed."));
+      if (want("paragraph") && paper.extras.text && tx) {
         const n = tx.split(/\s+/).length;
-        one.appendChild(mk("div", "pg-label", `Typed paragraph · ${n} word${n === 1 ? "" : "s"}`));
+        one.appendChild(mk("div", "pg-label", only ? `${n} word${n === 1 ? "" : "s"}` : `Typed paragraph · ${n} word${n === 1 ? "" : "s"}`));
         one.appendChild(mk("div", "pg-typed", row.text));
       }
       // AI feedback the student pasted
-      if (paper.extras.feedback) {
+      if (want("feedback") && paper.extras.feedback) {
         const fb = (row.feedback || "").trim();
         if (!fb) one.appendChild(mk("p", "hint", row.feedback === undefined ? "AI feedback: run sql/paper-uploads-feedback.sql in Supabase to see it." : "No AI feedback pasted."));
-        else { one.appendChild(mk("div", "pg-label", "AI feedback the student pasted")); one.appendChild(mk("div", "pg-typed pg-aifb", row.feedback)); }
+        else { if (!only) one.appendChild(mk("div", "pg-label", "AI feedback the student pasted")); one.appendChild(mk("div", "pg-typed pg-aifb", row.feedback)); }
       }
       // photos
       const photos = row.photos || [];
-      if (!paper.extras.photos) { box.appendChild(one); return; }
+      if (!paper.extras.photos || !want("photos")) { box.appendChild(one); return; }
       const pl = mk("div", "pg-photohead");
       pl.appendChild(mk("div", "pg-label", photos.length ? `Photo${photos.length === 1 ? "" : "s"} of the worksheet` : "No photo sent"));
       const rq = b(row.full_request ? "Full-quality photo requested ✕" : "Request full-quality photo", async () => {
@@ -900,7 +1032,7 @@
     ov.addEventListener("click", close);
     ov.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
     ov.append(im, mk("div", "pg-lbhint", "Click the photo to zoom · click outside or Esc to close"));
-    document.body.appendChild(ov); ov.focus();
+    (document.fullscreenElement || document.body).appendChild(ov); ov.focus();
   }
 
   /** Paper information: the student upload link (QR) for this paper. */
@@ -1294,6 +1426,46 @@
 .pg-exhint { margin:0; }
 .pg-upblock textarea { font:inherit; width:100%; }
 .pg-check { display:inline-flex; align-items:center; gap:6px; }
+/* full-screen grading */
+.pg-host.pg-fullmode { position:fixed !important; inset:0; z-index:9000; margin:0 !important; max-width:none !important; width:auto !important; background:var(--paper, #f6f5f1); display:flex; flex-direction:column; overflow:hidden; padding:0 !important; }
+.pg-host.pg-fullmode:fullscreen { background:var(--paper, #f6f5f1); }
+.pg-fullrate { flex:1 1 auto; min-height:0; margin:0 !important; padding:0 !important; border-radius:0 !important; display:flex; flex-direction:column; gap:0 !important; }
+.pg-fullrate.pg-kb { box-shadow:inset 0 0 0 3px #ffe14a, inset 0 0 18px rgba(255,214,0,.35) !important; }
+.pg-fbar { display:flex; align-items:center; gap:10px 16px; flex-wrap:wrap; padding:10px 18px; border-bottom:1px solid var(--line); flex:none; }
+.pg-fbarwho { flex:1; min-width:260px; display:flex; flex-direction:column; gap:2px; }
+.pg-fpaper { font-size:.72rem; font-weight:700; letter-spacing:.12em; text-transform:uppercase; opacity:.7; }
+.pg-fbarwho .pg-who { border:0; padding:0; }
+.pg-fbarctl { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.pg-fbarctl select { max-width:16em; font-size:.85rem; }
+.pg-fprog { font-size:.8rem; font-weight:700; opacity:.75; margin-right:6px; }
+.pg-cols { flex:1 1 auto; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+.pg-cols.one { grid-template-columns:minmax(0,1fr); }
+.pg-col { min-height:0; overflow:auto; padding:14px 18px 24px; display:flex; flex-direction:column; gap:16px; }
+.pg-col-left { border-right:1px solid var(--line); } .pg-cols.one .pg-col-left { border-right:0; }
+.pg-fblk { display:flex; flex-direction:column; gap:8px; }
+.pg-fblkhead { margin:0; font-size:1.05rem; font-weight:800; letter-spacing:.04em; text-transform:uppercase; padding-bottom:4px; border-bottom:2px solid var(--line); }
+.pg-workpart { border-top:0 !important; padding-top:0 !important; }
+.pg-fb-photos .pg-photobox img { max-width:none; }
+.pg-fb-comment textarea { min-height:7em; }
+.pg-col .pg-next { margin-top:auto; }
+@media (max-width: 820px) { .pg-cols { grid-template-columns:minmax(0,1fr); overflow:auto; } .pg-col { overflow:visible; } .pg-col-left { border-right:0; border-bottom:1px solid var(--line); } }
+.pg-arrange { position:absolute; inset:0; z-index:20; background:rgba(0,0,0,.45); display:flex; align-items:flex-start; justify-content:center; padding:8vh 16px; }
+.pg-fullrate { position:relative; }
+.pg-arrcard { background:var(--paper, #fff); border:1px solid var(--line); border-radius:12px; padding:18px 20px; width:min(720px, 100%); display:flex; flex-direction:column; gap:10px; box-shadow:0 12px 40px rgba(0,0,0,.35); }
+.pg-arrcard h3 { margin:0; }
+.pg-arrcols { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.pg-arrcol { border:1px solid var(--line); border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:6px; min-height:120px; }
+.pg-arrcol h4 { margin:0 0 4px; font-size:.8rem; letter-spacing:.1em; text-transform:uppercase; }
+.pg-arritem { display:grid; grid-template-columns:2.4em 1fr auto auto 2.4em; align-items:center; gap:4px; border:1px solid var(--line); border-radius:8px; padding:4px 6px; }
+.pg-arrname { font-weight:700; }
+.pg-arrfoot { display:flex; justify-content:flex-end; gap:8px; }
+.pg-fsbtn { margin-left:8px; }
+[data-theme="tron-legacy"] .pg-host.pg-fullmode, [data-theme="tron-legacy"] .pg-host.pg-fullmode:fullscreen { background:#020c12; color:#cfefff; }
+[data-theme="tron-legacy"] .pg-fbar { background:rgba(0,217,255,.05); border-bottom-color:rgba(0,217,255,.35); }
+[data-theme="tron-legacy"] .pg-col-left { border-right-color:rgba(0,217,255,.3); }
+[data-theme="tron-legacy"] .pg-fblkhead { color:#7fe6ff; border-bottom-color:rgba(0,217,255,.4); text-shadow:0 0 8px rgba(0,217,255,.35); }
+[data-theme="tron-legacy"] .pg-arrcard { background:#04141c; border-color:#00d9ff; }
+[data-theme="tron-legacy"] .pg-arrcol, [data-theme="tron-legacy"] .pg-arritem { border-color:rgba(0,217,255,.3); }
 .pg-work { display:flex; flex-direction:column; gap:10px; border-top:1px solid var(--line); padding-top:10px; }
 .pg-workhead { display:flex; align-items:center; gap:10px; } .pg-workhead h4 { margin:0; flex:1; }
 .pg-one { display:flex; flex-direction:column; gap:8px; }
