@@ -710,7 +710,16 @@
     // ----- the four quadrants -----
     const grid = mk("div", "pg-quads");
     let qn = 0;
-    const quad = (title, cls) => { const q = mk("section", `pg-quad ${cls || ""}`); const h = mk("div", "pg-quadhead"); h.append(mk("span", "pg-quadnum", String(++qn)), mk("span", "pg-quadtitle", title)); const body = mk("div", "pg-quadbody"); q.append(h, body); grid.appendChild(q); return { q, h, body }; };
+    const quad = (title, cls) => {
+      const key = (cls || "").split(" ").filter((c) => /^pg-q-(rub|text|photo|fb|qr)$/.test(c))[0] || title;
+      const q = mk("section", `pg-quad ${cls || ""}${shutSecs.has(key) ? " shut" : ""}`); const h = mk("div", "pg-quadhead");
+      const tg = mk("button", "pg-quadtoggle"); tg.type = "button";
+      const setT = () => { const shut = q.classList.contains("shut"); tg.title = shut ? "Expand" : "Collapse"; tg.setAttribute("aria-expanded", String(!shut)); tg.firstChild.textContent = shut ? "▸" : "▾"; };
+      tg.append(mk("span", "pg-quadchev", ""), mk("span", "pg-quadnum", String(++qn)), mk("span", "pg-quadtitle", title));
+      tg.addEventListener("click", () => { q.classList.toggle("shut"); if (q.classList.contains("shut")) shutSecs.add(key); else shutSecs.delete(key); saveShut(); setT(); });
+      setT();
+      h.appendChild(tg); const body = mk("div", "pg-quadbody"); q.append(h, body); grid.appendChild(q); return { q, h, body };
+    };
     const syncLink = () => { if (paper.collect && paper.collect.token) UP.update(paper).catch(() => {}); };
 
     // 1. Rubrics: which set / rubrics this paper uses, with points and weights; Edit opens the bank
@@ -801,6 +810,9 @@
     return box;
   }
   const listAnd = (a) => a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}`;
+  /** Which sections of the paper information are collapsed (remembered on this computer). */
+  const shutSecs = new Set((() => { try { return JSON.parse(localStorage.getItem("ggo-pg-shut") || "[]"); } catch (e) { return []; } })());
+  const saveShut = () => { try { localStorage.setItem("ggo-pg-shut", JSON.stringify([...shutSecs])); } catch (e) {} };
   /** Which bank set(s) this paper's rubrics come from. */
   function setSummary(paper) {
     if (!paper.rubrics.length) return "No set chosen.";
@@ -1219,7 +1231,11 @@
 .pg-quad { border:1px solid var(--line); border-left:5px solid var(--line); border-radius:10px; display:flex; flex-direction:column; overflow:hidden; }
 .pg-quadhead { display:flex; align-items:center; gap:12px; padding:10px 14px; border-bottom:1px solid var(--line); background:rgba(0,0,0,.03); flex:none; }
 .pg-quadnum { width:28px; height:28px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-weight:800; font-size:.95rem; background:var(--green); color:#fff; flex:none; }
-.pg-quadtitle { flex:1; font-size:1.25rem; font-weight:800; letter-spacing:.02em; }
+.pg-quadtitle { font-size:1.25rem; font-weight:800; letter-spacing:.02em; }
+.pg-quadtoggle { flex:1; display:flex; align-items:center; gap:12px; background:none; border:0; padding:0; font:inherit; color:inherit; cursor:pointer; text-align:left; min-width:0; }
+.pg-quadchev { width:1em; font-size:1rem; opacity:.7; flex:none; }
+.pg-quadtoggle:focus-visible { outline:2px solid var(--green); outline-offset:3px; border-radius:6px; }
+.pg-quad.shut .pg-quadbody { display:none; } .pg-quad.shut .pg-quadhead { border-bottom:0; }
 .pg-quadbody { max-height:52vh; overflow:auto; padding:10px 16px 14px; display:flex; flex-direction:column; gap:8px; }
 .pg-quadbody > p { margin:0; }
 .pg-q-rub { border-left-color:#3d6fb6; } .pg-q-rub .pg-quadnum { background:#3d6fb6; }
