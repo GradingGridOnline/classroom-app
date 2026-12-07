@@ -18,6 +18,7 @@
   };
   const ROOT_FOLDER = "GradingGrid Class Material";
   const SCOPE = "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.email";
+  const NO_DRIVE = "GradingGrid wasn't given access to Google Drive. Press the button again: on Google's permission screen, tick the box for Google Drive (“See, edit, create, and delete only the specific Google Drive files you use with this app”), then Continue.";
 
   // ---------- data (one small file per course) ----------
   const CM = {
@@ -43,7 +44,7 @@
 
   // ---------- Google access (token on demand; remembered only in memory) ----------
   const G = {
-    token: null, exp: 0, email: "", _flight: null, // email: the Google account of the current token; the account to use is GoogleLink.email (Settings → Google account)
+    token: null, exp: 0, email: "", _flight: null, needConsent: false, // needConsent: the last sign-in left out Drive access, so the next one shows Google's permission screen again // email: the Google account of the current token; the account to use is GoogleLink.email (Settings → Google account)
     connected() { return !!this.token && Date.now() < this.exp; },
     async gis() {
       const t0 = Date.now();
@@ -63,6 +64,11 @@
             client_id: APP_CONFIG.google.clientId, scope: SCOPE,
             callback: (r) => {
               if (r.error) return reject(new Error(r.error_description || r.error));
+              // Google lets people untick the Drive permission; without it every Drive call fails with 403 "insufficient scopes"
+              const DRIVE = "https://www.googleapis.com/auth/drive.file";
+              const hasDrive = google.accounts.oauth2.hasGrantedAllScopes ? google.accounts.oauth2.hasGrantedAllScopes(r, DRIVE) : String(r.scope || "").split(" ").includes(DRIVE);
+              if (!hasDrive) { this.needConsent = true; return reject(new Error(NO_DRIVE)); }
+              this.needConsent = false;
               this.token = r.access_token; this.exp = Date.now() + (Number(r.expires_in) || 3600) * 1000 - 60000;
               this.whoami().then(() => (window.GoogleLink ? GoogleLink.accept(this.email) : null))
                 .then(() => resolve(this.token), (e) => { this.disconnect(); reject(e); }); // wrong Google account: drop it
@@ -70,7 +76,7 @@
             error_callback: (e) => reject(new Error(e && e.type === "popup_failed_to_open" ? "The Google window was blocked. Allow pop-ups for this site and try again." : (e && e.type) || "Google sign-in was cancelled.")),
           });
           const linked = (window.GoogleLink && GoogleLink.email) || "";
-          const o = { prompt: linked ? "" : "select_account" }; if (linked) o.hint = linked;
+          const o = { prompt: this.needConsent ? "consent" : linked ? "" : "select_account" }; if (linked) o.hint = linked;
           client.requestAccessToken(o);
         });
       })();
@@ -96,6 +102,7 @@
       if (res.status === 401) { this.token = null; this.exp = 0; if (!opt._retry) return this.call(url, Object.assign({}, opt, { _retry: true })); }
       if (!res.ok) {
         let m = ""; try { m = (await res.json()).error.message || ""; } catch (e) {}
+        if (res.status === 403 && /insufficient authentication scopes|insufficientPermissions|ACCESS_TOKEN_SCOPE_INSUFFICIENT/i.test(m)) { this.token = null; this.exp = 0; this.needConsent = true; const e = new Error(NO_DRIVE); e.status = 403; throw e; }
         const e = new Error(res.status === 404 ? "not-found" : /has not been used|is disabled/i.test(m) ? "The Google Slides API isn't switched on yet. In Google Cloud Console, open this project's APIs & Services and enable \"Google Slides API\" (one time)." : `Google said ${res.status}${m ? ": " + m : ""}`);
         e.status = res.status; throw e;
       }
@@ -104,7 +111,12 @@
     /** fetch() with the Google token, for non-JSON calls (file upload / download). */
     async authed(url, init = {}) {
       await this.connect();
-      return fetch(url, Object.assign({}, init, { headers: Object.assign({ Authorization: "Bearer " + this.token }, init.headers || {}) }));
+      const res = await fetch(url, Object.assign({}, init, { headers: Object.assign({ Authorization: "Bearer " + this.token }, init.headers || {}) }));
+      if (res.status === 403) {
+        let m = ""; try { m = await res.clone().text(); } catch (e) {}
+        if (/insufficient authentication scopes|insufficientPermissions|ACCESS_TOKEN_SCOPE_INSUFFICIENT/i.test(m)) { this.token = null; this.exp = 0; this.needConsent = true; throw new Error(NO_DRIVE); }
+      }
+      return res;
     },
     api(path, opt) { return this.call("https://www.googleapis.com/drive/v3" + path, opt); },
     async folder(name, parent) {
