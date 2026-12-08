@@ -187,6 +187,14 @@
 #attendance-panel .at-host .jr-pad-cmd > .panel-toolbar { margin:0; border:0; background:none; box-shadow:none; }
 #attendance-panel .at-host .jr-pad-cmd .pad-group[data-label="View"] { display:none !important; } /* the pills switch the view */
 #attendance-panel .at-host .jr-pad-cmd .pad-save { margin-left:auto; }
+/* narrow windows: the Command items move to another line instead of spilling out of the box */
+#attendance-panel .at-host .jr-pad-cmd > .panel-toolbar { flex-wrap:wrap !important; row-gap:12px; min-width:0; max-width:100%; }
+#attendance-panel .at-host .jr-pad-cmd > .panel-toolbar > * { min-width:0; max-width:100%; }
+#attendance-panel .at-host .jr-pad-cmd > .panel-toolbar > .pad-group { padding-left:12px !important; padding-right:12px !important; }
+#attendance-panel .at-host .jr-pad-cmd > .panel-toolbar > .pad-readout { margin-right:12px !important; padding-right:12px !important; }
+#attendance-panel .at-host .jr-pad-cmd > .panel-toolbar > .pad-save { padding-left:12px !important; }
+#attendance-panel .at-host .jr-pad-cmd .split-btn { display:inline-flex; max-width:100%; }
+@media (max-width: 560px) { #attendance-panel .at-host .jr-pad-cmd .split-btn .btn:first-child { white-space:normal !important; } #attendance-panel .at-host .jr-pad-cmd .pad-save { margin-left:0; } }
 #attendance-panel .at-host .jr-pad-cmd .at-seatgrp[hidden] { display:none !important; }
 #attendance-panel .at-host .jr-pad-cmd .at-seatgrp { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 #attendance-panel .at-host .at-cmdfield { display:inline-flex; align-items:center; gap:6px; font-size:.8rem; }
