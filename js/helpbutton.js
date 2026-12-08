@@ -126,11 +126,11 @@
 <h4>Two views</h4>
 <ul>
 <li><b>Table</b> — one row per student, one column per class session. For each box pick a participation code, an infraction if any, and type a memo.</li>
-<li><b>Seating Grid</b> — your seating chart, with a card on each desk. Choose the <b>Class</b> (◂ ▸ step through them) and <b>Date</b> in the big bar at the top of Command, then mark each card. <b>Mark all present (P)</b> does everyone at once; its <b>▾</b> marks everyone with another code (A, L, E…) or clears them. <b>Export to LMS</b> is there too.</li>
+<li><b>Seating Grid</b> — your seating chart, with a card on each desk. Choose the <b>Class</b> and <b>Date</b> in Command at the top, then mark each card. <b>Mark all present (P)</b> does everyone at once; its <b>▾</b> marks everyone with another code (A, L, E…) or clears them. <b>Export to LMS</b> is there too.</li>
 </ul>
 <h4>Seating Grid details</h4>
 <ul>
-<li><b>📌 Record arrangement</b> (Command) saves the desk arrangement in the Seating Chart tab with the chosen class; taking attendance doesn't save it by itself. Classes with a recorded arrangement show 📌 in the Class list. <b>Re-record</b> replaces it. The <b>As recorded / Current</b> toggle shows either that class's recorded arrangement or today's chart.</li>
+<li><b>Record arrangement</b> (Command) saves the desk arrangement in the Seating Chart tab with the chosen class; taking attendance doesn't save it by itself. Classes with a recorded arrangement show ▦ in the Class list. <b>Re-record</b> replaces it. The <b>As recorded / Current</b> toggle shows either that class's recorded arrangement or today's chart.</li>
 <li>A desk turns <b>orange</b> when a student reaches the absence limit and <b>red</b> when over it.</li>
 <li>Students not at a desk appear under <b>Not seated</b> or <b>Excluded Students</b>, so they can still be marked.</li>
 <li><b>Export to LMS</b> downloads this class's attendance as a CSV, using the template you set up in the settings below.</li>

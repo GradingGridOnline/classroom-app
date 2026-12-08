@@ -23,7 +23,7 @@
   // ----- toolbar: toggle + save button + info line -----
   const toolbar = document.querySelector(".attendance-seating-toolbar");
   const wrap = document.createElement("span");
-  wrap.className = "at-recbar";
+  wrap.className = "at-recbar"; wrap.style.cssText = "display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;";
   const lbl = document.createElement("span");
   lbl.textContent = "Seating shown:";
   const btnRec = document.createElement("button");
@@ -36,11 +36,12 @@
   btnCur.title = "The arrangement in the Seating Chart tab right now";
   const btnSave = document.createElement("button");
   btnSave.type = "button";
-  btnSave.className = "btn btn-primary at-recbtn";
-  btnSave.textContent = "📌 Record arrangement";
+  btnSave.className = "btn btn-small btn-primary at-recbtn";
+  btnSave.textContent = "Record arrangement";
   btnSave.title = "Save the desk arrangement in the Seating Chart tab with this class (taking attendance doesn't save it)";
   const info = document.createElement("span");
-  info.className = "at-recinfo";
+  info.className = "hint at-recinfo";
+  info.style.margin = "0";
   wrap.append(lbl, btnRec, btnCur, btnSave, info);
   toolbar.appendChild(wrap);
 
@@ -59,16 +60,16 @@
   function updateInfo() {
     const s = sessionById(attendanceSeatingSessionId);
     wrap.hidden = !s; btnSave.disabled = !s;
-    if (!s) { info.textContent = ""; btnSave.textContent = "📌 Record arrangement"; return; }
+    if (!s) { info.textContent = ""; btnSave.textContent = "Record arrangement"; return; }
     const m = modeOf(s);
     [[btnRec, "recorded"], [btnCur, "current"]].forEach(([b, v]) => {
       b.className = "btn btn-small " + (m === v ? "btn-primary" : "btn-ghost");
     });
     btnRec.disabled = !s.seating;
-    btnSave.textContent = s.seating ? "📌 Re-record arrangement" : "📌 Record arrangement";
+    btnSave.textContent = s.seating ? "Re-record arrangement" : "Record arrangement";
     btnSave.classList.toggle("btn-primary", !s.seating); btnSave.classList.toggle("btn-ghost", !!s.seating);
     wrap.classList.toggle("at-recorded", !!s.seating);
-    if (!s.seating) info.textContent = `Class ${s.number}: no arrangement recorded — showing the current Seating Chart. Press “📌 Record arrangement” to keep it with this class.`;
+    if (!s.seating) info.textContent = `Class ${s.number}: no arrangement recorded — showing the current Seating Chart. Press “Record arrangement” to keep it with this class.`;
     else {
       const d = s.seating.savedAt ? new Date(s.seating.savedAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
       info.textContent = `Class ${s.number}: arrangement recorded${d ? ` ${d}` : ""} · ` + (m === "recorded" ? "showing it" : "showing the current Seating Chart instead");
@@ -90,7 +91,7 @@
     sessions.forEach((sess) => {
       const opt = document.createElement("option");
       opt.value = sess.id;
-      opt.textContent = `Class ${sess.number}${sess.date ? " — " + sess.date : ""}${sess.seating ? "  📌" : ""}`;
+      opt.textContent = `Class ${sess.number}${sess.date ? " — " + sess.date : ""}${sess.seating ? "  ▦" : ""}`;
       if (sess.id === attendanceSeatingSessionId) opt.selected = true;
       sessionSelect.appendChild(opt);
     });
