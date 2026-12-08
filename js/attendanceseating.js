@@ -1,8 +1,7 @@
 // ===== Attendance: remember the desk arrangement used for each class =====
-// Load AFTER app.js. The first time you record attendance for a class (in the Seating Grid or the Table / column view),
-// the desk arrangement on screen is saved with that class. A toggle lets you view the class
-// with the arrangement that was used then ("As recorded") or the arrangement in the Seating
-// Chart tab right now ("Current"). "Save current arrangement" replaces what was saved.
+// Load AFTER app.js. "Record arrangement" saves the desk arrangement in the Seating Chart tab with the chosen class
+// (only when pressed: taking attendance doesn't save it). A toggle shows the class with the arrangement
+// recorded for it ("As recorded") or the arrangement in the Seating Chart tab right now ("Current").
 
 (function () {
   const mode = new Map(); // sessionId -> "recorded" | "current" (this visit only)
@@ -21,45 +20,27 @@
   const sessionById = (id) => AttendanceModule.sessions.find((s) => s.id === id);
   const modeOf = (session) => mode.get(session.id) || (session.seating ? "recorded" : "current");
 
-  // ----- save the arrangement the first time attendance is recorded in the grid -----
-  function captureIfNeeded(sessionId) {
-    const s = sessionById(sessionId); // any view: the Table / column view saves the arrangement too
-    if (!s || s.seating) return;
-    s.seating = snapshotNow();
-    updateInfo();
-  }
-  const origSetRecord = AttendanceModule.setRecord;
-  AttendanceModule.setRecord = function (studentId, sessionId) {
-    captureIfNeeded(sessionId);
-    return origSetRecord.apply(this, arguments);
-  };
-  const origMarkAll = AttendanceModule.markAllPresent;
-  AttendanceModule.markAllPresent = function (sessionId) {
-    captureIfNeeded(sessionId);
-    return origMarkAll.apply(this, arguments);
-  };
-
   // ----- toolbar: toggle + save button + info line -----
   const toolbar = document.querySelector(".attendance-seating-toolbar");
   const wrap = document.createElement("span");
-  wrap.style.cssText = "display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;";
+  wrap.className = "at-recbar";
   const lbl = document.createElement("span");
   lbl.textContent = "Seating shown:";
   const btnRec = document.createElement("button");
-  btnRec.type = "button";
+  btnRec.type = "button"; btnRec.className = "btn btn-small btn-ghost";
   btnRec.textContent = "As recorded";
   btnRec.title = "The desk arrangement that was in use when this class's attendance was taken";
   const btnCur = document.createElement("button");
-  btnCur.type = "button";
+  btnCur.type = "button"; btnCur.className = "btn btn-small btn-primary";
   btnCur.textContent = "Current";
   btnCur.title = "The arrangement in the Seating Chart tab right now";
   const btnSave = document.createElement("button");
   btnSave.type = "button";
-  btnSave.className = "btn btn-ghost btn-small";
-  btnSave.textContent = "Save current arrangement to this class";
+  btnSave.className = "btn btn-primary at-recbtn";
+  btnSave.textContent = "📌 Record arrangement";
+  btnSave.title = "Save the desk arrangement in the Seating Chart tab with this class (taking attendance doesn't save it)";
   const info = document.createElement("span");
-  info.className = "hint";
-  info.style.margin = "0";
+  info.className = "at-recinfo";
   wrap.append(lbl, btnRec, btnCur, btnSave, info);
   toolbar.appendChild(wrap);
 
@@ -68,25 +49,29 @@
   btnSave.addEventListener("click", () => {
     const s = sessionById(attendanceSeatingSessionId);
     if (!s) return;
-    if (s.seating && !confirm("Replace the arrangement saved with this class by the current Seating Chart?")) return;
+    if (s.seating && !confirm(`Class ${s.number} already has an arrangement recorded. Replace it with the current Seating Chart?`)) return;
     s.seating = snapshotNow();
     mode.set(s.id, "recorded");
     renderAttendanceSeatingView();
+    try { if (window.GGOAutosave && GGOAutosave.enabled()) GGOAutosave.flush(); } catch (e) {}
   });
 
   function updateInfo() {
     const s = sessionById(attendanceSeatingSessionId);
-    if (!s) { info.textContent = ""; return; }
+    wrap.hidden = !s; btnSave.disabled = !s;
+    if (!s) { info.textContent = ""; btnSave.textContent = "📌 Record arrangement"; return; }
     const m = modeOf(s);
     [[btnRec, "recorded"], [btnCur, "current"]].forEach(([b, v]) => {
       b.className = "btn btn-small " + (m === v ? "btn-primary" : "btn-ghost");
     });
     btnRec.disabled = !s.seating;
-    btnSave.textContent = s.seating ? "Replace saved arrangement with current" : "Save current arrangement to this class";
-    if (!s.seating) info.textContent = "No arrangement saved for this class yet — it is saved when you record attendance here.";
+    btnSave.textContent = s.seating ? "📌 Re-record arrangement" : "📌 Record arrangement";
+    btnSave.classList.toggle("btn-primary", !s.seating); btnSave.classList.toggle("btn-ghost", !!s.seating);
+    wrap.classList.toggle("at-recorded", !!s.seating);
+    if (!s.seating) info.textContent = `Class ${s.number}: no arrangement recorded — showing the current Seating Chart. Press “📌 Record arrangement” to keep it with this class.`;
     else {
-      const d = s.seating.savedAt ? new Date(s.seating.savedAt).toLocaleDateString() : "";
-      info.textContent = (m === "recorded" ? "Showing the arrangement used for this class" : "Showing the current Seating Chart (this class's saved arrangement is hidden)") + (d ? ` — saved ${d}.` : ".");
+      const d = s.seating.savedAt ? new Date(s.seating.savedAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+      info.textContent = `Class ${s.number}: arrangement recorded${d ? ` ${d}` : ""} · ` + (m === "recorded" ? "showing it" : "showing the current Seating Chart instead");
     }
   }
 
@@ -105,7 +90,7 @@
     sessions.forEach((sess) => {
       const opt = document.createElement("option");
       opt.value = sess.id;
-      opt.textContent = `Class ${sess.number}${sess.date ? " — " + sess.date : ""}${sess.seating ? "  ▦" : ""}`;
+      opt.textContent = `Class ${sess.number}${sess.date ? " — " + sess.date : ""}${sess.seating ? "  📌" : ""}`;
       if (sess.id === attendanceSeatingSessionId) opt.selected = true;
       sessionSelect.appendChild(opt);
     });

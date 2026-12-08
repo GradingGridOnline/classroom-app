@@ -62,7 +62,17 @@
     const grp = (label) => { const g = mk("div", "pad-group at-seatgrp"); g.dataset.label = label; seatGroups.push(g); return g; };
     const gClass = grp("Class");
     const lab = (text, input) => { const l = mk("label", "at-cmdfield"); l.append(mk("span", "", text), input); return l; };
-    gClass.append(seatSel); // the group's label already says "Class"
+    // big and easy to read: ◂ [Class n — date] ▸  Date [ … ]
+    const step = (d) => {
+      const opts = [...seatSel.options], k = opts.findIndex((o) => o.value === seatSel.value), j = k + d;
+      if (k < 0 || j < 0 || j >= opts.length) return;
+      seatSel.value = opts[j].value; seatSel.dispatchEvent(new Event("change"));
+    };
+    const prev = mk("button", "btn btn-ghost at-step", "◂"); prev.type = "button"; prev.title = "Previous class"; prev.addEventListener("click", () => step(-1));
+    const next = mk("button", "btn btn-ghost at-step", "▸"); next.type = "button"; next.title = "Next class"; next.addEventListener("click", () => step(1));
+    const pick = mk("span", "at-classpick"); pick.append(prev, seatSel, next);
+    gClass.classList.add("at-classgrp");
+    gClass.append(pick);
     if (seatDate) gClass.append(lab("Date", seatDate));
     panel.querySelectorAll('label[for="att-seating-session"], label[for="att-seating-date"]').forEach((x) => x.remove());
     const gMark = grp("Mark");
@@ -96,6 +106,8 @@
     window.addEventListener("scroll", closeMenu, true);
     split.append(presentBtn, caret);
     gMark.appendChild(split);
+    const recBtn = panel.querySelector(".at-recbtn");
+    if (recBtn) grp("Arrangement").appendChild(recBtn);
     if (exportBtn) grp("LMS").appendChild(exportBtn);
     const saveBox = toolbar.querySelector(".pad-save");
     seatGroups.forEach((g) => toolbar.insertBefore(g, saveBox));
@@ -187,8 +199,28 @@
 #attendance-panel .at-host .jr-pad-cmd .pad-save { margin-left:auto; }
 #attendance-panel .at-host .jr-pad-cmd .at-seatgrp[hidden] { display:none !important; }
 #attendance-panel .at-host .jr-pad-cmd .at-seatgrp { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-#attendance-panel .at-host .at-cmdfield { display:inline-flex; align-items:center; gap:6px; font-size:.8rem; }
+#attendance-panel .at-host .at-cmdfield { display:inline-flex; align-items:center; gap:8px; font-size:.95rem; font-weight:700; }
 #attendance-panel .at-host .at-cmdfield select { min-width:9em; }
+/* Class + Date: big and easy to read */
+#attendance-panel .at-host .jr-pad-cmd > .panel-toolbar { flex-wrap:wrap; row-gap:14px; }
+#attendance-panel .at-host .jr-pad-cmd .at-classgrp:not([hidden]) { order:-1; flex:1 1 100%; justify-content:center; margin-top:14px; }
+#attendance-panel .at-host .jr-pad-cmd .at-classgrp { gap:14px 28px; padding:10px 18px; border:1px solid var(--line); border-radius:12px; background:rgba(0,0,0,.03); }
+#attendance-panel .at-host .at-classpick { display:inline-flex; align-items:center; gap:6px; }
+#attendance-panel .at-host .at-classpick select { font-size:1.35rem; font-weight:800; padding:6px 10px; min-width:12em; height:auto; border-radius:8px; }
+#attendance-panel .at-host .at-step { font-size:1.2rem; padding:4px 12px; line-height:1.2; }
+#attendance-panel .at-host .at-classgrp .at-cmdfield input[type=date] { font-size:1.25rem; font-weight:700; padding:6px 10px; border-radius:8px; height:auto; }
+#attendance-panel .at-host .at-classgrp .at-cmdfield > span { font-size:.8rem; letter-spacing:.1em; text-transform:uppercase; opacity:.8; }
+#attendance-panel .at-host .at-recbtn { white-space:nowrap; font-weight:700; }
+/* the arrangement line above the desks */
+#attendance-panel .at-recbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:8px 12px; border:1px solid var(--line); border-left:4px solid #c07a1c; border-radius:10px; margin:0 0 10px; }
+#attendance-panel .at-recbar.at-recorded { border-left-color:var(--green); }
+#attendance-panel .at-recbar[hidden] { display:none !important; }
+#attendance-panel .at-recinfo { flex:1 1 300px; font-size:.95rem; }
+#attendance-panel .attendance-seating-toolbar { display:block; }
+[data-theme="tron-legacy"] #attendance-panel .at-host .jr-pad-cmd .at-classgrp { border-color:rgba(0,217,255,.45); background:rgba(0,217,255,.06); box-shadow:0 0 10px rgba(0,217,255,.15); }
+[data-theme="tron-legacy"] #attendance-panel .at-host .at-classpick select, [data-theme="tron-legacy"] #attendance-panel .at-host .at-classgrp input[type=date] { color:#e8fbff; background:#04141c; border:1px solid #00d9ff; }
+[data-theme="tron-legacy"] #attendance-panel .at-recbar { border-color:rgba(0,217,255,.3); border-left-color:#ffb347; }
+[data-theme="tron-legacy"] #attendance-panel .at-recbar.at-recorded { border-left-color:#3dffb0; }
 #attendance-panel .at-host .jr-pad-cmd .split-btn .btn { white-space:nowrap; }
 /* the pages */
 #attendance-panel .at-body.at-page-main > .attendance-settings { display:none !important; }
