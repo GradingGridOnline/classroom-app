@@ -1775,9 +1775,9 @@ function renderSeatingSettings() {
   const body = el.seatingSettingsBody;
   body.innerHTML = "";
   if (!seatingSettingsEditing) return; // the label bank and printout layout only show while Settings is open
-  if (window.SeatingLook) { // how the chart is drawn: the app's theme, or a plain neutral bright / dark look
-    const lh = document.createElement("h4"); lh.textContent = "Chart look"; body.appendChild(lh);
-    const lp = document.createElement("p"); lp.className = "hint"; lp.textContent = "How the seating chart is drawn on screen: in the app's theme, or in a plain neutral look (bright or dark). Kept on this computer."; body.appendChild(lp);
+  if (window.SeatingLook) { // how the pop-out chart is drawn: the app's theme, or a plain neutral bright / dark look
+    const lh = document.createElement("h4"); lh.textContent = "Pop-out look"; body.appendChild(lh);
+    const lp = document.createElement("p"); lp.className = "hint"; lp.textContent = "How the Pop Out ↗ seating chart is drawn (for projecting): in the app's theme, or in a plain neutral look, bright or dark. An open pop-out changes right away. Kept on this computer."; body.appendChild(lp);
     const seg = document.createElement("div"); seg.className = "sc-lookseg"; seg.setAttribute("role", "radiogroup");
     [["theme", "Theme-based"], ["bright", "Neutral bright"], ["dark", "Neutral dark"]].forEach(([k, t]) => {
       const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.dataset.look = k;

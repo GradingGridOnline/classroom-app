@@ -41,6 +41,14 @@ function render() {
     document.documentElement.setAttribute("data-theme", theme.current);
   }
 
+  // Pop-out look (Seating Chart Settings): the theme, or a plain neutral bright / dark look
+  let look = "theme";
+  try { look = (opener.SeatingLook && opener.SeatingLook.get()) || localStorage.getItem("ggo-seat-look") || "theme"; } catch (e) {}
+  const root = document.documentElement;
+  if (look === "bright" || look === "dark") root.removeAttribute("data-theme");
+  root.classList.toggle("look-bright", look === "bright");
+  root.classList.toggle("look-dark", look === "dark");
+
   const course = courses.find(seating.currentCourseId);
   document.getElementById("popout-course-title").textContent = course
     ? course.name
@@ -56,8 +64,9 @@ function render() {
   // grid didn't suit the screen's own rectangular shape.
   const DESK_ASPECT = 2 / 1;
   const reservedHeight = 80;
-  const availableWidth = window.innerWidth * 0.99;
-  const availableHeight = window.innerHeight - reservedHeight;
+  // minus the page's padding (8px each side) and the 4px gaps between desks, so the edge desks aren't cut off
+  const availableWidth = window.innerWidth * 0.99 - 16 - (seating.cols - 1) * 4;
+  const availableHeight = window.innerHeight - reservedHeight - (seating.rows - 1) * 4;
   // Convert the width budget into an equivalent height budget (at the
   // target aspect ratio) so both constraints can be compared directly,
   // then take whichever is tighter.

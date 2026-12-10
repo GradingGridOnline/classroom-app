@@ -91,6 +91,20 @@
       color: #111;
       font-family: var(--font-heading);
     }
+    /* Pop-out look: neutral bright / neutral dark (chosen in Seating Chart Settings) */
+    html.look-bright { --paper:#ffffff; --card:#f3f4f6; --ink:#1f2328; --ink-soft:#5f6670; --line:#c9ccd1; --green:#2f6db5; --green-dark:#1f2328; --marker:#d4891a;
+      --font-heading:-apple-system, "Segoe UI", Roboto, sans-serif; --font-body:-apple-system, "Segoe UI", Roboto, sans-serif; --card-shadow:none; --glow:none; }
+    html.look-dark { --paper:#1b1d21; --card:#34383e; --ink:#eef0f3; --ink-soft:#a6acb5; --line:#4c5159; --green:#8ab4e8; --green-dark:#eef0f3; --marker:#e6a64a;
+      --font-heading:-apple-system, "Segoe UI", Roboto, sans-serif; --font-body:-apple-system, "Segoe UI", Roboto, sans-serif; --card-shadow:none; --glow:none; }
+    html.look-bright body, html.look-dark body { background:var(--paper) !important; background-image:none !important; color:var(--ink); }
+    html.look-bright body::before, html.look-bright body::after, html.look-dark body::before, html.look-dark body::after { display:none !important; }
+    html.look-bright .popout-header h1, html.look-dark .popout-header h1, html.look-bright .front-label, html.look-dark .front-label { text-shadow:none; letter-spacing:.03em; }
+    html.look-bright #popout-grid .desk, html.look-dark #popout-grid .desk { box-shadow:none !important; text-shadow:none !important; font-family:var(--font-body); }
+    html.look-bright #popout-grid .desk-empty, html.look-dark #popout-grid .desk-empty { background:var(--card); border:1px dashed var(--line); }
+    html.look-bright #popout-grid .desk-occupied, html.look-dark #popout-grid .desk-occupied { background:var(--card); border:1px solid var(--ink-soft); color:var(--ink); }
+    html.look-bright #popout-grid .desk-grouped { background:hsl(var(--group-hue), 70%, 85%); border:2px solid hsl(var(--group-hue), 55%, 42%); color:#1f2328; }
+    html.look-dark #popout-grid .desk-grouped { background:hsl(var(--group-hue), 35%, 30%); border:2px solid hsl(var(--group-hue), 60%, 62%); color:#f3f4f6; }
+    html.look-dark .popout-group-badge { color:#fff; }
   </style>
 </head>
 <body>
@@ -105,6 +119,6 @@
     <p id="popout-status" class="popout-status"></p>
   </div>
 
-  <script src="js/popout.js?v=307f916a"></script>
+  <script src="js/popout.js?v=2ca5f0a6"></script>
 </body>
 </html>

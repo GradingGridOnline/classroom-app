@@ -66,11 +66,9 @@
   [deskSetup, sepSetup].forEach((x) => { if (x) db.appendChild(x); });
   det.append(dh, db);
   screen.append(list, det);
-  // Chart look (Settings): "theme" follows the app's theme; "bright" / "dark" draw the desks in a plain neutral style
+  // Pop-out look (Settings): "theme" follows the app's theme; "bright" / "dark" draw the pop-out in a plain neutral style (popout.js reads it)
   const LOOKS = ["theme", "bright", "dark"];
   let look = "theme"; try { const v = localStorage.getItem("ggo-seat-look"); if (LOOKS.includes(v)) look = v; } catch (e) {}
-  const applyLook = () => { db.classList.toggle("sc-look-bright", look === "bright"); db.classList.toggle("sc-look-dark", look === "dark"); };
-  applyLook();
 
   // ----- the big screen's other pages (Group Assignments, Settings), in the same place as the seating chart -----
   const alt = mk("div", "jr-pad-screen sc-alt"); alt.hidden = true;
@@ -291,7 +289,12 @@
 .sc-host .sc-body > #desk-setup .ds-front { font-size:.95rem; }
 .sc-host .sc-body > #desk-setup .ds-front { text-align:center; min-width:0; width:auto; }
 .sc-host .sc-body > #desk-setup .ds-size { justify-content:center; }
-.sc-host .sc-ctl { max-height:260px; display:flex; flex-direction:column; }
+.sc-host .sc-ctl { display:flex; flex-direction:column; }
+/* Memory Banks: always 3 across and 2 down; the cards grow and shrink with the screen */
+.sc-host .sc-ctlbody .banks-list { display:grid !important; grid-template-columns:repeat(3, minmax(0, 1fr)) !important; gap:8px !important; }
+.sc-host .sc-ctlbody .bank-card { min-width:0; }
+.sc-host .sc-ctl > .jr-sf-top { height:auto !important; min-height:0; flex-wrap:wrap; row-gap:2px; }
+.sc-host .sc-ctlbody .bank-buttons .btn { min-width:0; padding-left:4px; padding-right:4px; overflow:hidden; text-overflow:ellipsis; }
 .sc-host .sc-ctl[hidden] { display:none !important; }
 .sc-host .jr-pad-screen.sc-alt { display:flex; flex-direction:column; grid-template-columns:none; }
 .sc-host .jr-pad-screen[hidden] { display:none !important; }
@@ -311,27 +314,10 @@
 [data-theme="tron-legacy"] .sc-host .sc-rows .unseated-item { border-bottom-color:rgba(0,217,255,.18); }
 [data-theme="tron-legacy"] .sc-host .sc-rows .unseated-item-selected { box-shadow:inset 3px 0 0 #fff; }
 [data-theme="tron-legacy"] .sc-host .sc-dethint { color:#7fa9b3; }
-/* ----- Chart look: neutral bright / neutral dark (whatever the app theme) ----- */
-.sc-host .sc-body.sc-look-bright { --paper:#f3f3f1; --card:#ffffff; --ink:#1f2328; --ink-soft:#656b73; --line:#c9ccd1; --green:#2f6db5; --green-dark:#22528a; --marker:#d4891a; --font-body:-apple-system, "Segoe UI", Roboto, sans-serif; --radius-small:6px; --focus-glow:none; --glow:none;
-  background:#ffffff !important; color:#1f2328; border-radius:8px; padding:12px !important; }
-.sc-host .sc-body.sc-look-dark { --paper:#2a2d32; --card:#363a40; --ink:#eef0f3; --ink-soft:#a6acb5; --line:#4c5159; --green:#8ab4e8; --green-dark:#b9d2f2; --marker:#e6a64a; --font-body:-apple-system, "Segoe UI", Roboto, sans-serif; --radius-small:6px; --focus-glow:none; --glow:none;
-  background:#1d1f23 !important; color:#eef0f3; border-radius:8px; padding:12px !important; }
-.sc-host .sc-body[class*="sc-look-"]::before, .sc-host .sc-body[class*="sc-look-"]::after { display:none !important; }
-.sc-host .sc-body[class*="sc-look-"] .desk, .sc-host .sc-body[class*="sc-look-"] .desk * { text-shadow:none !important; font-family:var(--font-body) !important; letter-spacing:normal; }
-.sc-host .sc-body[class*="sc-look-"] .desk { box-shadow:none !important; text-transform:none; }
-.sc-host .sc-body[class*="sc-look-"] .desk-empty { background:var(--paper) !important; border:1px dashed var(--line) !important; color:var(--ink-soft) !important; }
-.sc-host .sc-body[class*="sc-look-"] .desk-occupied { background:var(--card) !important; border:1px solid var(--ink-soft) !important; color:var(--ink) !important; }
-.sc-host .sc-body[class*="sc-look-"] .desk-empty:hover, .sc-host .sc-body[class*="sc-look-"] .desk-occupied:hover { border-color:var(--green) !important; }
-.sc-host .sc-body[class*="sc-look-"] .desk-inactive { background:transparent !important; border:1px dashed var(--line) !important; }
-.sc-host .sc-body[class*="sc-look-"] .desk-locked { border-style:double !important; border-width:3px !important; }
-.sc-host .sc-body.sc-look-bright .desk-grouped.desk-empty, .sc-host .sc-body.sc-look-bright .desk-grouped.desk-occupied { background:hsl(var(--group-hue), 70%, 85%) !important; border:2px solid hsl(var(--group-hue), 55%, 42%) !important; color:#1f2328 !important; }
-.sc-host .sc-body.sc-look-dark .desk-grouped.desk-empty, .sc-host .sc-body.sc-look-dark .desk-grouped.desk-occupied { background:hsl(var(--group-hue), 35%, 30%) !important; border:2px solid hsl(var(--group-hue), 60%, 62%) !important; color:#f3f4f6 !important; }
-.sc-host .sc-body[class*="sc-look-"] .desk-group-input, .sc-host .sc-body[class*="sc-look-"] .desk-label-box { background:var(--card) !important; color:var(--ink-soft) !important; border-color:var(--line) !important; box-shadow:none !important; }
-.sc-host .sc-body[class*="sc-look-"] .front-label, .sc-host .sc-body[class*="sc-look-"] #seating-status { color:var(--ink-soft) !important; text-shadow:none !important; font-family:var(--font-body) !important; letter-spacing:.05em; }
-/* the Chart look switch in Settings */
+/* the Pop-out look switch in Settings */
 .sc-lookseg { display:inline-flex; gap:6px; flex-wrap:wrap; margin:4px 0 14px; }
 `;
   document.head.appendChild(css);
   window.SeatingPad = { fit: fitSoon, show: (k) => { cur = k; show(); } };
-  window.SeatingLook = { get: () => look, set: (v) => { if (!LOOKS.includes(v)) return; look = v; try { localStorage.setItem("ggo-seat-look", v); } catch (e) {} applyLook(); } };
+  window.SeatingLook = { get: () => look, set: (v) => { if (!LOOKS.includes(v)) return; look = v; try { localStorage.setItem("ggo-seat-look", v); } catch (e) {} } };
 })();
