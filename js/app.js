@@ -1775,6 +1775,19 @@ function renderSeatingSettings() {
   const body = el.seatingSettingsBody;
   body.innerHTML = "";
   if (!seatingSettingsEditing) return; // the label bank and printout layout only show while Settings is open
+  if (window.SeatingLook) { // how the chart is drawn: the app's theme, or a plain neutral bright / dark look
+    const lh = document.createElement("h4"); lh.textContent = "Chart look"; body.appendChild(lh);
+    const lp = document.createElement("p"); lp.className = "hint"; lp.textContent = "How the seating chart is drawn on screen: in the app's theme, or in a plain neutral look (bright or dark). Kept on this computer."; body.appendChild(lp);
+    const seg = document.createElement("div"); seg.className = "sc-lookseg"; seg.setAttribute("role", "radiogroup");
+    [["theme", "Theme-based"], ["bright", "Neutral bright"], ["dark", "Neutral dark"]].forEach(([k, t]) => {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.dataset.look = k;
+      const on = window.SeatingLook.get() === k;
+      b.className = `btn btn-small ${on ? "btn-primary" : "btn-ghost"}`; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(on));
+      b.addEventListener("click", () => { window.SeatingLook.set(k); renderSeatingSettings(); });
+      seg.appendChild(b);
+    });
+    body.appendChild(seg);
+  }
   if (window.buildSeatingPrintSchematic) body.appendChild(window.buildSeatingPrintSchematic());
   const heading = document.createElement("h4");
   heading.textContent = "Label bank";
