@@ -159,7 +159,16 @@
       }
       let soon = null;
       function refreshSoon(jitter) { clearTimeout(soon); soon = setTimeout(refresh, jitter ? Math.random() * 400 : 0); }
-      setInterval(() => { if (me && !live) refresh(); }, 4000); // fallback while the live link is down
+      // Fallback while this phone has no live link (e.g. the free plan's 200 live connections are all in use):
+      // check every second, each phone at its own moment in the second so they don't all ask at once.
+      // Slower once the game is over, and not at all while the phone is locked or another app is in front.
+      let lastPoll = 0;
+      setTimeout(() => setInterval(() => {
+        if (!me || live || document.hidden) return;
+        const every = st && st.phase === "end" ? 10000 : 1000;
+        if (Date.now() - lastPoll < every - 50) return;
+        lastPoll = Date.now(); refresh();
+      }, 1000), Math.random() * 1000);
       setInterval(() => { if (me && live) refresh(); }, 20000); // safety net
       document.addEventListener("visibilitychange", () => { if (!document.hidden && me) refresh(); });
       window.addEventListener("online", () => { if (me) refresh(); });
