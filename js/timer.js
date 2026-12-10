@@ -44,7 +44,7 @@
   let win = null;
   btn.addEventListener("click", () => {
     if (win && !win.closed) { win.focus(); return; }
-    win = window.open("", "ggo-classroom-timer", "width=340,height=480,resizable=yes");
+    win = window.open("", "ggo-classroom-timer", "width=260,height=520,resizable=yes");
     if (!win) { alert("The timer window was blocked. Allow pop-ups for this site and try again."); return; }
     build(win);
   });
@@ -69,7 +69,8 @@ html, body { height: 100%; }
 body { margin: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px; box-sizing: border-box; background: var(--paper); color: var(--ink); font-family: var(--font-body); overflow: hidden; }
 body::before { display: none !important; }
 .t-tabs { display: flex; flex-wrap: wrap; gap: 4px; flex: none; }
-.stage { flex: 1 1 auto; min-height: 70px; container-type: size; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--card-shadow); }
+/* the clock keeps a size set by the window's width; a taller window shows more presets instead */
+.stage { flex: 0 1 auto; height: min(50vw, 46vh); min-height: 64px; container-type: size; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--card-shadow); }
 .stage .dg { font-family: var(--font-heading); font-weight: 700; font-size: min(22cqw, 52cqh); line-height: 1; color: var(--green-dark); }
 .stage .nm { font-size: min(6cqw, 10cqh); color: var(--ink-soft); margin-top: 2%; }
 .stage svg { width: min(88cqw, 82cqh); height: min(88cqw, 82cqh); }
@@ -85,7 +86,19 @@ body.flash .stage .dg, body.flash .stage svg { color: var(--ink); animation: non
 [data-theme="vintage"] .btn-ghost:hover { background: linear-gradient(#f4c96b, #d9962e); color: #2b2118; }
 .t-row { display: flex; gap: 6px; flex: none; }
 .t-row .btn { flex: 1; }
-.t-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex: none; max-height: 34%; overflow: auto; }
+.t-foot { flex-wrap: wrap; }
+.t-foot .btn { flex: 1 1 auto; white-space: nowrap; }
+.t-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex: 1 1 auto; min-height: 44px; overflow: auto; align-content: start; }
+@media (min-width: 460px) { .t-grid { grid-template-columns: repeat(3, 1fr); } }
+@media (min-width: 640px) { .t-grid { grid-template-columns: repeat(4, 1fr); } }
+/* narrow windows: tighter spacing and smaller labels so nothing gets cut off */
+@media (max-width: 240px) {
+  body { padding: 5px; gap: 5px; }
+  .t-row, .t-grid { gap: 4px; }
+  .btn { padding: 6px 4px !important; font-size: .8rem !important; letter-spacing: 0 !important; min-width: 0; }
+  .t-grid .btn { font-size: .9rem !important; }
+  .t-tabs .btn { font-size: .7rem !important; padding: 4px 6px !important; }
+}
 .t-grid .btn { padding: 8px 6px; font-size: 1rem; }
 .t-pe { display: flex; gap: 2px; align-items: center; border: 1px solid var(--line); border-radius: var(--radius-small); background: var(--card); padding: 2px; }
 .t-pe span { flex: 1; text-align: center; }
@@ -124,7 +137,7 @@ body.flash .stage .dg, body.flash .stage svg { color: var(--ink); animation: non
     const stage = el("div", "stage");
     const controls = el("div", "t-row");
     const grid = el("div", "t-grid");
-    const foot = el("div", "t-row");
+    const foot = el("div", "t-row t-foot");
     d.body.append(tabs, stage, controls, grid, foot);
     d.body.addEventListener("click", () => { flashUntil = 0; });
 
