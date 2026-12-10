@@ -319,5 +319,11 @@
 `;
   document.head.appendChild(css);
   window.SeatingPad = { fit: fitSoon, show: (k) => { cur = k; show(); } };
-  window.SeatingLook = { get: () => look, set: (v) => { if (!LOOKS.includes(v)) return; look = v; try { localStorage.setItem("ggo-seat-look", v); } catch (e) {} } };
+  // Pop-out desk outlines: thin (the theme's own) / medium / thick (popout.js reads it)
+  const OUTLINES = ["thin", "medium", "thick"];
+  let outline = "thin"; try { const v = localStorage.getItem("ggo-seat-outline"); if (OUTLINES.includes(v)) outline = v; } catch (e) {}
+  window.SeatingLook = {
+    get: () => look, set: (v) => { if (!LOOKS.includes(v)) return; look = v; try { localStorage.setItem("ggo-seat-look", v); } catch (e) {} },
+    getOutline: () => outline, setOutline: (v) => { if (!OUTLINES.includes(v)) return; outline = v; try { localStorage.setItem("ggo-seat-outline", v); } catch (e) {} },
+  };
 })();

@@ -118,6 +118,7 @@
 <ul>
 <li><b>Printed seating chart</b> — a small page diagram with 9 sections. Click a section to choose what prints there: Class Information, Lesson Content, Homework, Date of Lesson, Recorded, Students Excluded from Seating, Students with Special Needs, Future Use, or Nothing. Sections 1–3 are at the top (1 left, 2 middle, 3 right); 4–9 are below “Front of Classroom”. The % box makes a section wider or narrower relative to the others. A student-list section (excluded / special needs) with nobody in it prints nothing in sections 1–3, but in sections 4–9 it still prints its label and outline.</li>
 <li><b>Pop-out look</b> — draw the <b>Pop Out ↗</b> seating chart in the app's theme (<b>Theme-based</b>) or in a plain <b>Neutral bright</b> or <b>Neutral dark</b> look. An open pop-out changes right away. Kept on this computer.</li>
+<li><b>Pop-out desk outlines</b> — <b>Thin</b> (the theme's own), <b>Medium</b> or <b>Thick</b> desk outlines in the Pop Out ↗ chart, easier to see when projected.</li>
 <li><b>Label bank</b> — the labels you can put on a desk. Add or remove them here.</li>
 </ul>
 <p>To keep a student out of the chart, use the <b>Seating</b> toggle beside their name on the Attendance tab.</p>`);

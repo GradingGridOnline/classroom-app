@@ -48,6 +48,10 @@ function render() {
   if (look === "bright" || look === "dark") root.removeAttribute("data-theme");
   root.classList.toggle("look-bright", look === "bright");
   root.classList.toggle("look-dark", look === "dark");
+  let outline = "thin";
+  try { outline = (opener.SeatingLook && opener.SeatingLook.getOutline && opener.SeatingLook.getOutline()) || localStorage.getItem("ggo-seat-outline") || "thin"; } catch (e) {}
+  root.classList.toggle("outline-medium", outline === "medium");
+  root.classList.toggle("outline-thick", outline === "thick");
 
   const course = courses.find(seating.currentCourseId);
   document.getElementById("popout-course-title").textContent = course

@@ -1787,6 +1787,17 @@ function renderSeatingSettings() {
       seg.appendChild(b);
     });
     body.appendChild(seg);
+    const oh = document.createElement("h4"); oh.textContent = "Pop-out desk outlines"; body.appendChild(oh);
+    const op = document.createElement("p"); op.className = "hint"; op.textContent = "How thick the desk outlines are in the Pop Out ↗ chart (thicker is easier to see when projected)."; body.appendChild(op);
+    const seg2 = document.createElement("div"); seg2.className = "sc-lookseg"; seg2.setAttribute("role", "radiogroup");
+    [["thin", "Thin"], ["medium", "Medium"], ["thick", "Thick"]].forEach(([k, t]) => {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.dataset.outline = k;
+      const on = window.SeatingLook.getOutline() === k;
+      b.className = `btn btn-small ${on ? "btn-primary" : "btn-ghost"}`; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(on));
+      b.addEventListener("click", () => { window.SeatingLook.setOutline(k); renderSeatingSettings(); });
+      seg2.appendChild(b);
+    });
+    body.appendChild(seg2);
   }
   if (window.buildSeatingPrintSchematic) body.appendChild(window.buildSeatingPrintSchematic());
   const heading = document.createElement("h4");

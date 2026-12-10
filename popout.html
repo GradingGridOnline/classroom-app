@@ -105,6 +105,11 @@
     html.look-bright #popout-grid .desk-grouped { background:hsl(var(--group-hue), 70%, 85%); border:2px solid hsl(var(--group-hue), 55%, 42%); color:#1f2328; }
     html.look-dark #popout-grid .desk-grouped { background:hsl(var(--group-hue), 35%, 30%); border:2px solid hsl(var(--group-hue), 60%, 62%); color:#f3f4f6; }
     html.look-dark .popout-group-badge { color:#fff; }
+    /* Desk outlines (Seating Chart Settings): thin = the theme's own; medium / thick for projecting */
+    html.outline-medium #popout-grid .desk:not(.desk-inactive) { border-width:4px !important; }
+    html.outline-thick #popout-grid .desk:not(.desk-inactive) { border-width:8px !important; }
+    html.outline-medium #popout-grid .desk-inactive { border-width:2px !important; }
+    html.outline-thick #popout-grid .desk-inactive { border-width:3px !important; }
   </style>
 </head>
 <body>
@@ -119,6 +124,6 @@
     <p id="popout-status" class="popout-status"></p>
   </div>
 
-  <script src="js/popout.js?v=2ca5f0a6"></script>
+  <script src="js/popout.js?v=d41647f5"></script>
 </body>
 </html>
