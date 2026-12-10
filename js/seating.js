@@ -47,7 +47,6 @@ const SeatingModule = {
   groups: {},
   labels: {},
   printSections: ["none", "none", "none", "none", "none", "none", "none", "none", "none"], // what each of the 9 printout sections shows (Seating Settings)
-  printCodes: null, // letter codes printed in an "Attendance & infraction codes" section: [{ code, meaning, kind: "att"|"inf" }]; null = not set yet (built from Attendance settings)
   printSizes: [100, 100, 100, 100, 100, 100, 100, 100, 100], // relative width of each printout section (25/50/75/100)
   separations: [], // [[studentIdA, studentIdB], ...] pairs Auto-Fill keeps at least one desk apart
   neighborHistory: [], // "idA|idB" pairs that sat next to each other in earlier random Auto-Fills
@@ -93,7 +92,6 @@ const SeatingModule = {
       this.neighborHistory = Array.isArray(data.neighborHistory) ? data.neighborHistory.filter((x) => typeof x === "string") : [];
       this.printSections = this._normalizeSections(data.printSections);
       this.printSizes = this._normalizeSizes(data.printSizes);
-      this.printCodes = this._normalizeCodes(data.printCodes);
       this.banks = this._normalizeBanks(data.banks);
       this.showGroupsInPopout = data.showGroupsInPopout !== false; // default true
     } else {
@@ -110,7 +108,6 @@ const SeatingModule = {
       this.neighborHistory = [];
       this.printSections = this._normalizeSections(null);
       this.printSizes = this._normalizeSizes(null);
-      this.printCodes = null;
       this.banks = SeatingModule_defaultBanks();
       this.showGroupsInPopout = true;
     }
@@ -124,10 +121,6 @@ const SeatingModule = {
     return out;
   },
 
-  _normalizeCodes(list) {
-    if (!Array.isArray(list)) return null;
-    return list.filter((c) => c && typeof c === "object").map((c) => ({ code: String(c.code || "").slice(0, 4), meaning: String(c.meaning || "").slice(0, 60), kind: c.kind === "inf" ? "inf" : "att" }));
-  },
   _normalizeSizes(list) {
     if (Array.isArray(list) && list.length === 8) list = [list[0], 100, ...list.slice(1)];
     const out = [];
@@ -165,7 +158,6 @@ const SeatingModule = {
       neighborHistory: this.neighborHistory,
       printSections: this.printSections,
       printSizes: this.printSizes,
-      printCodes: this.printCodes,
       banks: this.banks,
       showGroupsInPopout: this.showGroupsInPopout,
     });

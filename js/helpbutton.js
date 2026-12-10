@@ -117,7 +117,7 @@
 <h4>Seating Settings (click Edit Settings)</h4>
 <ul>
 <li><b>Printed seating chart</b> — a small page diagram with 9 sections. Click a section to choose what prints there: Class Information, Lesson Content, Homework, Date of Lesson, Recorded, Students Excluded from Seating, Students with Special Needs, Attendance &amp; Infraction Codes, Future Use, or Nothing. Sections 1–3 are at the top (1 left, 2 middle, 3 right); 4–9 are below “Front of Classroom”. The % box makes a section wider or narrower relative to the others. A student-list section (excluded / special needs) with nobody in it prints nothing in sections 1–3, but in sections 4–9 it still prints its label and outline.</li>
-<li><b>Attendance &amp; infraction codes</b> — the letters you write on the paper chart (e.g. A Absent, L Late, S Sleeping), printed in a section set to “Attendance &amp; Infraction Codes”. The list starts from this course's Attendance settings (its codes, plus a letter for each infraction); edit, add, reorder or remove codes freely, or <b>Start again from Attendance settings</b>. Saved with Save Seating Chart; “Apply to other courses” copies them too.</li>
+<li><b>Attendance &amp; Infraction Codes</b> (a printed-chart section) — prints the letters for marking the paper chart. They are set in <b>Attendance → Settings → Paper codes</b>.</li>
 <li><b>Pop-out look</b> — draw the <b>Pop Out ↗</b> seating chart in the app's theme (<b>Theme-based</b>) or in a plain <b>Neutral bright</b> or <b>Neutral dark</b> look. An open pop-out changes right away. Kept on this computer.</li>
 <li><b>Pop-out desk outlines</b> — <b>Thin</b> (the theme's own), <b>Medium</b> or <b>Thick</b> desk outlines in the Pop Out ↗ chart, easier to see when projected.</li>
 <li><b>Label bank</b> — the labels you can put on a desk. Add or remove them here.</li>
@@ -147,6 +147,7 @@
 <li><b>Absence warning limit</b> — the count that turns orange (red beyond it).</li>
 <li><b>Participation types</b> — the codes you can pick (P and A are fixed; L and E are the starting extras), the points each is worth, and whether it counts as attended or absent.</li>
 <li><b>Infractions</b> — your list (e.g. Sleeping, Phone use) and the points each takes off.</li>
+<li><b>Paper codes</b> — the small box beside them: what each attendance code means on paper (e.g. E = Exempt) and a letter for each infraction (e.g. S = Sleeping). To print the list on the seating chart, choose “Attendance &amp; Infraction Codes” for a section in Seating Chart → Settings.</li>
 <li><b>LMS export template</b> — which columns your school system expects, in what order.</li>
 </ul>
 <p>Click <b>Save Attendance</b> when you finish (autosave also saves).</p>`);

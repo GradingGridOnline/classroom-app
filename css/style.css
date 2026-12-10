@@ -1335,6 +1335,22 @@ textarea {
   margin-bottom: 16px;
 }
 
+.att-types-row { display:flex; gap:28px; align-items:flex-start; flex-wrap:wrap; }
+.att-types-col { flex:1 1 560px; min-width:0; }
+.att-codes-block { flex:0 1 270px; min-width:230px; border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+.att-codes-block .hint { font-size:.78rem; margin:0 0 8px; }
+.att-codes-title { font-size:.85rem; font-weight:700; margin:0 0 6px; }
+.att-codes-sub { font-size:.72rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-soft); margin:8px 0 4px; }
+.att-codes-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px; }
+.att-code-row { display:flex !important; flex-wrap:nowrap; align-items:center; gap:8px; }
+.att-codes-block .att-code-fixed, .att-codes-block .att-code-in { flex:0 0 3.2em !important; width:3.2em !important; min-width:0 !important; text-align:center; font-weight:700; box-sizing:border-box; margin:0 !important; }
+.att-code-fixed { display:inline-block; border:1px solid var(--line); border-radius:4px; padding:3px 0; }
+.att-codes-block .att-code-in { padding:3px 2px; }
+.att-codes-block .att-code-meaning { flex:1 1 0 !important; width:auto !important; min-width:0 !important; margin:0 !important; padding:3px 6px; }
+.att-code-name { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+[data-theme="tron-legacy"] .att-codes-block { border-color:rgba(0,217,255,.35); background:rgba(0,217,255,.03); }
+[data-theme="tron-legacy"] .att-codes-title { color:#7fe6ff; letter-spacing:.14em; text-transform:uppercase; font-size:.78rem; }
+
 .attendance-settings-block h4 {
   font-size: 0.85rem;
   margin: 0 0 8px;

@@ -2675,8 +2675,14 @@ function renderAttendanceSettings() {
   limitWrap.appendChild(limitRow);
   el.attendanceSettingsBody.appendChild(limitWrap);
 
-  // ----- Edit mode: participation types -----
-  el.attendanceSettingsBody.appendChild(
+  // ----- Edit mode: participation types + infractions, with the small "Paper codes" box beside them -----
+  const typesRow = document.createElement("div");
+  typesRow.className = "att-types-row";
+  const typesCol = document.createElement("div");
+  typesCol.className = "att-types-col";
+  typesRow.append(typesCol, buildPaperCodesBox());
+  el.attendanceSettingsBody.appendChild(typesRow);
+  typesCol.appendChild(
     buildEditableTypeList({
       title: "Participation types",
       hint: 'Points count toward the attendance score. "Attended" and "Absent" say how much of a class (or absence) each type counts as in the Attended and Absences totals — whole numbers, decimals, or fractions all work (e.g. Late: attended 1/2; Very late: absent 1/3).',
@@ -2741,7 +2747,7 @@ function renderAttendanceSettings() {
   );
 
   // ----- Edit mode: infractions -----
-  el.attendanceSettingsBody.appendChild(
+  typesCol.appendChild(
     buildEditableTypeList({
       title: "Infraction options",
       items: AttendanceModule.settings.infractionOptions,
@@ -2778,6 +2784,37 @@ function renderAttendanceSettings() {
 
   // ----- Edit mode: LMS export template -----
   el.attendanceSettingsBody.appendChild(buildExportTemplateBlock());
+}
+
+/** The small "Paper codes" box in Attendance Settings: what each attendance code means on paper, and a letter for each infraction. */
+function buildPaperCodesBox() {
+  const box = document.createElement("div");
+  box.className = "att-codes-block";
+  const h = document.createElement("div"); h.className = "att-codes-title"; h.textContent = "Paper codes";
+  const hint = document.createElement("p"); hint.className = "hint";
+  hint.textContent = "For marking the printed seating chart. To print this list, choose “Attendance & Infraction Codes” for a section in Seating Chart → Settings.";
+  box.append(h, hint);
+  const save = async () => { await saveAttendanceThen(() => {}); };
+  const group = (title) => { const t = document.createElement("div"); t.className = "att-codes-sub"; t.textContent = title; box.appendChild(t); const ul = document.createElement("ul"); ul.className = "att-codes-list"; box.appendChild(ul); return ul; };
+  const att = group("Attendance");
+  AttendanceModule.settings.participationTypes.forEach((t) => {
+    const li = document.createElement("li"); li.className = "att-code-row";
+    const c = document.createElement("span"); c.className = "att-code-fixed"; c.textContent = t;
+    const m = document.createElement("input"); m.type = "text"; m.className = "att-code-meaning"; m.maxLength = 40; m.value = AttendanceModule.paperMeaning(t); m.placeholder = "Meaning";
+    m.addEventListener("change", async () => { AttendanceModule.setPaperMeaning(t, m.value); await save(); });
+    li.append(c, m); att.appendChild(li);
+  });
+  const inf = group("Infractions");
+  const codes = AttendanceModule.infractionPaperCodes();
+  if (!AttendanceModule.settings.infractionOptions.length) { const li = document.createElement("li"); li.className = "hint"; li.textContent = "No infractions."; inf.appendChild(li); }
+  AttendanceModule.settings.infractionOptions.forEach((n) => {
+    const li = document.createElement("li"); li.className = "att-code-row";
+    const c = document.createElement("input"); c.type = "text"; c.className = "att-code-in"; c.maxLength = 4; c.value = codes[n] || ""; c.title = `Letter(s) for “${n}” on paper`;
+    c.addEventListener("change", async () => { AttendanceModule.setInfractionPaperCode(n, c.value); await save(); });
+    const nm = document.createElement("span"); nm.className = "att-code-name"; nm.textContent = n;
+    li.append(c, nm); inf.appendChild(li);
+  });
+  return box;
 }
 
 /**
@@ -8324,7 +8361,7 @@ document.getElementById("update-template-btn").addEventListener("click", async (
       snap: () => ({
         rows: SeatingModule.rows, cols: SeatingModule.cols, active: SeatingModule.active, seats: SeatingModule.seats,
         locks: SeatingModule.locks, groups: SeatingModule.groups, labels: SeatingModule.labels,
-        labelBank: SeatingModule.labelBank, printSections: SeatingModule.printSections, printSizes: SeatingModule.printSizes, printCodes: SeatingModule.printCodes, parked: SeatingModule.parked, separations: SeatingModule.separations, neighborHistory: SeatingModule.neighborHistory, banks: SeatingModule.banks, showGroupsInPopout: SeatingModule.showGroupsInPopout,
+        labelBank: SeatingModule.labelBank, printSections: SeatingModule.printSections, printSizes: SeatingModule.printSizes, parked: SeatingModule.parked, separations: SeatingModule.separations, neighborHistory: SeatingModule.neighborHistory, banks: SeatingModule.banks, showGroupsInPopout: SeatingModule.showGroupsInPopout,
       }),
     },
     {

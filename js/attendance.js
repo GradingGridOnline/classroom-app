@@ -52,8 +52,11 @@ function defaultAttendanceSettings() {
     termClassCount: 0,
     absenceLimit: null,
     exportTemplate: null,
+    paperCodes: null, // letters for the paper seating chart: { meanings: { P: "Present", … }, infractions: { Sleeping: "S", … } }; null = defaults
   };
 }
+// What the attendance codes mean on paper, unless the teacher changes it (Attendance Settings → Paper codes).
+const PAPER_CODE_MEANINGS = { P: "Present", A: "Absent", L: "Late", E: "Exempt" };
 
 const AttendanceModule = {
   sessions: [],
@@ -90,6 +93,7 @@ const AttendanceModule = {
         absenceLimit: typeof saved.absenceLimit === "number" ? saved.absenceLimit : null,
         exportTemplate: saved.exportTemplate || null,
         schedule: saved.schedule && typeof saved.schedule === "object" ? saved.schedule : null,
+        paperCodes: saved.paperCodes && typeof saved.paperCodes === "object" ? saved.paperCodes : null,
       };
     } else {
       this.sessions = [];
@@ -323,6 +327,11 @@ const AttendanceModule = {
 
   setInfractionOptions(list) {
     const cleaned = list.map((s) => s.trim()).filter(Boolean);
+    // a renamed infraction keeps its paper code
+    const pc = this.settings.paperCodes && this.settings.paperCodes.infractions;
+    if (pc && list.length === this.settings.infractionOptions.length) {
+      this.settings.infractionOptions.forEach((old, i) => { const nw = String(list[i] || "").trim(); if (nw && nw !== old && pc[old] !== undefined && pc[nw] === undefined) { pc[nw] = pc[old]; delete pc[old]; } });
+    }
     const newPoints = {};
     cleaned.forEach((t) => {
       newPoints[t] = this.settings.infractionPoints[t] ?? -0.2;
@@ -334,6 +343,46 @@ const AttendanceModule = {
     this.settings.infractionColors = newInfColors;
     this.settings.infractionOptions = cleaned;
     this.settings.infractionPoints = newPoints;
+  },
+
+  // ----- Settings: paper codes (the letters for marking the printed seating chart) -----
+  _paperCodes() {
+    if (!this.settings.paperCodes || typeof this.settings.paperCodes !== "object") this.settings.paperCodes = {};
+    const pc = this.settings.paperCodes;
+    if (!pc.meanings || typeof pc.meanings !== "object") pc.meanings = {};
+    if (!pc.infractions || typeof pc.infractions !== "object") pc.infractions = {};
+    return pc;
+  },
+  /** What an attendance code means on paper (e.g. L → "Late"). */
+  paperMeaning(type) {
+    const m = this.settings.paperCodes && this.settings.paperCodes.meanings;
+    return m && typeof m[type] === "string" ? m[type] : PAPER_CODE_MEANINGS[type] || "";
+  },
+  setPaperMeaning(type, text) { this._paperCodes().meanings[type] = String(text || "").trim().slice(0, 40); },
+  /** The letter(s) written on paper for each infraction: chosen ones, else a short code from its name that no other code uses. */
+  infractionPaperCodes() {
+    const chosen = (this.settings.paperCodes && this.settings.paperCodes.infractions) || {};
+    const used = new Set(this.settings.participationTypes.map((t) => String(t).toUpperCase()));
+    this.settings.infractionOptions.forEach((n) => { if (chosen[n]) used.add(String(chosen[n]).toUpperCase()); });
+    const out = {};
+    this.settings.infractionOptions.forEach((name) => {
+      if (chosen[name] !== undefined) { out[name] = chosen[name]; return; }
+      const w = String(name).replace(/[^A-Za-z0-9 ]/g, "").trim(), first = (w[0] || "X").toUpperCase(), words = w.split(/\s+/);
+      const tries = [first, first + (w[1] || "").toLowerCase(), words.length > 1 ? first + (words[1][0] || "").toUpperCase() : ""];
+      let c = tries.find((x) => x && !used.has(x.toUpperCase()));
+      for (let n = 2; !c; n++) if (!used.has(first + n)) c = first + n;
+      used.add(c.toUpperCase()); out[name] = c;
+    });
+    return out;
+  },
+  setInfractionPaperCode(name, code) { this._paperCodes().infractions[name] = String(code || "").trim().slice(0, 4); },
+  /** Everything for the printed list: [{ code, meaning, kind: "att" | "inf" }]. */
+  paperCodeList() {
+    const inf = this.infractionPaperCodes();
+    return [
+      ...this.settings.participationTypes.map((t) => ({ code: t, meaning: this.paperMeaning(t), kind: "att" })),
+      ...this.settings.infractionOptions.map((n) => ({ code: inf[n] || "", meaning: n, kind: "inf" })),
+    ];
   },
 
   /** Sets (or, with "", clears) a participation type's highlight colour (a palette name). */
