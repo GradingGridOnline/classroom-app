@@ -55,16 +55,26 @@
     b.addEventListener("click", () => { view = k; try { localStorage.setItem("ggo-seat-view", view); } catch (e) {} label(); fitSoon(); }); vb.appendChild(b); });
   label();
   const dlabel = mk("span", "jr-pad-dlabel", "Seating arrangement"), dhint = mk("span", "sc-dethint", "Click a student in the index, then a desk. Click a seated desk to unseat.");
+  dhint.title = dhint.textContent;
   const done = mk("button", "btn btn-primary btn-small sc-done"); done.type = "button"; done.hidden = true;
   dh.append(dlabel, dhint, vb, done);
   const db = mk("div", "jr-pad-detbody sc-body");
-  if (status) db.appendChild(status);
+  // messages (Auto-Fill, Save, Memory Banks…) get their own strip under the header, never on top of the desks
+  const sbar = mk("div", "sc-statusbar"); sbar.hidden = true;
+  if (status) {
+    const x = mk("button", "sc-statusx", "✕"); x.type = "button"; x.title = "Dismiss"; x.setAttribute("aria-label", "Dismiss message");
+    x.addEventListener("click", () => { status.textContent = ""; });
+    sbar.append(status, x);
+    new MutationObserver(() => { const on = !!status.textContent.trim(); if (sbar.hidden === !on) return; sbar.hidden = !on; fitSoon(); })
+      .observe(status, { childList: true, characterData: true, subtree: true });
+    sbar.hidden = !status.textContent.trim();
+  }
   db.appendChild(grid);
   if (front) db.appendChild(front);
   // Set Up Desks and Keep Students Apart open in place of the arrangement (not in a box under the pad)
   const deskSetup = $("desk-setup"), sepSetup = $("sep-setup");
   [deskSetup, sepSetup].forEach((x) => { if (x) db.appendChild(x); });
-  det.append(dh, db);
+  det.append(dh, sbar, db);
   screen.append(list, det);
   // Pop-out look (Settings): "theme" follows the app's theme; "bright" / "dark" draw the pop-out in a plain neutral style (popout.js reads it)
   const LOOKS = ["theme", "bright", "dark"];
@@ -211,7 +221,7 @@
     }
     if (deskSetup && !deskSetup.hidden) { // the drawing grid sizes to the width; the pad grows down to show all of it
       sizeSetup();
-      const need = dh.offsetHeight + db.scrollHeight + 2;
+      const need = dh.offsetHeight + (sbar.hidden ? 0 : sbar.offsetHeight) + db.scrollHeight + 2;
       if (need > screen.offsetHeight) screen.style.height = `${need}px`;
       return;
     }
@@ -221,13 +231,13 @@
     grid.style.transform = ""; grid.style.marginBottom = ""; grid.style.maxWidth = "none";
     grid.classList.toggle("sc-fit", view === "fit");
     if (view === "expand") { // the pad grows down to show every desk
-      const need = dh.offsetHeight + db.scrollHeight + 2;
+      const need = dh.offsetHeight + (sbar.hidden ? 0 : sbar.offsetHeight) + db.scrollHeight + 2;
       if (need > screen.offsetHeight) screen.style.height = `${need}px`;
       return;
     }
     if (view === "wide") return;
     const cs = getComputedStyle(db);
-    const H = db.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - (front ? front.offsetHeight + 12 : 0) - (status && status.textContent ? status.offsetHeight + 8 : 0);
+    const H = db.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - (front ? front.offsetHeight + 12 : 0);
     const G = grid.offsetHeight, k = G > 0 ? Math.min(1, H / G) : 1;
     if (k < 1) { grid.style.transformOrigin = "top center"; grid.style.transform = `scale(${k})`; grid.style.marginBottom = `${-Math.ceil(G * (1 - k))}px`; }
   }
@@ -268,8 +278,13 @@
 .sc-host .sc-rows .unseated-item-selected { box-shadow:inset 3px 0 0 var(--green); }
 .sc-host .sc-rows .unseated-empty { padding:12px; color:var(--ink-soft); font-size:.85rem; }
 .sc-host .sc-body { display:flex; flex-direction:column; align-items:stretch; gap:8px; }
-.sc-host .sc-body > #seating-status { align-self:stretch; margin:0; min-height:0; }
-.sc-host .sc-body > #seating-status:empty { display:none; }
+.sc-host .sc-statusbar { flex:none; display:flex; align-items:flex-start; gap:10px; padding:6px 10px 6px 14px; border-bottom:1px solid var(--line); background:rgba(212,137,26,.08); }
+.sc-host .sc-statusbar[hidden] { display:none; }
+.sc-host .sc-statusbar #seating-status { flex:1; margin:0; min-height:0; font-size:.85rem; line-height:1.35; }
+.sc-host .sc-statusx { flex:none; background:none; border:0; color:inherit; opacity:.7; cursor:pointer; font-size:.9rem; padding:0 2px; line-height:1.35; }
+.sc-host .sc-statusx:hover { opacity:1; }
+/* the header's how-to line stays on one line (full text on hover) */
+.sc-host .jr-pad-dethead .sc-dethint { flex:1 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .sc-host .sc-body > .seating-grid { flex:none; width:100%; margin:0 auto; }
 .sc-host #seating-grid.sc-fit .desk { min-height:0; aspect-ratio:auto; } /* Fit: desks only as tall as what's on them, then the room is scaled to the screen */
 .sc-host #seating-grid.sc-fit .desk:not(.desk-occupied) { min-height:4.5rem; }
@@ -314,6 +329,7 @@
 [data-theme="tron-legacy"] .sc-host .sc-rows .unseated-item { border-bottom-color:rgba(0,217,255,.18); }
 [data-theme="tron-legacy"] .sc-host .sc-rows .unseated-item-selected { box-shadow:inset 3px 0 0 #fff; }
 [data-theme="tron-legacy"] .sc-host .sc-dethint { color:#7fa9b3; }
+[data-theme="tron-legacy"] .sc-host .sc-statusbar { background:rgba(255,179,71,.07); border-bottom-color:rgba(0,217,255,.25); }
 /* the Pop-out look switch in Settings */
 .sc-lookseg { display:inline-flex; gap:6px; flex-wrap:wrap; margin:4px 0 14px; }
 `;
