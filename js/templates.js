@@ -190,6 +190,7 @@ const TemplatesModule = {
         labelBank: [...(seating.labelBank || [])],
         printSections: Array.isArray(seating.printSections) ? [...seating.printSections] : undefined,
         printSizes: Array.isArray(seating.printSizes) ? [...seating.printSizes] : undefined,
+        printCodes: Array.isArray(seating.printCodes) ? seating.printCodes.map((c) => ({ ...c })) : undefined,
         showGroupsInPopout: seating.showGroupsInPopout !== false,
       };
     }

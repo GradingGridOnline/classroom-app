@@ -12,6 +12,7 @@
     { id: "recorded", label: "Recorded" },
     { id: "excluded", label: "Students Excluded from Seating" },
     { id: "special", label: "Students with Special Needs" },
+    { id: "codes", label: "Attendance & Infraction Codes" },
     { id: "future", label: "Future Use" },
   ];
   const BLANK_LABELS = { lesson: "Lesson Content", homework: "Homework", date: "Date of Lesson", recorded: "Recorded" };
@@ -54,6 +55,18 @@
 .sp-apply-panel { position:absolute; top:100%; left:0; z-index:50; background:var(--card,#fff); color:var(--ink,#222); border:1px solid var(--line); border-radius:8px; box-shadow:0 6px 20px rgba(0,0,0,.25); padding:8px 10px; min-width:240px; max-height:50vh; overflow:auto; }
 .sp-apply-row { display:block; margin:3px 0; }
 .sp-apply { margin:0 0 8px; }
+.sp-codes { font-size:0.6rem; line-height:1.3; }
+.sp-codes .sp-crow { display:block; }
+.sp-codes .sp-ckind { font-weight:700; color:#444; margin-right:4px; }
+.sp-codes .sp-c { white-space:nowrap; margin-right:7px; display:inline-block; }
+.sp-codes .sp-c b { display:inline-block; min-width:1.1em; padding:0 2px; margin-right:2px; border:1px solid #333; border-radius:2px; text-align:center; font-size:.62rem; }
+.sp-codeed { max-width:760px; margin:0 0 14px; }
+.sp-codeed table { border-collapse:collapse; width:100%; }
+.sp-codeed th { text-align:left; font-size:.7rem; letter-spacing:.06em; text-transform:uppercase; opacity:.75; padding:2px 4px; }
+.sp-codeed td { padding:2px 4px; }
+.sp-codeed .sp-cin { width:4em; text-align:center; font-weight:700; text-transform:uppercase; }
+.sp-codeed .sp-min { width:100%; }
+.sp-codeed .sp-cbtns { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
 .sp-schem-front { text-align:center; font-style:italic; font-size:.8rem; margin:2px 0 6px; color:var(--ink-soft); }
 `;
   document.head.appendChild(css);
@@ -85,6 +98,29 @@
     e.textContent = text;
     return e;
   };
+
+  // ----- attendance & infraction codes -----
+  const KNOWN = { P: "Present", A: "Absent", L: "Late", E: "Excused" };
+  /** A starting list from this course's Attendance settings: its attendance codes, then a letter for each infraction. */
+  function codesFromAttendance() {
+    const st = (window.AttendanceModule && AttendanceModule.settings) || {};
+    const types = Array.isArray(st.participationTypes) ? st.participationTypes : ["P", "A", "L", "E"];
+    const infr = Array.isArray(st.infractionOptions) ? st.infractionOptions : [];
+    const used = new Set(types.map((t) => String(t).toUpperCase()));
+    const out = types.map((t) => ({ code: t, meaning: KNOWN[t] || "", kind: "att" }));
+    infr.forEach((name) => {
+      const w = String(name).replace(/[^A-Za-z0-9 ]/g, "").trim();
+      const first = (w[0] || "X").toUpperCase(), words = w.split(/\s+/);
+      const tries = [first, words.length > 1 ? first + (words[1][0] || "").toUpperCase() : first + (w[1] || "").toLowerCase(), first + (w[1] || "").toLowerCase()];
+      let c = tries.find((x) => x && !used.has(x.toUpperCase()));
+      for (let n = 2; !c; n++) if (!used.has(first + n)) c = first + n;
+      used.add(c.toUpperCase());
+      out.push({ code: c, meaning: name, kind: "inf" });
+    });
+    return out;
+  }
+  const codes = () => (Array.isArray(SeatingModule.printCodes) ? SeatingModule.printCodes : codesFromAttendance());
+  const editCodes = () => { if (!Array.isArray(SeatingModule.printCodes)) SeatingModule.printCodes = codesFromAttendance(); return SeatingModule.printCodes; };
 
   /** One section's element for the printout, or null when it shows nothing. */
   function buildSection(type, slot, course) {
@@ -134,6 +170,22 @@
       t.textContent = list.map(studentName).join(", ");
       box.appendChild(t);
     }
+    if (type === "codes") {
+      const list = codes().filter((c) => c.code.trim());
+      if (!list.length && big) return null;
+      label("Codes");
+      const t = document.createElement("div");
+      t.className = "sp-codes";
+      const groups = [["att", "Attendance"], ["inf", "Infractions"]].map(([k, name]) => [name, list.filter((c) => c.kind === k)]).filter(([, l]) => l.length);
+      groups.forEach(([name, l]) => {
+        const row = document.createElement("span"); row.className = "sp-crow";
+        if (groups.length > 1) { const k = document.createElement("span"); k.className = "sp-ckind"; k.textContent = name + ":"; row.appendChild(k); }
+        l.forEach((c) => { const it = document.createElement("span"); it.className = "sp-c"; const bb = document.createElement("b"); bb.textContent = c.code; it.append(bb, document.createTextNode(c.meaning)); row.appendChild(it); });
+        t.appendChild(row);
+      });
+      box.appendChild(t);
+      return box;
+    }
     // "future" prints as an empty box
     return box;
   }
@@ -179,7 +231,7 @@
       const others = (window.CoursesModule ? CoursesModule.activeCourses() : []).filter((c) => c.id !== SeatingModule.currentCourseId);
       if (!others.length) { panel.textContent = "No other active courses."; return; }
       const note = document.createElement("div"); note.className = "hint";
-      note.textContent = "Copies the 9 sections and widths once. Later changes in either course don\u2019t affect the other.";
+      note.textContent = "Copies the 9 sections, widths and codes once. Later changes in either course don\u2019t affect the other.";
       panel.appendChild(note);
       const boxes = others.map((c) => {
         const l = document.createElement("label"); l.className = "sp-apply-row";
@@ -200,6 +252,7 @@
             const data = (await storage.loadFile(f)) || {};
             data.printSections = sections().slice(0, 9);
             data.printSizes = sizes().slice(0, 9);
+            if (Array.isArray(SeatingModule.printCodes)) data.printCodes = SeatingModule.printCodes.map((c) => ({ ...c }));
             await storage.saveFile(f, data);
             ok++;
           } catch (e) { /* reported below */ }
@@ -212,6 +265,53 @@
     });
     holder.append(btn, msg, panel);
     return holder;
+  }
+
+  /** Settings: the letter codes printed in an "Attendance & Infraction Codes" section. */
+  function buildCodesEditor() {
+    const ed = document.createElement("div");
+    ed.className = "sp-codeed";
+    const draw = () => {
+      ed.textContent = "";
+      const h = document.createElement("h4"); h.className = "sp-sub-h"; h.textContent = "Attendance & infraction codes";
+      const hint = document.createElement("p"); hint.className = "hint";
+      hint.textContent = "Letters to write on the paper chart while taking attendance. To print them, choose “Attendance & Infraction Codes” for a section above (a bottom section at 100% has the most room). They start from this course's Attendance settings; change them freely. Click Save Seating Chart to keep them.";
+      ed.append(h, hint);
+      const list = codes();
+      const tb = document.createElement("table");
+      const hr = document.createElement("tr");
+      ["Code", "Meaning", "For", ""].forEach((x) => { const th = document.createElement("th"); th.textContent = x; hr.appendChild(th); });
+      tb.appendChild(hr);
+      list.forEach((c, i) => {
+        const tr = document.createElement("tr");
+        const ci = document.createElement("input"); ci.type = "text"; ci.maxLength = 4; ci.className = "sp-cin"; ci.value = c.code; ci.title = "The letter(s) to write on the paper";
+        ci.addEventListener("change", () => { editCodes()[i].code = ci.value.trim(); });
+        const mi = document.createElement("input"); mi.type = "text"; mi.maxLength = 60; mi.className = "sp-min"; mi.value = c.meaning; mi.placeholder = "What it means";
+        mi.addEventListener("change", () => { editCodes()[i].meaning = mi.value.trim(); });
+        const ks = document.createElement("select");
+        [["att", "Attendance"], ["inf", "Infraction"]].forEach(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; ks.appendChild(o); });
+        ks.value = c.kind;
+        ks.addEventListener("change", () => { editCodes()[i].kind = ks.value; });
+        const mv = (d) => { const a = editCodes(), j = i + d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; draw(); };
+        const btn = (t, title, fn, cls) => { const b = document.createElement("button"); b.type = "button"; b.className = cls || "btn btn-ghost btn-small"; b.textContent = t; b.title = title; b.addEventListener("click", fn); return b; };
+        const tds = [ci, mi, ks].map((x) => { const td = document.createElement("td"); td.appendChild(x); return td; });
+        const ctl = document.createElement("td"); ctl.style.whiteSpace = "nowrap";
+        ctl.append(btn("↑", "Move up", () => mv(-1)), btn("↓", "Move down", () => mv(1)), btn("✕", "Remove", () => { editCodes().splice(i, 1); draw(); }));
+        tr.append(...tds, ctl);
+        tb.appendChild(tr);
+      });
+      ed.appendChild(tb);
+      if (!list.length) { const e = document.createElement("p"); e.className = "hint"; e.textContent = "No codes."; ed.appendChild(e); }
+      const bar = document.createElement("div"); bar.className = "sp-cbtns";
+      const add = (kind, label) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn btn-ghost btn-small"; b.textContent = label; b.addEventListener("click", () => { editCodes().push({ code: "", meaning: "", kind }); draw(); requestAnimationFrame(() => { const x = ed.querySelectorAll(".sp-cin"); if (x.length) x[x.length - 1].focus(); }); }); return b; };
+      const refill = document.createElement("button"); refill.type = "button"; refill.className = "btn btn-ghost btn-small"; refill.textContent = "↻ Start again from Attendance settings";
+      refill.title = "Replace this list with this course's attendance codes and infractions";
+      refill.addEventListener("click", () => { if (Array.isArray(SeatingModule.printCodes) && !confirm("Replace these codes with a fresh list from this course's Attendance settings?")) return; SeatingModule.printCodes = codesFromAttendance(); draw(); });
+      bar.append(add("att", "+ Attendance code"), add("inf", "+ Infraction code"), refill);
+      ed.appendChild(bar);
+    };
+    draw();
+    return ed;
   }
 
   /** The little page diagram in Seating Settings: click a section to choose what it shows. */
@@ -288,7 +388,7 @@
     front.className = "sp-schem-front";
     front.textContent = "Front of Classroom";
     schem.append(rowOf("sp-schem-top", [1, 2, 3]), mid, front, rowOf("sp-schem-bottom", [4, 5, 6, 7, 8, 9]));
-    wrap.append(heading, hint, buildApplyMenu(), schem);
+    wrap.append(heading, hint, buildApplyMenu(), schem, buildCodesEditor());
     return wrap;
   };
 })();
