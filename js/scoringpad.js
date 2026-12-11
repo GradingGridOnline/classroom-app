@@ -94,12 +94,14 @@
       // run this again on the next frame, for ever, making parts of the page flicker
       if (footMid.hidden !== entry) footMid.hidden = entry;
       if (bars.hidden !== !entry) bars.hidden = !entry;
-      bars.querySelectorAll(".jr-pad-bar").forEach((x) => { const on = x.dataset.page === entryPage; x.classList.toggle("on", on); x.setAttribute("aria-selected", String(on)); });
+      bars.querySelectorAll(".jr-pad-bar").forEach((x) => { const on = x.dataset.page === entryPage; x.classList.toggle("on", on); if (x.getAttribute("aria-selected") !== String(on)) x.setAttribute("aria-selected", String(on)); });
       if (ev) { ev.classList.toggle("sg-page-settings", entryPage === "settings"); ev.classList.toggle("sg-page-scores", entryPage !== "settings"); }
-      dlabel.textContent = entry && entryPage === "settings" ? "Scoring Settings" : m.name;
-      dsub.textContent = entry && entryPage === "settings" ? "" : m.sub ? `· ${m.sub}` : "";
+      // text is only written when it changes: writing it again counts as a change to the page, which would wake the
+      // observer below and run this again on the next frame (for ever: parts of the page flicker)
+      setText(dlabel, entry && entryPage === "settings" ? "Scoring Settings" : m.name);
+      setText(dsub, entry && entryPage === "settings" ? "" : m.sub ? `· ${m.sub}` : "");
       const course = window.CoursesModule && window.RosterModule ? CoursesModule.find(RosterModule.currentCourseId) : null;
-      footR.textContent = (course && course.name) || "";
+      setText(footR, (course && course.name) || "");
       if (inner) { // a datapad tool: the selector replaces its title; Save goes on its right
         const first = inner.querySelector(":scope > span:not(.sg-selector):not(.sg-headr)");
         if (first && !first.classList.contains("sg-orig")) first.classList.add("sg-orig");
@@ -112,6 +114,7 @@
       }
     } finally { busy = false; }
   }
+  function setText(n, t) { if (n.textContent !== t) n.textContent = t; }
   function soon() { if (q) return; q = true; requestAnimationFrame(() => { q = false; sync(); }); }
   new MutationObserver(soon).observe(panel, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
   const orig = window.showScoringMode;
