@@ -90,7 +90,7 @@
 
     const wrap = mk("div", "jr-bookwrap jr-pad cmq-pad pcp-pad");
     const head = mk("div", "jr-stage-head");
-    head.append(mk("span", "", "Presentation Calc"), mk("span", "", project ? `${project.name} · ${plural(cfg.projects.length, "project")}` : plural(cfg.projects.length, "project")));
+    head.append(mk("span", "", "Presentation Calc"));
 
     // ----- Command: the open project -----
     const cmd = mk("div", "jr-pad-cmd");
@@ -230,12 +230,53 @@
         if (oh && oh.textContent.trim() === PAGES[k]) { const ob = only.querySelector(":scope > .pres-section-body"); while (ob.firstChild) body.appendChild(ob.firstChild); }
         else body.appendChild(built);
       } catch (e) { body.appendChild(mk("p", "hint", `Couldn't show this section: ${e.message}`)); }
+      sec.dataset.k = k;
       sec.append(head, body);
       box.appendChild(sec);
       if (k === jump) jumpEl = sec;
     });
     if (jumpEl) requestAnimationFrame(() => { db.scrollTop = jumpEl.offsetTop; });
+    foldSubs(box);
     return box;
+  }
+
+  // ---------- sub-headings fold too (remembered on this computer) ----------
+  // A sub-section's band (ABSENCES, PRINT, ACTIVE TEACHER RUBRICS…) folds its body; a smaller sub-heading
+  // (Data sets…, Comment phrases…) folds what follows it, up to the next one.
+  const subShut = new Set((() => { try { return JSON.parse(localStorage.getItem("ggo-pcp-subshut") || "[]"); } catch (e) { return []; } })());
+  const subKey = (el) => `${(el.closest(".pcp-sec") || { dataset: {} }).dataset.k || ""}|${el.textContent.trim()}`;
+  const isHead = (el) => el.matches(".pres-section > .pres-section-head, .pres-subhead");
+  function applyFold(list) {
+    list.querySelectorAll(".pres-section > .pres-section-head").forEach((h) => {
+      const shutNow = subShut.has(subKey(h));
+      h.parentElement.classList.toggle("pcp-subshut", shutNow);
+      h.classList.add("pcp-foldhead"); h.setAttribute("role", "button"); h.tabIndex = 0;
+      h.setAttribute("aria-expanded", String(!shutNow)); h.title = shutNow ? "Expand" : "Collapse";
+    });
+    list.querySelectorAll(".pres-subhead").forEach((h) => {
+      const shutNow = subShut.has(subKey(h));
+      h.classList.add("pcp-foldhead"); h.classList.toggle("pcp-subshut", shutNow); h.setAttribute("role", "button"); h.tabIndex = 0;
+      h.setAttribute("aria-expanded", String(!shutNow)); h.title = shutNow ? "Expand" : "Collapse";
+      for (let x = h.nextElementSibling; x && !isHead(x) && !x.matches("h3, h4"); x = x.nextElementSibling) x.classList.toggle("pcp-subhide", shutNow);
+    });
+  }
+  function foldSubs(list) {
+    applyFold(list);
+    const toggle = (e) => {
+      const h = e.target.closest(".pcp-foldhead");
+      if (!h || !list.contains(h) || e.target.closest("button, input, select, a, label, textarea")) return;
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      const k = subKey(h);
+      if (subShut.has(k)) subShut.delete(k); else subShut.add(k);
+      try { localStorage.setItem("ggo-pcp-subshut", JSON.stringify([...subShut])); } catch (er) {}
+      applyFold(list);
+    };
+    list.addEventListener("click", toggle);
+    list.addEventListener("keydown", toggle);
+    // parts of a section that redraw themselves (the phrase bank…) get their sub-headings folded again
+    let q = false;
+    new MutationObserver(() => { if (q) return; q = true; requestAnimationFrame(() => { q = false; if (list.isConnected) applyFold(list); }); }).observe(list, { childList: true, subtree: true });
   }
 
   // ---------- the pad fits the window (like the journal's and the Quizzes pad) ----------
@@ -373,6 +414,13 @@
 /* sections run edge to edge (like Class Material → Quizzes): thick coloured left edge against the index, thin lines
    above and below, and a dark see-through tint of the section's colour */
 .pcp-host .pcp-list { padding:14px 0 24px; gap:10px; }
+.pcp-host .pcp-foldhead { cursor:pointer; user-select:none; }
+.pcp-host .pcp-foldhead::before { content:"▾"; display:inline-block; width:1.1em; opacity:.75; font-size:.95em; letter-spacing:0; }
+.pcp-host .pcp-subshut > .pcp-foldhead::before, .pcp-host .pcp-foldhead.pcp-subshut::before { content:"▸"; }
+.pcp-host .pcp-foldhead:hover { filter:brightness(1.15); }
+.pcp-host .pcp-foldhead:focus-visible { outline:2px solid var(--sc, var(--green)); outline-offset:-2px; }
+.pcp-host .pres-section.pcp-subshut > :not(.pres-section-head) { display:none !important; }
+.pcp-host .pcp-subhide { display:none !important; }
 .pcp-host .pcp-list > .pcp-sec.pcp-sec { border-radius:0; border-right:0; border-left:6px solid var(--sc); box-shadow:none;
   background:color-mix(in srgb, color-mix(in srgb, var(--sc) 40%, #000) 14%, transparent); }
 .pcp-host .pcp-list > .pcp-sec > .pcp-sechead.pcp-sechead { background:color-mix(in srgb, color-mix(in srgb, var(--sc) 40%, #000) 24%, var(--paper)); } /* opaque: it sticks while the section scrolls under it */
