@@ -60,6 +60,12 @@
 <li><b>Upload CSV / Excel</b> — choose a file, then tell the app which column is the name, School ID, etc. in the <b>Match your file's columns</b> step, then click <b>Import</b>. Importing <i>replaces</i> the current roster (notes and special-needs checks are kept for students whose names match).</li>
 <li><b>+ Add Student</b> — adds one blank row to type in.</li>
 </ul>
+<h4>Roster settings: the kept roster file</h4>
+<ul>
+<li><b>Keep uploaded roster files for re-processing</b> (on unless you turn it off): the file you upload is kept with the course. <b>Keep a file…</b> keeps one without changing the roster (useful for a roster made before this setting).</li>
+<li><b>Re-process…</b> updates the students already on the roster from the kept file — they keep their scores, attendance, seats and notes. <b>1</b> Say how rows match students (the row each was imported from, or a column = School ID / Name / Class #). <b>2</b> Pick which file column fills each roster column. For <b>Email</b>, <b>Make it from the file's columns…</b> builds addresses from a pattern such as <code>{Student ID}@school.ac.jp</code> (click a column to add it; lower case optional). Tick other columns to keep with each student. <b>Only fill in what's empty</b> keeps what's already there (e.g. emails students gave). <b>3</b> Check the changes, then <b>Apply changes</b>. Your choices are remembered for next time.</li>
+<li>Rows that match no one are left out; students not in the file stay as they are.</li>
+</ul>
 <h4>The columns</h4>
 <ul>
 <li><b>Class #</b> — a roll-call number (1–100) that stays with the student. It must be unique.</li>
