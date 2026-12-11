@@ -1,5 +1,5 @@
 // ===== Research Tools (owner side) =====
-// Lives at the bottom of the courses page. Currently one tool kind:
+// Lives on its own page, research.html (signed in with the GradingGridOnline account). Currently one tool kind:
 // "Study Item Coding Tool" (kind = 'coding'). Data model and security are
 // in sql/research-tools.sql.
 const ResearchTools = {
@@ -18,6 +18,7 @@ const ResearchTools = {
     const sec = document.getElementById("research-tools-section");
     if (!sec) return;
     const cs = document.getElementById("course-section");
+    if (!cs) return; // research.html: the page calls showList() after sign-in
     const go = () => { if (cs && !cs.hidden && !this._shown) { this._shown = true; this.showList(); } if (cs && cs.hidden) this._shown = false; };
     if (cs) new MutationObserver(go).observe(cs, { attributes: true, attributeFilter: ["hidden"] });
     go();

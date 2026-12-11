@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Research Tools · GradingGridOnline</title>
+  <script>
+    try {
+      var savedTheme = localStorage.getItem("ggo-theme");
+      if (savedTheme === "tron-feed") savedTheme = "tron-legacy";
+      if (savedTheme && savedTheme !== "default") document.documentElement.setAttribute("data-theme", savedTheme);
+    } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="css/style.css?v=0348b546" />
+  <link rel="stylesheet" href="css/grid.css?v=3d981152" />
+  <link rel="stylesheet" href="css/dark.css?v=dc54de8b" />
+  <link rel="stylesheet" href="css/vintage.css?v=2ed39014" />
+  <link rel="stylesheet" href="css/headers.css?v=42c4842d" />
+  <link rel="stylesheet" href="css/motion.css?v=0bb46fbe" />
+  <link rel="stylesheet" href="css/tron.css?v=8fd6536c" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Bevan&family=Playfair+Display:wght@700;900&family=Oswald:wght@400;600&family=Old+Standard+TT:wght@400;700&family=Courgette&family=Share+Tech+Mono&family=Michroma&family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    .rt-signin { max-width:380px; margin:4vh auto 0; display:flex; flex-direction:column; gap:10px; }
+    .rt-signin input { font:inherit; padding:10px; }
+    .header .rt-userbar { display:flex !important; flex-direction:row !important; align-items:center; gap:10px; flex-wrap:wrap; justify-content:flex-end; }
+    .rt-userbar a.btn { text-decoration:none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="header">
+      <div class="header-row">
+        <h1>Research Tools</h1>
+        <div class="settings-wrap rt-userbar">
+          <span id="rt-user" class="status"></span>
+          <button id="rt-signout" class="btn btn-ghost btn-small" type="button" hidden>Sign out</button>
+          <a class="btn btn-ghost btn-small" href="index.html">GradingGridOnline ↗</a>
+        </div>
+      </div>
+    </header>
+    <main class="card">
+      <!-- signed out: your GradingGridOnline account (researchers you invite use their own link instead) -->
+      <section id="rt-signin-section" class="app-section" hidden>
+        <form id="rt-signin" class="rt-signin">
+          <h2 style="margin:0">Sign in</h2>
+          <p class="hint" style="margin:0">Use your GradingGridOnline account. (Researchers you invite don't sign in here: they use the link and login you give them.)</p>
+          <input id="rt-email" type="email" placeholder="Email" autocomplete="email" required />
+          <input id="rt-password" type="password" placeholder="Password" autocomplete="current-password" required />
+          <button class="btn btn-primary" type="submit">Sign in</button>
+          <p id="rt-signin-msg" class="result"></p>
+        </form>
+      </section>
+      <!-- signed in: the tools -->
+      <div id="research-tools-section" class="app-section" hidden>
+        <div class="section-header"><h2>Your research tools</h2></div>
+        <div id="research-tools-body"></div>
+      </div>
+      <p id="rt-boot" class="hint">Loading…</p>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="js/config.js?v=3b907427"></script>
+  <script src="js/storage/storage-provider.js?v=10ffb51a"></script>
+  <script src="js/storage/supabase-provider.js?v=9724a138"></script>
+  <script src="js/codingui.js?v=92d61537"></script>
+  <script src="js/research.js?v=259837cf"></script>
+  <script>
+  // The research tools on their own page: sign in with your GradingGridOnline account (same sign-in as the app).
+  var storage = null;
+  (async function () {
+    const $ = (id) => document.getElementById(id);
+    const boot = $("rt-boot");
+    try {
+      storage = new SupabaseProvider(APP_CONFIG);
+      await storage.init();
+    } catch (e) { boot.textContent = e.message; return; }
+    boot.hidden = true;
+    const show = () => {
+      const s = storage.session;
+      $("rt-signin-section").hidden = !!s;
+      $("research-tools-section").hidden = !s;
+      $("rt-signout").hidden = !s;
+      $("rt-user").textContent = s && s.user ? s.user.email : "";
+      if (s) ResearchTools.showList();
+    };
+    $("rt-signin").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = $("rt-signin-msg"); msg.textContent = "Signing in…";
+      try { await storage.signIn($("rt-email").value.trim(), $("rt-password").value); $("rt-password").value = ""; msg.textContent = ""; show(); }
+      catch (err) { msg.textContent = err.message; }
+    });
+    $("rt-signout").addEventListener("click", async () => { try { await storage.signOut(); } catch (e) {} storage.session = null; show(); });
+    show();
+  })();
+  </script>
+</body>
+</html>
