@@ -3010,6 +3010,80 @@
     if (hint) hint.textContent = "Scores from a CSV or Excel file (a paper test, another app). Upload one test at a time; then use it in Main Scores (an item's Sources) or a Progress Tracker column.";
   }
 
+  // ---------- the Bridge: which Main Scores items a quiz / upload feeds, and each item's Sources ----------
+  // The same system as an item's Sources box in Main Scores, laid out for one quiz across every item: tick an item to
+  // use this quiz in it (as many items as you like), then set that item's blend: this quiz, typed-in scores (Manual)
+  // and any other scoring tool, adding up to 100%. Used by the Quiz Bridge and by Class Material → Quizzes.
+  function bridgeEditorBox(tool, test, onChange) {
+    const box = h("div", "qbe");
+    const cats = (ScoringModule.categories || []).filter((c) => (c.items || []).length);
+    if (!cats.length) { box.appendChild(h("p", "hint", "Main Scores has no items yet. Add a category and its items in Scoring → Main Scores first.")); return box; }
+    const changed = () => { flush(); onChange(); };
+    const allItems = cats.flatMap((c) => c.items);
+    const totalWeight = allItems.reduce((u, i) => u + (Number(i.weight) || 0), 0) + (Number((ScoringModule.weights || {}).attendance) || 0);
+    const used = allItems.filter((i) => ScoringModule.getItemScoreSources(i.id).testSelections[tool.id] === test.id);
+    const sumLine = h("p", "qbe-summary");
+    sumLine.append(h("strong", "", used.length ? `Used in ${used.length} item${used.length === 1 ? "" : "s"}: ` : "Not used in Main Scores yet. "),
+      document.createTextNode(used.length ? used.map((i) => `${(cats.find((c) => c.items.includes(i)) || {}).name} › ${i.name} (${ScoringModule.getItemScoreSources(i.id).toolWeights[tool.id] || 0}%)`).join(" · ") : "Tick the items below that should take their scores from it."));
+    box.appendChild(sumLine);
+    box.appendChild(h("p", "hint", `Tick every Main Scores item “${test.name}” should count toward. For each, set its Sources — the blend of this quiz, the scores typed into Main Scores (Manual) and any other scoring tool — just like the item's Sources box in Main Scores. Scores are scaled to each item's points. Each item's Sources should add up to 100%.`));
+    const num = (v, onSet, title) => { const i = h("input", "qbe-w"); i.type = "text"; i.inputMode = "numeric"; i.value = String(v); if (title) i.title = title; i.addEventListener("change", () => { onSet(i.value); changed(); }); return i; };
+    const tbl = h("div", "qbe-grid");
+    ["", "Item", "Points", "Share of total", "From this quiz"].forEach((x) => tbl.appendChild(h("div", "qbe-th", x)));
+    cats.forEach((c) => {
+      tbl.appendChild(h("div", "qbe-cat", c.name));
+      c.items.forEach((item) => {
+        const src = ScoringModule.getItemScoreSources(item.id);
+        const sel = src.testSelections[tool.id], on = sel === test.id;
+        const other = sel && !on ? ScoringModule.findTest(tool.id, sel) : null;
+        const cbw = h("div", "qbe-td qbe-tick"), cb = h("input"); cb.type = "checkbox"; cb.checked = on; cb.id = `qbe-${test.id}-${item.id}`;
+        cb.title = on ? "Stop using it in this item" : "Use it in this item";
+        cb.addEventListener("change", () => {
+          if (cb.checked && other && !confirm(`“${item.name}” now takes its quiz scores from “${other.name}”. Use “${test.name}” instead?`)) { cb.checked = false; return; }
+          bridgeSet(tool.id, test.id, item.id, cb.checked); changed();
+        });
+        cbw.appendChild(cb);
+        const nm = h("label", "qbe-td qbe-name", item.name); nm.htmlFor = cb.id;
+        if (other) nm.appendChild(h("span", "qbe-note", ` · now uses “${other.name}”`));
+        const share = totalWeight > 0 && Number(item.weight) > 0 ? `${Math.round((1000 * Number(item.weight)) / totalWeight) / 10}%` : "—";
+        [cbw, nm, h("div", "qbe-td", String(item.maxPoints ?? "—")), h("div", "qbe-td", share), h("div", "qbe-td qbe-pct", on ? `${src.toolWeights[tool.id] || 0}%` : "")].forEach((x) => { if (on) x.classList.add("on"); tbl.appendChild(x); });
+        if (!on) return;
+        // this item's Sources, as in Main Scores
+        const g = h("div", "qbe-src");
+        const sum = (Number(src.manualWeight) || 0) + Object.values(src.toolWeights).reduce((t, w) => t + (Number(w) || 0), 0);
+        const line = (name, input, extra, cls) => { const r = h("div", "qbe-srow" + (cls ? " " + cls : "")); r.appendChild(h("span", "qbe-sname", name)); if (extra) r.appendChild(extra); r.append(input, h("span", "qbe-pctl", "%")); g.appendChild(r); };
+        line(`This quiz (“${test.name}”)`, num(src.toolWeights[tool.id] || 0, (v) => ScoringModule.setItemToolWeight(item.id, tool.id, v), "How much of the item's score comes from this quiz"), null, "qbe-this");
+        line("Manual (scores typed into Main Scores)", num(src.manualWeight, (v) => ScoringModule.setItemManualWeight(item.id, v)), hasManualScores(item.id) ? h("span", "qbe-note", "has typed-in scores") : null);
+        (ScoringModule.tools || []).filter((t) => t.id !== tool.id).forEach((t) => {
+          let extra = null;
+          if (t.type === "presentation" || t.type === "table" || t.type === "paper") {
+            const projs = t.type === "table" ? ScoringModule.tableProjects(t.id) : t.type === "paper" ? ScoringModule.paperList(t.id) : ScoringModule.presentationProjects(t.id);
+            if (projs.length) {
+              const ps = h("select", "qbe-sel");
+              if (t.type !== "table") { const o = h("option", "", t.type === "paper" ? "— paper —" : "— project —"); o.value = ""; ps.appendChild(o); }
+              projs.forEach((p) => { const o = h("option", "", p.name); o.value = p.id; ps.appendChild(o); });
+              ps.value = src.projectSelections[t.id] || (t.type === "table" ? projs[0].id : "");
+              ps.addEventListener("change", () => { ScoringModule.setItemProjectSelection(item.id, t.id, ps.value); changed(); });
+              extra = ps;
+            }
+          }
+          line(t.name, num(src.toolWeights[t.id] || 0, (v) => ScoringModule.setItemToolWeight(item.id, t.id, v)), extra);
+        });
+        const foot = h("div", "qbe-sfoot");
+        foot.appendChild(h("span", `qbe-sum${sum === 100 ? " ok" : sum > 100 ? " over" : " under"}`, `Total ${sum}%${sum === 100 ? " ✓" : sum > 100 ? " — more than 100%" : " — less than 100%"}`));
+        if (!(Number(src.toolWeights[tool.id]) === 100 && sum === 100)) foot.appendChild(button("All from this quiz", "btn btn-ghost btn-small", () => {
+          ScoringModule.setItemManualWeight(item.id, 0);
+          (ScoringModule.tools || []).forEach((t) => ScoringModule.setItemToolWeight(item.id, t.id, t.id === tool.id ? 100 : 0));
+          changed();
+        }));
+        g.appendChild(foot);
+        tbl.appendChild(g);
+      });
+    });
+    box.appendChild(tbl);
+    return box;
+  }
+
   // ---------- the Quiz Bridge as a datapad, laid out like the Presentation Calc ----------
   // Index: Quizzes, then Uploaded scores. Click one to see it on the right as numbered, coloured, collapsible sections
   // (a quiz: 1 Bridge, 2 Results; an upload: 1 Bridge, 2 Scores). Command: make quizzes (Class Material), upload a file,
@@ -3144,27 +3218,16 @@
         const b1 = sec("bridge", "Bridge", "pcp-sec-c1", survey ? "surveys aren't scored" : links.length ? `→ ${plural(links.length, "Main Scores item")}` : "not connected");
         if (survey) b1.appendChild(h("p", "hint", "Surveys aren't scored, so they don't send anything to Main Scores."));
         else {
-          b1.appendChild(h("p", "hint", "The Main Scores items this quiz's scores go into (scaled to each item's points). Typed-in scores in an item are kept and blended."));
-          const line = countsToward(tool, container, sel); const lab = line.querySelector("strong"); if (lab) lab.remove(); b1.appendChild(line);
+          const mode = h("p", "qbe-mode");
+          mode.append(h("strong", "", "Scoring mode: "), document.createTextNode(`${ScoringModule.quizModeLabel(quiz)} — which attempt's score is sent. Change it in Class Material → Quizzes → QR Form Details.`));
+          b1.append(mode, bridgeEditorBox(tool, sel, rerender));
         }
-        const b2 = sec("results", "Results", "pcp-sec-c2", `${plural(sm.students || 0, "student")}${!survey && sm.avg != null ? ` · avg ${Math.round(sm.avg)}%` : ""}`);
-        const tb = h("table", "roster-table qbp-facts"), tbo = h("tbody");
-        const fact = (k, v) => { const tr = h("tr"); tr.append(h("th", "", k), h("td", "", v)); tbo.appendChild(tr); };
-        fact("Type", kindName(quiz));
-        fact("Questions", String(sm.questions || 0));
-        if (!survey) fact("Total points", String(sm.total || 0));
-        fact("Students who answered", String(sm.students || 0));
-        if (!survey) { fact("Average", sm.avg == null ? "—" : `${Math.round(sm.avg)}%`); fact("Highest · lowest", sm.hi == null ? "—" : `${Math.round(sm.hi)}% · ${Math.round(sm.lo)}%`); fact("Scoring mode", ScoringModule.quizModeLabel(quiz)); }
-        fact("QR forms", sm.forms ? `${plural(sm.forms, "form")}${sm.openForms && sm.openForms.length ? ` · open: ${sm.openForms.join(", ")}` : ""}` : "none yet");
-        tb.appendChild(tbo); b2.appendChild(tb);
-        (window.QTSBank ? QTSBank.statusButtons(RosterModule.currentCourseId, tool.id, sel, (t) => { statusMsg.set(statKey, t); }, rerender) : []).forEach((x) => b2.appendChild(x));
-        b2.appendChild(h("p", "hint", "Give the quiz, see each student's answers and change its scoring mode in Class Material → Quizzes."));
-        b2.appendChild(button("Open in Class Material", "btn btn-primary btn-small", () => toMaterial(sel.libId)));
+        (window.QTSBank ? QTSBank.statusButtons(RosterModule.currentCourseId, tool.id, sel, (t) => { statusMsg.set(statKey, t); }, rerender) : []).forEach((x) => b1.insertBefore(x, b1.firstChild));
       } else {
         const links = bridgeLinks(tool, sel);
         const b1 = sec("bridge", "Bridge", "pcp-sec-c1", links.length ? `→ ${plural(links.length, "Main Scores item")}` : "not connected");
-        b1.appendChild(h("p", "hint", "The Main Scores items these scores go into (scaled to each item's points when a maximum score is set). A Progress Tracker column can also pull from it."));
-        const line = countsToward(tool, container, sel); const lab = line.querySelector("strong"); if (lab) lab.remove(); b1.appendChild(line);
+        b1.appendChild(bridgeEditorBox(tool, sel, rerender));
+        b1.appendChild(h("p", "hint", "Scores are scaled to each item's points once a Max score is set (in Scores below). A Progress Tracker column can also pull from it."));
         const matched = Object.keys(sel.scores || {}).length;
         const b2 = sec("scores", "Scores", "pcp-sec-c3", `${matched}/${RosterModule.students.length} matched${sel.unmatched.length ? ` · ${sel.unmatched.length} not matched` : ""}`);
         const fields = h("div", "qbp-fields");
@@ -3297,6 +3360,8 @@
     /** Bridge editing in place (Quiz information): connect a Main Scores item; does a student have typed-in scores in it? */
     bridgeSet(toolId, testId, itemId, on) { bridgeSet(toolId, testId, itemId, on); flush(); },
     hasManualScores: (itemId) => hasManualScores(itemId),
+    /** The Bridge editor (tick items, set each item's Sources) for a quiz; onChange runs after every change. */
+    bridgeEditor(toolId, testId, onChange) { const tool = ScoringModule.findTool(toolId), test = ScoringModule.findTest(toolId, testId); return tool && test ? bridgeEditorBox(tool, test, onChange) : h("div"); },
     /** Opens the Bridge chooser (a pop-up); onDone() runs after a change. */
     chooseBridge(toolId, testId, onDone) {
       const tool = ScoringModule.findTool(toolId), test = ScoringModule.findTest(toolId, testId);

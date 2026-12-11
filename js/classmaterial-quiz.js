@@ -601,64 +601,9 @@
   // ---------- Bridge, edited in place: which Main Scores items this quiz feeds, and each item's Sources (as in Main Scores) ----------
   let bridgeOpen = null; // the quiz (library id) whose Bridge editor is open
   function bridgeEditor(host, here, quiz) {
-    const box = mk("div", "cmq-bedit");
-    const cats = (ScoringModule.categories || []).filter((c) => (c.items || []).length);
-    if (!cats.length) { box.appendChild(mk("p", "hint", "Main Scores has no items yet. Add a category and its items in Scoring → Main Scores first.")); return box; }
-    const tool = ScoringModule.findTool(here.toolId), test = ScoringModule.findTest(here.toolId, here.id);
+    // the same Bridge editor as Scoring → Quiz Bridge
     const redraw = async () => { await saveNow(); draw(host, true); };
-    box.appendChild(mk("p", "hint", `Tick the Main Scores items “${test.name}” feeds. Each item's Sources are its blend of scores: this quiz, the scores typed into Main Scores (Manual), and any other scoring tools. They should add up to 100%.`));
-    const num = (v, onSet, title) => { const i = mk("input"); i.type = "text"; i.inputMode = "numeric"; i.className = "cmq-w"; i.value = String(v); if (title) i.title = title;
-      i.addEventListener("change", () => { onSet(i.value); redraw(); }); return i; };
-    const totalWeight = (ScoringModule.categories || []).reduce((t, c) => t + (c.items || []).reduce((u, i) => u + (Number(i.weight) || 0), 0), 0) + (Number((ScoringModule.weights || {}).attendance) || 0);
-    cats.forEach((c) => {
-      box.appendChild(mk("div", "cmq-bcat", c.name));
-      c.items.forEach((item) => {
-        const src = ScoringModule.getItemScoreSources(item.id);
-        const sel = src.testSelections[tool.id], on = sel === test.id;
-        const other = sel && !on ? ScoringModule.findTest(tool.id, sel) : null;
-        const row = mk("div", "cmq-bitem" + (on ? " on" : ""));
-        const lab = mk("label", "cmq-bhead"), cb = mk("input"); cb.type = "checkbox"; cb.checked = on;
-        cb.addEventListener("change", () => {
-          if (cb.checked && other && !confirm(`“${item.name}” now takes its scores from “${other.name}”. Use “${test.name}” instead?`)) { cb.checked = false; return; }
-          QuizPage.bridgeSet(tool.id, test.id, item.id, cb.checked); redraw();
-        });
-        const share = totalWeight > 0 && Number(item.weight) > 0 ? ` · ${Math.round((1000 * Number(item.weight)) / totalWeight) / 10}% of the Total Score` : "";
-        lab.append(cb, mk("span", "cmq-bname", item.name), mk("span", "cmq-bfacts", `${item.maxPoints} pts${share}${other ? ` · now uses “${other.name}”` : ""}`));
-        row.appendChild(lab);
-        if (on) {
-          const g = mk("div", "cmq-bsrc");
-          const sum = (Number(src.manualWeight) || 0) + Object.values(src.toolWeights).reduce((t, w) => t + (Number(w) || 0), 0);
-          const line = (name, input, extra) => { const r = mk("div", "cmq-bsrow"); r.append(mk("span", "", name)); if (extra) r.appendChild(extra); r.append(input, mk("span", "cmq-pct", "%")); g.appendChild(r); };
-          line(`This quiz (${tool.name})`, num(src.toolWeights[tool.id] || 0, (v) => ScoringModule.setItemToolWeight(item.id, tool.id, v), "How much of the item's score comes from this quiz"));
-          line("Manual (scores typed into Main Scores)", num(src.manualWeight, (v) => ScoringModule.setItemManualWeight(item.id, v)), QuizPage.hasManualScores(item.id) ? mk("span", "cmq-bnote", "has typed-in scores") : null);
-          (ScoringModule.tools || []).filter((t) => t.id !== tool.id).forEach((t) => {
-            let extra = null;
-            if (t.type === "presentation" || t.type === "table" || t.type === "paper") {
-              const projs = t.type === "table" ? ScoringModule.tableProjects(t.id) : t.type === "paper" ? ScoringModule.paperList(t.id) : ScoringModule.presentationProjects(t.id);
-              if (projs.length) {
-                const ps = mk("select", "cmq-bsel");
-                if (t.type !== "table") { const o = mk("option", "", t.type === "paper" ? "— paper —" : "— project —"); o.value = ""; ps.appendChild(o); }
-                projs.forEach((p) => { const o = mk("option", "", p.name); o.value = p.id; ps.appendChild(o); });
-                ps.value = src.projectSelections[t.id] || (t.type === "table" ? projs[0].id : "");
-                ps.addEventListener("change", () => { ScoringModule.setItemProjectSelection(item.id, t.id, ps.value); redraw(); });
-                extra = ps;
-              }
-            } else if (t.type === "testbank") {
-              const tests = ScoringModule.testBankTests(t.id), ts = mk("select", "cmq-bsel");
-              const o0 = mk("option", "", "— test/quiz —"); o0.value = ""; ts.appendChild(o0);
-              tests.forEach((x) => { const o = mk("option", "", x.name); o.value = x.id; ts.appendChild(o); });
-              ts.value = src.testSelections[t.id] || "";
-              ts.addEventListener("change", () => { ScoringModule.setItemTestSelection(item.id, t.id, ts.value); redraw(); });
-              extra = ts;
-            }
-            line(t.name, num(src.toolWeights[t.id] || 0, (v) => ScoringModule.setItemToolWeight(item.id, t.id, v)), extra);
-          });
-          g.appendChild(mk("div", `cmq-bsum${sum === 100 ? " ok" : sum > 100 ? " over" : " under"}`, `Total ${sum}%${sum === 100 ? " ✓" : sum > 100 ? " — more than 100%" : " — less than 100%"}`));
-          row.appendChild(g);
-        }
-        box.appendChild(row);
-      });
-    });
+    const box = QuizPage.bridgeEditor(here.toolId, here.id, redraw);
     return box;
   }
 

@@ -217,8 +217,8 @@
 <h4>Layout (like the Presentation Calc)</h4>
 <ul>
 <li><b>Index</b> — <b>Quizzes</b> (made and given in Class Material → Quizzes) and <b>Uploaded scores</b> (from a CSV or Excel file). Click one to see it on the right as numbered sections (click a heading to collapse it).</li>
-<li>A quiz: <b>1 Bridge</b> (the Main Scores items its scores go into: <b>Choose… / Change…</b>) and <b>2 Results</b> (students, average, scoring mode, QR forms; <b>Open in Class Material</b>).</li>
-<li>An upload: <b>1 Bridge</b> and <b>2 Scores</b> (its name and max score, each student's score, and any rows that matched no one).</li>
+<li>A quiz: <b>1 Bridge</b> — its scoring mode (which attempt counts), then every Main Scores item: tick each item it should count toward (as many as you like). A ticked item opens its <b>Sources</b>, the same as in Main Scores: how much comes from this quiz, from scores typed into Main Scores (Manual) and from any other scoring tool (choosing its project or paper), with a total that should be 100% (<b>All from this quiz</b> sets it in one click). Class Material → Quizzes uses the same Bridge.</li>
+<li>An upload: <b>1 Bridge</b> (the same) and <b>2 Scores</b> (its name and max score, each student's score, and any rows that matched no one).</li>
 <li><b>Command</b>: <b>Make &amp; give quizzes</b> (opens Class Material), <b>Upload CSV / Excel</b> (then match the file's columns: say which row is the header and which columns hold names / School IDs / scores), and the chosen item's <b>Open in Class Material</b> / <b>Remove</b>, or <b>Re-match</b> / <b>Delete</b>. <b>View ▾</b>: Normal, Expanded or Full screen.</li>
 </ul>
 <h4>A quiz's page (in Class Material → Quizzes)</h4>
