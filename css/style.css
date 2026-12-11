@@ -2468,3 +2468,8 @@ html body .jr-pad .jr-pad-screen > .jr-pad-detail:only-child { border-radius:10p
 [data-theme="tron-legacy"] .qbe-w { background:#04141c; border-color:rgba(0,217,255,.45); color:#e8fbff; }
 [data-theme="tron-legacy"] .qbe-sum.ok { color:#3dff8f; } [data-theme="tron-legacy"] .qbe-sum.over { color:#ff6b6b; } [data-theme="tron-legacy"] .qbe-sum.under { color:#ffd479; }
 .cmq-info > .cmq-bridge > .qbe { order:3; flex-basis:100%; width:100%; margin:6px 0 0; }
+
+/* ===== More room on laptop screens: thinner margins around the page, the card and the datapads ===== */
+.wrap { width: 100%; padding-left: 10px; padding-right: 10px; }
+main.card { padding-left: 14px; padding-right: 14px; }
+:is(.pcp-host, .cmq-host, .pg-host, .sg-host) .jr-bookwrap.jr-pad { padding-left: 10px !important; padding-right: 10px !important; margin-left: 0 !important; margin-right: 0 !important; }

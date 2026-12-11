@@ -1597,6 +1597,16 @@ const ScoringModule = {
     return kind === "teacher" ? true : !project || !project.templateSettings || project.templateSettings.audienceComments !== false;
   },
 
+  /** The phrase collections a Teacher / Audience QR form offers under its comment boxes: its own choice, else the
+   *  default (teacher: the project's older choice, or every collection; audience: none). */
+  presentationSetPhraseCollections(project, set, kind) {
+    if (set && Array.isArray(set.phraseCollections)) return set.phraseCollections;
+    if (kind !== "teacher") return [];
+    const ts = project && project.templateSettings;
+    if (ts && Array.isArray(ts.teacherPhraseCollections)) return ts.teacherPhraseCollections;
+    return window.PhraseBankModule ? PhraseBankModule.collections.map((c) => c.id) : [];
+  },
+
   addPresentationUpload(toolId, projectId, upload) {
     const project = this.getPresentationProject(toolId, projectId);
     if (!project) throw new Error("That project no longer exists.");

@@ -1215,3 +1215,32 @@ html[data-textsize="large"] { font-size: 118%; }
 [data-theme="tron-legacy"] .pres-dataset-table .btn.pres-ds-del { color: #ff6b6b; border-color: #ff6b6b; }
 .pres-dataset-table .pres-ds-limit { display: inline-flex; align-items: center; gap: 5px; font-size: 0.8rem; margin: 0 6px 6px 0; vertical-align: middle; white-space: nowrap; }
 .pres-dataset-table .pres-ds-limit input { width: 4.5em; padding: 3px 5px; }
+
+/* QR Forms data sets fit a narrow window: fixed column widths, the buttons wrap, smaller buttons */
+.pres-dataset-table { width: 100%; table-layout: fixed; }
+.pres-dataset-table th { white-space: normal; }
+.pres-dataset-table th:nth-child(1) { width: 6.5em; }
+.pres-dataset-table th:nth-child(3) { width: 6em; }
+.pres-dataset-table th:nth-child(4) { width: 7.5em; }
+.pres-dataset-table th:nth-child(5) { width: 6.5em; }
+.pres-dataset-table .pres-ds-use { width: auto; }
+.pres-dataset-table .pres-ds-info td { white-space: normal; overflow-wrap: anywhere; }
+.pres-dataset-table .pres-dataset-name { min-width: 0; width: 100%; }
+.pres-dataset-table .pres-ds-buttons .btn { font-size: 0.78rem; padding: 3px 9px; }
+.pres-dataset-table .pres-ds-split { display: inline-flex; margin: 0 6px 6px 0; vertical-align: middle; }
+.pres-dataset-table .pres-ds-split > .btn { margin: 0; }
+.pres-dataset-table .pres-ds-split > .btn:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.pres-dataset-table .pres-ds-split > .pres-ds-comments-arrow { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 1px solid rgba(0, 0, 0, 0.25); padding: 3px 7px; }
+.pres-dataset-table .pres-ds-phrases > td { padding: 8px 12px 12px; }
+.pres-phrases { display: flex; flex-direction: column; gap: 6px; }
+.pres-phrases-head { margin: 0; font-size: 0.95rem; }
+.pres-phrases > .hint { margin: 0; }
+.pres-phrase-col { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.pres-phrase-colhead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pres-phrase-use { display: inline-flex; align-items: center; gap: 6px; }
+[data-theme="tron-legacy"] .pres-phrase-col { border-color: rgba(0, 217, 255, 0.3); }
+.pres-dataset-table .pres-ds-info td:nth-child(2) { width: auto; }
+.pres-dataset-table .pres-ds-info td { overflow-wrap: normal; }
+.pres-dataset-table .pres-ds-info td:nth-child(2), .pres-dataset-table .pres-ds-info td:nth-child(1) { overflow-wrap: anywhere; }
+.pres-phrase-use { white-space: nowrap; }
+.pres-phrase-use input[type="checkbox"] { width: auto; min-width: 0; flex: none; margin: 0; }

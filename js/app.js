@@ -6047,6 +6047,112 @@ const DEFAULT_AUDIENCE_INSTRUCTIONS =
 
 const PRES_KIND_LABEL = { teacher: "Teacher Scores", audience: "Audience Scores", peer: "Peer Evaluation" };
 
+// Which data sets have their comment-phrases editor open (under the set).
+const presPhraseOpen = new Set();
+// A phrase change reaches an open form shortly after you stop typing.
+const presPhraseResend = (() => {
+  const timers = new Map();
+  return (tool, project, set, tell) => {
+    clearTimeout(timers.get(set.id));
+    timers.set(set.id, setTimeout(async () => {
+      try { await PhraseBankModule.save(); await PresentationFormsModule.refresh(tool.id, project.id, set.id); tell(`"${set.name}": the open form has the new phrases.`); }
+      catch (err) { tell(`"${set.name}": phrases saved, but the open form couldn't be updated (${err.message}). Get Responses tries again.`); }
+    }, 1500));
+  };
+})();
+
+/** The comment phrases of one QR form: which collections it offers (ticked) and the phrases in every collection
+ *  (the collections are shared by all courses and forms). */
+function buildPresPhraseEditor(project, set, kind, changed) {
+  const box = document.createElement("div");
+  box.className = "pres-phrases";
+  const phraseSave = (() => { let t; return () => { clearTimeout(t); t = setTimeout(() => PhraseBankModule.save().catch((e) => alert(`Couldn't save phrases: ${e.message}`)), 500); }; })();
+  const chosen = () => new Set(ScoringModule.presentationSetPhraseCollections(project, set, kind));
+  const setChosen = (ids) => { set.phraseCollections = [...ids]; changed(); };
+  const render = () => {
+    box.innerHTML = "";
+    const h = document.createElement("h4");
+    h.className = "pres-phrases-head";
+    h.textContent = `Comment phrases — ${set.name}`;
+    box.appendChild(h);
+    const hint = document.createElement("p");
+    hint.className = "hint";
+    hint.textContent = `Tick the collections this form offers under each comment box (grouped by each phrase's category). The collections and their phrases are shared by every course and form.${ScoringModule.presentationSetComments(project, set, kind) ? "" : " Comments are off on this form, so nothing is shown until you turn them on."}`;
+    box.appendChild(hint);
+    PhraseBankModule.collections.forEach((col) => {
+      const cbox = document.createElement("div");
+      cbox.className = "pres-phrase-col";
+      const head = document.createElement("div");
+      head.className = "pres-phrase-colhead";
+      const use = document.createElement("input");
+      use.type = "checkbox"; use.checked = chosen().has(col.id); use.title = "Offer this collection on this form";
+      use.addEventListener("change", () => { const ids = chosen(); if (use.checked) ids.add(col.id); else ids.delete(col.id); setChosen(ids); });
+      const lab = document.createElement("label");
+      lab.className = "pres-phrase-use";
+      lab.append(use, document.createTextNode("Use"));
+      const fold = document.createElement("button");
+      fold.type = "button"; fold.className = "btn btn-ghost btn-small";
+      fold.textContent = `${col.collapsed ? "▸" : "▾"} ${col.name} (${PhraseBankModule.inCollection(col.id).length})`;
+      fold.title = "Show / hide this collection's phrases";
+      fold.addEventListener("click", () => { col.collapsed = !col.collapsed; phraseSave(); render(); });
+      const rename = document.createElement("button");
+      rename.type = "button"; rename.className = "btn btn-ghost btn-small"; rename.textContent = "Rename";
+      rename.addEventListener("click", () => { const n = prompt("Collection name:", col.name); if (n === null || !n.trim()) return; col.name = n.trim(); phraseSave(); render(); });
+      const del = document.createElement("button");
+      del.type = "button"; del.className = "btn btn-ghost btn-small"; del.textContent = "Delete";
+      del.addEventListener("click", () => {
+        const count = PhraseBankModule.inCollection(col.id).length;
+        if (!confirm(`Delete the collection "${col.name}"${count ? ` and its ${count} phrase(s)` : ""}? This affects every course and form.`)) return;
+        PhraseBankModule.removeCollection(col.id);
+        const ids = chosen(); ids.delete(col.id); setChosen(ids);
+        phraseSave(); render();
+      });
+      head.append(lab, fold, rename, del);
+      cbox.appendChild(head);
+      if (!col.collapsed) {
+        PhraseBankModule.inCollection(col.id).forEach((ph) => {
+          const row = document.createElement("div");
+          row.className = "mapping-row";
+          const cat = document.createElement("input");
+          cat.type = "text"; cat.placeholder = "Category (optional)"; cat.value = ph.category; cat.style.width = "11em";
+          cat.addEventListener("input", () => { ph.category = cat.value; phraseSave(); changed(); });
+          const txt = document.createElement("input");
+          txt.type = "text"; txt.placeholder = "Phrase"; txt.value = ph.text; txt.style.flex = "1";
+          txt.addEventListener("input", () => { ph.text = txt.value; phraseSave(); changed(); });
+          const x = document.createElement("button");
+          x.type = "button"; x.className = "btn btn-ghost btn-small"; x.textContent = "×"; x.title = "Remove this phrase";
+          x.addEventListener("click", () => { PhraseBankModule.remove(ph.id); phraseSave(); changed(); render(); });
+          row.append(cat, txt, x);
+          cbox.appendChild(row);
+        });
+        const add = document.createElement("button");
+        add.type = "button"; add.className = "btn btn-ghost btn-small"; add.textContent = "+ Add phrase";
+        add.addEventListener("click", () => {
+          try { const mine = PhraseBankModule.inCollection(col.id); PhraseBankModule.add(col.id, mine.length ? mine[mine.length - 1].category : ""); }
+          catch (err) { alert(err.message); return; }
+          render();
+          const inputs = box.querySelectorAll('input[placeholder="Phrase"]');
+          if (inputs.length) inputs[inputs.length - 1].focus();
+        });
+        cbox.appendChild(add);
+      }
+      box.appendChild(cbox);
+    });
+    const addCol = document.createElement("button");
+    addCol.type = "button"; addCol.className = "btn btn-ghost btn-small"; addCol.textContent = "+ New collection";
+    addCol.addEventListener("click", () => {
+      const n = prompt("Name for the new collection:", `Collection ${PhraseBankModule.collections.length + 1}`);
+      if (n === null) return;
+      try { const c = PhraseBankModule.addCollection(n); const ids = chosen(); ids.add(c.id); setChosen(ids); } catch (err) { alert(err.message); return; }
+      phraseSave(); render();
+    });
+    box.appendChild(addCol);
+  };
+  box.textContent = "Loading phrases…";
+  PhraseBankModule.ensureLoaded().then(render).catch(() => { box.textContent = "Couldn't load the phrase bank."; });
+  return box;
+}
+
 /** The table of data sets for one kind: which is in use, whether its QR code is open, and the actions for each. */
 function buildPresDataSetTable(tool, project, container, kind, statusEl) {
   const rerender = () => renderScoringToolView(tool, container);
@@ -6160,7 +6266,8 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
 
     const whenTd = document.createElement("td");
     const when = new Date(set.syncedAt || set.importedAt);
-    whenTd.textContent = Number.isNaN(when.getTime()) ? "" : when.toLocaleString();
+    whenTd.textContent = Number.isNaN(when.getTime()) ? "" : when.toLocaleString(undefined, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    whenTd.title = Number.isNaN(when.getTime()) ? "" : when.toLocaleString();
     tr.appendChild(whenTd);
 
     const countTd = document.createElement("td");
@@ -6252,14 +6359,26 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
       cb.textContent = on ? "Comments On" : "Comments Off";
       cb.setAttribute("aria-pressed", String(on));
       cb.title = kind === "teacher" ? "Whether this form has a comment box for each group" : "Whether audience members can leave a comment for each group on this form";
+      const phrasesOpen = presPhraseOpen.has(set.id);
+      const arrow = document.createElement("button");
+      arrow.type = "button";
+      arrow.className = `btn btn-small pres-ds-comments-arrow ${on ? "btn-primary" : "btn-ghost"}`;
+      arrow.textContent = phrasesOpen ? "▴" : "▾";
+      arrow.title = "Comment phrases for this form: which collections it offers under each comment box, and the phrases in them";
+      arrow.setAttribute("aria-expanded", String(phrasesOpen));
+      arrow.addEventListener("click", () => { if (presPhraseOpen.has(set.id)) presPhraseOpen.delete(set.id); else presPhraseOpen.add(set.id); rerender(); });
       cb.addEventListener("click", async () => {
         const now = !ScoringModule.presentationSetComments(project, set, kind);
         set.commentsOn = now;
         cb.textContent = now ? "Comments On" : "Comments Off";
-        cb.classList.toggle("btn-primary", now); cb.classList.toggle("btn-ghost", !now); cb.setAttribute("aria-pressed", String(now));
+        [cb, arrow].forEach((x) => { x.classList.toggle("btn-primary", now); x.classList.toggle("btn-ghost", !now); });
+        cb.setAttribute("aria-pressed", String(now));
         await resend(`comments are ${now ? "on" : "off"}.`);
       });
-      btns.comments = cb;
+      const split = document.createElement("span");
+      split.className = "pres-ds-split";
+      split.append(cb, arrow);
+      btns.comments = split;
       const tl = document.createElement("label");
       tl.className = "pres-ds-limit";
       tl.title = "Minutes each person gets, counted from when they log in; their answers are sent automatically when it runs out. Blank = no limit.";
@@ -6286,6 +6405,18 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
     tr2.appendChild(actionsTd);
     tbody.append(tr, tr2);
 
+    if ((kind === "teacher" || kind === "audience") && presPhraseOpen.has(set.id)) {
+      const pr = document.createElement("tr");
+      pr.className = "pres-ds-phrases";
+      const pd = document.createElement("td");
+      pd.colSpan = 5;
+      pd.appendChild(buildPresPhraseEditor(project, set, kind, () => {
+        presFormsSave();
+        if (set.token) presPhraseResend(tool, project, set, (t) => { say(t); if (statusEl) statusEl.textContent = t; });
+      }));
+      pr.appendChild(pd);
+      tbody.appendChild(pr);
+    }
     if (expanded.has(set.id)) {
       const detailTr = document.createElement("tr");
       const detailTd = document.createElement("td");
@@ -6386,95 +6517,7 @@ function buildPresentationTemplatesPage(tool, cfg, container) {
     "Teacher Scores — QR Code",
     "Teachers scan the QR code, type their name, and score every group on the Active Teacher Rubrics (with comments)."
   );
-  // Shared phrase bank (all courses): shows as an "Insert a phrase" menu beside each group's comment box on the teacher form.
-  const phraseBox = document.createElement("div");
-  phraseBox.style.cssText = "margin-top:10px;";
-  teacher.body.appendChild(phraseBox);
-  const phraseSave = (() => { let t; return () => { clearTimeout(t); t = setTimeout(() => PhraseBankModule.save().catch((e) => alert(`Couldn't save phrases: ${e.message}`)), 500); }; })();
-  const renderPhrases = () => {
-    phraseBox.innerHTML = "";
-    const h = document.createElement("h4");
-    h.className = "pres-subhead";
-    h.textContent = "Comment phrases (shared by all courses)";
-    phraseBox.appendChild(h);
-    const hint = document.createElement("p");
-    hint.className = "hint";
-    hint.textContent = "Keep your often-used comments in collections (click a collection's name to fold it). Tick the collections to put on THIS project's teacher form; they appear as the Comments Selector under each comment box, grouped by each phrase's category. Click Get Responses / relaunch to publish changes to an open form.";
-    phraseBox.appendChild(hint);
-    const chosen = () => (Array.isArray(settings.teacherPhraseCollections) ? new Set(settings.teacherPhraseCollections) : new Set(PhraseBankModule.collections.map((c) => c.id)));
-    const setChosen = (set) => { settings.teacherPhraseCollections = [...set]; };
-    PhraseBankModule.collections.forEach((col) => {
-      const box = document.createElement("div");
-      box.style.cssText = "border:1px solid var(--line);border-radius:8px;margin:8px 0;padding:6px 10px;";
-      const head = document.createElement("div");
-      head.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap;";
-      const use = document.createElement("input");
-      use.type = "checkbox"; use.checked = chosen().has(col.id); use.title = "Put this collection on this project's teacher form";
-      use.addEventListener("change", () => { const set = chosen(); if (use.checked) set.add(col.id); else set.delete(col.id); setChosen(set); presFormsSave(); });
-      const fold = document.createElement("button");
-      fold.type = "button"; fold.className = "btn btn-ghost btn-small";
-      fold.textContent = `${col.collapsed ? "▸" : "▾"} ${col.name} (${PhraseBankModule.inCollection(col.id).length})`;
-      fold.title = "Show / hide this collection's phrases";
-      fold.addEventListener("click", () => { col.collapsed = !col.collapsed; phraseSave(); renderPhrases(); });
-      const rename = document.createElement("button");
-      rename.type = "button"; rename.className = "btn btn-ghost btn-small"; rename.textContent = "Rename";
-      rename.addEventListener("click", () => { const n = prompt("Collection name:", col.name); if (n === null || !n.trim()) return; col.name = n.trim(); phraseSave(); renderPhrases(); });
-      const del = document.createElement("button");
-      del.type = "button"; del.className = "btn btn-ghost btn-small"; del.textContent = "Delete";
-      del.addEventListener("click", () => {
-        const count = PhraseBankModule.inCollection(col.id).length;
-        if (!confirm(`Delete the collection "${col.name}"${count ? ` and its ${count} phrase(s)` : ""}? This affects every course.`)) return;
-        PhraseBankModule.removeCollection(col.id);
-        if (Array.isArray(settings.teacherPhraseCollections)) settings.teacherPhraseCollections = settings.teacherPhraseCollections.filter((x) => x !== col.id);
-        phraseSave(); presFormsSave(); renderPhrases();
-      });
-      const lab = document.createElement("label");
-      lab.style.cssText = "display:inline-flex;align-items:center;gap:6px;";
-      lab.append(use, document.createTextNode("Use"));
-      head.append(lab, fold, rename, del);
-      box.appendChild(head);
-      if (!col.collapsed) {
-        PhraseBankModule.inCollection(col.id).forEach((ph) => {
-          const row = document.createElement("div");
-          row.className = "mapping-row";
-          const cat = document.createElement("input");
-          cat.type = "text"; cat.placeholder = "Category (optional)"; cat.value = ph.category; cat.style.width = "11em";
-          cat.addEventListener("input", () => { ph.category = cat.value; phraseSave(); });
-          const txt = document.createElement("input");
-          txt.type = "text"; txt.placeholder = "Phrase"; txt.value = ph.text; txt.style.flex = "1";
-          txt.addEventListener("input", () => { ph.text = txt.value; phraseSave(); });
-          const x = document.createElement("button");
-          x.type = "button"; x.className = "btn btn-ghost btn-small"; x.textContent = "×"; x.title = "Remove this phrase";
-          x.addEventListener("click", () => { PhraseBankModule.remove(ph.id); phraseSave(); renderPhrases(); });
-          row.append(cat, txt, x);
-          box.appendChild(row);
-        });
-        const add = document.createElement("button");
-        add.type = "button"; add.className = "btn btn-ghost btn-small"; add.textContent = "+ Add phrase";
-        add.addEventListener("click", () => {
-          try {
-            const mine = PhraseBankModule.inCollection(col.id);
-            PhraseBankModule.add(col.id, mine.length ? mine[mine.length - 1].category : "");
-          } catch (err) { alert(err.message); return; }
-          renderPhrases();
-          const inputs = phraseBox.querySelectorAll('input[placeholder="Phrase"]');
-          if (inputs.length) inputs[inputs.length - 1].focus();
-        });
-        box.appendChild(add);
-      }
-      phraseBox.appendChild(box);
-    });
-    const addCol = document.createElement("button");
-    addCol.type = "button"; addCol.className = "btn btn-ghost btn-small"; addCol.textContent = "+ New collection";
-    addCol.addEventListener("click", () => {
-      const n = prompt("Name for the new collection:", `Collection ${PhraseBankModule.collections.length + 1}`);
-      if (n === null) return;
-      try { const c = PhraseBankModule.addCollection(n); if (Array.isArray(settings.teacherPhraseCollections)) { settings.teacherPhraseCollections.push(c.id); presFormsSave(); } } catch (err) { alert(err.message); return; }
-      phraseSave(); renderPhrases();
-    });
-    phraseBox.appendChild(addCol);
-  };
-  PhraseBankModule.ensureLoaded().then(renderPhrases).catch(() => { phraseBox.textContent = "Couldn't load the phrase bank."; });
+  // Comment phrases are chosen on each QR form (the ▾ beside its Comments switch)
   finishSection(teacher);
 
   // ----- Audience -----

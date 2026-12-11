@@ -64,11 +64,10 @@ const PresentationFormsModule = {
         rubrics,
         groups,
       };
-      if (isTeacher) {
-        const phrases = window.PhraseBankModule ? PhraseBankModule.forForm(ts.teacherPhraseCollections) : [];
-        if (phrases.length) config.phrases = phrases; // the "Insert a phrase" menu on the teacher form
-        return { config, people: [] };
-      } // teachers type their name; there is no list to check
+      // the phrases this form offers under its comment boxes (chosen on the form's own line)
+      const phrases = window.PhraseBankModule ? PhraseBankModule.forForm(ScoringModule.presentationSetPhraseCollections(project, set, kind)) : [];
+      if (phrases.length) config.phrases = phrases;
+      if (isTeacher) return { config, people: [] }; // teachers type their name; there is no list to check
       const people = courseStudents
         .filter((s) => String(s.schoolId || "").trim())
         .map((s) => ({ sid: String(s.schoolId).trim(), name: s.name || "", studentId: s.id, group: groupOf.get(s.id) || null }));
