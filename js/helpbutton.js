@@ -117,7 +117,7 @@
 <h4>Seating Settings (click Edit Settings)</h4>
 <ul>
 <li><b>Printed seating chart</b> — a small page diagram with 9 sections. Click a section to choose what prints there: Class Information, Lesson Content, Homework, Date of Lesson, Recorded, Students Excluded from Seating, Students with Special Needs, Attendance Codes, Future Use, or Nothing. Sections 1–3 are at the top (1 left, 2 middle, 3 right); 4–9 are below “Front of Classroom”. The % box makes a section wider or narrower relative to the others. A student-list section (excluded / special needs) with nobody in it prints nothing in sections 1–3, but in sections 4–9 it still prints its label and outline.</li>
-<li><b>Attendance Codes</b> (a printed-chart section) — prints the participation types' letters and labels from <b>Attendance → Settings</b>.</li>
+<li><b>Attendance Codes</b> (a printed-chart section) — prints the letters and labels of the participation types and infractions from <b>Attendance → Settings</b>.</li>
 <li><b>Pop-out look</b> — draw the <b>Pop Out ↗</b> seating chart in the app's theme (<b>Theme-based</b>) or in a plain <b>Neutral bright</b> or <b>Neutral dark</b> look. An open pop-out changes right away. Kept on this computer.</li>
 <li><b>Pop-out desk outlines</b> — <b>Thin</b> (the theme's own), <b>Medium</b> or <b>Thick</b> desk outlines in the Pop Out ↗ chart, easier to see when projected.</li>
 <li><b>Label bank</b> — the labels you can put on a desk. Add or remove them here.</li>
@@ -146,7 +146,7 @@
 <li><b>Class dates</b> (under the number of classes) — pick how often the class meets (1× a day, 1× a day Mon–Fri, 1× a week, 1× every 2 weeks, 1× a month) and the <b>First class</b> date; a table fills in every class's date. Tick <b>Skip</b> on a date with no class: that class moves to the next date. <b>Period</b> sets that date's period, used instead of the course's (it shows under the class number in the table). Choose <b>By hand</b> to type dates in the table yourself.</li>
 <li><b>Absence warning limit</b> — the count that turns orange (red beyond it).</li>
 <li><b>Participation types</b> — <b>P</b> Present, <b>A</b> Absent and <b>E</b> Exempt are fixed; below them, your own codes: one or two letters and a label (e.g. L — Late). Each has its Points, Attended and Absent counts, and a colour. Changing a code's letters updates every mark already recorded with it. The codes and labels are what the printed seating chart's “Attendance Codes” section lists.</li>
-<li><b>Infractions</b> — your list (e.g. Sleeping, Phone use) and the points each takes off.</li>
+<li><b>Infractions</b> — the same way: one or two letters and a label for each (e.g. S — Sleeping), then the points it takes off and a colour. Renaming one updates every mark already recorded with it. Letters can't repeat across attendance types and infractions. Both lists print in the seating chart's “Attendance Codes” section.</li>
 <li><b>LMS export template</b> — which columns your school system expects, in what order.</li>
 </ul>
 <p>Click <b>Save Attendance</b> when you finish (autosave also saves).</p>`);

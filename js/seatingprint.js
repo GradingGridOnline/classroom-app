@@ -247,7 +247,7 @@
     heading.className = "sp-sub-h";
     const hint = document.createElement("p");
     hint.className = "hint";
-    hint.textContent = "Click a numbered section to choose what prints there (“Attendance Codes” lists the participation types from Attendance → Settings). Sections 1–3 go at the top; 4–9 go below “Front of Classroom”. The % box sets a section\u2019s width relative to the others. Click Save Seating Chart to keep your choices.";
+    hint.textContent = "Click a numbered section to choose what prints there (“Attendance Codes” lists the participation types and infractions from Attendance → Settings). Sections 1–3 go at the top; 4–9 go below “Front of Classroom”. The % box sets a section\u2019s width relative to the others. Click Save Seating Chart to keep your choices.";
     const schem = document.createElement("div");
     schem.className = "sp-schem";
 

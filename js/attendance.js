@@ -54,6 +54,7 @@ function defaultAttendanceSettings() {
     absenceLimit: null,
     exportTemplate: null,
     typeLabels: { L: "Late" }, // what each of your own codes means (P, A and E are fixed: Present, Absent, Exempt)
+    infractionCodes: {}, // the letters for each infraction (by its label); missing ones are made from the label
   };
 }
 
@@ -94,6 +95,7 @@ const AttendanceModule = {
         schedule: saved.schedule && typeof saved.schedule === "object" ? saved.schedule : null,
         // labels for your own codes (older files kept them as "paper codes" meanings)
         typeLabels: { ...((saved.paperCodes && saved.paperCodes.meanings) || {}), ...(saved.typeLabels || (saved.paperCodes ? {} : defaults.typeLabels)) },
+        infractionCodes: { ...((saved.paperCodes && saved.paperCodes.infractions) || {}), ...(saved.infractionCodes || {}) },
       };
     } else {
       this.sessions = [];
@@ -338,6 +340,8 @@ const AttendanceModule = {
       if (this.settings.infractionColors && this.settings.infractionColors[t]) newInfColors[t] = this.settings.infractionColors[t];
     });
     this.settings.infractionColors = newInfColors;
+    const ic = this.settings.infractionCodes || {};
+    this.settings.infractionCodes = Object.fromEntries(Object.entries(ic).filter(([k]) => cleaned.includes(k)));
     this.settings.infractionOptions = cleaned;
     this.settings.infractionPoints = newPoints;
   },
@@ -358,15 +362,67 @@ const AttendanceModule = {
     const nw = String(newCode || "").trim().slice(0, 2);
     if (!nw || nw === oldCode) return;
     if (FIXED_PARTICIPATION_TYPES.includes(oldCode)) throw new Error(`${oldCode} is fixed.`);
-    if (this.settings.participationTypes.includes(nw)) throw new Error(`“${nw}” is already a code.`);
+    if (this.codeTaken(nw, oldCode)) throw new Error(`“${nw}” is already a code.`);
     const st = this.settings;
     st.participationTypes = st.participationTypes.map((t) => (t === oldCode ? nw : t));
     [st.points, st.participationCounts, st.absenceCounts, st.codeColors, st.typeLabels].forEach((m) => { if (m && Object.prototype.hasOwnProperty.call(m, oldCode)) { m[nw] = m[oldCode]; delete m[oldCode]; } });
     Object.values(this.records).forEach((r) => { if (r && r.code === oldCode) r.code = nw; });
   },
-  /** Everything for the printed code list: [{ code, meaning }]. */
+  /** Is these letters already used by an attendance type or an infraction (other than `except`)? Not case-sensitive. */
+  codeTaken(code, except) {
+    const c = String(code || "").trim().toUpperCase(); if (!c) return false;
+    const ex = String(except || "").toUpperCase();
+    const inf = this.infractionCodes();
+    return [...this.settings.participationTypes, ...Object.values(inf)].some((x) => String(x).toUpperCase() === c && String(x).toUpperCase() !== ex);
+  },
+  /** The letters for every infraction: the ones you set, else one or two letters from its label that nothing else uses. */
+  infractionCodes() {
+    const chosen = this.settings.infractionCodes || {};
+    const used = new Set(this.settings.participationTypes.map((t) => String(t).toUpperCase()));
+    this.settings.infractionOptions.forEach((n) => { if (chosen[n]) used.add(String(chosen[n]).toUpperCase()); });
+    const out = {};
+    this.settings.infractionOptions.forEach((name) => {
+      if (chosen[name]) { out[name] = chosen[name]; return; }
+      const w = String(name).replace(/[^\p{L}\p{N} ]/gu, "").trim(), first = (w[0] || "X").toUpperCase(), words = w.split(/\s+/);
+      const tries = [first, first + (w[1] || "").toLowerCase(), words.length > 1 ? first + (words[1][0] || "").toUpperCase() : ""];
+      let c = tries.find((x) => x && !used.has(x.toUpperCase()));
+      for (let k = 2; !c; k++) if (!used.has(first + k)) c = first + k;
+      used.add(c.toUpperCase()); out[name] = c;
+    });
+    return out;
+  },
+  setInfractionCode(name, code) {
+    const c = String(code || "").trim().slice(0, 2);
+    if (!c) return;
+    const cur = this.infractionCodes()[name];
+    if (this.codeTaken(c, cur)) throw new Error(`“${c}” is already a code.`);
+    if (!this.settings.infractionCodes) this.settings.infractionCodes = {};
+    this.settings.infractionCodes[name] = c;
+  },
+  /** Gives an infraction a new label; its points, colour, letters and every recorded mark follow. */
+  renameInfraction(oldName, newName) {
+    const nw = String(newName || "").trim();
+    if (!nw || nw === oldName) return;
+    const st = this.settings;
+    if (st.infractionOptions.includes(nw)) throw new Error(`“${nw}” is already an infraction.`);
+    const code = this.infractionCodes()[oldName];
+    st.infractionOptions = st.infractionOptions.map((x) => (x === oldName ? nw : x));
+    [st.infractionPoints, st.infractionColors].forEach((m) => { if (m && Object.prototype.hasOwnProperty.call(m, oldName)) { m[nw] = m[oldName]; delete m[oldName]; } });
+    if (!st.infractionCodes) st.infractionCodes = {};
+    delete st.infractionCodes[oldName]; st.infractionCodes[nw] = code;
+    Object.values(this.records).forEach((r) => {
+      if (!r) return;
+      if (r.infraction === oldName) r.infraction = nw;
+      if (Array.isArray(r.extraInfractions)) r.extraInfractions = r.extraInfractions.map((x) => (x === oldName ? nw : x));
+    });
+  },
+  /** Everything for the printed code list: [{ code, meaning, kind: "att" | "inf" }]. */
   paperCodeList() {
-    return this.settings.participationTypes.map((t) => ({ code: t, meaning: this.typeLabel(t), kind: "att" }));
+    const inf = this.infractionCodes();
+    return [
+      ...this.settings.participationTypes.map((t) => ({ code: t, meaning: this.typeLabel(t), kind: "att" })),
+      ...this.settings.infractionOptions.map((n) => ({ code: inf[n] || "", meaning: n, kind: "inf" })),
+    ];
   },
 
   /** Sets (or, with "", clears) a participation type's highlight colour (a palette name). */

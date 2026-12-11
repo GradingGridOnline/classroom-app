@@ -1337,6 +1337,7 @@ textarea {
 
 .att-types-grid { display:grid; grid-template-columns:3.4em minmax(9em, 16em) 70px 70px 70px auto auto; gap:6px 8px; align-items:center; justify-content:start; margin:0 0 10px; }
 .att-types-grid .att-thead { font-size:.75rem; color:var(--ink-soft); }
+.att-types-grid.att-inf-grid { grid-template-columns:3.4em minmax(9em, 16em) 70px auto auto; }
 .att-types-grid .att-tcell { min-width:0; }
 .att-types-grid .att-tcell > input, .att-types-grid .att-tcell > select { width:100%; box-sizing:border-box; margin:0; }
 .att-types-grid .att-tcode, .att-types-add .att-tcode { text-align:center; font-weight:700; }

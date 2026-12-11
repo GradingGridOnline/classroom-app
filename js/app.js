@@ -2677,44 +2677,68 @@ function renderAttendanceSettings() {
 
   // ----- Edit mode: participation types (code + label, then points, counts, colour) -----
   el.attendanceSettingsBody.appendChild(buildParticipationTypesBlock());
-  // ----- Edit mode: infractions -----
-  el.attendanceSettingsBody.appendChild(
-    buildEditableTypeList({
-      title: "Infraction options",
-      items: AttendanceModule.settings.infractionOptions,
-      points: AttendanceModule.settings.infractionPoints,
-      fixedItems: [],
-      colors: {
-        get: (item) => (AttendanceModule.settings.infractionColors || {})[item],
-        set: async (item, color) => {
-          AttendanceModule.setInfractionColor(item, color);
-          await saveAttendanceThen(renderAttendance);
-        },
-      },
-      addPlaceholder: "New infraction option",
-      onRename: async (list) => {
-        AttendanceModule.setInfractionOptions(list);
-        await saveAttendanceThen(renderAttendance);
-      },
-      onPointChange: async (item, value) => {
-        AttendanceModule.setInfractionPointValue(item, value);
-        await saveAttendanceThen(renderAttendance);
-      },
-      onRemove: async (item) => {
-        AttendanceModule.setInfractionOptions(
-          AttendanceModule.settings.infractionOptions.filter((t) => t !== item)
-        );
-        await saveAttendanceThen(renderAttendance);
-      },
-      onAdd: async (value) => {
-        AttendanceModule.setInfractionOptions([...AttendanceModule.settings.infractionOptions, value]);
-        await saveAttendanceThen(renderAttendance);
-      },
-    })
-  );
+  // ----- Edit mode: infractions (code + label, then points and colour) -----
+  el.attendanceSettingsBody.appendChild(buildInfractionsBlock());
 
   // ----- Edit mode: LMS export template -----
   el.attendanceSettingsBody.appendChild(buildExportTemplateBlock());
+}
+
+/** Attendance Settings → Infraction options: one or two letters + a label for each, then Points and a colour. */
+function buildInfractionsBlock() {
+  const A = AttendanceModule, st = A.settings;
+  const save = () => saveAttendanceThen(renderAttendance);
+  const wrap = document.createElement("div");
+  wrap.className = "attendance-settings-block att-types-block";
+  const h = document.createElement("h4"); h.textContent = "Infraction options";
+  const hint = document.createElement("p"); hint.className = "hint";
+  hint.textContent = "Points are taken off (or added) each time an infraction is recorded. The codes and labels are also what the printed seating chart lists.";
+  wrap.append(h, hint);
+  const grid = document.createElement("div");
+  grid.className = "att-types-grid att-inf-grid";
+  const cell = (node, cls) => { const d = document.createElement("div"); d.className = "att-tcell" + (cls ? " " + cls : ""); if (node) d.appendChild(node); grid.appendChild(d); return d; };
+  const text = (t) => { const x = document.createElement("span"); x.textContent = t; return x; };
+  ["Code", "Label", "Points", "Colour", ""].forEach((t) => cell(text(t), "att-thead"));
+  const codes = A.infractionCodes();
+  st.infractionOptions.forEach((name) => {
+    const ci = document.createElement("input"); ci.type = "text"; ci.maxLength = 2; ci.className = "point-value-input att-tcode"; ci.value = codes[name] || ""; ci.title = "One or two letters";
+    ci.addEventListener("change", async () => { const v = ci.value.trim(); if (!v) { ci.value = codes[name] || ""; return; } try { A.setInfractionCode(name, v); } catch (e) { alert(e.message); ci.value = codes[name] || ""; return; } await save(); });
+    const li = document.createElement("input"); li.type = "text"; li.maxLength = 40; li.className = "point-value-input att-tlabel"; li.value = name; li.placeholder = "Label";
+    li.addEventListener("change", async () => { const v = li.value.trim(); if (!v) { li.value = name; return; } try { A.renameInfraction(name, v); } catch (e) { alert(e.message); li.value = name; return; } await save(); });
+    cell(ci); cell(li);
+    const pi = document.createElement("input"); pi.type = "text"; pi.inputMode = "decimal"; pi.className = "point-value-input"; pi.value = st.infractionPoints[name] ?? 0; pi.title = "Point value";
+    pi.addEventListener("change", async () => { A.setInfractionPointValue(name, pi.value); await save(); });
+    cell(pi);
+    const cs = document.createElement("select"); cs.className = "attendance-color-select"; cs.title = "Highlight colour (the shade follows the current theme)";
+    const none = document.createElement("option"); none.value = ""; none.textContent = "No colour"; cs.appendChild(none);
+    ATTENDANCE_PALETTE.forEach(([id, label]) => { const o = document.createElement("option"); o.value = id; o.textContent = label; o.className = `att-hl-${id}`; cs.appendChild(o); });
+    cs.value = (st.infractionColors || {})[name] || ""; applyHighlightClass(cs, cs.value);
+    cs.addEventListener("change", async () => { applyHighlightClass(cs, cs.value); A.setInfractionColor(name, cs.value); await save(); });
+    cell(cs);
+    const rm = document.createElement("button"); rm.type = "button"; rm.className = "btn btn-ghost btn-small"; rm.textContent = "Remove";
+    rm.addEventListener("click", async () => { A.setInfractionOptions(st.infractionOptions.filter((x) => x !== name)); await save(); });
+    cell(rm);
+  });
+  if (!st.infractionOptions.length) { const e = document.createElement("p"); e.className = "hint"; e.textContent = "No infractions yet."; wrap.appendChild(e); }
+  else wrap.appendChild(grid);
+  const add = document.createElement("div"); add.className = "add-course-row att-types-add";
+  const nc = document.createElement("input"); nc.type = "text"; nc.maxLength = 2; nc.className = "att-tcode"; nc.placeholder = "Code";
+  const nl = document.createElement("input"); nl.type = "text"; nl.maxLength = 40; nl.placeholder = "Label (e.g. No homework)";
+  const ab = document.createElement("button"); ab.type = "button"; ab.className = "btn btn-primary btn-small"; ab.textContent = "+ Add";
+  const go = async () => {
+    const c = nc.value.trim(), l = nl.value.trim();
+    if (!l) { nl.focus(); return; }
+    if (st.infractionOptions.includes(l)) { alert(`“${l}” is already an infraction.`); nl.focus(); return; }
+    if (c && A.codeTaken(c)) { alert(`“${c}” is already a code.`); nc.focus(); return; }
+    A.setInfractionOptions([...st.infractionOptions, l]);
+    if (c) A.setInfractionCode(l, c);
+    await save();
+  };
+  ab.addEventListener("click", go);
+  [nc, nl].forEach((x) => x.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } }));
+  add.append(nc, nl, ab);
+  wrap.appendChild(add);
+  return wrap;
 }
 
 /** Attendance Settings → Participation types: P Present, A Absent, E Exempt (fixed), then your own codes (1–2 letters + a label),
@@ -2778,7 +2802,7 @@ function buildParticipationTypesBlock() {
   const go = async () => {
     const c = nc.value.trim(), l = nl.value.trim();
     if (!c) { nc.focus(); return; }
-    if (st.participationTypes.includes(c)) { alert(`“${c}” is already a code.`); nc.focus(); return; }
+    if (A.codeTaken(c)) { alert(`“${c}” is already a code.`); nc.focus(); return; }
     A.setParticipationTypes([...st.participationTypes, c]);
     if (l) A.setTypeLabel(c, l);
     await save();
