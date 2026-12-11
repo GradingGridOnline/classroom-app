@@ -166,8 +166,10 @@
   const closeMenu = () => { if (open) { open.remove(); open = null; } };
   document.addEventListener("click", (e) => { if (open && !open.contains(e.target)) closeMenu(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
-  window.addEventListener("resize", closeMenu);
-  window.addEventListener("scroll", closeMenu, true);
+  // a menu shown inside a pad (Class Material → Quizzes) scrolls with it, so scrolling doesn't close it
+  const closeFloating = () => { if (open && open.classList.contains("cmq-inline-menu")) return; closeMenu(); };
+  window.addEventListener("resize", closeFloating);
+  window.addEventListener("scroll", closeFloating, true);
 
   /**
    * Builds the "Style ▾" button.

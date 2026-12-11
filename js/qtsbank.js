@@ -530,8 +530,10 @@ table.qts-grid .qts-link { cursor:pointer; text-decoration:underline; }
   const closeMenu = () => { if (openMenu) { openMenu.remove(); openMenu = null; } };
   document.addEventListener("click", (e) => { if (openMenu && !openMenu.contains(e.target)) closeMenu(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
-  window.addEventListener("resize", closeMenu);
-  window.addEventListener("scroll", closeMenu, true);
+  // a menu shown inside a pad (Class Material → Quizzes) scrolls with it, so scrolling doesn't close it
+  const closeFloating = () => { if (openMenu && openMenu.classList.contains("cmq-inline-menu")) return; closeMenu(); };
+  window.addEventListener("resize", closeFloating);
+  window.addEventListener("scroll", closeFloating, true);
   function menuButton(label, getItems) {
     const b = mk("button", "btn btn-ghost btn-small", `${label} ▾`); b.type = "button";
     b.addEventListener("click", (e) => {

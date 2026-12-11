@@ -2805,8 +2805,10 @@
   }
   document.addEventListener("click", (e) => { if (openMenu && !openMenu.list.contains(e.target)) closeMenu(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
-  window.addEventListener("resize", closeMenu);
-  window.addEventListener("scroll", closeMenu, true);
+  // a menu shown inside a pad (Class Material → Quizzes) scrolls with it, so scrolling doesn't close it
+  const closeFloating = () => { if (openMenu && openMenu.list.classList.contains("cmq-inline-menu")) return; closeMenu(); };
+  window.addEventListener("resize", closeFloating);
+  window.addEventListener("scroll", closeFloating, true);
   /** A button that opens a small menu; items = [{ label, onClick }]. The menu floats above the page so tables never clip it. */
   function menuButton(label, accent, items) {
     const btn = h("button", "btn btn-ghost btn-small qz-menu-btn", `${label} ▾`);

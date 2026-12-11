@@ -1276,6 +1276,8 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 .cmq-pg > .pg-stats { gap:8px; } .cmq-pg > .pg-stats .pg-stat { padding:4px 12px; min-width:80px; } .cmq-pg > .pg-stats .pg-statv { font-size:1.15rem; }
 .cmq-pg .cmq-quads { flex:none; }
 .cmq-pg .pg-quadbody .cmq-line { padding:4px 0; }
+.cmq-pg .cmq-pq > .pg-quadbody { max-height:none; overflow:visible; } /* one scrollbar (the screen's); an open menu grows its section */
+.cmq-pg .pg-quadbody .cmq-line:has(.cmq-mwrap) { align-items:flex-start; }
 .cmq-pg .pg-quadbody .cmq-names { max-height:none; overflow:visible; }
 .cmq-pg .pg-quadhead .btn { flex:none; }
 .cmq-uphead { display:flex; gap:8px; align-items:center; flex-wrap:wrap; } .cmq-upname { flex:1; min-width:12em; font:inherit; font-size:1.05rem; font-weight:700; }
