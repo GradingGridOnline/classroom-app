@@ -5147,6 +5147,12 @@ function buildPresentationScoresPage(tool, cfg, container) {
   }
 
   // The Total Score is always out of the project's own maximum (from its rubrics); Main Scores scales it to the item.
+  return page;
+}
+
+/** Print/Email Scores: printing comments and score pages, and emailing them as PDFs (its own section, after Scores). */
+function buildPresentationPrintPage(tool, cfg, container) {
+  const page = document.createElement("div");
   page.appendChild(presSectionFromBlock(buildPresentationPrintSection(tool, cfg), "Print"));
   page.appendChild(presSectionFromBlock(buildPresentationEmailSection(tool, cfg), "Email as PDF"));
   return page;

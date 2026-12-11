@@ -11,8 +11,8 @@
   const flush = () => { try { if (window.GGOAutosave && GGOAutosave.enabled()) GGOAutosave.flush(); } catch (e) {} };
   const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
-  const PAGES = { scores: "Scores", groups: "Student Groups", rubrics: "Rubrics", templates: "QR Forms", shared: "Shared Projects", settings: "Project settings" };
-  const SEC_CLASS = { groups: "pcp-sec-groups", rubrics: "pcp-sec-rubrics", templates: "pcp-sec-qr", scores: "pcp-sec-scores" };
+  const PAGES = { print: "Print/Email Scores", scores: "Scores", groups: "Student Groups", rubrics: "Rubrics", templates: "QR Forms", shared: "Shared Projects", settings: "Project settings" };
+  const SEC_CLASS = { groups: "pcp-sec-groups", rubrics: "pcp-sec-rubrics", templates: "pcp-sec-qr", scores: "pcp-sec-scores", print: "pcp-sec-print" };
   const VIEWS = [["normal", "Normal view", "The Index and the project side by side"], ["expanded", "Expanded view", "The project covers the Index"], ["full", "Full screen", "The project fills the whole screen"]];
   let view = "normal"; try { const v = localStorage.getItem("ggo-pcp-view"); if (VIEWS.some((x) => x[0] === v)) view = v; } catch (e) {}
   // collapsed sections (remembered on this computer)
@@ -51,6 +51,7 @@
     if (key === "groups") return [plural((project.roster || []).length, "student"), plural(groups.length, "group"), project.sourceBankName ? `from ${project.sourceBankName}` : ""].filter(Boolean).join(" · ");
     if (key === "rubrics") return `${(project.teacherRubrics || []).length} teacher · ${(project.audienceRubrics || []).length} audience`;
     if (key === "templates") return plural((project.scoreUploads || []).length, "data set");
+    if (key === "print") return "comments · group and student score pages · email as PDF";
     return "Reuse a project's setup in any course";
   }
   const qrOpen = (project) => !!project && (project.scoreUploads || []).some((u) => u.token);
@@ -208,9 +209,9 @@
   /** A project's settings: numbered, coloured, collapsible sections (Student Groups, Rubrics, QR Forms, Scores) in one list. */
   function settingsList(tool, cfg, project, container, jump, db) {
     const box = mk("div", "pcp-list");
-    const build = { groups: buildPresentationGroupsPage, rubrics: buildPresentationRubricsPage, templates: buildPresentationTemplatesPage, scores: buildPresentationScoresPage };
+    const build = { groups: buildPresentationGroupsPage, rubrics: buildPresentationRubricsPage, templates: buildPresentationTemplatesPage, scores: buildPresentationScoresPage, print: buildPresentationPrintPage };
     let n = 0, jumpEl = null;
-    [...order(cfg), "scores"].forEach((k) => {
+    [...order(cfg), "scores", "print"].forEach((k) => {
       const sec = mk("section", `pcp-sec ${SEC_CLASS[k]}${shut.has(k) && k !== jump ? " shut" : ""}`);
       const head = mk("div", "pcp-sechead");
       const tg = mk("button", "pcp-sectoggle"); tg.type = "button";
@@ -349,7 +350,7 @@
 .pcp-host .pcp-list { display:flex; flex-direction:column; gap:14px; padding:14px 16px 24px; }
 .pcp-host .pcp-sec { --sc:#3d6fb6; border:1px solid var(--line); border-left:5px solid var(--sc); border-radius:10px; overflow:clip; }
 .pcp-host .pcp-sec-c1 { --sc:#3d6fb6; } .pcp-host .pcp-sec-c2 { --sc:#8a4fbf; } .pcp-host .pcp-sec-c3 { --sc:#c07a1c; } .pcp-host .pcp-sec-c4 { --sc:#2f8f6b; }
-.pcp-host .pcp-sec-groups { --sc:#2f8f6b; } .pcp-host .pcp-sec-rubrics { --sc:#3d6fb6; } .pcp-host .pcp-sec-qr { --sc:#c07a1c; } .pcp-host .pcp-sec-scores { --sc:#8a4fbf; }
+.pcp-host .pcp-sec-groups { --sc:#2f8f6b; } .pcp-host .pcp-sec-rubrics { --sc:#3d6fb6; } .pcp-host .pcp-sec-qr { --sc:#c07a1c; } .pcp-host .pcp-sec-scores { --sc:#8a4fbf; } .pcp-host .pcp-sec-print { --sc:#b4443c; }
 /* View ▾ */
 :is(.pcp-host, .cmq-host) .pcp-viewwrap { position:relative; margin-left:auto; }
 :is(.pcp-host, .cmq-host) .pcp-viewmenu { position:absolute; right:0; top:calc(100% + 4px); z-index:30; min-width:180px; background:var(--card); border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.25); padding:4px; display:flex; flex-direction:column; }
@@ -403,6 +404,7 @@
 [data-theme="tron-legacy"] .pcp-host .pcp-cat { background:rgba(0,20,26,.96); font-family:var(--font-heading); font-size:.58rem; font-weight:400; letter-spacing:.22em; text-transform:uppercase; color:#4fe0ff; border-bottom-color:rgba(0,217,255,.25); }
 [data-theme="tron-legacy"] .pcp-host .pcp-grip { color:#4fe0ff; }
 [data-theme="tron-legacy"] .pcp-host .pcp-sec-c1 { --sc:#00d9ff; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-c2 { --sc:#c792ff; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-c3 { --sc:#ffb347; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-c4 { --sc:#3dffb0; }
+[data-theme="tron-legacy"] .pcp-host .pcp-sec-print { --sc:#ff6b6b; }
 [data-theme="tron-legacy"] .pcp-host .pcp-sec-groups { --sc:#3dffb0; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-rubrics { --sc:#00d9ff; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-qr { --sc:#ffb347; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-scores { --sc:#c792ff; }
 [data-theme="tron-legacy"] .pcp-host .pcp-sec { border-color:rgba(0,217,255,.3); border-left-color:var(--sc); background:rgba(0,217,255,.02); }
 [data-theme="tron-legacy"] .pcp-host .pcp-sechead { background:color-mix(in srgb, var(--sc) 14%, #071319); border-bottom-color:color-mix(in srgb, var(--sc) 40%, transparent); }
