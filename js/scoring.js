@@ -1590,6 +1590,13 @@ const ScoringModule = {
   // or an older uploaded file. project.selectedUploads[kind] says which data set of each kind (teacher /
   // audience / peer) is IN USE: every average, comment and report reads only that one.
 
+  /** Whether a Teacher / Audience QR form asks for comments: its own setting, else the default (teacher: on;
+   *  audience: the project's older section-wide setting). */
+  presentationSetComments(project, set, kind) {
+    if (set && typeof set.commentsOn === "boolean") return set.commentsOn; // (set.comments holds the comments received)
+    return kind === "teacher" ? true : !project || !project.templateSettings || project.templateSettings.audienceComments !== false;
+  },
+
   addPresentationUpload(toolId, projectId, upload) {
     const project = this.getPresentationProject(toolId, projectId);
     if (!project) throw new Error("That project no longer exists.");

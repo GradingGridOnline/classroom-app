@@ -39,7 +39,7 @@ const PresentationFormsModule = {
   },
 
   /** What students see and who may answer, built from the project as it is right now. */
-  build(toolId, projectId, kind) {
+  build(toolId, projectId, kind, set) {
     const project = ScoringModule.getPresentationProject(toolId, projectId);
     if (!project) throw new Error("That project no longer exists.");
     const ts = project.templateSettings;
@@ -60,7 +60,7 @@ const PresentationFormsModule = {
         instructions: isTeacher
           ? "Score each group that presents. Higher numbers are good, lower numbers are bad. You can leave a comment for each group."
           : custom || "Rate each group that presents. Higher numbers are good, lower numbers are bad. You can leave a comment for each group. Only the teacher can see your answer.",
-        comments: isTeacher ? true : ts.audienceComments !== false,
+        comments: ScoringModule.presentationSetComments(project, set, kind), // each QR form has its own Comments on/off
         rubrics,
         groups,
       };
@@ -107,10 +107,10 @@ const PresentationFormsModule = {
   },
 
   /** Saves the questions + allowed students to the server. Returns { shared: [School IDs left out because several students have them], people }. */
-  async _publish(toolId, projectId, kind, token, closesAt, timeLimit) {
+  async _publish(toolId, projectId, kind, token, closesAt, timeLimit, set) {
     if (window.PhraseBankModule) await PhraseBankModule.ensureLoaded();
     const project = ScoringModule.getPresentationProject(toolId, projectId);
-    const { config, people } = this.build(toolId, projectId, kind);
+    const { config, people } = this.build(toolId, projectId, kind, set);
     config.closesAt = closesAt || null; // (older forms) a fixed closing time for everyone
     config.timeLimit = Number(timeLimit) > 0 ? Number(timeLimit) : null; // minutes each student gets, counted from when THEY log in
     const title = `${project.name}${kind === "peer" ? " — rate your group members" : kind === "teacher" ? " — teacher scores" : " — score the presentations"}`;
@@ -123,6 +123,14 @@ const PresentationFormsModule = {
   addSet(toolId, projectId, kind, name) {
     if (!ScoringModule.getPresentationProject(toolId, projectId)) throw new Error("That project no longer exists.");
     return ScoringModule.addPresentationUpload(toolId, projectId, { kind, name, token: null, respondentCount: 0 });
+  },
+
+  /** An open form takes a changed setting (Comments, Time limit) at once: its questions are sent again. */
+  async refresh(toolId, projectId, uploadId) {
+    const project = ScoringModule.getPresentationProject(toolId, projectId);
+    const set = project && this.setOf(project, uploadId);
+    if (!set || !set.token) return;
+    await this._publish(toolId, projectId, set.kind, set.token, set.closesAt || null, set.timeLimit || null, set);
   },
 
   /** Opens a new form (a new QR code) for an existing data set. Returns { url, shared, count }. */
@@ -140,7 +148,7 @@ const PresentationFormsModule = {
     let result;
     const timeLimit = Number(minutes) > 0 ? Number(minutes) : null; // per student, starting at their login
     try {
-      result = await this._publish(toolId, projectId, set.kind, token, null, timeLimit);
+      result = await this._publish(toolId, projectId, set.kind, token, null, timeLimit, set);
     } catch (err) {
       await client.from("pres_forms").delete().eq("token", token);
       throw err;
@@ -182,7 +190,7 @@ const PresentationFormsModule = {
     const kind = set.kind;
     let note = "";
     try {
-      await this._publish(toolId, projectId, kind, set.token, set.closesAt || null, set.timeLimit || null);
+      await this._publish(toolId, projectId, kind, set.token, set.closesAt || null, set.timeLimit || null, set);
     } catch (err) {
       note = ` (The form could not be refreshed: ${err.message})`;
     }

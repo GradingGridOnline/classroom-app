@@ -6175,7 +6175,9 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
       btns.launch = action(actionsTd, "Launch New QR Code", async () => {
         if ((set.respondentCount || 0) > 0 && !confirm(`"${set.name}" already holds ${set.respondentCount} response(s). A new QR code starts with no answers, and Get Responses will replace this data set's answers with the new form's. Launch anyway?`)) { rerender(); return; }
         const key = `${tool.id}|${project.id}|${kind}`;
-        let minutes = 0; try { minutes = Number(localStorage.getItem(`ggo-pres-timer-${kind}`)) || 0; } catch (e) {}
+        let minutes = 0;
+        if (kind === "peer") { try { minutes = Number(localStorage.getItem(`ggo-pres-timer-${kind}`)) || 0; } catch (e) {} }
+        else minutes = Number(set.timeLimit) || 0; // this form's own Time limit
         const made = await PresentationFormsModule.launch(tool.id, project.id, set.id, minutes);
         say(`"${set.name}" is open${kind === "teacher" ? "" : ` for ${made.count} student(s)`}${minutes > 0 ? `; each student gets ${minutes} min from when they log in` : ""}.` + (made.shared && made.shared.length ? ` Left out (School ID shared by several students): ${made.shared.join(", ")}.` : ""));
         presFormsSave();
@@ -6234,13 +6236,53 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
       presFormsSave();
       rerender();
     });
-    // the same order on every set: [Enter by hand] · Launch/Show QR Code · Get Responses · View Data · Style | Close QR Code · Delete
+    // Teacher / Audience: this form's own Comments on/off and Time limit (a change reaches an open form at once)
+    if (kind === "teacher" || kind === "audience") {
+      const resend = async (what) => {
+        presFormsSave();
+        if (!set.token) return;
+        try { await PresentationFormsModule.refresh(tool.id, project.id, set.id); say(`"${set.name}": ${what} The open form has it now.`); }
+        catch (err) { say(`"${set.name}": saved, but the open form couldn't be updated (${err.message}). Get Responses tries again.`); }
+        if (statusEl) statusEl.textContent = presFormStatus.get(key) || "";
+      };
+      const on = ScoringModule.presentationSetComments(project, set, kind);
+      const cb = document.createElement("button");
+      cb.type = "button";
+      cb.className = `btn btn-small pres-ds-comments ${on ? "btn-primary" : "btn-ghost"}`;
+      cb.textContent = on ? "Comments On" : "Comments Off";
+      cb.setAttribute("aria-pressed", String(on));
+      cb.title = kind === "teacher" ? "Whether this form has a comment box for each group" : "Whether audience members can leave a comment for each group on this form";
+      cb.addEventListener("click", async () => {
+        const now = !ScoringModule.presentationSetComments(project, set, kind);
+        set.commentsOn = now;
+        cb.textContent = now ? "Comments On" : "Comments Off";
+        cb.classList.toggle("btn-primary", now); cb.classList.toggle("btn-ghost", !now); cb.setAttribute("aria-pressed", String(now));
+        await resend(`comments are ${now ? "on" : "off"}.`);
+      });
+      btns.comments = cb;
+      const tl = document.createElement("label");
+      tl.className = "pres-ds-limit";
+      tl.title = "Minutes each person gets, counted from when they log in; their answers are sent automatically when it runs out. Blank = no limit.";
+      const ti = document.createElement("input");
+      ti.type = "number"; ti.min = "1"; ti.max = "600"; ti.placeholder = "none";
+      ti.value = set.timeLimit ? String(set.timeLimit) : "";
+      ti.setAttribute("aria-label", "Time limit in minutes");
+      ti.addEventListener("change", async () => {
+        const v = Math.round(Number(ti.value));
+        set.timeLimit = v > 0 ? Math.min(600, v) : null;
+        ti.value = set.timeLimit ? String(set.timeLimit) : "";
+        await resend(set.timeLimit ? `time limit ${set.timeLimit} min.` : "no time limit.");
+      });
+      tl.append(document.createTextNode("Time limit"), ti, document.createTextNode("min"));
+      btns.limit = tl;
+    }
+    // the same order on every set: [Enter by hand] · Launch/Show QR Code · Get Responses · View Data · Comments · Time limit · Style | Close QR Code · Delete
     if (btns.close) btns.close.classList.add("pres-ds-close");
     btns.del.classList.add("pres-ds-del");
     const divider = document.createElement("span");
     divider.className = "pres-ds-divider";
     divider.setAttribute("aria-hidden", "true");
-    actionsTd.append(...[btns.launch, btns.show, btns.get, btns.view, btns.style, divider, btns.close, btns.del].filter(Boolean));
+    actionsTd.append(...[btns.launch, btns.show, btns.get, btns.view, btns.comments, btns.limit, btns.style, divider, btns.close, btns.del].filter(Boolean));
     tr2.appendChild(actionsTd);
     tbody.append(tr, tr2);
 
@@ -6314,13 +6356,12 @@ function buildPresentationTemplatesPage(tool, cfg, container) {
     timerInput.addEventListener("input", () => { try { localStorage.setItem(`ggo-pres-timer-${kind}`, timerInput.value.trim()); } catch (e) {} });
     timerWrap.appendChild(timerInput);
     timerWrap.appendChild(document.createTextNode("minutes per student (blank = no limit)"));
-    bar.appendChild(timerWrap);
-    body.appendChild(bar);
+    if (kind === "peer") { bar.appendChild(timerWrap); body.appendChild(bar); } // Teacher / Audience: each form has its own
 
     const explain = document.createElement("p");
     explain.className = "hint";
     explain.textContent =
-      "Get Responses copies what students have submitted so far into the data set. The form always follows your current rubrics, groups and roster, so there is nothing to update. New QR Form (below the data sets) adds an empty data set; Launch New QR Code opens a form on it (it then reads Show QR Code); with a Time limit set, each student's countdown starts when they log in and their answers are sent automatically when it runs out; Close QR Code stops new answers, keeps the data set, and lets you launch again. The data set marked \"In use\" is loaded into the Scores grid and used for reports; choosing another one (Use this set) loads it right away.";
+      "Get Responses copies what students have submitted so far into the data set. The form always follows your current rubrics, groups and roster, so there is nothing to update. New QR Form (below the data sets) adds an empty data set; Launch New QR Code opens a form on it (it then reads Show QR Code); with a Time limit set (on each form's line; for Peer Evaluation, above), each person's countdown starts when they log in and their answers are sent automatically when it runs out; Close QR Code stops new answers, keeps the data set, and lets you launch again. The data set marked \"In use\" is loaded into the Scores grid and used for reports; choosing another one (Use this set) loads it right away.";
     body.appendChild(explain);
 
     const status = document.createElement("p");
@@ -6447,17 +6488,7 @@ function buildPresentationTemplatesPage(tool, cfg, container) {
       settings.audienceInstructions = value;
     })
   );
-  const commentsToggle = document.createElement("button");
-  commentsToggle.type = "button";
-  commentsToggle.className = "btn btn-ghost btn-small";
-  commentsToggle.style.marginTop = "8px";
-  commentsToggle.textContent = settings.audienceComments ? "Comments On" : "Comments Off";
-  commentsToggle.title = "Whether audience members can leave a comment for each group";
-  commentsToggle.addEventListener("click", () => {
-    settings.audienceComments = !settings.audienceComments;
-    rerender();
-  });
-  audience.body.appendChild(commentsToggle);
+  // Comments on/off is set on each QR form (its buttons line)
   finishSection(audience);
 
   // ----- Peer Evaluation -----

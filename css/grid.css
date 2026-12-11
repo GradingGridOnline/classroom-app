@@ -1213,3 +1213,5 @@ html[data-textsize="large"] { font-size: 118%; }
 [data-theme="tron-legacy"] .pres-dataset-table .pres-ds-divider { border-left-color: rgba(0, 217, 255, 0.55); }
 [data-theme="tron-legacy"] .pres-dataset-table .btn.pres-ds-close { color: #ffb347; border-color: #ffb347; }
 [data-theme="tron-legacy"] .pres-dataset-table .btn.pres-ds-del { color: #ff6b6b; border-color: #ff6b6b; }
+.pres-dataset-table .pres-ds-limit { display: inline-flex; align-items: center; gap: 5px; font-size: 0.8rem; margin: 0 6px 6px 0; vertical-align: middle; white-space: nowrap; }
+.pres-dataset-table .pres-ds-limit input { width: 4.5em; padding: 3px 5px; }
