@@ -61,6 +61,7 @@
   const rebuildTabs = () => { try { if (typeof renderScoringToolTabs === "function") renderScoringToolTabs(); } catch (e) {} };
   // the quiz page open in the pad: { libId, view } (null = the index)
   let page = null, sel = null, padCtl = "filter";
+  const UPLOADS = "__uploads"; let upSel = null; // the uploaded test shown ("import" = matching a new file's columns)
   try { padCtl = localStorage.getItem("ggo-quiz-pad-ctl") || "filter"; } catch (e) {}
   let hostEl = null;
   function openEditor(toolId, testId, view) {
@@ -301,12 +302,30 @@
       create.appendChild(box);
     }
     if (window.QuizSheet) create.appendChild(b("Upload from sheet", () => uploadQuiz((m) => say(m)), null, "Make a new quiz from a filled-in CSV or Excel sheet."));
+    // scores marked outside GGO (a paper test, another app): one test per file, matched to the roster
+    const up = mk("div", "pad-group"); up.dataset.label = "Uploaded scores";
+    const fi = mk("input"); fi.type = "file"; fi.accept = ".csv,.xlsx,.xls"; fi.hidden = true;
+    fi.addEventListener("change", async () => {
+      const file = fi.files[0]; fi.value = ""; if (!file) return;
+      const tool = liveTool();
+      try {
+        const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
+        const rawRows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "" });
+        if (rawRows.length < 2) throw new Error("The file needs a header row and at least one row of scores.");
+        const fresh = { fileName: file.name, rawRows, headerRow: 1, name: file.name.replace(/\.[^.]+$/, ""), maxPoints: "", nameCol: -1, idCol: -1, scoreCol: -1 };
+        applyTestBankGuess(fresh);
+        testBankImports.set(tool.id, fresh); testBankStatus.delete(tool.id);
+        upSel = "import"; sel = null; selCourse = UPLOADS;
+      } catch (err) { say(`Couldn't read that file: ${err.message}`); return; }
+      draw(host, true);
+    });
+    up.append(fi, b("Upload scores (CSV / Excel)", () => fi.click(), null, "Scores for one test marked outside GGO (a paper test, another app): match them to the roster, then use them in Main Scores"));
     const show = mk("div", "pad-group"); show.dataset.label = "Show";
     [["courses", "Courses", "The index lists quizzes course by course"], ["quizzes", "Quizzes", "The index lists every quiz; the courses using it show beside it"]].forEach(([k, l, tip]) => {
       const x = b(l, () => { F.show = k; try { localStorage.setItem("ggo-quiz-show", k); } catch (e) {} draw(host, true); }, `btn btn-small ${F.show === k ? "btn-primary" : "btn-ghost"}`, tip);
       x.setAttribute("aria-pressed", String(F.show === k)); show.appendChild(x);
     });
-    main.append(show, create); bar.append(ro, main); cmd.append(strip, bar);
+    main.append(show, create, up); bar.append(ro, main); cmd.append(strip, bar);
     return cmd;
   }
   function controlScreen(host, shown, total) {
@@ -409,7 +428,7 @@
       if (window.QuizSheet) r1.append(b("Upload from sheet", () => uploadQuiz((m) => say(m))), b("Download example sheet", () => QuizSheet.example("standard")));
       body.appendChild(r1);
       body.appendChild(mk("h4", "", "Grading"));
-      body.appendChild(mk("p", "hint", "A quiz's scores reach Main Scores through the Items it counts toward (set on the quiz, or in Scoring → Quiz Bridge)."));
+      body.appendChild(mk("p", "hint", "A quiz's scores reach Main Scores through the Items it counts toward (its Bridge, in Quiz information)."));
       body.appendChild(mk("h4", "", "Look of the student QR form"));
       body.appendChild(mk("p", "hint", "Each quiz has its own style: open a quiz and use “Style”."));
     }
@@ -601,9 +620,65 @@
   // ---------- Bridge, edited in place: which Main Scores items this quiz feeds, and each item's Sources (as in Main Scores) ----------
   let bridgeOpen = null; // the quiz (library id) whose Bridge editor is open
   function bridgeEditor(host, here, quiz) {
-    // the same Bridge editor as Scoring → Quiz Bridge
+    // the Bridge editor (shared with uploaded tests)
     const redraw = async () => { await saveNow(); draw(host, true); };
     const box = QuizPage.bridgeEditor(here.toolId, here.id, redraw);
+    return box;
+  }
+
+  /** An uploaded test (scores marked outside GGO): matching a new file's columns, or its Bridge and its scores. */
+  function uploadDetail(host) {
+    const tool = liveTool(), box = mk("div", "cmq-upload");
+    const redraw = async () => { await saveNow(); draw(host, true); };
+    const importing = testBankImports.get(tool.id);
+    if (upSel === "import" || importing) {
+      if (!importing) { upSel = null; box.appendChild(mk("p", "hint", "Choose “Upload scores” in Command.")); return box; }
+      const before = ScoringModule.testBankTests(tool.id).filter((t) => !t.quiz).map((t) => t.id);
+      const after = async () => { // imported (or cancelled): show the new test
+        const added = ScoringModule.testBankTests(tool.id).find((t) => !t.quiz && !before.includes(t.id));
+        upSel = added ? added.id : null; if (!added) selCourse = null;
+        await redraw();
+      };
+      box.appendChild(mk("p", "hint", "Say which row holds the column headings and which columns hold each student's name, School ID and score. Students are matched to this course's roster."));
+      box.appendChild(buildTestBankImportPanel(tool, importing, after));
+      const st = testBankStatus.get(tool.id); if (st) box.appendChild(mk("p", "result", st));
+      return box;
+    }
+    const test = ScoringModule.findTest(tool.id, upSel);
+    if (!test || test.quiz) { upSel = null; box.appendChild(mk("p", "hint", "Pick an uploaded test in the index.")); return box; }
+    const st = testBankStatus.get(tool.id); if (st) { box.appendChild(mk("p", "result", String(st).replace(/\s*Click Save Scoring to store it\.?/, ""))); testBankStatus.delete(tool.id); }
+    const top = mk("div", "cmq-uphead");
+    const ni = mk("input"); ni.type = "text"; ni.value = test.name; ni.className = "cmq-upname"; ni.title = "Its name";
+    ni.addEventListener("change", () => { ScoringModule.renameTest(tool.id, test.id, ni.value); redraw(); });
+    const rm = b("Re-match", () => { ScoringModule.rematchTest(tool.id, test.id); redraw(); }, "btn btn-ghost btn-small", "Match the file's rows to the roster again (e.g. after adding students or fixing IDs)");
+    const del = b("Delete", () => { if (!confirm(`Delete "${test.name}"? Items and Progress Tracker columns pulling from it will lose those scores.`)) return; ScoringModule.removeTest(tool.id, test.id); upSel = null; selCourse = null; redraw(); }, "btn btn-ghost btn-small");
+    top.append(ni, rm, del);
+    box.appendChild(top);
+    const br = section("Bridge · where its scores go", null, "cmq-bridge");
+    br.appendChild(QuizPage.bridgeEditor(tool.id, test.id, redraw));
+    box.appendChild(br);
+    const unm = test.unmatched || [], matched = Object.keys(test.scores || {}).length;
+    const sc = section(`Scores · ${matched}/${RosterModule.students.length} matched${unm.length ? ` · ${unm.length} not matched` : ""}`, null, "cmq-upscores");
+    const mrow = mk("label", "cmq-upmax"); const mi = mk("input"); mi.type = "text"; mi.inputMode = "decimal"; mi.placeholder = "—"; mi.value = test.maxPoints || "";
+    mi.title = "Highest possible score. When set, scores sent to an item are scaled to that item's own points.";
+    mi.addEventListener("change", () => { ScoringModule.setTestMaxPoints(tool.id, test.id, mi.value); redraw(); });
+    mrow.append(mk("span", "", "Max score"), mi, mk("span", "hint", test.sourceFile ? `from ${test.sourceFile}` : ""));
+    sc.appendChild(mrow);
+    const tb = mk("table", "roster-table cmq-uptable"), th = mk("thead"), thr = mk("tr"), tbo = mk("tbody");
+    ["#", "Name", "Pronunciation", "School ID", "Score"].forEach((x) => thr.appendChild(mk("th", "", x))); th.appendChild(thr);
+    RosterModule.students.forEach((s) => {
+      const raw = (test.scores || {})[s.id], tr = mk("tr", raw === undefined ? "cmq-upmissing" : "");
+      tr.append(mk("td", "", s.classNumber ? `#${s.classNumber}` : "—"), mk("td", "", s.name || "(unnamed)"), mk("td", "hint", s.pronunciation || ""), mk("td", "hint", s.schoolId || ""), mk("td", "", raw === undefined ? "—" : String(raw)));
+      tbo.appendChild(tr);
+    });
+    tb.append(th, tbo); sc.appendChild(tb);
+    if (unm.length) {
+      sc.appendChild(mk("p", "", "Rows that matched no one on the roster:"));
+      const ul = mk("ul", "consultation-item-list");
+      unm.forEach((r) => ul.appendChild(mk("li", "recall-unknown-id", `${[r.name, r.schoolId].filter(Boolean).join(" · ") || "(no name or ID)"}: ${r.score}`)));
+      sc.appendChild(ul);
+    }
+    box.appendChild(sc);
     return box;
   }
 
@@ -806,6 +881,7 @@
     const inCourseOf = (x, coId) => (coId === GAMES ? isGame(x.it) || played(x.it) : isGame(x.it) ? false : coId === HOMELESS ? !x.uses.length && !inHere(x) : coId === cid ? inHere(x) : x.uses.some((u) => u.courseId === coId));
     if (page) { sel = page.libId; selCourse = page.scratch && isGame((all.find((x) => x.it.id === page.libId) || {}).it) ? GAMES : cid; }
     else if (gm) { if (!shown.some((x) => x.it.id === sel)) sel = shown.length ? shown[0].it.id : null; selCourse = GAMES; }
+    else if (selCourse === UPLOADS && upSel) { /* an uploaded test is shown */ }
     else if (F.show === "courses") {
       const ok = sel && shown.some((x) => x.it.id === sel && (selCourse ? inCourseOf(x, selCourse) : inHere(x) && !isGame(x.it)));
       if (!ok) { // first quiz of this course, else of any course
@@ -892,6 +968,28 @@
         r.addEventListener("click", () => { sel = it.id; selCourse = courseId || null; draw(host, true); });
         return r;
       };
+      // this course's uploaded tests (scores marked outside GGO), listed like quizzes
+      const uploadsCategory = () => {
+        const tool = ScoringModule.tools.find((t) => t.type === "testbank");
+        const ups = tool ? ScoringModule.testBankTests(tool.id).filter((t) => !t.quiz && (!q || String(t.name).toLowerCase().includes(q))) : [];
+        const key = "uploads"; catKeys.push(key);
+        const isShut = shut.has(key) && selCourse !== UPLOADS;
+        const hd = mk("button", `jr-pad-cat jr-pad-cat-uploads${isShut ? " shut" : ""}`); hd.type = "button";
+        hd.append(mk("span", "jr-pad-cat-arrow", isShut ? "▸" : "▾"), mk("span", "jr-pad-cat-name", "Uploaded scores · this course"), mk("span", "jr-pad-cat-count", String(ups.length).padStart(2, "0")));
+        hd.addEventListener("click", () => { if (shut.has(key)) shut.delete(key); else shut.add(key); draw(host, true); });
+        rowsEl.appendChild(hd);
+        if (isShut) return;
+        if (!ups.length) rowsEl.appendChild(mk("div", "jr-blank jr-pad-empty", F.q ? "Nothing matches." : "None. “Upload scores” in Command brings in a paper test's or another app's scores."));
+        ups.forEach((t, n) => {
+          const onIt = selCourse === UPLOADS && upSel === t.id;
+          const r = mk("button", `jr-pad-row jr-pad-full${onIt ? " on" : ""}`); r.type = "button"; r.setAttribute("aria-pressed", String(onIt));
+          const top = mk("span", "jr-pad-rowtop"); top.append(mk("span", "jr-pad-n", String(n + 1).padStart(2, "0")), mk("span", "jr-pad-d", "Upload"));
+          const links = ScoringModule.itemsUsingTest ? ScoringModule.itemsUsingTest(tool.id, t.id).length : 0;
+          r.append(top, mk("span", "jr-pad-t", t.name || "(untitled)"), mk("span", "jr-pad-s jr-pad-s-partial", [`${Object.keys(t.scores || {}).length}/${RosterModule.students.length} matched`, t.maxPoints ? `out of ${t.maxPoints}` : "", links ? `→ ${plural(links, "item")}` : "not bridged"].filter(Boolean).join(" · ")));
+          r.addEventListener("click", () => { testBankImports.delete(tool.id); upSel = t.id; selCourse = UPLOADS; sel = null; draw(host, true); });
+          rowsEl.appendChild(r);
+        });
+      };
       const category = (key, label, items, courseId, empty) => {
         catKeys.push(key);
         const isShut = shut.has(key) && !items.some((x) => x.it.id === sel && (quizzesView || courseId === selCourse));
@@ -910,9 +1008,11 @@
         if (G.show === "all") category("g-other", "Other quizzes", shown.filter((x) => !isGame(x.it) && !played(x.it)), GAMES, none || "None.");
       } else if (quizzesView) {
         category("all", "All quizzes", shown, null, all.length ? "Nothing matches." : "No quizzes yet. Make one with “+ New”.");
+        uploadsCategory();
       } else {
         const inCourse = (coId) => shown.filter((x) => !isGame(x.it) && (coId === cid ? inHere(x) : x.uses.some((u) => u.courseId === coId)));
         category(`c-${cid}`, "This course", inCourse(cid), cid, F.q || F.type ? "Nothing matches." : "No quizzes in this course yet. Make one with “+ New”.");
+        uploadsCategory();
         model.courses.filter((co) => co.id !== cid).sort((a, z) => String(a.name).localeCompare(String(z.name)))
           .forEach((co) => category(`c-${co.id}`, co.name, inCourse(co.id), co.id, F.q || F.type ? "Nothing matches." : "No quizzes."));
         category("homeless", "Homeless Quizzes", shown.filter((x) => !isGame(x.it) && !x.uses.length && !inHere(x)), HOMELESS, F.q || F.type ? "Nothing matches." : "Every quiz is used in a course.");
@@ -925,7 +1025,8 @@
       det.appendChild(dh);
       const db = mk("div", "jr-pad-detbody");
       db.appendChild(statusEl);
-      if (!open) db.appendChild(mk("p", "hint", gm ? "Pick one in the index, or make one with “+ New Quiz Game”." : "Pick a quiz in the index, or make one with “+ New”."));
+      if (!gm && selCourse === UPLOADS && upSel) { dh.firstChild.textContent = upSel === "import" ? "Upload scores" : "Uploaded scores"; db.appendChild(uploadDetail(host)); }
+      else if (!open) db.appendChild(mk("p", "hint", gm ? "Pick one in the index, or make one with “+ New Quiz Game”." : "Pick a quiz in the index, or make one with “+ New”."));
       else if (selCourse === GAMES || (quizzesView && isGame(open.it))) db.appendChild(gameDetail(host, c, open.it, open.uses));
       else if (quizzesView) db.appendChild(quizDetail(host, c, open.it, open.uses));
       else if (!selCourse || selCourse === cid || selCourse === HOMELESS) db.appendChild(detail(host, c, open.it, open.uses));
@@ -1101,6 +1202,10 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 .cmq-w { width:56px; text-align:right; padding:3px 6px; font:inherit; border:1px solid var(--line); border-radius:5px; background:var(--paper); color:var(--ink); }
 .cmq-bsel { max-width:180px; font:inherit; font-size:.8rem; padding:2px 4px; }
 .cmq-pct { width:12px; color:var(--ink-soft); } .cmq-bnote { font-size:.72rem; color:var(--ink-soft); }
+.cmq-upload { display:flex; flex-direction:column; gap:12px; }
+.cmq-uphead { display:flex; gap:8px; align-items:center; flex-wrap:wrap; } .cmq-upname { flex:1; min-width:12em; font:inherit; font-size:1.05rem; font-weight:700; }
+.cmq-upmax { display:inline-flex; align-items:center; gap:8px; margin:0 0 8px; } .cmq-upmax input { width:5em; }
+.cmq-uptable .cmq-upmissing td { opacity:.6; }
 .cmq-bsum { font-size:.8rem; font-weight:700; text-align:right; } .cmq-bsum.ok { color:#1e9e4a; } .cmq-bsum.over { color:#d3302f; } .cmq-bsum.under { color:#b8860b; }
 [data-theme="tron-legacy"] .cmq-bcat { font-family:var(--font-heading); font-size:.58rem; font-weight:400; letter-spacing:.2em; color:#4fe0ff; border-bottom-color:rgba(0,217,255,.3); }
 [data-theme="tron-legacy"] .cmq-bsrc { border-left-color:#00d9ff; background:rgba(0,217,255,.05); }

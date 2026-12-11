@@ -270,7 +270,7 @@
     /** kind: "standard" (questions with text) or "answers" (Answer Collection: numbers and options only). */
     addQuizTest(toolId, name, kind) {
       const cfg = this.getTestBankConfig(toolId);
-      if (!cfg) throw new Error("That Quiz Bridge tab no longer exists.");
+      if (!cfg) throw new Error("That quizzes store no longer exists.");
       if (cfg.tests.length >= MAX_TESTS_PER_BANK) throw new Error(`This bank is at its limit of ${MAX_TESTS_PER_BANK} tests/quizzes.`);
       const test = {
         id: newId("test"), name: (name || "").trim() || "Untitled quiz", maxPoints: 0, sourceFile: "Quiz editor",

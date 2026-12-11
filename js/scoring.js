@@ -315,6 +315,15 @@ const ScoringModule = {
 
   // ----- Scoring tools (extra tabs alongside Main Scores) -----
 
+  /** What a tool is called in Sources and score breakdowns. The quizzes & uploads store (type "testbank") has no tab of its
+   *  own any more (they live in Class Material → Quizzes), so it is named for what it holds. */
+  toolLabel(tool) { return tool && tool.type === "testbank" ? "Quizzes & uploaded tests" : (tool && tool.name) || ""; },
+  /** Main Scores items taking scores from a quiz or uploaded test (its Bridge). */
+  itemsUsingTest(toolId, testId) {
+    return this.categories.flatMap((c) => c.items || []).filter((i) => { const src = this.getItemScoreSources(i.id); return (src.toolWeights[toolId] || 0) > 0 && src.testSelections[toolId] === testId; });
+  },
+  /** Scoring tools that have a tab in Scoring (everything but the quizzes & uploads store). */
+  visibleTools() { return this.tools.filter((t) => t.type !== "testbank"); },
   /** Adds a new tool of the given type (must be a key in SCORING_TOOL_TYPES) and returns it. Auto-numbers the name when more than one of the same type exists. */
   addTool(type) {
     if (!SCORING_TOOL_TYPES[type]) {
@@ -1945,7 +1954,7 @@ const ScoringModule = {
   /** Adds a test/quiz built from rows [{ name, schoolId, score }] and matches it to the roster. */
   addTest(toolId, { name, maxPoints, rows, sourceFile }) {
     const cfg = this.getTestBankConfig(toolId);
-    if (!cfg) throw new Error("That Quiz Bridge no longer exists.");
+    if (!cfg) throw new Error("That quizzes store no longer exists.");
     if (cfg.tests.length >= MAX_TESTS_PER_BANK) {
       throw new Error(`This bank is at its limit of ${MAX_TESTS_PER_BANK} tests/quizzes.`);
     }
@@ -2145,7 +2154,7 @@ const ScoringModule = {
       configuredWeight += weight;
       const tool = this.findTool(toolId);
       if (!tool) return;
-      const label = tool.name;
+      const label = this.toolLabel(tool);
       if (tool.type === "testbank") {
         // A Test & Quiz Bank contributes one chosen test/quiz's score. If
         // the test has a maximum, the score is scaled to this item's own

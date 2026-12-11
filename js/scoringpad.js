@@ -59,7 +59,7 @@
   if (tabRow) tabRow.hidden = true;
 
   // ----- the selector: Main Scores · tools -----
-  const modes = () => [{ id: "entry", name: "Main Scores", sub: "gradebook" }].concat(((window.ScoringModule && ScoringModule.tools) || []).map((t) => ({ id: t.id, name: t.name, sub: TYPE[t.type] || "" })));
+  const modes = () => [{ id: "entry", name: "Main Scores", sub: "gradebook" }].concat(((window.ScoringModule && ScoringModule.tools) || []).filter((t) => t.type !== "testbank").map((t) => ({ id: t.id, name: t.name, sub: TYPE[t.type] || "" })));
   const sel = mk("span", "sg-selector");
   let sig = "";
   function drawSel() {
@@ -86,6 +86,8 @@
       const view = [...body.querySelectorAll(":scope > .scoring-mode-view")].find((v) => !v.hidden);
       const inner = view && view.querySelector(".jr-pad > .jr-stage-head");
       host.classList.toggle("sg-bare", !!inner);
+      // quizzes & uploads have no tab here any more (Class Material → Quizzes): fall back to Main Scores
+      if (scoringMode !== "entry" && !modes().some((x) => x.id === scoringMode) && typeof showScoringMode === "function") { busy = false; showScoringMode("entry"); return; }
       const m = modes().find((x) => x.id === scoringMode) || modes()[0];
       const entry = scoringMode === "entry", ev = document.getElementById("scoring-mode-entry-view");
       footMid.hidden = entry; bars.hidden = !entry;

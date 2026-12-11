@@ -3296,7 +3296,7 @@ function buildItemScoreSourcesPanel(item) {
         ScoringModule.setItemToolWeight(item.id, tool.id, input.value);
         await saveScoringThen(renderScoring);
       });
-      addGridRow(tool.name, input);
+      addGridRow(ScoringModule.toolLabel(tool), input);
 
       if (tool.type === "testbank") {
         const testSelect = document.createElement("select");
@@ -3568,10 +3568,10 @@ function buildScoringToolsManageBlock() {
   heading.textContent = "Scoring Tools";
   wrap.appendChild(heading);
 
-  if (ScoringModule.tools.length > 0) {
+  if (ScoringModule.visibleTools().length > 0) {
     const list = document.createElement("ul");
     list.className = "infraction-edit-list";
-    ScoringModule.tools.forEach((tool) => {
+    ScoringModule.visibleTools().forEach((tool) => {
       const li = document.createElement("li");
 
       const nameText = document.createElement("span");
@@ -3619,7 +3619,7 @@ function buildScoringToolsManageBlock() {
   menu.className = "theme-list settings-panel";
   menu.hidden = true;
   Object.entries(SCORING_TOOL_TYPES).forEach(([type, label]) => {
-    if (type === "testbank" && ScoringModule.tools.some((t) => t.type === "testbank")) return; // one Quizzes & Tests per course
+    if (type === "testbank") return; // quizzes and uploaded tests live in Class Material → Quizzes
     const li = document.createElement("li");
     li.className = "theme-item";
     li.textContent = label;
