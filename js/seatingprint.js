@@ -12,7 +12,7 @@
     { id: "recorded", label: "Recorded" },
     { id: "excluded", label: "Students Excluded from Seating" },
     { id: "special", label: "Students with Special Needs" },
-    { id: "codes", label: "Attendance & Infraction Codes" },
+    { id: "codes", label: "Attendance Codes" },
     { id: "future", label: "Future Use" },
   ];
   const BLANK_LABELS = { lesson: "Lesson Content", homework: "Homework", date: "Date of Lesson", recorded: "Recorded" };
@@ -92,7 +92,7 @@
     return e;
   };
 
-  // ----- attendance & infraction codes: set in Attendance → Settings → Paper codes -----
+  // ----- attendance codes: the participation types' letters and labels (Attendance → Settings) -----
   const codes = () => (window.AttendanceModule && AttendanceModule.paperCodeList ? AttendanceModule.paperCodeList() : []);
 
   /** One section's element for the printout, or null when it shows nothing. */
@@ -247,7 +247,7 @@
     heading.className = "sp-sub-h";
     const hint = document.createElement("p");
     hint.className = "hint";
-    hint.textContent = "Click a numbered section to choose what prints there (the codes for “Attendance & Infraction Codes” are set in Attendance → Settings → Paper codes). Sections 1–3 go at the top; 4–9 go below “Front of Classroom”. The % box sets a section\u2019s width relative to the others. Click Save Seating Chart to keep your choices.";
+    hint.textContent = "Click a numbered section to choose what prints there (“Attendance Codes” lists the participation types from Attendance → Settings). Sections 1–3 go at the top; 4–9 go below “Front of Classroom”. The % box sets a section\u2019s width relative to the others. Click Save Seating Chart to keep your choices.";
     const schem = document.createElement("div");
     schem.className = "sp-schem";
 

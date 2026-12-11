@@ -2675,79 +2675,10 @@ function renderAttendanceSettings() {
   limitWrap.appendChild(limitRow);
   el.attendanceSettingsBody.appendChild(limitWrap);
 
-  // ----- Edit mode: participation types + infractions, with the small "Paper codes" box beside them -----
-  const typesRow = document.createElement("div");
-  typesRow.className = "att-types-row";
-  const typesCol = document.createElement("div");
-  typesCol.className = "att-types-col";
-  typesRow.append(typesCol, buildPaperCodesBox());
-  el.attendanceSettingsBody.appendChild(typesRow);
-  typesCol.appendChild(
-    buildEditableTypeList({
-      title: "Participation types",
-      hint: 'Points count toward the attendance score. "Attended" and "Absent" say how much of a class (or absence) each type counts as in the Attended and Absences totals — whole numbers, decimals, or fractions all work (e.g. Late: attended 1/2; Very late: absent 1/3).',
-      items: AttendanceModule.settings.participationTypes,
-      points: AttendanceModule.settings.points,
-      extraColumns: [
-        {
-          label: "Attended",
-          title: "How much of a class this counts as toward Attended (e.g. 1, 0.5, 1/2)",
-          getValue: (item) => AttendanceModule.settings.participationCounts[item] ?? "1",
-          onChange: async (item, value) => {
-            try {
-              AttendanceModule.setParticipationCount(item, value);
-            } catch (err) {
-              alert(err.message);
-            }
-            await saveAttendanceThen(renderAttendance);
-          },
-        },
-        {
-          label: "Absent",
-          title: "How much of an absence this counts as toward Absences (e.g. 0, 1, 1/3)",
-          getValue: (item) => AttendanceModule.settings.absenceCounts[item] ?? "0",
-          onChange: async (item, value) => {
-            try {
-              AttendanceModule.setAbsenceCount(item, value);
-            } catch (err) {
-              alert(err.message);
-            }
-            await saveAttendanceThen(renderAttendance);
-          },
-        },
-      ],
-      fixedItems: ["P", "A"],
-      colors: {
-        get: (item) => (AttendanceModule.settings.codeColors || {})[item],
-        set: async (item, color) => {
-          AttendanceModule.setCodeColor(item, color);
-          await saveAttendanceThen(renderAttendance);
-        },
-      },
-      addPlaceholder: "New participation type (e.g. Sick)",
-      onRename: async (list) => {
-        AttendanceModule.setParticipationTypes(list);
-        await saveAttendanceThen(renderAttendance);
-      },
-      onPointChange: async (item, value) => {
-        AttendanceModule.setPointValue(item, value);
-        await saveAttendanceThen(renderAttendance);
-      },
-      onRemove: async (item) => {
-        AttendanceModule.setParticipationTypes(
-          AttendanceModule.settings.participationTypes.filter((t) => t !== item)
-        );
-        await saveAttendanceThen(renderAttendance);
-      },
-      onAdd: async (value) => {
-        AttendanceModule.setParticipationTypes([...AttendanceModule.settings.participationTypes, value]);
-        await saveAttendanceThen(renderAttendance);
-      },
-    })
-  );
-
+  // ----- Edit mode: participation types (code + label, then points, counts, colour) -----
+  el.attendanceSettingsBody.appendChild(buildParticipationTypesBlock());
   // ----- Edit mode: infractions -----
-  typesCol.appendChild(
+  el.attendanceSettingsBody.appendChild(
     buildEditableTypeList({
       title: "Infraction options",
       items: AttendanceModule.settings.infractionOptions,
@@ -2786,35 +2717,77 @@ function renderAttendanceSettings() {
   el.attendanceSettingsBody.appendChild(buildExportTemplateBlock());
 }
 
-/** The small "Paper codes" box in Attendance Settings: what each attendance code means on paper, and a letter for each infraction. */
-function buildPaperCodesBox() {
-  const box = document.createElement("div");
-  box.className = "att-codes-block";
-  const h = document.createElement("div"); h.className = "att-codes-title"; h.textContent = "Paper codes";
+/** Attendance Settings → Participation types: P Present, A Absent, E Exempt (fixed), then your own codes (1–2 letters + a label),
+ *  each with Points, Attended, Absent and a colour. The letters and labels are also what the printed seating chart lists. */
+function buildParticipationTypesBlock() {
+  const A = AttendanceModule, st = A.settings;
+  const save = () => saveAttendanceThen(renderAttendance);
+  const wrap = document.createElement("div");
+  wrap.className = "attendance-settings-block att-types-block";
+  const h = document.createElement("h4"); h.textContent = "Participation types";
   const hint = document.createElement("p"); hint.className = "hint";
-  hint.textContent = "For marking the printed seating chart. To print this list, choose “Attendance & Infraction Codes” for a section in Seating Chart → Settings.";
-  box.append(h, hint);
-  const save = async () => { await saveAttendanceThen(() => {}); };
-  const group = (title) => { const t = document.createElement("div"); t.className = "att-codes-sub"; t.textContent = title; box.appendChild(t); const ul = document.createElement("ul"); ul.className = "att-codes-list"; box.appendChild(ul); return ul; };
-  const att = group("Attendance");
-  AttendanceModule.settings.participationTypes.forEach((t) => {
-    const li = document.createElement("li"); li.className = "att-code-row";
-    const c = document.createElement("span"); c.className = "att-code-fixed"; c.textContent = t;
-    const m = document.createElement("input"); m.type = "text"; m.className = "att-code-meaning"; m.maxLength = 40; m.value = AttendanceModule.paperMeaning(t); m.placeholder = "Meaning";
-    m.addEventListener("change", async () => { AttendanceModule.setPaperMeaning(t, m.value); await save(); });
-    li.append(c, m); att.appendChild(li);
+  hint.textContent = 'Points count toward the attendance score. "Attended" and "Absent" say how much of a class (or absence) each type counts as in the Attended and Absences totals — whole numbers, decimals, or fractions all work (e.g. Late: attended 1/2; Very late: absent 1/3). The codes and labels are also what the printed seating chart lists.';
+  wrap.append(h, hint);
+  const grid = document.createElement("div");
+  grid.className = "att-types-grid";
+  const cell = (node, cls) => { const d = document.createElement("div"); d.className = "att-tcell" + (cls ? " " + cls : ""); if (node) d.appendChild(node); grid.appendChild(d); return d; };
+  const text = (t, cls) => { const s = document.createElement("span"); s.className = cls || ""; s.textContent = t; return s; };
+  [["Code", ""], ["Label", ""], ["Points", "Point value"], ["Attended", "How much of a class this counts as toward Attended (e.g. 1, 0.5, 1/2)"], ["Absent", "How much of an absence this counts as toward Absences (e.g. 0, 1, 1/3)"], ["Colour", "Highlight colour (the shade follows the current theme)"], ["", ""]]
+    .forEach(([t, tip]) => { const c = cell(text(t), "att-thead"); if (tip) c.title = tip; });
+  const num = (value, title, onChange) => {
+    const i = document.createElement("input"); i.type = "text"; i.inputMode = "decimal"; i.className = "point-value-input"; i.value = value; i.title = title;
+    i.addEventListener("change", () => onChange(i.value)); return i;
+  };
+  st.participationTypes.forEach((t) => {
+    const fixed = FIXED_PARTICIPATION_TYPES.includes(t);
+    if (fixed) { cell(text(t, "fixed-type-label att-tcode-fixed")); cell(text(A.typeLabel(t), "att-tlabel-fixed")); }
+    else {
+      const ci = document.createElement("input"); ci.type = "text"; ci.maxLength = 2; ci.className = "point-value-input att-tcode"; ci.value = t; ci.title = "One or two letters";
+      ci.addEventListener("change", async () => {
+        const v = ci.value.trim();
+        if (!v) { ci.value = t; return; }
+        try { A.renameParticipationType(t, v); } catch (e) { alert(e.message); ci.value = t; return; }
+        await save();
+      });
+      const li = document.createElement("input"); li.type = "text"; li.maxLength = 40; li.className = "point-value-input att-tlabel"; li.value = A.typeLabel(t); li.placeholder = "Label (e.g. Late)";
+      li.addEventListener("change", async () => { A.setTypeLabel(t, li.value); await save(); });
+      cell(ci); cell(li);
+    }
+    cell(num(st.points[t] ?? 0, "Point value", async (v) => { A.setPointValue(t, v); await save(); }));
+    cell(num(st.participationCounts[t] ?? "1", "How much of a class this counts as toward Attended", async (v) => { try { A.setParticipationCount(t, v); } catch (e) { alert(e.message); } await save(); }));
+    cell(num(st.absenceCounts[t] ?? "0", "How much of an absence this counts as toward Absences", async (v) => { try { A.setAbsenceCount(t, v); } catch (e) { alert(e.message); } await save(); }));
+    const cs = document.createElement("select"); cs.className = "attendance-color-select"; cs.title = "Highlight colour (the shade follows the current theme)";
+    const none = document.createElement("option"); none.value = ""; none.textContent = "No colour"; cs.appendChild(none);
+    ATTENDANCE_PALETTE.forEach(([id, label]) => { const o = document.createElement("option"); o.value = id; o.textContent = label; o.className = `att-hl-${id}`; cs.appendChild(o); });
+    cs.value = (st.codeColors || {})[t] || ""; applyHighlightClass(cs, cs.value);
+    cs.addEventListener("change", async () => { applyHighlightClass(cs, cs.value); A.setCodeColor(t, cs.value); await save(); });
+    cell(cs);
+    if (fixed) cell(null);
+    else {
+      const rm = document.createElement("button"); rm.type = "button"; rm.className = "btn btn-ghost btn-small"; rm.textContent = "Remove";
+      rm.addEventListener("click", async () => { A.setParticipationTypes(st.participationTypes.filter((x) => x !== t)); await save(); });
+      cell(rm);
+    }
   });
-  const inf = group("Infractions");
-  const codes = AttendanceModule.infractionPaperCodes();
-  if (!AttendanceModule.settings.infractionOptions.length) { const li = document.createElement("li"); li.className = "hint"; li.textContent = "No infractions."; inf.appendChild(li); }
-  AttendanceModule.settings.infractionOptions.forEach((n) => {
-    const li = document.createElement("li"); li.className = "att-code-row";
-    const c = document.createElement("input"); c.type = "text"; c.className = "att-code-in"; c.maxLength = 4; c.value = codes[n] || ""; c.title = `Letter(s) for “${n}” on paper`;
-    c.addEventListener("change", async () => { AttendanceModule.setInfractionPaperCode(n, c.value); await save(); });
-    const nm = document.createElement("span"); nm.className = "att-code-name"; nm.textContent = n;
-    li.append(c, nm); inf.appendChild(li);
-  });
-  return box;
+  wrap.appendChild(grid);
+  // add: letters + label
+  const add = document.createElement("div"); add.className = "add-course-row att-types-add";
+  const nc = document.createElement("input"); nc.type = "text"; nc.maxLength = 2; nc.className = "att-tcode"; nc.placeholder = "Code";
+  const nl = document.createElement("input"); nl.type = "text"; nl.maxLength = 40; nl.placeholder = "Label (e.g. Sick)";
+  const ab = document.createElement("button"); ab.type = "button"; ab.className = "btn btn-primary btn-small"; ab.textContent = "+ Add";
+  const go = async () => {
+    const c = nc.value.trim(), l = nl.value.trim();
+    if (!c) { nc.focus(); return; }
+    if (st.participationTypes.includes(c)) { alert(`“${c}” is already a code.`); nc.focus(); return; }
+    A.setParticipationTypes([...st.participationTypes, c]);
+    if (l) A.setTypeLabel(c, l);
+    await save();
+  };
+  ab.addEventListener("click", go);
+  [nc, nl].forEach((x) => x.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } }));
+  add.append(nc, nl, ab);
+  wrap.appendChild(add);
+  return wrap;
 }
 
 /**
