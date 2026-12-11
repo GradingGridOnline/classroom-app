@@ -31,12 +31,27 @@ function buildPresStudentTable(tool, project, container, columns) {
 
   const peerAverages = ScoringModule.presentationPeerAverages(tool.id, project.id);
   const tbody = document.createElement("tbody");
-  const rows = project.roster.filter((e) => e.group).slice().sort((a, b) => a.group - b.group || String(a.name).localeCompare(String(b.name), undefined, { numeric: true }));
+  // each student as on the attendance sheet: class #, pronunciation, name and School ID (from the roster as it is now)
+  const live = new Map(((window.RosterModule && RosterModule.students) || []).map((x) => [x.id, x]));
+  const who = (e) => Object.assign({}, e, live.get(e.studentId) || {});
+  const num = (e) => { const n = Number(who(e).classNumber); return Number.isFinite(n) && n > 0 ? n : Infinity; };
+  const rows = project.roster.filter((e) => e.group).slice().sort((a, b) => a.group - b.group || num(a) - num(b) || String(a.name).localeCompare(String(b.name), undefined, { numeric: true }));
+  const studentCell = (e) => {
+    const st = who(e), td = document.createElement("td");
+    td.className = "attendance-student-cell";
+    const add = (cls, text, parent) => { const d = document.createElement(parent ? "span" : "div"); d.className = cls; d.textContent = text; (parent || td).appendChild(d); return d; };
+    if (st.classNumber) add("unseated-classnumber", `#${st.classNumber}`);
+    if (st.pronunciation) add("attendance-pronunciation", st.pronunciation);
+    const row = add("attendance-name-row", "");
+    add("attendance-name", st.name || "(unnamed)", row);
+    if (st.schoolId) add("attendance-schoolid", st.schoolId, row);
+    return td;
+  };
   rows.forEach((entry) => {
     const tr = document.createElement("tr");
     const cell = (text, cls) => { const td = document.createElement("td"); td.textContent = text; if (cls) td.className = cls; tr.appendChild(td); return td; };
     cell(`Group ${entry.group}`);
-    cell(entry.name || "(unnamed)");
+    tr.appendChild(studentCell(entry));
     rubricCols.forEach((c) => { const v = ScoringModule.getPresentationValue(tool.id, project.id, entry.group, c.entryId); cell(String(v).toUpperCase() === "E" ? "E" : fmt(v === "" ? null : Number(v))); });
     if (peerCol) {
       const mine = peerAverages[entry.studentId];
