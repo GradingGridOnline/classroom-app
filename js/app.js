@@ -6170,8 +6170,9 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
     const actionsTd = document.createElement("td");
     actionsTd.colSpan = 4;
     actionsTd.className = "pres-ds-buttons";
+    const btns = {};
     if (!set.token) {
-      action(actionsTd, "Launch New QR Code", async () => {
+      btns.launch = action(actionsTd, "Launch New QR Code", async () => {
         if ((set.respondentCount || 0) > 0 && !confirm(`"${set.name}" already holds ${set.respondentCount} response(s). A new QR code starts with no answers, and Get Responses will replace this data set's answers with the new form's. Launch anyway?`)) { rerender(); return; }
         const key = `${tool.id}|${project.id}|${kind}`;
         let minutes = 0; try { minutes = Number(localStorage.getItem(`ggo-pres-timer-${kind}`)) || 0; } catch (e) {}
@@ -6183,15 +6184,15 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
       }, "Opens a new form students scan; its answers are collected in this data set");
     }
     if (set.token) {
-      action(actionsTd, "Show QR Code", async () => {
+      btns.show = action(actionsTd, "Show QR Code", async () => {
         window.open(`presqr.html?k=${kind}&u=${encodeURIComponent(PresentationFormsModule.urlFor(set.token) + (window.QRStyles ? QRStyles.query(set.style) : ""))}${qrCourseQuery()}`, "ggo-pres-qr", "width=480,height=620");
         rerender();
       });
       if (window.QRStyles) {
         QRStyles.ensureLoaded().catch(() => {});
-        actionsTd.appendChild(QRStyles.menuButton(() => set.style || null, (st) => { set.style = st || null; presFormsSave(); }, say));
+        btns.style = actionsTd.appendChild(QRStyles.menuButton(() => set.style || null, (st) => { set.style = st || null; presFormsSave(); }, say));
       }
-      action(actionsTd, "Get Responses", async () => {
+      btns.get = action(actionsTd, "Get Responses", async () => {
         say("Getting responses…");
         const result = await PresentationFormsModule.sync(tool.id, project.id, set.id);
         const names = result.missing.slice(0, 12).join(", ");
@@ -6206,7 +6207,7 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
         presFormsSave();
         rerender();
       }, "Copies the answers students have submitted so far into this data set");
-      action(actionsTd, "Close QR Code", async () => {
+      btns.close = action(actionsTd, "Close QR Code", async () => {
         if (!confirm("Close this QR code? Students can no longer answer. Click Get Responses first if you haven't — the answers on the server are deleted when it closes. The data set stays here.")) {
           rerender();
           return;
@@ -6217,12 +6218,12 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
         rerender();
       });
     }
-    action(actionsTd, expanded.has(set.id) ? "Hide Data" : "View Data", async () => {
+    btns.view = action(actionsTd, expanded.has(set.id) ? "Hide Data" : "View Data", async () => {
       if (expanded.has(set.id)) expanded.delete(set.id);
       else expanded.add(set.id);
       rerender();
     });
-    action(actionsTd, "Delete", async () => {
+    btns.del = action(actionsTd, "Delete", async () => {
       if (!confirm(`Delete the data set "${set.name}"?${set.token ? " Its QR code will stop working." : ""} Scores already placed in the grid are not changed.`)) {
         rerender();
         return;
@@ -6233,6 +6234,13 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
       presFormsSave();
       rerender();
     });
+    // the same order on every set: [Enter by hand] · Launch/Show QR Code · Get Responses · View Data · Style | Close QR Code · Delete
+    if (btns.close) btns.close.classList.add("pres-ds-close");
+    btns.del.classList.add("pres-ds-del");
+    const divider = document.createElement("span");
+    divider.className = "pres-ds-divider";
+    divider.setAttribute("aria-hidden", "true");
+    actionsTd.append(...[btns.launch, btns.show, btns.get, btns.view, btns.style, divider, btns.close, btns.del].filter(Boolean));
     tr2.appendChild(actionsTd);
     tbody.append(tr, tr2);
 
