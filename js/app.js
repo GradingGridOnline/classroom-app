@@ -5053,12 +5053,23 @@ function buildPresentationScoresPage(tool, cfg, container) {
 
       const labelTd = document.createElement("td");
       labelTd.textContent = `Group ${group}`;
-      const members = cfg.roster.filter((e) => e.group === group).map((e) => (e.name || "(unnamed)") + (ScoringModule.presentationAttendanceCode(cfg, e.studentId) && ScoringModule.presentationAttendanceCode(cfg, e.studentId) !== "P" ? ` (${ScoringModule.presentationAttendanceCode(cfg, e.studentId)})` : ""));
-      if (members.length > 0) {
-        const memberLine = document.createElement("div");
-        memberLine.className = "hint";
-        memberLine.textContent = members.join(", ");
-        labelTd.appendChild(memberLine);
+      // the group's students as a list: class number, name, pronunciation, school ID (plus any attendance code other than P)
+      const memberEntries = cfg.roster.filter((e) => e.group === group);
+      if (memberEntries.length > 0) {
+        const ul = document.createElement("ul");
+        ul.className = "pres-member-list";
+        memberEntries.forEach((e) => {
+          const li = document.createElement("li");
+          const code = ScoringModule.presentationAttendanceCode(cfg, e.studentId);
+          const part = (cls, text) => { const x = document.createElement("span"); x.className = cls; x.textContent = text; li.appendChild(x); };
+          part("pm-num", e.classNumber ? `#${e.classNumber}` : "—");
+          part("pm-name", e.name || "(unnamed)");
+          part("pm-pron", e.pronunciation || "");
+          part("pm-sid", e.schoolId || "");
+          part("pm-code", code && code !== "P" ? code : "");
+          ul.appendChild(li);
+        });
+        labelTd.appendChild(ul);
       }
       tr.appendChild(labelTd);
 

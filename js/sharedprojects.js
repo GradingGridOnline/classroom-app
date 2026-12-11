@@ -63,10 +63,14 @@
     async copyToCourse(toolId, item) {
       await RubricBankModule.ensureLoaded();
       RubricBankModule.mergeIn(item.rubrics);
-      const p = ScoringModule.addPresentationProject(toolId, item.name);
+      // the new project says "copy" so it's easy to tell apart (and it goes to the bottom of the Index)
+      const taken = new Set(ScoringModule.getPresentationConfig(toolId).projects.map((x) => x.name));
+      let name = `${item.name} (copy)`;
+      for (let n = 2; taken.has(name); n++) name = `${item.name} (copy ${n})`;
+      const p = ScoringModule.addPresentationProject(toolId, name);
       const src = clone(item.project);
       delete src.id;
-      Object.assign(p, src, { id: p.id, name: item.name, roster: [], values: {}, scoreUploads: [], selectedUploads: {}, sourceBankName: "", rubricBank: [] });
+      Object.assign(p, src, { id: p.id, name, roster: [], values: {}, scoreUploads: [], selectedUploads: {}, sourceBankName: "", rubricBank: [] });
       ScoringModule._normalizeProject(p);
       if (RubricBankModule.dirty) await RubricBankModule.save();
       return p;

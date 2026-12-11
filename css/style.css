@@ -2426,3 +2426,12 @@ html body .jr-pad .jr-pad-cmd, html body .jr-pad .jr-pad-screen, html body .jr-p
 html body .jr-pad .jr-pad-screen > .jr-pad-list:first-child { border-radius:10px 0 0 10px !important; }
 html body .jr-pad .jr-pad-screen > .jr-pad-detail:last-child { border-radius:0 10px 10px 0 !important; }
 html body .jr-pad .jr-pad-screen > .jr-pad-detail:only-child { border-radius:10px !important; }
+
+/* Presentation Calc → Scores: each group's students listed under its number */
+.pres-member-list { list-style:none; margin:4px 0 0; padding:0; display:grid; grid-template-columns:auto auto auto auto auto; justify-content:start; gap:2px 10px; font-size:.78rem; font-weight:400; text-transform:none; letter-spacing:normal; }
+.pres-member-list li { display:contents; }
+.pres-member-list li > span { white-space:nowrap; }
+.pres-member-list .pm-num { min-width:2.4em; color:var(--ink-soft); font-variant-numeric:tabular-nums; }
+.pres-member-list .pm-name { font-weight:600; color:var(--ink); }
+.pres-member-list .pm-pron, .pres-member-list .pm-sid { color:var(--ink-soft); }
+.pres-member-list .pm-code { font-weight:700; color:var(--marker); }
