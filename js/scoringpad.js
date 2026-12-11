@@ -90,7 +90,10 @@
       if (scoringMode !== "entry" && !modes().some((x) => x.id === scoringMode) && typeof showScoringMode === "function") { busy = false; showScoringMode("entry"); return; }
       const m = modes().find((x) => x.id === scoringMode) || modes()[0];
       const entry = scoringMode === "entry", ev = document.getElementById("scoring-mode-entry-view");
-      footMid.hidden = entry; bars.hidden = !entry;
+      // only when it changes: setting "hidden" again (even to the same value) wakes the observer below, which would
+      // run this again on the next frame, for ever, making parts of the page flicker
+      if (footMid.hidden !== entry) footMid.hidden = entry;
+      if (bars.hidden !== !entry) bars.hidden = !entry;
       bars.querySelectorAll(".jr-pad-bar").forEach((x) => { const on = x.dataset.page === entryPage; x.classList.toggle("on", on); x.setAttribute("aria-selected", String(on)); });
       if (ev) { ev.classList.toggle("sg-page-settings", entryPage === "settings"); ev.classList.toggle("sg-page-scores", entryPage !== "settings"); }
       dlabel.textContent = entry && entryPage === "settings" ? "Scoring Settings" : m.name;
