@@ -5000,8 +5000,8 @@ function buildPresentationScoresPage(tool, cfg, container) {
     });
     const totalTh = document.createElement("th");
     totalTh.textContent =
-      cfg.totalColumn.mode === "max" && cfg.totalColumn.maxPoints > 0
-        ? `Total Score (/${cfg.totalColumn.maxPoints})`
+      (ScoringModule.presentationTotalColumn(tool.id, cfg.id) || {}).maxPoints > 0
+        ? `Total Score (/${ScoringModule.presentationTotalColumn(tool.id, cfg.id).maxPoints})`
         : "Total Score";
     headRow.appendChild(totalTh);
     thead.appendChild(headRow);
@@ -5105,7 +5105,7 @@ function buildPresentationScoresPage(tool, cfg, container) {
         totalTd.textContent = "—";
       } else {
         const shown = Math.round(sum * 100) / 100;
-        const tcol = ScoringModule.presentationTotalColumn(tool.id, cfg.id, group) || cfg.totalColumn;
+        const tcol = ScoringModule.presentationTotalColumn(tool.id, cfg.id, group) || { mode: "raw" };
         totalTd.textContent =
           tcol.mode === "max" && tcol.maxPoints > 0
             ? `${shown}/${tcol.maxPoints}`
@@ -5184,18 +5184,7 @@ function buildPresentationScoresPage(tool, cfg, container) {
     page.appendChild(abs.section);
   }
 
-  // The raw / out-of-a-maximum choice is no longer offered here (raw points). A project still set to "out of a maximum"
-  // from before keeps working that way, and says so with a button to switch it to raw points.
-  if (cfg.totalColumn && cfg.totalColumn.mode === "max") {
-    const old = document.createElement("p");
-    old.className = "hint";
-    old.textContent = `This project still sends its Total Score to Main Scores out of a maximum of ${cfg.totalColumn.maxPoints || "?"} (an older setting). `;
-    const sw = document.createElement("button");
-    sw.type = "button"; sw.className = "btn btn-ghost btn-small"; sw.textContent = "Use raw points";
-    sw.addEventListener("click", async () => { ScoringModule.setTableTotalMode(tool.id, "raw", cfg.id); await saveScoringToolThen(tool, container); });
-    old.appendChild(sw);
-    page.appendChild(old);
-  }
+  // The Total Score is always out of the project's own maximum (from its rubrics); Main Scores scales it to the item.
   page.appendChild(presSectionFromBlock(buildPresentationPrintSection(tool, cfg), "Print"));
   page.appendChild(presSectionFromBlock(buildPresentationEmailSection(tool, cfg), "Email as PDF"));
   return page;

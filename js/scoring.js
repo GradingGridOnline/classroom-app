@@ -1324,16 +1324,24 @@ const ScoringModule = {
     return String(project.values[`${group}|${entryId}`] || "").toUpperCase() === "E";
   },
 
-  /** The Total Score column's settings for ONE group: the same, except that in "max" mode the maximum shrinks by the share of the total that this group is exempt from. */
+  /**
+   * A project's Total Score is always out of its own maximum, worked out from the rubrics: the sum of the weights when
+   * weights are set (so the total is a percentage), otherwise the sum of the rubrics' points. For ONE group, rubrics it is
+   * exempt from are left out of the maximum too. Main Scores then scales the total to the item's maximum
+   * (total ÷ maximum × item maximum), so the score is never inflated or deflated by a mismatch in points.
+   * (The old raw / out-of-a-maximum setting, project.totalColumn, is no longer used.)
+   */
   presentationTotalColumn(toolId, projectId, group) {
     const project = this.getPresentationProject(toolId, projectId);
     if (!project) return null;
-    const tc = project.totalColumn;
-    if (!tc || tc.mode !== "max" || !(tc.maxPoints > 0)) return tc;
-    const columns = this.presentationColumns(toolId, projectId);
-    const r = this._weightedTotal(columns, (col) => (this.isPresentationExempt(project, group, col.entryId) ? "E" : null));
-    if (!(r.fullMax > 0) || r.max === r.fullMax) return tc;
-    return { ...tc, maxPoints: Math.round(tc.maxPoints * (r.max / r.fullMax) * 100) / 100 };
+    let columns = this.presentationColumns(toolId, projectId);
+    // a column nobody has a score in yet (e.g. Peer Evaluation when it isn't used) doesn't count toward the maximum
+    const keys = Object.keys(project.values || {});
+    const used = columns.filter((c) => keys.some((k) => k.endsWith(`|${c.entryId}`) && String(project.values[k]).trim() !== ""));
+    if (used.length) columns = used;
+    const r = this._weightedTotal(columns, (col) => (group && this.isPresentationExempt(project, group, col.entryId) ? "E" : null));
+    const max = group ? r.max : r.fullMax;
+    return max > 0 ? { mode: "max", maxPoints: Math.round(max * 100) / 100 } : { mode: "raw", maxPoints: 0 };
   },
 
   /** The attendance code (P, A, L, E, …) a student has on the class date chosen for this project ("" if none). */

@@ -20,7 +20,8 @@ function buildPresStudentTable(tool, project, container, columns) {
   table.className = "attendance-table scoring-table";
   const rubricCols = columns.filter((c) => c.kind !== "peer");
   const peerCol = columns.find((c) => c.kind === "peer");
-  const maxMode = project.totalColumn.mode === "max" && project.totalColumn.maxPoints > 0;
+  const projMax = (ScoringModule.presentationTotalColumn(tool.id, project.id) || {}).maxPoints || 0;
+  const maxMode = projMax > 0;
   const fmt = (v) => (v === null || v === undefined ? "—" : String(Math.round(v * 100) / 100));
   const attLabel = presAttendanceLabel(project);
 
@@ -28,7 +29,7 @@ function buildPresStudentTable(tool, project, container, columns) {
   ["Group", "Student"].forEach((t) => { const th = document.createElement("th"); th.textContent = t; hr.appendChild(th); });
   rubricCols.forEach((c) => { const th = document.createElement("th"); th.textContent = c.points > 0 ? `${c.label} (/${c.points})` : c.label; hr.appendChild(th); });
   if (peerCol) { const th = document.createElement("th"); th.textContent = `Peer Evaluation (own rating)`; hr.appendChild(th); }
-  ["Group Total", attLabel ? `Attendance (${attLabel})` : "Attendance", "Penalty", "Override", maxMode ? `Student Total (/${project.totalColumn.maxPoints})` : "Student Total"].forEach((t) => {
+  ["Group Total", attLabel ? `Attendance (${attLabel})` : "Attendance", "Penalty", "Override", maxMode ? `Student Total (/${projMax})` : "Student Total"].forEach((t) => {
     const th = document.createElement("th"); th.textContent = t; hr.appendChild(th);
   });
   const thead = document.createElement("thead"); thead.appendChild(hr); table.appendChild(thead);
@@ -64,7 +65,7 @@ function buildPresStudentTable(tool, project, container, columns) {
     sel.addEventListener("change", () => { ScoringModule.setPresentationAbsenceOverride(tool.id, project.id, entry.studentId, sel.value); renderScoringToolView(tool, container); });
     ovTd.appendChild(sel); tr.appendChild(ovTd);
     const total = ScoringModule.computePresentationStudentSum(tool.id, project.id, entry.studentId);
-    cell(total === null ? "—" : maxMode ? `${fmt(total)}/${(ScoringModule.presentationTotalColumn(tool.id, project.id, entry.group) || project.totalColumn).maxPoints}` : fmt(total), "attendance-stat-cell");
+    cell(total === null ? "—" : maxMode ? `${fmt(total)}/${(ScoringModule.presentationTotalColumn(tool.id, project.id, entry.group) || { maxPoints: projMax }).maxPoints}` : fmt(total), "attendance-stat-cell");
     tbody.appendChild(tr);
   });
   table.appendChild(tbody);
