@@ -187,6 +187,7 @@
 </ul>
 <h4>Using it</h4>
 <ul>
+<li><b>Enter on the seating chart</b> (students trackers only): under each score column, <b>▦ Seating ▾</b> opens a box of the rows that take scores in that column (its sub-rows, or the column itself). Click one: the table becomes the current seating chart, each desk with its student and a score box. <b>Enter</b> moves to the next desk; the menu at the top switches to another column or row; <b>◂ Table</b> goes back. Quiz/test columns and group trackers don't have it.</li>
 <li>Type scores into the boxes. The <b>Scoring ◯ Choose boxes</b> switch (in Edit Settings) lets you switch off boxes that don't apply to someone (switch back to Scoring to type).</li>
 <li><b>Total Score ◯ Columns</b> switch (in Edit Settings) — decides whether Main Scores uses each row's total or lets an item pick one single column (choose it in that item's Sources).</li>
 <li><b>Assign Multiple Scores</b> — tick the <b>Columns</b> and the <b>Rows</b> (or sub-rows) to fill, then click the button: everyone gets the column's maximum score in those boxes. If the tracker has sub-rows, only sub-rows are offered. Columns with no maximum use the box “Score for columns without a maximum”.</li>
