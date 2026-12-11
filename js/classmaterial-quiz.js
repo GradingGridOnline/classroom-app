@@ -61,6 +61,33 @@
   const rebuildTabs = () => { try { if (typeof renderScoringToolTabs === "function") renderScoringToolTabs(); } catch (e) {} };
   // the quiz page open in the pad: { libId, view } (null = the index)
   let page = null, sel = null, padCtl = "filter";
+  // View: normal (index + information), expanded (information covers the index), full (fills the display)
+  const QVIEWS = [["normal", "Normal view", "The index and the information side by side"], ["expanded", "Expanded view", "The information covers the index"], ["full", "Full screen", "The information fills the whole screen"]];
+  let qview = "normal"; try { const v = localStorage.getItem("ggo-cmq-view"); if (QVIEWS.some((x) => x[0] === v)) qview = v; } catch (e) {}
+  function setQView(k, host) {
+    const was = qview; qview = k; try { localStorage.setItem("ggo-cmq-view", k); } catch (e) {}
+    if (k === "full") { try { if (!document.fullscreenElement && host.requestFullscreen) host.requestFullscreen().catch(() => {}); } catch (e) {} }
+    else if (was === "full") { try { if (document.fullscreenElement === host) document.exitFullscreen().catch(() => {}); } catch (e) {} }
+    draw(host, true);
+  }
+  // Esc out of the browser's full screen: back to the normal view
+  document.addEventListener("fullscreenchange", () => { if (qview === "full" && hostEl && !document.fullscreenElement && hostEl.isConnected && hostEl.classList.contains("cmq-v-full")) setQView("normal", hostEl); });
+  function qviewMenu(host) {
+    const w = mk("span", "pcp-viewwrap cmq-viewwrap"), cur = QVIEWS.find((x) => x[0] === qview);
+    const menu = mk("div", "pcp-viewmenu"); menu.hidden = true; menu.setAttribute("role", "menu");
+    const btn = b(`${cur[1]} ▾`, () => { menu.hidden = !menu.hidden; if (!menu.hidden) { const f = menu.querySelector("[aria-checked=true]"); if (f) f.focus(); } }, "btn btn-ghost btn-small pcp-viewbtn", "How the information is shown");
+    btn.setAttribute("aria-haspopup", "menu");
+    QVIEWS.forEach(([k, label, tip]) => {
+      const it = mk("button", `pcp-viewitem${k === qview ? " on" : ""}`); it.type = "button"; it.setAttribute("role", "menuitemradio"); it.setAttribute("aria-checked", String(k === qview)); it.title = tip;
+      it.append(mk("span", "pcp-viewcheck", k === qview ? "✓" : ""), mk("span", "", label));
+      it.addEventListener("click", (e) => { e.stopPropagation(); menu.hidden = true; setQView(k, host); });
+      menu.appendChild(it);
+    });
+    menu.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); menu.hidden = true; btn.focus(); } });
+    w.append(btn, menu);
+    return w;
+  }
+  document.addEventListener("click", (e) => { document.querySelectorAll(".cmq-viewwrap").forEach((w) => { if (!w.contains(e.target)) { const m = w.querySelector(".pcp-viewmenu"); if (m) m.hidden = true; } }); }, true);
   const UPLOADS = "__uploads"; let upSel = null; // the uploaded test shown ("import" = matching a new file's columns)
   try { padCtl = localStorage.getItem("ggo-quiz-pad-ctl") || "filter"; } catch (e) {}
   let hostEl = null;
@@ -870,6 +897,8 @@
     if (pendingHost) { host = pendingHost; hostEl = host; pendingHost = null; } // the section was re-rendered while loading
     mirrorPadCss();
     host.textContent = ""; host.classList.add("qts-root", "cmq-host");
+    host.classList.toggle("cmq-v-expanded", !page && qview === "expanded");
+    host.classList.toggle("cmq-v-full", !page && qview === "full");
     const lib = c.getLib(), cid = live(), q = F.q.trim().toLowerCase();
     const rows = model.rows.filter((r) => r.d.kind !== "test");
     const all = lib.items.map((it) => ({ it, uses: rows.filter((r) => r.d.libId === it.id) }));
@@ -1043,8 +1072,10 @@
       else if (quizzesView) db.appendChild(quizDetail(host, c, open.it, open.uses));
       else if (!selCourse || selCourse === cid || selCourse === HOMELESS) db.appendChild(detail(host, c, open.it, open.uses));
       else { const co = model.courses.find((x) => x.id === selCourse); db.appendChild(co ? otherDetail(host, c, open.it, open.uses, co) : detail(host, c, open.it, open.uses)); }
-      const mg = db.querySelector(".cmq-info > .cmq-manage"); // Duplicate / Rename / Export / Delete sit in the "Quiz information" line
-      if (mg) { mg.classList.add("cmq-manage-head"); dh.appendChild(mg); }
+      const mg = db.querySelector(".cmq-info > .cmq-manage"); // Duplicate / Rename / Export / Delete sit under the picked quiz in the index
+      const onRow = rowsEl.querySelector(".jr-pad-row.on");
+      if (mg && onRow) { mg.classList.add("cmq-manage-row"); onRow.after(mg); } else if (mg) mg.remove();
+      dh.appendChild(qviewMenu(host));
       det.appendChild(db);
       screen.append(list, det);
     }
@@ -1063,6 +1094,7 @@
     const wrap = host.querySelector(".cmq-pad"), screen = wrap && wrap.querySelector(".jr-pad-stack > .jr-pad-screen:not(.jr-pad-alt)");
     if (!screen || !wrap.offsetHeight) return;
     if (screen.classList.contains("cmq-pagemode")) { screen.style.height = "auto"; return; } // a quiz's page: full length, the page scrolls
+    if (host.classList.contains("cmq-v-full")) { screen.style.height = ""; return; } // CSS stretches it to the display
     const ring = 8, top = wrap.getBoundingClientRect().top + window.scrollY, rest = wrap.offsetHeight - screen.offsetHeight;
     let end = 0;
     for (const el of document.body.children) {
@@ -1215,9 +1247,32 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 .cmq-bsel { max-width:180px; font:inherit; font-size:.8rem; padding:2px 4px; }
 .cmq-pct { width:12px; color:var(--ink-soft); } .cmq-bnote { font-size:.72rem; color:var(--ink-soft); }
 .cmq-upload { display:flex; flex-direction:column; gap:12px; }
-/* Quiz information and uploaded tests: stat tiles, then numbered sections (the Paper Grader's look) */
-.cmq-host .jr-pad-detbody:has(> .cmq-pg) { overflow:auto; }
-.cmq-info.cmq-pg { flex:1 1 auto; min-height:0; overflow:auto; gap:12px; }
+/* Quiz information and uploaded tests: stat tiles, then numbered sections (the Paper Grader's look) running edge to edge */
+.cmq-host .jr-pad-detbody:has(> .cmq-pg) { display:block !important; overflow:auto; padding:10px 14px 18px !important; }
+.cmq-host .jr-pad-detbody:has(> .cmq-pg) > .cmq-info.cmq-pg { display:flex; flex-direction:column; flex:none; min-height:0; overflow:visible; gap:12px; }
+.cmq-info.cmq-pg, .cmq-upload.cmq-pg { max-width:none !important; }
+.cmq-pg .cmq-quads { margin:0 -14px; gap:10px; }
+.cmq-pg .cmq-quads > .cmq-pq.cmq-bridge { margin:0; }
+.cmq-pq.pg-q-rub { --qc:#3d6fb6; } .cmq-pq.pg-q-qr { --qc:#b4443c; } .cmq-pq.pg-q-text { --qc:#2f8f6b; } .cmq-pq.pg-q-photo { --qc:#c07a1c; } .cmq-pq.pg-q-fb { --qc:#8a4fbf; }
+[data-theme="tron-legacy"] .cmq-pq.pg-q-rub { --qc:#00d9ff; } [data-theme="tron-legacy"] .cmq-pq.pg-q-qr { --qc:#ff6b6b; } [data-theme="tron-legacy"] .cmq-pq.pg-q-text { --qc:#3dffb0; } [data-theme="tron-legacy"] .cmq-pq.pg-q-photo { --qc:#ffb347; } [data-theme="tron-legacy"] .cmq-pq.pg-q-fb { --qc:#c792ff; }
+.cmq-pg .cmq-quads > .cmq-pq, [data-theme] .cmq-pg .cmq-quads > .cmq-pq { border-radius:0; border-right:0; border-left:6px solid var(--qc); box-shadow:none;
+  background:color-mix(in srgb, color-mix(in srgb, var(--qc) 40%, #000) 14%, transparent); }
+.cmq-pg .cmq-quads > .cmq-pq > .pg-quadhead, [data-theme] .cmq-pg .cmq-quads > .cmq-pq > .pg-quadhead { background:color-mix(in srgb, color-mix(in srgb, var(--qc) 40%, #000) 24%, transparent); }
+.cmq-pg .cmq-quads > .cmq-pq .pg-quadnum { background:var(--qc); }
+/* Duplicate / Rename / Export / Delete under the picked quiz in the index */
+.cmq-host .jr-pad-rows > .cmq-manage-row { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px; margin:0; padding:2px 12px 8px; border:0; border-left:3px solid var(--green); background:color-mix(in srgb, var(--green) 8%, transparent); }
+[data-theme="tron-legacy"] .cmq-host .jr-pad-rows > .cmq-manage-row { border-left-color:#00d9ff; background:rgba(0,217,255,.06); border-top:0; }
+.cmq-manage-row .btn { padding:2px 8px; font-size:.72rem; letter-spacing:0; text-transform:none; white-space:nowrap; }
+.cmq-host .jr-pad-dethead > .cmq-viewwrap { margin-left:auto; }
+/* View: Expanded (the information covers the index) and Full screen (fills the display) */
+.cmq-host.cmq-v-expanded .jr-pad-screen, .cmq-host.cmq-v-full .jr-pad-screen, [data-theme] .cmq-host.cmq-v-expanded .jr-pad-screen, [data-theme] .cmq-host.cmq-v-full .jr-pad-screen { grid-template-columns:minmax(0, 1fr) !important; }
+.cmq-host.cmq-v-expanded .jr-pad-screen > .jr-pad-list, .cmq-host.cmq-v-full .jr-pad-screen > .jr-pad-list { display:none !important; }
+.cmq-host.cmq-v-full .cmq-pad { position:fixed !important; inset:0; z-index:9000; margin:0 !important; max-width:none !important; width:auto !important; border-radius:0 !important; background:var(--paper); overflow:hidden; display:flex !important; flex-direction:column; padding:0 !important; }
+.cmq-host.cmq-v-full .cmq-pad > .jr-stage-head, .cmq-host.cmq-v-full .cmq-pad > .jr-stage-foot, .cmq-host.cmq-v-full .jr-pad-stack > .jr-pad-cmd, .cmq-host.cmq-v-full .jr-pad-stack > :not(.jr-pad-screen), .cmq-host.cmq-v-full .jr-pad-stack::before, .cmq-host.cmq-v-full .jr-pad-stack::after { display:none !important; }
+.cmq-host.cmq-v-full .jr-pad-stack { flex:1 1 auto; min-height:0; display:flex !important; flex-direction:column; margin:0 !important; padding:0 !important; gap:0 !important; }
+.cmq-host.cmq-v-full .jr-pad-stack > .jr-pad-screen { flex:1 1 auto; min-height:0; height:auto !important; border-radius:0 !important; margin:0 !important; }
+.cmq-host.cmq-v-full:fullscreen { background:var(--paper); }
+[data-theme="tron-legacy"] .cmq-host.cmq-v-full .cmq-pad, [data-theme="tron-legacy"] .cmq-host.cmq-v-full:fullscreen { background:#020c12; }
 .cmq-pg > .pg-stats { gap:8px; } .cmq-pg > .pg-stats .pg-stat { padding:4px 12px; min-width:80px; } .cmq-pg > .pg-stats .pg-statv { font-size:1.15rem; }
 .cmq-pg .cmq-quads { flex:none; }
 .cmq-pg .pg-quadbody .cmq-line { padding:4px 0; }

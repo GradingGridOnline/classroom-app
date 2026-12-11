@@ -310,13 +310,13 @@
 .pcp-host .pcp-sec-c1 { --sc:#3d6fb6; } .pcp-host .pcp-sec-c2 { --sc:#8a4fbf; } .pcp-host .pcp-sec-c3 { --sc:#c07a1c; } .pcp-host .pcp-sec-c4 { --sc:#2f8f6b; }
 .pcp-host .pcp-sec-groups { --sc:#2f8f6b; } .pcp-host .pcp-sec-rubrics { --sc:#3d6fb6; } .pcp-host .pcp-sec-qr { --sc:#c07a1c; } .pcp-host .pcp-sec-scores { --sc:#8a4fbf; }
 /* View ▾ */
-.pcp-host .pcp-viewwrap { position:relative; margin-left:auto; }
-.pcp-host .pcp-viewmenu { position:absolute; right:0; top:calc(100% + 4px); z-index:30; min-width:180px; background:var(--card); border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.25); padding:4px; display:flex; flex-direction:column; }
-.pcp-host .pcp-viewmenu[hidden] { display:none; }
-.pcp-host .pcp-viewitem { display:flex; align-items:center; gap:8px; background:none; border:0; padding:7px 10px; border-radius:6px; font:inherit; font-size:.88rem; color:var(--ink); cursor:pointer; text-align:left; text-transform:none; letter-spacing:normal; }
-.pcp-host .pcp-viewitem:hover, .pcp-host .pcp-viewitem:focus-visible { background:color-mix(in srgb, var(--green) 14%, transparent); outline:none; }
-.pcp-host .pcp-viewitem.on { font-weight:700; }
-.pcp-host .pcp-viewcheck { width:1em; }
+:is(.pcp-host, .cmq-host) .pcp-viewwrap { position:relative; margin-left:auto; }
+:is(.pcp-host, .cmq-host) .pcp-viewmenu { position:absolute; right:0; top:calc(100% + 4px); z-index:30; min-width:180px; background:var(--card); border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.25); padding:4px; display:flex; flex-direction:column; }
+:is(.pcp-host, .cmq-host) .pcp-viewmenu[hidden] { display:none; }
+:is(.pcp-host, .cmq-host) .pcp-viewitem { display:flex; align-items:center; gap:8px; background:none; border:0; padding:7px 10px; border-radius:6px; font:inherit; font-size:.88rem; color:var(--ink); cursor:pointer; text-align:left; text-transform:none; letter-spacing:normal; }
+:is(.pcp-host, .cmq-host) .pcp-viewitem:hover, :is(.pcp-host, .cmq-host) .pcp-viewitem:focus-visible { background:color-mix(in srgb, var(--green) 14%, transparent); outline:none; }
+:is(.pcp-host, .cmq-host) .pcp-viewitem.on { font-weight:700; }
+:is(.pcp-host, .cmq-host) .pcp-viewcheck { width:1em; }
 /* Expanded: the project covers the Index */
 .pcp-host.pcp-v-expanded .jr-pad-screen, .pcp-host.pcp-v-full .jr-pad-screen, [data-theme] .pcp-host.pcp-v-expanded .jr-pad-screen, [data-theme] .pcp-host.pcp-v-full .jr-pad-screen { grid-template-columns:minmax(0, 1fr) !important; }
 .pcp-host.pcp-v-expanded .jr-pad-list, .pcp-host.pcp-v-full .jr-pad-list { display:none !important; }
@@ -328,9 +328,9 @@
 .pcp-host.pcp-v-full .jr-pad-screen { flex:1 1 auto; min-height:0; height:auto !important; border-radius:0 !important; margin:0 !important; }
 .pcp-host.pcp-v-full:fullscreen { background:var(--paper); }
 [data-theme="tron-legacy"] .pcp-host.pcp-v-full .pcp-pad, [data-theme="tron-legacy"] .pcp-host.pcp-v-full:fullscreen { background:#020c12; }
-[data-theme="tron-legacy"] .pcp-host .pcp-viewmenu { background:#04141c; border-color:#00d9ff; }
-[data-theme="tron-legacy"] .pcp-host .pcp-viewitem { color:#cfefff; }
-[data-theme="tron-legacy"] .pcp-host .pcp-viewitem:hover, [data-theme="tron-legacy"] .pcp-host .pcp-viewitem:focus-visible { background:rgba(0,217,255,.15); }
+[data-theme="tron-legacy"] :is(.pcp-host, .cmq-host) .pcp-viewmenu { background:#04141c; border-color:#00d9ff; }
+[data-theme="tron-legacy"] :is(.pcp-host, .cmq-host) .pcp-viewitem { color:#cfefff; }
+[data-theme="tron-legacy"] :is(.pcp-host, .cmq-host) .pcp-viewitem:hover, [data-theme="tron-legacy"] :is(.pcp-host, .cmq-host) .pcp-viewitem:focus-visible { background:rgba(0,217,255,.15); }
 .pcp-host .pcp-sechead { position:sticky; top:0; z-index:3; display:flex; align-items:center; gap:12px; padding:10px 14px; background:color-mix(in srgb, var(--sc) 13%, var(--paper)); border-bottom:1px solid color-mix(in srgb, var(--sc) 35%, var(--line)); }
 .pcp-host .pcp-sec.shut .pcp-sechead { border-bottom:0; }
 .pcp-host .pcp-sec.shut .pcp-secbody { display:none; }
