@@ -1244,3 +1244,23 @@ html[data-textsize="large"] { font-size: 118%; }
 .pres-dataset-table .pres-ds-info td:nth-child(2), .pres-dataset-table .pres-ds-info td:nth-child(1) { overflow-wrap: anywhere; }
 .pres-phrase-use { white-space: nowrap; }
 .pres-phrase-use input[type="checkbox"] { width: auto; min-width: 0; flex: none; margin: 0; }
+
+/* QR Forms: scoring mode for Teacher / Audience data sets */
+.pres-ds-outer { display: flex; flex-direction: column; gap: 8px; }
+.pres-ds-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.pres-ds-mode label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.pres-ds-mode select { max-width: 100%; }
+.pres-ds-mode .hint { flex-basis: 100%; margin: 0; }
+.pres-ds-count { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.pres-ds-count input { width: auto; margin: 0; }
+.pres-ds-tag { margin-top: 4px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--green); }
+[data-theme="tron-legacy"] .pres-ds-tag { color: #00d9ff; }
+.pres-ds-manual { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; display: flex; flex-direction: column; gap: 4px; }
+.pres-ds-manualhead { margin: 0 0 4px; font-size: 0.9rem; }
+.pres-ds-mrow > summary { display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 3px 0; flex-wrap: wrap; }
+.pres-ds-mrow > summary strong { min-width: 5.5em; }
+.pres-ds-mgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px 12px; padding: 4px 0 8px 1.5em; }
+.pres-ds-mgrid label { display: flex; flex-direction: column; gap: 2px; font-size: 0.82rem; }
+[data-theme="tron-legacy"] .pres-ds-manual { border-color: rgba(0, 217, 255, 0.3); }
+.pres-ds-count { flex-direction: column; gap: 3px; font-size: 0.8rem; }
+.pres-ds-count input[type="checkbox"] { appearance: auto; -webkit-appearance: checkbox; width: 18px !important; height: 18px; min-width: 0; padding: 0; border: 0; background: none; box-shadow: none; flex: none; }

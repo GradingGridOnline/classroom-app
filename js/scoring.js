@@ -1668,12 +1668,92 @@ const ScoringModule = {
     return chosen ? [chosen] : [];
   },
 
+  // ---------- Scoring modes for Teacher / Audience data sets (as for quizzes): how several QR forms make one score ----------
+  /** { type: "standard"|"manual"|"fill"|"compare"|"average", compare: "gain"|"shift", average: "zeros"|"skip", manual: { group: { set, r: { entryId: setId } } } } */
+  presDataMode(project, kind) {
+    const m = project && project.dataModes && project.dataModes[kind];
+    return m && ["standard", "manual", "fill", "compare", "average"].includes(m.type) ? m : { type: "standard" };
+  },
+  setPresDataMode(toolId, projectId, kind, patch) {
+    const project = this.getPresentationProject(toolId, projectId);
+    if (!project || (kind !== "teacher" && kind !== "audience")) return;
+    if (!project.dataModes || typeof project.dataModes !== "object") project.dataModes = {};
+    const m = Object.assign({ type: "standard", compare: "gain", average: "skip", manual: {} }, project.dataModes[kind] || {}, patch);
+    project.dataModes[kind] = m;
+  },
+  presDataModeLabel(project, kind) {
+    const m = this.presDataMode(project, kind);
+    if (m.type === "compare") return `Comparative · ${m.compare === "shift" ? "shifted scale" : "learning gain"}`;
+    if (m.type === "average") return `Averaged · ${m.average === "zeros" ? "missed forms count 0" : "missed forms skipped"}`;
+    return { standard: "Standard", manual: "Selective manual", fill: "Fill in the blank" }[m.type];
+  },
+  /** Whether a data set is ticked to count (Fill in the blank, Comparative, Averaged). */
+  presSetCounts(set) { return !!set && set.counts !== false; },
+  /** One data set's averages, cell by cell: { "group|entryId": avg } (a student's score for their own group left out). */
+  presentationSetAverages(toolId, projectId, set) {
+    const latest = new Map();
+    this.presentationCountedScores(toolId, projectId, set).counted.forEach(([who, group, entryId, value]) => latest.set(`${who}|${group}|${entryId}`, { group, entryId, value }));
+    const t = {};
+    latest.forEach(({ group, entryId, value }) => { const k = `${group}|${entryId}`; if (!t[k]) t[k] = { sum: 0, n: 0 }; t[k].sum += value; t[k].n += 1; });
+    const out = {};
+    Object.entries(t).forEach(([k, v]) => { out[k] = v.sum / v.n; });
+    return out;
+  },
+  /** The value of every cell of one kind by its scoring mode: { "group|entryId": value }. */
+  presModeValues(toolId, projectId, kind) {
+    const project = this.getPresentationProject(toolId, projectId);
+    if (!project) return {};
+    const mode = this.presDataMode(project, kind);
+    const sets = this.presentationDataSets(toolId, projectId, kind);
+    const avgOf = new Map(), avg = (set) => { if (!avgOf.has(set.id)) avgOf.set(set.id, this.presentationSetAverages(toolId, projectId, set)); return avgOf.get(set.id); };
+    const columns = this.presentationColumns(toolId, projectId).filter((c) => c.kind === kind);
+    const groups = this.presentationGroups(toolId, projectId);
+    const chosen = this.presentationSelectedSet(toolId, projectId, kind);
+    const ticked = sets.filter((x) => this.presSetCounts(x));
+    const out = {};
+    const each = (fn) => groups.forEach((g) => columns.forEach((c) => { const v = fn(g, c, `${g}|${c.entryId}`); if (v !== null && v !== undefined && Number.isFinite(v)) out[`${g}|${c.entryId}`] = v; }));
+    if (mode.type === "standard") { if (chosen) each((g, c, k) => avg(chosen)[k]); return out; }
+    if (mode.type === "manual") {
+      const byId = new Map(sets.map((x) => [x.id, x]));
+      each((g, c, k) => {
+        const pick = (mode.manual || {})[g] || {};
+        const set = byId.get((pick.r || {})[c.entryId]) || byId.get(pick.set) || chosen;
+        return set ? avg(set)[k] : null;
+      });
+      return out;
+    }
+    if (mode.type === "fill") { each((g, c, k) => { const hit = ticked.find((x) => avg(x)[k] !== undefined); return hit ? avg(hit)[k] : null; }); return out; }
+    if (mode.type === "compare") {
+      if (ticked.length < 2) return out;
+      const a = ticked[0], z = ticked[ticked.length - 1];
+      each((g, c, k) => {
+        const v1 = avg(a)[k], v2 = avg(z)[k];
+        if (v1 === undefined || v2 === undefined || !(c.points > 0)) return null;
+        const pre = v1 / c.points, post = v2 / c.points;
+        const pct = mode.compare === "shift" ? 0.5 + (post - pre) / 2 : pre >= 1 ? (post >= 1 ? 1 : 0) : Math.max(0, (post - pre) / (1 - pre));
+        return pct * c.points;
+      });
+      return out;
+    }
+    if (mode.type === "average") {
+      each((g, c, k) => {
+        const vals = ticked.map((x) => avg(x)[k]);
+        const got = vals.filter((v) => v !== undefined);
+        if (!got.length) return null;
+        const use = mode.average === "zeros" ? vals.map((v) => (v === undefined ? 0 : v)) : got;
+        return use.reduce((t, v) => t + v, 0) / use.length;
+      });
+      return out;
+    }
+    return out;
+  },
+
   /** Loads the data set in use for one kind into the Scores grid: that kind's cells are cleared first (so nothing left over from another data set stays), then filled with the averages. Returns { applied, clamped }. */
   presLoadDataSet(toolId, projectId, kind) {
     const project = this.getPresentationProject(toolId, projectId);
     if (!project) return { applied: 0, clamped: 0 };
     const set = this.presentationSelectedSet(toolId, projectId, kind);
-    if (!set) return { applied: 0, clamped: 0 };
+    if (!set && (kind === "peer" || this.presDataMode(project, kind).type === "standard")) return { applied: 0, clamped: 0 };
     const groups = this.presentationGroups(toolId, projectId);
     if (kind === "peer") {
       groups.forEach((group) => delete project.values[`${group}|peer`]);
@@ -1690,11 +1770,13 @@ const ScoringModule = {
     const result = { filled: {}, clamped: 0, used: {} };
     ["teacher", "audience", "peer"].forEach((kind) => {
       const set = this.presentationSelectedSet(toolId, projectId, kind);
-      if (!set) return;
+      const project = this.getPresentationProject(toolId, projectId);
+      const moded = kind !== "peer" && this.presDataMode(project, kind).type !== "standard";
+      if (!set && !moded) return;
       const r = kind === "peer" ? this.presApplyPeerAverages(toolId, projectId) : this.presApplySheetAverages(toolId, projectId, kind);
       result.filled[kind] = r.applied;
       result.clamped += r.clamped;
-      result.used[kind] = set.name;
+      result.used[kind] = moded ? this.presDataModeLabel(project, kind) : set.name;
     });
     return result;
   },
@@ -1765,7 +1847,10 @@ const ScoringModule = {
     const groups = new Set(this.presentationGroups(toolId, projectId));
     let applied = 0;
     let clamped = 0;
-    Object.entries(this.presentationSheetAverages(toolId, projectId, kind)).forEach(([key, stat]) => {
+    // by the kind's scoring mode (Standard = the data set in use)
+    Object.entries(this.presModeValues(toolId, projectId, kind)).forEach(([key, v]) => {
+      const [g, entryId] = [Number(key.split("|")[0]), key.slice(key.indexOf("|") + 1)];
+      const stat = { group: g, entryId, avg: v };
       const column = columns.find((c) => c.entryId === stat.entryId);
       if (!column || !groups.has(stat.group)) return;
       let value = stat.avg;

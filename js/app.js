@@ -6165,17 +6165,60 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
   const chosen = ScoringModule.presentationSelectedSet(tool.id, project.id, kind);
 
   /** Puts the data set in use for this kind into the scoring grid. Returns a sentence for the status line ("" if there is none). */
+  const moded = kind === "teacher" || kind === "audience";
+  const mode = moded ? ScoringModule.presDataMode(project, kind) : { type: "standard" };
+  const ticks = !!moded && ["fill", "compare", "average"].includes(mode.type); // these modes use the ticked sets
   const loadIntoGrid = () => {
     const now = ScoringModule.presentationSelectedSet(tool.id, project.id, kind);
-    if (!now) return "";
+    if (!now && !ticks && ScoringModule.presDataMode(project, kind).type !== "manual") return "";
     const r = ScoringModule.presLoadDataSet(tool.id, project.id, kind); // clears this kind's cells first, then fills them
     return ` Loaded into the scoring grid (${r.applied} cell(s))` + (r.clamped > 0 ? `; ${r.clamped} average(s) above the rubric's points were limited to it` : "") + ".";
   };
 
+  const outer = document.createElement("div");
+  outer.className = "pres-ds-outer";
+  const reload = (what) => { say(what + loadIntoGrid()); presFormsSave(); rerender(); };
+  // Scoring mode (Teacher / Audience, as for quizzes): how several QR forms make one score
+  if (moded) {
+    const mb = document.createElement("div");
+    mb.className = "pres-ds-mode";
+    const lab = document.createElement("label");
+    lab.textContent = "Scoring mode";
+    const ms = document.createElement("select");
+    [["standard", "Standard — the data set in use"], ["manual", "Selective manual — choose a data set per group"], ["fill", "Fill in the blank — ticked sets fill each other's gaps"], ["compare", "Comparative — first vs last ticked set"], ["average", "Averaged — ticked sets averaged"]].forEach(([v, t]) => {
+      const o = document.createElement("option"); o.value = v; o.textContent = t; ms.appendChild(o);
+    });
+    ms.value = mode.type;
+    ms.addEventListener("change", () => { ScoringModule.setPresDataMode(tool.id, project.id, kind, { type: ms.value }); reload(`Scoring mode: ${ScoringModule.presDataModeLabel(project, kind)}.`); });
+    lab.appendChild(ms);
+    mb.appendChild(lab);
+    const sub = (opts, cur, field) => {
+      const x = document.createElement("select");
+      opts.forEach(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; x.appendChild(o); });
+      x.value = cur;
+      x.addEventListener("change", () => { ScoringModule.setPresDataMode(tool.id, project.id, kind, { [field]: x.value }); reload(`Scoring mode: ${ScoringModule.presDataModeLabel(project, kind)}.`); });
+      mb.appendChild(x);
+    };
+    if (mode.type === "compare") sub([["gain", "Learning gain (share of possible improvement; a drop = 0)"], ["shift", "Shifted scale (50% = no change)"]], mode.compare || "gain", "compare");
+    if (mode.type === "average") sub([["skip", "A set without a score is skipped"], ["zeros", "A set without a score counts 0"]], mode.average || "skip", "average");
+    const help = document.createElement("p");
+    help.className = "hint";
+    help.textContent = {
+      standard: "The data set marked In use fills the Scores grid.",
+      manual: "Each group's scores come from the data set chosen for it below (In use for the rest); open a group's row to choose per rubric.",
+      fill: "Every ticked data set, oldest first: each cell keeps the first score it gets; later sets only fill cells still empty.",
+      compare: "Each cell compares the first ticked data set with the last. Tick exactly the two to compare (or more: the first and last count).",
+      average: "Each cell is the average of the ticked data sets.",
+    }[mode.type];
+    mb.appendChild(help);
+    outer.appendChild(mb);
+  }
   const table = document.createElement("table");
   table.className = "roster-table pres-dataset-table";
+  outer.appendChild(table);
   // each data set takes two lines: its name, QR code, last update and responses; then its buttons
-  table.innerHTML = "<thead><tr><th>In use</th><th>Data set</th><th>QR code</th><th>Last updated</th><th>Responses</th></tr></thead>";
+  table.innerHTML = `<thead><tr><th>${ticks ? "Counts" : "In use"}</th><th>Data set</th><th>QR code</th><th>Last updated</th><th>Responses</th></tr></thead>`;
+  const tickedSets = sets.filter((x) => ScoringModule.presSetCounts(x));
   if (sets.length === 0) {
     const tbody = document.createElement("tbody");
     const tr = document.createElement("tr");
@@ -6218,7 +6261,19 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
     const useTd = document.createElement("td");
     useTd.rowSpan = 2;
     useTd.className = "pres-ds-use";
-    if (chosen && chosen.id === set.id) {
+    if (ticks) { // this set counts or not (Fill in the blank, Comparative, Averaged)
+      const l = document.createElement("label");
+      l.className = "pres-ds-count";
+      const c = document.createElement("input");
+      c.type = "checkbox"; c.checked = ScoringModule.presSetCounts(set);
+      c.addEventListener("change", () => { set.counts = c.checked; reload(`"${set.name}" ${c.checked ? "counts" : "no longer counts"}.`); });
+      l.append(c, document.createTextNode("Counts"));
+      useTd.appendChild(l);
+      if (mode.type === "compare" && c.checked && tickedSets.length >= 2) {
+        const i = tickedSets.indexOf(set);
+        if (i === 0 || i === tickedSets.length - 1) { const t = document.createElement("div"); t.className = "pres-ds-tag"; t.textContent = i === 0 ? "Before" : "After"; useTd.appendChild(t); }
+      }
+    } else if (chosen && chosen.id === set.id) {
       const badge = document.createElement("span");
       badge.className = "pres-inuse-badge";
       badge.textContent = "● In use";
@@ -6427,7 +6482,56 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
     }
     table.appendChild(tbody);
   });
-  return table;
+  // Selective manual: which data set each group's scores come from (and, opened, each rubric's)
+  if (moded && mode.type === "manual" && sets.length) {
+    const box = document.createElement("div");
+    box.className = "pres-ds-manual";
+    const h = document.createElement("h4");
+    h.className = "pres-ds-manualhead";
+    h.textContent = "Data set for each group";
+    box.appendChild(h);
+    const groups = ScoringModule.presentationGroups(tool.id, project.id);
+    const cols = ScoringModule.presentationColumns(tool.id, project.id).filter((c) => c.kind === kind);
+    const manual = mode.manual || {};
+    const pickSel = (cur, dflt, onPick) => {
+      const x = document.createElement("select");
+      const o0 = document.createElement("option"); o0.value = ""; o0.textContent = dflt; x.appendChild(o0);
+      sets.forEach((st) => { const o = document.createElement("option"); o.value = st.id; o.textContent = st.name; x.appendChild(o); });
+      x.value = cur && sets.some((st) => st.id === cur) ? cur : "";
+      x.addEventListener("change", () => onPick(x.value));
+      return x;
+    };
+    const save = (g, patch) => {
+      const m = Object.assign({}, manual);
+      m[g] = Object.assign({ set: "", r: {} }, m[g] || {}, patch);
+      ScoringModule.setPresDataMode(tool.id, project.id, kind, { manual: m });
+      reload(`Group ${g}: data set chosen.`);
+    };
+    if (!groups.length) { const p = document.createElement("p"); p.className = "hint"; p.textContent = "No groups yet."; box.appendChild(p); }
+    groups.forEach((g) => {
+      const pick = manual[g] || {};
+      const row = document.createElement("details");
+      row.className = "pres-ds-mrow";
+      if (pick.r && Object.keys(pick.r).length) row.open = true;
+      const sm = document.createElement("summary");
+      const nm = document.createElement("strong"); nm.textContent = `Group ${g}`;
+      sm.append(nm, pickSel(pick.set, `In use${chosen ? ` (${chosen.name})` : ""}`, (v) => save(g, { set: v })));
+      const per = document.createElement("span"); per.className = "hint"; per.textContent = "▸ per rubric";
+      sm.appendChild(per);
+      row.appendChild(sm);
+      const grid = document.createElement("div");
+      grid.className = "pres-ds-mgrid";
+      cols.forEach((c) => {
+        const l = document.createElement("label");
+        l.append(document.createTextNode(c.text || c.label), pickSel((pick.r || {})[c.entryId], "same as the group", (v) => { const r = Object.assign({}, pick.r || {}); if (v) r[c.entryId] = v; else delete r[c.entryId]; save(g, { r }); }));
+        grid.appendChild(l);
+      });
+      row.appendChild(grid);
+      box.appendChild(row);
+    });
+    outer.appendChild(box);
+  }
+  return outer;
 }
 
 function buildPresentationTemplatesPage(tool, cfg, container) {
