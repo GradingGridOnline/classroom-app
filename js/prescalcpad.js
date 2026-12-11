@@ -1,7 +1,8 @@
 // ===== Presentation Calc as a datapad (same layout and look as Class Material → Quizzes) =====
-// Index on the left: the projects (click one to see its settings; "Score ▸" opens its Scores), then Shared Projects.
-// A project's settings are one scrolling list of numbered, coloured sections, like the Paper Grader's paper information:
-// Student Groups, Rubrics, QR Forms (each collapsible). "+ New Project" (Command) adds one. Reuses the page builders in app.js and the
+// Index on the left: the projects (click one to open it), then Shared Projects.
+// A project is one scrolling list of numbered, coloured sections, like the Paper Grader's paper information:
+// Student Groups, Rubrics, QR Forms, Scores (each collapsible). View ▾: Normal (index + screen), Expanded (the screen
+// covers the index), Full screen (the screen fills the whole display). "+ New Project" (Command) adds one. Reuses the page builders in app.js and the
 // pad's class names (jr-* / cmq-*), so the Quizzes pad's styling applies; Tron rules are mirrored from the journal.
 // Load AFTER app.js, classmaterial-quiz.js and sharedprojects.js.
 (function () {
@@ -11,7 +12,9 @@
   const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
   const PAGES = { scores: "Scores", groups: "Student Groups", rubrics: "Rubrics", templates: "QR Forms", shared: "Shared Projects", settings: "Project settings" };
-  const SEC_CLASS = { groups: "pcp-sec-groups", rubrics: "pcp-sec-rubrics", templates: "pcp-sec-qr" };
+  const SEC_CLASS = { groups: "pcp-sec-groups", rubrics: "pcp-sec-rubrics", templates: "pcp-sec-qr", scores: "pcp-sec-scores" };
+  const VIEWS = [["normal", "Normal view", "The Index and the project side by side"], ["expanded", "Expanded view", "The project covers the Index"], ["full", "Full screen", "The project fills the whole screen"]];
+  let view = "normal"; try { const v = localStorage.getItem("ggo-pcp-view"); if (VIEWS.some((x) => x[0] === v)) view = v; } catch (e) {}
   // collapsed sections (remembered on this computer)
   const shut = new Set((() => { try { return JSON.parse(localStorage.getItem("ggo-pcp-shut") || "[]"); } catch (e) { return []; } })());
   const saveShut = () => { try { localStorage.setItem("ggo-pcp-shut", JSON.stringify([...shut])); } catch (e) {} };
@@ -61,6 +64,7 @@
     const rerender = () => renderScoringToolView(tool, container);
     mirrorPadCss();
     container.classList.add("cmq-host", "pcp-host");
+    container.dataset.pcpTool = tool.id;
     hosts.add(container);
 
     let projectId = presentationToolProject.get(tool.id);
@@ -69,7 +73,7 @@
     const project = cfg.projects.find((p) => p.id === projectId) || null;
     let page = presentationToolPage.get(tool.id) || "settings";
     let jump = null; // an old page name (Student Groups / Rubrics / QR Forms) opens the settings at that section
-    if (MOVABLE.includes(page)) { jump = page; page = "settings"; presentationToolPage.set(tool.id, page); }
+    if (MOVABLE.includes(page) || page === "scores") { jump = page; page = "settings"; presentationToolPage.set(tool.id, page); }
     if (!PAGES[page] || (!project && page !== "shared")) page = project ? "settings" : "shared";
     if (!project && !window.SharedProjectsModule) page = "none";
 
@@ -128,10 +132,7 @@
       if (qrOpen(p)) top.appendChild(mk("span", "jr-pad-task cmq-qr", "● QR open"));
       const groups = ScoringModule.presentationGroups(tool.id, p.id);
       const sub = [plural(groups.length, "group"), `${(p.teacherRubrics || []).length + (p.audienceRubrics || []).length} rubrics`, plural((p.scoreUploads || []).length, "data set")].join(" · ");
-      const sb = b("Score ▸", () => pick(p.id, "scores"), `btn btn-small pcp-scorebtn ${on && page === "scores" ? "btn-primary" : "btn-ghost"}`, "Open this project's Scores");
-      const t = mk("span", "jr-pad-t pcp-ptitle", p.name);
-      const lo = mk("span", "pcp-plow"); lo.append(mk("span", "jr-pad-s", sub), sb);
-      r.append(top, t, lo);
+      r.append(top, mk("span", "jr-pad-t pcp-ptitle", p.name), mk("span", "jr-pad-s", sub));
       r.addEventListener("click", () => pick(p.id, "settings"));
       r.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === r) { e.preventDefault(); pick(p.id, "settings"); } });
       rowsEl.appendChild(r);
@@ -148,16 +149,14 @@
 
     const det = mk("div", "jr-pad-detail");
     const dh = mk("div", "jr-pad-dethead");
-    dh.appendChild(mk("span", "jr-pad-dlabel", page === "none" ? "Presentation Calc" : page === "shared" ? PAGES.shared : project ? (page === "scores" ? `Scores · ${project.name}` : project.name) : PAGES[page]));
-    if (project && page === "scores") dh.appendChild(b("◂ Project settings", () => go("settings"), "btn btn-ghost btn-small pcp-backbtn", "Back to this project's settings"));
-    if (project && page === "settings") dh.appendChild(b("Score ▸", () => go("scores"), "btn btn-primary btn-small pcp-backbtn", "Open this project's Scores"));
+    dh.appendChild(mk("span", "jr-pad-dlabel", page === "none" ? "Presentation Calc" : page === "shared" ? PAGES.shared : project ? project.name : PAGES[page]));
+    dh.appendChild(viewMenu(container));
     const db = mk("div", "jr-pad-detbody pcp-body");
     const key = `${tool.id}|${projectId || ""}|${page}`; db.dataset.key = key;
     try {
       if (page === "none") db.appendChild(mk("p", "hint", 'A Presentation Calc is organized into projects (for example "Midterm Presentations"). Click "+ New Project", give it a name, then set up its Student Groups, Rubrics, Scores, and QR Forms.'));
       else if (page === "shared") db.appendChild(SharedProjectsModule.buildSection(tool, container));
-      else if (page === "settings") db.appendChild(settingsList(tool, cfg, project, container, jump, db));
-      else db.appendChild(buildPresentationScoresPage(tool, project, container));
+      else db.appendChild(settingsList(tool, cfg, project, container, jump, db));
     } catch (e) { db.appendChild(mk("p", "hint", `Couldn't show this page: ${e.message}`)); }
     det.append(dh, db);
     screen.append(list, det);
@@ -170,16 +169,48 @@
 
     wrap.append(head, stack, foot);
     container.appendChild(wrap);
+    applyView(container);
     if (scrollAt.has(key)) { const y = scrollAt.get(key); requestAnimationFrame(() => { db.scrollTop = y; }); }
     fitSoon();
   }
 
-  /** A project's settings: numbered, coloured, collapsible sections (Student Groups, Rubrics, QR Forms) in one list. */
+  /** View ▾ — Normal (index + screen), Expanded (the screen covers the index), Full screen (fills the display). One choice for every project. */
+  function viewMenu(container) {
+    const wrapEl = mk("span", "pcp-viewwrap");
+    const cur = VIEWS.find((x) => x[0] === view);
+    const btn = b(`${cur[1]} ▾`, () => { menu.hidden = !menu.hidden; if (!menu.hidden) { const f = menu.querySelector("[aria-checked=true]"); if (f) f.focus(); } }, "btn btn-ghost btn-small pcp-viewbtn", "How the project is shown");
+    btn.setAttribute("aria-haspopup", "menu");
+    const menu = mk("div", "pcp-viewmenu"); menu.hidden = true; menu.setAttribute("role", "menu");
+    VIEWS.forEach(([k, label, tip]) => {
+      const it = mk("button", `pcp-viewitem${k === view ? " on" : ""}`); it.type = "button"; it.setAttribute("role", "menuitemradio"); it.setAttribute("aria-checked", String(k === view)); it.title = tip;
+      it.append(mk("span", "pcp-viewcheck", k === view ? "✓" : ""), mk("span", "", label));
+      it.addEventListener("click", (e) => { e.stopPropagation(); menu.hidden = true; setView(k, container); });
+      menu.appendChild(it);
+    });
+    menu.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); menu.hidden = true; btn.focus(); } });
+    wrapEl.append(btn, menu);
+    return wrapEl;
+  }
+  // a click anywhere else closes an open View menu
+  document.addEventListener("click", (e) => { document.querySelectorAll(".pcp-viewwrap").forEach((w) => { if (!w.contains(e.target)) { const m = w.querySelector(".pcp-viewmenu"); if (m) m.hidden = true; } }); }, true);
+  function setView(k, container) {
+    const was = view; view = k;
+    try { localStorage.setItem("ggo-pcp-view", k); } catch (e) {}
+    if (k === "full") { try { if (!document.fullscreenElement && container.requestFullscreen) container.requestFullscreen().catch(() => {}); } catch (e) {} }
+    else if (was === "full") { try { if (document.fullscreenElement === container) document.exitFullscreen().catch(() => {}); } catch (e) {} }
+    hosts.forEach((h) => { if (h.isConnected) renderScoringToolView(ScoringModule.tools.find((t) => t.id === h.dataset.pcpTool) || { id: h.dataset.pcpTool, type: "presentation" }, h); });
+  }
+  function applyView(container) {
+    container.classList.toggle("pcp-v-expanded", view === "expanded");
+    container.classList.toggle("pcp-v-full", view === "full");
+  }
+
+  /** A project's settings: numbered, coloured, collapsible sections (Student Groups, Rubrics, QR Forms, Scores) in one list. */
   function settingsList(tool, cfg, project, container, jump, db) {
     const box = mk("div", "pcp-list");
-    const build = { groups: buildPresentationGroupsPage, rubrics: buildPresentationRubricsPage, templates: buildPresentationTemplatesPage };
+    const build = { groups: buildPresentationGroupsPage, rubrics: buildPresentationRubricsPage, templates: buildPresentationTemplatesPage, scores: buildPresentationScoresPage };
     let n = 0, jumpEl = null;
-    order(cfg).forEach((k) => {
+    [...order(cfg), "scores"].forEach((k) => {
       const sec = mk("section", `pcp-sec ${SEC_CLASS[k]}${shut.has(k) && k !== jump ? " shut" : ""}`);
       const head = mk("div", "pcp-sechead");
       const tg = mk("button", "pcp-sectoggle"); tg.type = "button";
@@ -211,6 +242,7 @@
   function fitOne(host) {
     const wrap = host.querySelector(".pcp-pad"), screen = wrap && wrap.querySelector(".jr-pad-stack > .jr-pad-screen");
     if (!screen || !wrap.offsetHeight) return;
+    if (host.classList.contains("pcp-v-full")) { screen.style.height = ""; return; } // CSS stretches it to the display
     const ring = 8, top = wrap.getBoundingClientRect().top + window.scrollY, rest = wrap.offsetHeight - screen.offsetHeight;
     let end = 0;
     for (const el of document.body.children) {
@@ -227,6 +259,7 @@
   let fitQ = false;
   function fitSoon() { if (fitQ) return; fitQ = true; requestAnimationFrame(() => { fitQ = false; hosts.forEach((h) => { if (!h.isConnected) hosts.delete(h); else fitOne(h); }); }); }
   window.addEventListener("resize", fitSoon);
+  document.addEventListener("fullscreenchange", fitSoon);
 
   SCORING_TOOL_RENDERERS.presentation = render;
 
@@ -254,7 +287,29 @@
 /* project settings: a list of numbered, coloured sections (like the Paper Grader); sub-headings take a darker tint of their section's colour */
 .pcp-host .pcp-list { display:flex; flex-direction:column; gap:14px; padding:14px 16px 24px; }
 .pcp-host .pcp-sec { --sc:#3d6fb6; border:1px solid var(--line); border-left:5px solid var(--sc); border-radius:10px; overflow:clip; }
-.pcp-host .pcp-sec-groups { --sc:#2f8f6b; } .pcp-host .pcp-sec-rubrics { --sc:#3d6fb6; } .pcp-host .pcp-sec-qr { --sc:#c07a1c; }
+.pcp-host .pcp-sec-groups { --sc:#2f8f6b; } .pcp-host .pcp-sec-rubrics { --sc:#3d6fb6; } .pcp-host .pcp-sec-qr { --sc:#c07a1c; } .pcp-host .pcp-sec-scores { --sc:#8a4fbf; }
+/* View ▾ */
+.pcp-host .pcp-viewwrap { position:relative; margin-left:auto; }
+.pcp-host .pcp-viewmenu { position:absolute; right:0; top:calc(100% + 4px); z-index:30; min-width:180px; background:var(--card); border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.25); padding:4px; display:flex; flex-direction:column; }
+.pcp-host .pcp-viewmenu[hidden] { display:none; }
+.pcp-host .pcp-viewitem { display:flex; align-items:center; gap:8px; background:none; border:0; padding:7px 10px; border-radius:6px; font:inherit; font-size:.88rem; color:var(--ink); cursor:pointer; text-align:left; text-transform:none; letter-spacing:normal; }
+.pcp-host .pcp-viewitem:hover, .pcp-host .pcp-viewitem:focus-visible { background:color-mix(in srgb, var(--green) 14%, transparent); outline:none; }
+.pcp-host .pcp-viewitem.on { font-weight:700; }
+.pcp-host .pcp-viewcheck { width:1em; }
+/* Expanded: the project covers the Index */
+.pcp-host.pcp-v-expanded .jr-pad-screen, .pcp-host.pcp-v-full .jr-pad-screen, [data-theme] .pcp-host.pcp-v-expanded .jr-pad-screen, [data-theme] .pcp-host.pcp-v-full .jr-pad-screen { grid-template-columns:minmax(0, 1fr) !important; }
+.pcp-host.pcp-v-expanded .jr-pad-list, .pcp-host.pcp-v-full .jr-pad-list { display:none !important; }
+/* Full screen: the project fills the whole display */
+.pcp-host.pcp-v-full .pcp-pad { position:fixed !important; inset:0; z-index:9000; margin:0 !important; max-width:none !important; width:auto !important; border-radius:0 !important; background:var(--paper); overflow:hidden; }
+.pcp-host.pcp-v-full .pcp-pad > .jr-stage-head, .pcp-host.pcp-v-full .pcp-pad > .jr-stage-foot, .pcp-host.pcp-v-full .jr-pad-stack > .jr-pad-cmd, .pcp-host.pcp-v-full .jr-pad-stack::before, .pcp-host.pcp-v-full .jr-pad-stack::after { display:none !important; }
+.pcp-host.pcp-v-full .pcp-pad { display:flex !important; flex-direction:column; padding:0 !important; }
+.pcp-host.pcp-v-full .jr-pad-stack { flex:1 1 auto; min-height:0; display:flex !important; flex-direction:column; margin:0 !important; padding:0 !important; gap:0 !important; }
+.pcp-host.pcp-v-full .jr-pad-screen { flex:1 1 auto; min-height:0; height:auto !important; border-radius:0 !important; margin:0 !important; }
+.pcp-host.pcp-v-full:fullscreen { background:var(--paper); }
+[data-theme="tron-legacy"] .pcp-host.pcp-v-full .pcp-pad, [data-theme="tron-legacy"] .pcp-host.pcp-v-full:fullscreen { background:#020c12; }
+[data-theme="tron-legacy"] .pcp-host .pcp-viewmenu { background:#04141c; border-color:#00d9ff; }
+[data-theme="tron-legacy"] .pcp-host .pcp-viewitem { color:#cfefff; }
+[data-theme="tron-legacy"] .pcp-host .pcp-viewitem:hover, [data-theme="tron-legacy"] .pcp-host .pcp-viewitem:focus-visible { background:rgba(0,217,255,.15); }
 .pcp-host .pcp-sechead { position:sticky; top:0; z-index:3; display:flex; align-items:center; gap:12px; padding:10px 14px; background:color-mix(in srgb, var(--sc) 13%, var(--paper)); border-bottom:1px solid color-mix(in srgb, var(--sc) 35%, var(--line)); }
 .pcp-host .pcp-sec.shut .pcp-sechead { border-bottom:0; }
 .pcp-host .pcp-sec.shut .pcp-secbody { display:none; }
@@ -272,9 +327,6 @@
 .pcp-host .pcp-sec .pres-subhead { padding:5px 10px; border-radius:4px; border-top:0 !important; border-bottom:0 !important; }
 .pcp-host .pcp-sec .pres-section .pres-section > .pres-section-head { padding:5px 10px !important; border-radius:4px; border:0 !important; }
 .pcp-host .pcp-ptitle { display:block; white-space:normal !important; overflow:visible !important; text-overflow:clip !important; overflow-wrap:anywhere; }
-.pcp-host .pcp-plow { display:flex; align-items:center; gap:8px; }
-.pcp-host .pcp-plow .jr-pad-s { flex:1; min-width:0; }
-.pcp-host .pcp-plow .pcp-scorebtn { flex:none; margin-left:auto; }
 .pcp-host .pcp-prow { cursor:pointer; }
 .pcp-host .pcp-backbtn { margin-left:auto; }
 .pcp-host .pcp-cat { position:sticky; top:0; z-index:1; display:flex; gap:8px; padding:6px 12px; border-bottom:1px solid var(--line); background:var(--paper); font-size:.78rem; font-weight:700; }
@@ -288,7 +340,7 @@
 .pcp-host .pcp-projects .jr-pad-bar span { max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 [data-theme="tron-legacy"] .pcp-host .pcp-cat { background:rgba(0,20,26,.96); font-family:var(--font-heading); font-size:.58rem; font-weight:400; letter-spacing:.22em; text-transform:uppercase; color:#4fe0ff; border-bottom-color:rgba(0,217,255,.25); }
 [data-theme="tron-legacy"] .pcp-host .pcp-grip { color:#4fe0ff; }
-[data-theme="tron-legacy"] .pcp-host .pcp-sec-groups { --sc:#3dffb0; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-rubrics { --sc:#00d9ff; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-qr { --sc:#ffb347; }
+[data-theme="tron-legacy"] .pcp-host .pcp-sec-groups { --sc:#3dffb0; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-rubrics { --sc:#00d9ff; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-qr { --sc:#ffb347; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-scores { --sc:#c792ff; }
 [data-theme="tron-legacy"] .pcp-host .pcp-sec { border-color:rgba(0,217,255,.3); border-left-color:var(--sc); background:rgba(0,217,255,.02); }
 [data-theme="tron-legacy"] .pcp-host .pcp-sechead { background:color-mix(in srgb, var(--sc) 14%, #071319); border-bottom-color:color-mix(in srgb, var(--sc) 40%, transparent); }
 [data-theme="tron-legacy"] .pcp-host .pcp-sectitle { color:var(--sc); text-shadow:0 0 8px color-mix(in srgb, var(--sc) 40%, transparent); }
