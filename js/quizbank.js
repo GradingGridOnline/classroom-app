@@ -3010,6 +3010,203 @@
     if (hint) hint.textContent = "Scores from a CSV or Excel file (a paper test, another app). Upload one test at a time; then use it in Main Scores (an item's Sources) or a Progress Tracker column.";
   }
 
+  // ---------- the Quiz Bridge as a datapad, laid out like the Presentation Calc ----------
+  // Index: Quizzes, then Uploaded scores. Click one to see it on the right as numbered, coloured, collapsible sections
+  // (a quiz: 1 Bridge, 2 Results; an upload: 1 Bridge, 2 Scores). Command: make quizzes (Class Material), upload a file,
+  // and the selected item's actions. View ▾: Normal / Expanded / Full screen (shared with the Presentation Calc).
+  const bridgeSel = new Map(); // toolId -> selected test id
+  const bridgeFiles = new Map(); // toolId -> how many uploads there were last time (a new one gets selected)
+  function bridgePad(tool, container) {
+    const P = window.PCPad;
+    const old = container.querySelector(".pcp-pad .jr-pad-detbody"); const keepY = old && old.dataset.key ? [old.dataset.key, old.scrollTop] : null;
+    container.innerHTML = "";
+    P.mirror(); P.addHost(container, tool.id);
+    const rerender = () => renderScoringToolView(tool, container);
+    const tests = ScoringModule.testBankTests(tool.id);
+    const quizzes = tests.filter((t) => t.quiz), files = tests.filter((t) => !t.quiz);
+    const importing = typeof testBankImports !== "undefined" ? testBankImports.get(tool.id) : null;
+    let selId = bridgeSel.get(tool.id);
+    const before = bridgeFiles.get(tool.id); bridgeFiles.set(tool.id, files.length);
+    if (!importing && before !== undefined && files.length > before) selId = files[files.length - 1].id; // just imported: show it
+    if (!tests.some((t) => t.id === selId)) selId = (quizzes[0] || files[0] || {}).id || null;
+    bridgeSel.set(tool.id, selId);
+    const sel = tests.find((t) => t.id === selId) || null;
+    const statKey = `${tool.id}|bank`;
+    const toMaterial = (libId) => { window.showTab("classmaterial"); if (window.ClassMaterial) { if (libId && ClassMaterial.openQuiz) ClassMaterial.openQuiz(libId, null); else if (ClassMaterial.show) ClassMaterial.show("quiz"); } };
+    const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+    const wrap = h("div", "jr-bookwrap jr-pad cmq-pad pcp-pad qbp-pad");
+    const head = h("div", "jr-stage-head");
+    head.append(h("span", "", "Quiz Bridge"), h("span", "", `${plural(quizzes.length, "quiz")} · ${plural(files.length, "upload")}`.replace("quizs", "quizzes")));
+
+    // ----- Command -----
+    const cmd = h("div", "jr-pad-cmd");
+    const strip = h("div", "jr-pad-cmdhead"); strip.appendChild(h("span", "", "Command"));
+    const bar = h("div", "panel-toolbar pad-toolbar cmq-bar");
+    const ro = h("div", "pad-readout pad-readout-tron");
+    ro.append(h("span", "count-badge", String(tests.length)), h("span", "pad-readout-label", "Items"));
+    const main = h("div", "panel-toolbar-buttons pad-main");
+    const grp = (label) => { const g = h("div", "pad-group"); g.dataset.label = label; main.appendChild(g); return g; };
+    grp("Quizzes").appendChild(button("Make & give quizzes", "btn btn-ghost btn-small", () => toMaterial(null)));
+    const fileInput = h("input"); fileInput.type = "file"; fileInput.accept = ".csv,.xlsx,.xls"; fileInput.hidden = true;
+    fileInput.addEventListener("change", async () => {
+      const file = fileInput.files[0]; fileInput.value = ""; if (!file) return;
+      try {
+        const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
+        const rawRows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "" });
+        if (rawRows.length < 2) throw new Error("The file needs a header row and at least one row of scores.");
+        const fresh = { fileName: file.name, rawRows, headerRow: 1, name: file.name.replace(/\.[^.]+$/, ""), maxPoints: "", nameCol: -1, idCol: -1, scoreCol: -1 };
+        applyTestBankGuess(fresh);
+        testBankImports.set(tool.id, fresh); testBankStatus.delete(tool.id);
+      } catch (err) { testBankStatus.set(tool.id, `Couldn't read that file: ${err.message}`); }
+      rerender();
+    });
+    const ug = grp("Uploaded scores"); ug.append(fileInput, button("Upload CSV / Excel", "btn btn-ghost btn-small", () => fileInput.click()));
+    if (sel && !importing) {
+      const sg = grp(sel.quiz ? "This quiz" : "This upload");
+      if (sel.quiz) {
+        sg.appendChild(button("Open in Class Material", "btn btn-ghost btn-small", () => toMaterial(sel.libId)));
+        sg.appendChild(button("Remove", "btn btn-ghost btn-small cmq-danger", () => {
+          const quiz = ScoringModule.normalizeQuiz(sel);
+          if (quiz.token || quiz.forms.some((f) => f.open)) { alert("Close its QR code first (Class Material → Quizzes → QR forms → Close QR)."); return; }
+          const n = new Set(quiz.submissions.map((x) => x.sid)).size;
+          if (!confirm(`Remove “${sel.name}” from this course?${n ? `\n\n${n} student(s)' answers and scores for it here will be deleted.` : ""}\nThe quiz stays in Class Material → Quizzes, and other courses keep using it.`)) return;
+          ScoringModule.removeTest(tool.id, sel.id); flush(); rerender();
+        }));
+      } else {
+        const rm = button("Re-match", "btn btn-ghost btn-small", () => { ScoringModule.rematchTest(tool.id, sel.id); flush(); rerender(); });
+        rm.title = "Match the file's rows to the roster again (e.g. after adding students or fixing IDs)";
+        sg.append(rm, button("Delete", "btn btn-ghost btn-small cmq-danger", () => {
+          if (!confirm(`Delete "${sel.name}"? Items and Progress Tracker columns pulling from it will lose those scores.`)) return;
+          ScoringModule.removeTest(tool.id, sel.id); flush(); rerender();
+        }));
+      }
+    }
+    bar.append(ro, main); cmd.append(strip, bar);
+
+    // ----- Index -----
+    const stack = h("div", "jr-pad-stack"); stack.appendChild(cmd);
+    const screen = h("div", "jr-pad-screen");
+    const list = h("div", "jr-pad-list");
+    const lh = h("div", "jr-pad-listhead"); lh.appendChild(h("span", "", "Index"));
+    const rowsEl = h("div", "jr-pad-rows");
+    const cat = (label, count) => { const c = h("div", "jr-pad-cat pcp-cat"); c.append(h("span", "jr-pad-cat-name", label), h("span", "jr-pad-cat-count", String(count).padStart(2, "0"))); rowsEl.appendChild(c); };
+    const row = (t, i, tag, sub, extra) => {
+      const on = t.id === selId && !importing;
+      const r = h("div", `jr-pad-row jr-pad-full pcp-row pcp-prow${on ? " on" : ""}`); r.tabIndex = 0; r.setAttribute("role", "button"); r.setAttribute("aria-pressed", String(on));
+      const top = h("span", "jr-pad-rowtop"); top.append(h("span", "jr-pad-n", String(i + 1).padStart(2, "0")), h("span", "jr-pad-d", tag));
+      if (extra) top.appendChild(extra);
+      r.append(top, h("span", "jr-pad-t pcp-ptitle", t.name || "Untitled"), h("span", "jr-pad-s", sub));
+      const pick = () => { bridgeSel.set(tool.id, t.id); if (importing) testBankImports.delete(tool.id); testBankStatus.delete(tool.id); statusMsg.delete(statKey); rerender(); };
+      r.addEventListener("click", pick);
+      r.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === r) { e.preventDefault(); pick(); } });
+      rowsEl.appendChild(r);
+    };
+    cat("Quizzes", quizzes.length);
+    if (!quizzes.length) rowsEl.appendChild(h("div", "jr-blank jr-pad-empty", "No quizzes in this course yet: make one in Class Material → Quizzes."));
+    quizzes.forEach((t, i) => {
+      const quiz = ScoringModule.normalizeQuiz(t), sm = window.QuizPage.summary(tool.id, t.id) || {}, survey = isSurveyKind(quiz.kind);
+      const links = bridgeLinks(tool, t).length;
+      const sub = [plural(sm.students || 0, "student"), survey || sm.avg == null ? "" : `avg ${Math.round(sm.avg)}%`, survey ? "not scored" : links ? `→ ${plural(links, "item")}` : "not bridged"].filter(Boolean).join(" · ");
+      row(t, i, kindName(quiz), sub, sm.openForms && sm.openForms.length ? h("span", "jr-pad-task cmq-qr", "● QR open") : null);
+    });
+    cat("Uploaded scores", files.length);
+    if (!files.length) rowsEl.appendChild(h("div", "jr-blank jr-pad-empty", "None yet: “Upload CSV / Excel” in Command."));
+    files.forEach((t, i) => {
+      const links = bridgeLinks(tool, t).length;
+      row(t, i, "Upload", [`${Object.keys(t.scores || {}).length}/${RosterModule.students.length} matched`, links ? `→ ${plural(links, "item")}` : "not bridged"].join(" · "));
+    });
+    list.append(lh, rowsEl);
+
+    // ----- the item -----
+    const det = h("div", "jr-pad-detail");
+    const dh = h("div", "jr-pad-dethead");
+    dh.appendChild(h("span", "jr-pad-dlabel", importing ? "Match your file's columns" : sel ? sel.name || "Untitled" : "Quiz Bridge"));
+    dh.appendChild(P.viewMenu(container));
+    const db = h("div", "jr-pad-detbody pcp-body");
+    const key = `${tool.id}|${importing ? "import" : selId || ""}`; db.dataset.key = key;
+    const listEl = h("div", "pcp-list");
+    const msg = typeof testBankStatus !== "undefined" ? testBankStatus.get(tool.id) || statusMsg.get(statKey) || "" : statusMsg.get(statKey) || "";
+    if (msg) listEl.appendChild(h("p", "result", msg));
+    let n = 0;
+    const sec = (k, title, cls, facts) => { const x = P.section(`qb-${k}`, ++n, title, cls, facts); listEl.appendChild(x.sec); return x.body; };
+    try {
+      if (importing) {
+        const b = sec("import", "Match your file's columns", "pcp-sec-c3", importing.fileName || "");
+        const panel = buildTestBankImportPanel(tool, importing, rerender);
+        const ph = panel.querySelector(":scope > h3, :scope > h4"); if (ph && /match your file/i.test(ph.textContent)) ph.remove();
+        b.appendChild(panel);
+      } else if (!sel) {
+        listEl.appendChild(h("p", "hint", "Quizzes made in Class Material → Quizzes appear here, and so do scores you upload from a CSV or Excel file. Choose one in the Index to set where its scores go (its Bridge to Main Scores)."));
+      } else if (sel.quiz) {
+        const quiz = ScoringModule.normalizeQuiz(sel), survey = isSurveyKind(quiz.kind), sm = window.QuizPage.summary(tool.id, sel.id) || {};
+        const links = bridgeLinks(tool, sel);
+        const b1 = sec("bridge", "Bridge", "pcp-sec-c1", survey ? "surveys aren't scored" : links.length ? `→ ${plural(links.length, "Main Scores item")}` : "not connected");
+        if (survey) b1.appendChild(h("p", "hint", "Surveys aren't scored, so they don't send anything to Main Scores."));
+        else {
+          b1.appendChild(h("p", "hint", "The Main Scores items this quiz's scores go into (scaled to each item's points). Typed-in scores in an item are kept and blended."));
+          const line = countsToward(tool, container, sel); const lab = line.querySelector("strong"); if (lab) lab.remove(); b1.appendChild(line);
+        }
+        const b2 = sec("results", "Results", "pcp-sec-c2", `${plural(sm.students || 0, "student")}${!survey && sm.avg != null ? ` · avg ${Math.round(sm.avg)}%` : ""}`);
+        const tb = h("table", "roster-table qbp-facts"), tbo = h("tbody");
+        const fact = (k, v) => { const tr = h("tr"); tr.append(h("th", "", k), h("td", "", v)); tbo.appendChild(tr); };
+        fact("Type", kindName(quiz));
+        fact("Questions", String(sm.questions || 0));
+        if (!survey) fact("Total points", String(sm.total || 0));
+        fact("Students who answered", String(sm.students || 0));
+        if (!survey) { fact("Average", sm.avg == null ? "—" : `${Math.round(sm.avg)}%`); fact("Highest · lowest", sm.hi == null ? "—" : `${Math.round(sm.hi)}% · ${Math.round(sm.lo)}%`); fact("Scoring mode", ScoringModule.quizModeLabel(quiz)); }
+        fact("QR forms", sm.forms ? `${plural(sm.forms, "form")}${sm.openForms && sm.openForms.length ? ` · open: ${sm.openForms.join(", ")}` : ""}` : "none yet");
+        tb.appendChild(tbo); b2.appendChild(tb);
+        (window.QTSBank ? QTSBank.statusButtons(RosterModule.currentCourseId, tool.id, sel, (t) => { statusMsg.set(statKey, t); }, rerender) : []).forEach((x) => b2.appendChild(x));
+        b2.appendChild(h("p", "hint", "Give the quiz, see each student's answers and change its scoring mode in Class Material → Quizzes."));
+        b2.appendChild(button("Open in Class Material", "btn btn-primary btn-small", () => toMaterial(sel.libId)));
+      } else {
+        const links = bridgeLinks(tool, sel);
+        const b1 = sec("bridge", "Bridge", "pcp-sec-c1", links.length ? `→ ${plural(links.length, "Main Scores item")}` : "not connected");
+        b1.appendChild(h("p", "hint", "The Main Scores items these scores go into (scaled to each item's points when a maximum score is set). A Progress Tracker column can also pull from it."));
+        const line = countsToward(tool, container, sel); const lab = line.querySelector("strong"); if (lab) lab.remove(); b1.appendChild(line);
+        const matched = Object.keys(sel.scores || {}).length;
+        const b2 = sec("scores", "Scores", "pcp-sec-c3", `${matched}/${RosterModule.students.length} matched${sel.unmatched.length ? ` · ${sel.unmatched.length} not matched` : ""}`);
+        const fields = h("div", "qbp-fields");
+        const f = (label, input) => { const l = h("label", "qbp-field"); l.append(h("span", "", label), input); fields.appendChild(l); };
+        const ni = h("input"); ni.type = "text"; ni.value = sel.name;
+        ni.addEventListener("change", () => { ScoringModule.renameTest(tool.id, sel.id, ni.value); flush(); rerender(); });
+        const mi = h("input"); mi.type = "text"; mi.inputMode = "decimal"; mi.placeholder = "—"; mi.value = sel.maxPoints || "";
+        mi.title = "Highest possible score. When set, scores pulled into an item are scaled to that item's own points.";
+        mi.addEventListener("change", () => { ScoringModule.setTestMaxPoints(tool.id, sel.id, mi.value); flush(); rerender(); });
+        f("Name", ni); f("Max score", mi);
+        fields.appendChild(h("span", "hint", sel.sourceFile ? `From ${sel.sourceFile}` : ""));
+        b2.appendChild(fields);
+        const tb = h("table", "roster-table qbp-scores"), th = h("thead"), thr = h("tr"), tbo = h("tbody");
+        ["#", "Name", "Pronunciation", "School ID", "Score"].forEach((x) => thr.appendChild(h("th", "", x))); th.appendChild(thr);
+        RosterModule.students.forEach((st) => {
+          const raw = sel.scores[st.id], tr = h("tr", raw === undefined ? "qbp-missing" : "");
+          tr.append(h("td", "", st.classNumber ? `#${st.classNumber}` : "—"), h("td", "", st.name || "(unnamed)"), h("td", "hint", st.pronunciation || ""), h("td", "hint", st.schoolId || ""), h("td", "", raw === undefined ? "—" : String(raw)));
+          tbo.appendChild(tr);
+        });
+        tb.append(th, tbo); b2.appendChild(tb);
+        if (sel.unmatched.length) {
+          b2.appendChild(h("div", "pres-subhead", "Rows that matched no one on the roster"));
+          const ul = h("ul", "consultation-item-list");
+          sel.unmatched.forEach((r) => ul.appendChild(h("li", "recall-unknown-id", `${[r.name, r.schoolId].filter(Boolean).join(" · ") || "(no name or ID)"}: ${r.score}`)));
+          b2.appendChild(ul);
+        }
+      }
+    } catch (e) { listEl.appendChild(h("p", "hint", `Couldn't show this: ${e.message}`)); }
+    db.appendChild(listEl);
+    det.append(dh, db);
+    screen.append(list, det);
+    stack.appendChild(screen);
+    const foot = h("div", "jr-stage-foot");
+    const all = [...quizzes, ...files], at = all.findIndex((t) => t.id === selId);
+    foot.append(h("span", "", "Link"), h("span", "", ""), h("span", "", at >= 0 ? `Item ${at + 1} of ${all.length}` : `${all.length} items`));
+    wrap.append(head, stack, foot);
+    container.appendChild(wrap);
+    P.applyView(container);
+    if (keepY && keepY[0] === key) requestAnimationFrame(() => { db.scrollTop = keepY[1]; });
+    P.fitSoon();
+  }
+
   // ---------- one Quizzes & Tests tab per course ----------
   /** Folds extra Quizzes & Tests tabs into the first one, moving their tests/quizzes and every Main Scores and
    *  Progress Tracker link with them. A tab is left alone if an item already pulls from both (it couldn't be merged
@@ -3138,8 +3335,8 @@
     const there = shownElsewhere.get(tool.id);
     if (!(there && there.isConnected)) { shownElsewhere.delete(tool.id); editing.delete(tool.id); } // keep a page open in Class Material
     ScoringModule.testBankTests(tool.id).forEach((t) => { if (t.quiz) ScoringModule.normalizeQuiz(t); });
-    original(tool, container);
-    mergeBankView(tool, container);
+    if (window.PCPad) bridgePad(tool, container);
+    else { original(tool, container); mergeBankView(tool, container); }
     // Keeps this course's quizzes in step with Class Material → Quizzes (a quiz fixed elsewhere arrives here).
     if (window.QTSBank && QTSBank.buildSection) QTSBank.buildSection(tool, container);
   };

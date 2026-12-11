@@ -262,6 +262,26 @@
   document.addEventListener("fullscreenchange", fitSoon);
 
   SCORING_TOOL_RENDERERS.presentation = render;
+  // shared with the Quiz Bridge pad (same layout): the Tron mirror, the View menu, fitting the window, collapsible sections
+  window.PCPad = {
+    mirror: mirrorPadCss, viewMenu, applyView, fitSoon,
+    addHost(container, toolId) { container.classList.add("cmq-host", "pcp-host"); container.dataset.pcpTool = toolId; hosts.add(container); },
+    /** A numbered, coloured, collapsible section (key: remembered open/closed; cls: its colour class). */
+    section(key, num, title, cls, facts) {
+      const sec = mk("section", `pcp-sec ${cls}${shut.has(key) ? " shut" : ""}`);
+      const head = mk("div", "pcp-sechead");
+      const tg = mk("button", "pcp-sectoggle"); tg.type = "button";
+      const chev = mk("span", "pcp-secchev", "");
+      tg.append(chev, mk("span", "pcp-secnum", String(num)), mk("span", "pcp-sectitle", title));
+      const setT = () => { const sh = sec.classList.contains("shut"); chev.textContent = sh ? "▸" : "▾"; tg.title = sh ? "Expand" : "Collapse"; tg.setAttribute("aria-expanded", String(!sh)); };
+      tg.addEventListener("click", () => { sec.classList.toggle("shut"); if (sec.classList.contains("shut")) shut.add(key); else shut.delete(key); saveShut(); setT(); });
+      setT();
+      head.append(tg, mk("span", "pcp-secfacts", facts || ""));
+      const body = mk("div", "pcp-secbody");
+      sec.append(head, body);
+      return { sec, head, body };
+    },
+  };
 
   const css = mk("style");
   css.textContent = `
@@ -287,6 +307,7 @@
 /* project settings: a list of numbered, coloured sections (like the Paper Grader); sub-headings take a darker tint of their section's colour */
 .pcp-host .pcp-list { display:flex; flex-direction:column; gap:14px; padding:14px 16px 24px; }
 .pcp-host .pcp-sec { --sc:#3d6fb6; border:1px solid var(--line); border-left:5px solid var(--sc); border-radius:10px; overflow:clip; }
+.pcp-host .pcp-sec-c1 { --sc:#3d6fb6; } .pcp-host .pcp-sec-c2 { --sc:#8a4fbf; } .pcp-host .pcp-sec-c3 { --sc:#c07a1c; } .pcp-host .pcp-sec-c4 { --sc:#2f8f6b; }
 .pcp-host .pcp-sec-groups { --sc:#2f8f6b; } .pcp-host .pcp-sec-rubrics { --sc:#3d6fb6; } .pcp-host .pcp-sec-qr { --sc:#c07a1c; } .pcp-host .pcp-sec-scores { --sc:#8a4fbf; }
 /* View ▾ */
 .pcp-host .pcp-viewwrap { position:relative; margin-left:auto; }
@@ -340,6 +361,7 @@
 .pcp-host .pcp-projects .jr-pad-bar span { max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 [data-theme="tron-legacy"] .pcp-host .pcp-cat { background:rgba(0,20,26,.96); font-family:var(--font-heading); font-size:.58rem; font-weight:400; letter-spacing:.22em; text-transform:uppercase; color:#4fe0ff; border-bottom-color:rgba(0,217,255,.25); }
 [data-theme="tron-legacy"] .pcp-host .pcp-grip { color:#4fe0ff; }
+[data-theme="tron-legacy"] .pcp-host .pcp-sec-c1 { --sc:#00d9ff; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-c2 { --sc:#c792ff; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-c3 { --sc:#ffb347; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-c4 { --sc:#3dffb0; }
 [data-theme="tron-legacy"] .pcp-host .pcp-sec-groups { --sc:#3dffb0; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-rubrics { --sc:#00d9ff; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-qr { --sc:#ffb347; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-scores { --sc:#c792ff; }
 [data-theme="tron-legacy"] .pcp-host .pcp-sec { border-color:rgba(0,217,255,.3); border-left-color:var(--sc); background:rgba(0,217,255,.02); }
 [data-theme="tron-legacy"] .pcp-host .pcp-sechead { background:color-mix(in srgb, var(--sc) 14%, #071319); border-bottom-color:color-mix(in srgb, var(--sc) 40%, transparent); }

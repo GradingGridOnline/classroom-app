@@ -2430,3 +2430,12 @@ html body .jr-pad .jr-pad-screen > .jr-pad-detail:only-child { border-radius:10p
 .pres-member-list .pm-name { font-weight:600; color:var(--ink); }
 .pres-member-list .pm-pron, .pres-member-list .pm-sid { color:var(--ink-soft); }
 .pres-member-list .pm-code { font-weight:700; color:var(--marker); }
+
+/* Quiz Bridge pad */
+.qbp-pad .qbp-facts { width:auto; min-width:320px; }
+.qbp-pad .qbp-facts th { text-align:left; font-weight:600; padding-right:18px; white-space:nowrap; }
+.qbp-pad .qbp-fields { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; margin:0 0 10px; }
+.qbp-pad .qbp-field { display:inline-flex; align-items:center; gap:6px; }
+.qbp-pad .qbp-field input { width:14em; } .qbp-pad .qbp-field:nth-child(2) input { width:5em; }
+.qbp-pad .qbp-scores .qbp-missing td { opacity:.6; }
+.qbp-pad .pcp-secbody > .qz-counts, .qbp-pad .pcp-secbody > .qbp-fields, .qbp-pad .pcp-secbody > ul, .qbp-pad .pcp-secbody > button, .qbp-pad .pcp-secbody > .qts-badge, .qbp-pad .pcp-secbody > .pres-subhead { margin-left:16px; margin-right:16px; }
