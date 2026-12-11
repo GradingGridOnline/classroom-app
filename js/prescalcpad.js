@@ -370,6 +370,13 @@
 [data-theme="tron-legacy"] .pcp-host .pcp-sec .pres-section > .pres-section-head, [data-theme="tron-legacy"] .pcp-host .pcp-sec .pres-subhead { background:color-mix(in srgb, var(--sc) 24%, #071319) !important; color:var(--sc) !important; border-color:color-mix(in srgb, var(--sc) 40%, transparent) !important; }
 [data-theme="tron-legacy"] .pcp-host .pcp-row.pcp-drop-above { box-shadow:inset 0 3px 0 #00d9ff; }
 [data-theme="tron-legacy"] .pcp-host .pcp-row.pcp-drop-below { box-shadow:inset 0 -3px 0 #00d9ff; }
+/* sections run edge to edge (like Class Material → Quizzes): thick coloured left edge against the index, thin lines
+   above and below, and a dark see-through tint of the section's colour */
+.pcp-host .pcp-list { padding:14px 0 24px; gap:10px; }
+.pcp-host .pcp-list > .pcp-sec.pcp-sec { border-radius:0; border-right:0; border-left:6px solid var(--sc); box-shadow:none;
+  background:color-mix(in srgb, color-mix(in srgb, var(--sc) 40%, #000) 14%, transparent); }
+.pcp-host .pcp-list > .pcp-sec > .pcp-sechead.pcp-sechead { background:color-mix(in srgb, color-mix(in srgb, var(--sc) 40%, #000) 24%, var(--paper)); } /* opaque: it sticks while the section scrolls under it */
+[data-theme="tron-legacy"] .pcp-host .pcp-list > .pcp-sec > .pcp-sechead.pcp-sechead { background:color-mix(in srgb, color-mix(in srgb, var(--sc) 40%, #000) 30%, #04141c); }
 `;
   document.head.appendChild(css);
 })();
