@@ -118,9 +118,10 @@
     const table = orig.apply(this, arguments);
     if (kind !== "teacher") return table;
     const sets = ScoringModule.presentationDataSets(tool.id, project.id, kind);
-    const rows = [...table.querySelectorAll("tbody > tr")].filter((tr) => tr.children.length > 1);
+    // each data set's buttons line (its second line)
+    const rows = [...table.querySelectorAll("tbody.pres-ds-set > tr.pres-ds-actions")];
     rows.forEach((tr, i) => {
-      const set = sets[i]; const cell = tr.lastElementChild;
+      const set = sets[i]; const cell = tr.querySelector(".pres-ds-buttons");
       if (!set || !cell) return;
       const b = mk("button", "btn btn-ghost btn-small", "Enter by hand"); b.type = "button";
       b.title = "Type Teacher scores and comments in yourself, group by group";

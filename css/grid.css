@@ -1192,3 +1192,16 @@ html[data-textsize="large"] { font-size: 118%; }
 .pres-pen-hit > p { margin: 0; }
 .pres-pen-hittable { width: auto; }
 .pres-pen-hittable th, .pres-pen-hittable td { padding: 4px 10px; white-space: nowrap; }
+
+/* ===== Presentation Calc → QR Forms: each data set on two lines (info, then buttons), a thick line between sets ===== */
+.pres-dataset-table { border-collapse: collapse; }
+.pres-dataset-table th { white-space: nowrap; }
+.pres-dataset-table .pres-ds-use { width: 8em; text-align: center; vertical-align: middle; border-right: 1px solid var(--line); }
+.pres-dataset-table .pres-ds-use .btn { white-space: normal; }
+.pres-dataset-table .pres-ds-info td { white-space: nowrap; border-bottom: 0; padding-bottom: 2px; }
+.pres-dataset-table .pres-ds-info td:nth-child(2) { width: 100%; white-space: normal; }
+.pres-dataset-table .pres-ds-buttons { padding-top: 4px; padding-bottom: 10px; }
+.pres-dataset-table .pres-ds-buttons { display: table-cell; }
+.pres-dataset-table .pres-ds-buttons > * { margin: 0 6px 6px 0; vertical-align: middle; }
+.pres-dataset-table tbody.pres-ds-set + tbody.pres-ds-set > tr:first-child > td { border-top: 4px solid #000; }
+.pres-ds-addbar { margin-top: 10px; }

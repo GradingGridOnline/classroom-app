@@ -6068,16 +6068,18 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
 
   const table = document.createElement("table");
   table.className = "roster-table pres-dataset-table";
-  table.innerHTML = "<thead><tr><th>In use</th><th>Data set</th><th>QR code</th><th>Responses</th><th>Last updated</th><th></th></tr></thead>";
-  const tbody = document.createElement("tbody");
+  // each data set takes two lines: its name, QR code, last update and responses; then its buttons
+  table.innerHTML = "<thead><tr><th>In use</th><th>Data set</th><th>QR code</th><th>Last updated</th><th>Responses</th></tr></thead>";
   if (sets.length === 0) {
+    const tbody = document.createElement("tbody");
     const tr = document.createElement("tr");
     const td = document.createElement("td");
-    td.colSpan = 6;
+    td.colSpan = 5;
     td.className = "hint";
-    td.textContent = `No data sets yet — click "+ Add Data Set" above, then "Launch New QR Code" on its row.`;
+    td.textContent = `No data sets yet — click "New QR Form" below, then "Launch New QR Code" on its row.`;
     tr.appendChild(td);
     tbody.appendChild(tr);
+    table.appendChild(tbody);
   }
 
   const action = (parent, label, fn, title) => {
@@ -6100,10 +6102,16 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
   };
 
   sets.forEach((set) => {
+    const tbody = document.createElement("tbody");
+    tbody.className = "pres-ds-set" + (chosen && chosen.id === set.id ? " pres-dataset-inuse" : "");
     const tr = document.createElement("tr");
-    if (chosen && chosen.id === set.id) tr.className = "pres-dataset-inuse";
+    tr.className = "pres-ds-info";
+    const tr2 = document.createElement("tr");
+    tr2.className = "pres-ds-actions";
 
     const useTd = document.createElement("td");
+    useTd.rowSpan = 2;
+    useTd.className = "pres-ds-use";
     if (chosen && chosen.id === set.id) {
       const badge = document.createElement("span");
       badge.className = "pres-inuse-badge";
@@ -6150,17 +6158,18 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
     }
     tr.appendChild(qrTd);
 
-    const countTd = document.createElement("td");
-    countTd.textContent = String(set.respondentCount || 0);
-    tr.appendChild(countTd);
-
     const whenTd = document.createElement("td");
     const when = new Date(set.syncedAt || set.importedAt);
     whenTd.textContent = Number.isNaN(when.getTime()) ? "" : when.toLocaleString();
     tr.appendChild(whenTd);
 
+    const countTd = document.createElement("td");
+    countTd.textContent = String(set.respondentCount || 0);
+    tr.appendChild(countTd);
+
     const actionsTd = document.createElement("td");
-    actionsTd.className = "panel-toolbar-buttons";
+    actionsTd.colSpan = 4;
+    actionsTd.className = "pres-ds-buttons";
     if (!set.token) {
       action(actionsTd, "Launch New QR Code", async () => {
         if ((set.respondentCount || 0) > 0 && !confirm(`"${set.name}" already holds ${set.respondentCount} response(s). A new QR code starts with no answers, and Get Responses will replace this data set's answers with the new form's. Launch anyway?`)) { rerender(); return; }
@@ -6224,19 +6233,19 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
       presFormsSave();
       rerender();
     });
-    tr.appendChild(actionsTd);
-    tbody.appendChild(tr);
+    tr2.appendChild(actionsTd);
+    tbody.append(tr, tr2);
 
     if (expanded.has(set.id)) {
       const detailTr = document.createElement("tr");
       const detailTd = document.createElement("td");
-      detailTd.colSpan = 6;
+      detailTd.colSpan = 5;
       detailTd.appendChild(buildScoreSheetDetails(tool, project, set));
       detailTr.appendChild(detailTd);
       tbody.appendChild(detailTr);
     }
+    table.appendChild(tbody);
   });
-  table.appendChild(tbody);
   return table;
 }
 
@@ -6273,7 +6282,7 @@ function buildPresentationTemplatesPage(tool, cfg, container) {
     const add = document.createElement("button");
     add.type = "button";
     add.className = "btn btn-ghost btn-small";
-    add.textContent = "+ Add Data Set";
+    add.textContent = "New QR Form";
     add.title = "Adds an empty data set; use its row's Launch New QR Code button to collect answers into it";
     add.addEventListener("click", () => {
       try {
@@ -6285,7 +6294,6 @@ function buildPresentationTemplatesPage(tool, cfg, container) {
       }
       rerender();
     });
-    bar.appendChild(add);
     const timerWrap = document.createElement("label");
     timerWrap.className = "hint";
     timerWrap.style.cssText = "display:inline-flex;align-items:center;gap:6px;margin-left:10px;";
@@ -6304,7 +6312,7 @@ function buildPresentationTemplatesPage(tool, cfg, container) {
     const explain = document.createElement("p");
     explain.className = "hint";
     explain.textContent =
-      "Get Responses copies what students have submitted so far into the data set. The form always follows your current rubrics, groups and roster, so there is nothing to update. Launch New QR Code opens a form on that data set (it then reads Show QR Code); with a Time limit set, each student's countdown starts when they log in and their answers are sent automatically when it runs out; Close QR Code stops new answers, keeps the data set, and lets you launch again. The data set marked \"In use\" is loaded into the Scores grid and used for reports; choosing another one (Use this set) loads it right away.";
+      "Get Responses copies what students have submitted so far into the data set. The form always follows your current rubrics, groups and roster, so there is nothing to update. New QR Form (below the data sets) adds an empty data set; Launch New QR Code opens a form on it (it then reads Show QR Code); with a Time limit set, each student's countdown starts when they log in and their answers are sent automatically when it runs out; Close QR Code stops new answers, keeps the data set, and lets you launch again. The data set marked \"In use\" is loaded into the Scores grid and used for reports; choosing another one (Use this set) loads it right away.";
     body.appendChild(explain);
 
     const status = document.createElement("p");
@@ -6317,6 +6325,10 @@ function buildPresentationTemplatesPage(tool, cfg, container) {
     tableHeading.textContent = `Data sets — ${PRES_KIND_LABEL[kind]}`;
     body.appendChild(tableHeading);
     body.appendChild(buildPresDataSetTable(tool, cfg, container, kind, status));
+    const addBar = document.createElement("div");
+    addBar.className = "panel-toolbar-buttons pres-ds-addbar";
+    addBar.appendChild(add); // below the last data set
+    body.appendChild(addBar);
   };
 
   // ----- Teacher -----
