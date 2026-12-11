@@ -2473,3 +2473,5 @@ html body .jr-pad .jr-pad-screen > .jr-pad-detail:only-child { border-radius:10p
 .wrap { width: 100%; padding-left: 10px; padding-right: 10px; }
 main.card { padding-left: 14px; padding-right: 14px; }
 :is(.pcp-host, .cmq-host, .pg-host, .sg-host) .jr-bookwrap.jr-pad { padding-left: 10px !important; padding-right: 10px !important; margin-left: 0 !important; margin-right: 0 !important; }
+/* the course-tab band bleeds to the card's edges: match the card's (now thinner) side padding */
+.main-tab-row { margin-left: -14px; margin-right: -14px; padding-left: 14px; padding-right: 14px; }
