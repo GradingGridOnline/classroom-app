@@ -1159,3 +1159,16 @@ html[data-textsize="large"] { font-size: 118%; }
 /* Attendance: several infractions per class stack as extra dropdowns */
 .attendance-infraction-stack { display: block; }
 .attendance-infraction-stack > select.attendance-infraction-select { margin-bottom: 3px; }
+
+/* ===== Steady frozen first column =====
+   The frozen (sticky) student column sits over the theme's moving background. Some browsers (Safari especially)
+   repaint it in pieces while that background animates, so its names flicker. Giving each frozen cell its own steady
+   layer, and keeping the scrolling table box separate from what's behind it, stops that. */
+.attendance-table td:first-child,
+.attendance-table th:first-child {
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.attendance-table-wrap { isolation: isolate; }
+[data-theme="tron-legacy"] body::after { will-change: transform; contain: strict; }
