@@ -498,28 +498,46 @@
     sec.appendChild(head);
     return sec;
   }
+  /** A numbered, coloured section that collapses (the Paper Grader's look). Returns its body; .sec is the section. */
+  const shutQ = new Set((() => { try { return JSON.parse(localStorage.getItem("ggo-cmq-shut") || "[]"); } catch (e) { return []; } })());
+  function psec(list, title, color, key, ...btns) {
+    const q = mk("section", `pg-quad cmq-pq ${color}${shutQ.has(key) ? " shut" : ""}`), h = mk("div", "pg-quadhead");
+    const tg = mk("button", "pg-quadtoggle"); tg.type = "button";
+    tg.append(mk("span", "pg-quadchev", ""), mk("span", "pg-quadnum", String(list.children.length + 1)), mk("span", "pg-quadtitle", title));
+    const setT = () => { const sh = q.classList.contains("shut"); tg.title = sh ? "Expand" : "Collapse"; tg.setAttribute("aria-expanded", String(!sh)); tg.firstChild.textContent = sh ? "▸" : "▾"; };
+    tg.addEventListener("click", () => { q.classList.toggle("shut"); if (q.classList.contains("shut")) shutQ.add(key); else shutQ.delete(key); try { localStorage.setItem("ggo-cmq-shut", JSON.stringify([...shutQ])); } catch (e) {} setT(); });
+    setT(); h.appendChild(tg); btns.filter(Boolean).forEach((x) => h.appendChild(x));
+    const body = mk("div", "pg-quadbody"); q.append(h, body); list.appendChild(q); body.sec = q;
+    return body;
+  }
+  /** Stat tiles across the top (the Paper Grader's). tiles: [[label, value], …] */
+  function statTiles(tiles) { const st = mk("div", "pg-stats"); tiles.forEach(([l, v]) => { const d = mk("div", "pg-stat"); d.append(mk("span", "pg-statv", v), mk("span", "pg-statl", l)); st.appendChild(d); }); return st; }
   const line = (left, right, cls) => { const r = mk("div", `cmq-line${cls ? " " + cls : ""}`); r.append(typeof left === "string" ? mk("span", "", left) : left, typeof right === "string" ? mk("span", "cmq-val", right) : right || mk("span")); return r; };
   function detail(host, c, it, uses) {
     const here = hereOf(it.id);
     if (!here) return notHereDetail(host, c, it, uses);
     const isSurvey = isSurveyKind2(it.kind), quiz = ScoringModule.quizOf(here.toolId, here.id), sm = QuizPage.summary(here.toolId, here.id) || {};
-    const body = mk("div", "cmq-det cmq-info");
+    const body = mk("div", "cmq-det cmq-info cmq-pg");
     quizHead(body, c, it, uses, live());
     { const hr = mk("div", "cmq-headrow"); hr.append(body.querySelector(".cmq-title"), body.querySelector(".cmq-meta")); body.prepend(hr); } // title and meta on one line
+    const roster = (window.RosterModule && RosterModule.students) || [];
+    const nOpenForms = ((quiz && quiz.forms) || []).filter((f) => f.open).length;
+    body.appendChild(statTiles([["answered", roster.length ? `${sm.students || 0} / ${roster.length}` : String(sm.students || 0)],
+      ...(isSurvey ? [] : [["average", pct(sm.avg)], ["highest", pct(sm.hi)], ["lowest", pct(sm.lo)]]), ["QR open", String(nOpenForms)]]));
+    const grid = mk("div", "pg-quads cmq-quads");
 
     // Bridge
     const links = isSurvey ? [] : QuizPage.bridge(here.toolId, here.id);
     const editing = !isSurvey && bridgeOpen === it.id;
-    const br = section("Bridge · where its scores go", isSurvey ? null : b(editing ? "Done" : links.length ? "Change…" : "Choose…", () => { bridgeOpen = editing ? null : it.id; draw(host, true); }, editing ? "btn btn-primary btn-small" : "btn btn-ghost btn-small"), "cmq-bridge" + (editing ? " cmq-bridge-open" : ""));
+    const br = psec(grid, "Bridge", "pg-q-rub", "bridge", isSurvey ? null : b(editing ? "Done" : links.length ? "Change…" : "Choose…", () => { bridgeOpen = editing ? null : it.id; draw(host, true); }, editing ? "btn btn-primary btn-small" : "btn btn-ghost btn-small"));
+    br.sec.classList.add("cmq-bridge"); if (editing) br.sec.classList.remove("shut");
     if (isSurvey) br.appendChild(mk("p", "hint", "Surveys aren't scored, so there's nothing to bridge."));
     else if (editing) br.appendChild(bridgeEditor(host, here, quiz));
     else if (!links.length) br.appendChild(mk("p", "cmq-warn", "Not bridged yet: its scores don't reach Main Scores. Choose the items it should feed."));
     else links.forEach((l) => { const r = mk("div", "cmq-line cmq-bridge-link"); r.appendChild(mk("span", "", l.split(" › ").join(" > "))); br.appendChild(r); }); // "Category > Item"
-    body.appendChild(br);
 
-    const grid = mk("div", "cmq-grid");
     // QR forms
-    const qf = section("QR forms · in class", b("QR Form Details", act(host, () => openPage(it, "give")), "btn btn-ghost btn-small", "Every QR form for this quiz in this course: open or closed, which ones count, rename, delete"));
+    const qf = psec(grid, "QR forms", "pg-q-qr", "qr", b("QR Form Details", act(host, () => openPage(it, "give")), "btn btn-ghost btn-small", "Every QR form for this quiz in this course: open or closed, which ones count, rename, delete"));
     const forms = (quiz && quiz.forms) || [];
     if (!isSurvey && quiz) qf.appendChild(line("Scoring mode", ScoringModule.quizModeLabel(quiz)));
     if (!forms.length) qf.appendChild(mk("p", "hint", "No QR forms yet. A QR form is one sitting (a class period or a retake)."));
@@ -546,17 +564,11 @@
       qfBar.appendChild(b(metaOpen === it.id ? "Done" : "Quiz game settings", () => { metaOpen = metaOpen === it.id ? null : it.id; model = null; draw(host); }, metaOpen === it.id ? "btn btn-primary btn-small" : "btn btn-ghost btn-small", "Textbook, unit, topic, difficulty, CEFR level, grammar… (used by Class Material → Quiz Game)"));
     }
     qf.appendChild(qfBar);
-    grid.appendChild(qf);
 
-    // Results
-    const rs = section("Results", b("Open", act(host, () => openPage(it, "results")), "btn btn-ghost btn-small"));
-    const roster = (window.RosterModule && RosterModule.students) || [];
+    // Results (the numbers are in the tiles above; here: who hasn't answered)
+    const rs = psec(grid, "Results", "pg-q-text", "results", b("Open", act(host, () => openPage(it, "results")), "btn btn-ghost btn-small", "Every student's answers and score"));
     const answered = new Set(((quiz && quiz.submissions) || []).map((x) => String(x.sid).trim()));
-    rs.appendChild(line("Answered", roster.length ? `${sm.students || 0} of ${roster.length}` : String(sm.students || 0)));
-    if (!isSurvey) {
-      rs.appendChild(line("Average", pct(sm.avg)));
-      rs.appendChild(line("High / low", sm.hi == null ? "—" : `${pct(sm.hi)} / ${pct(sm.lo)}`));
-    }
+    if (!roster.length) rs.appendChild(mk("p", "hint", "No students on the roster."));
     const notYet = roster.filter((st) => !answered.has(String(st.schoolId == null ? "" : st.schoolId).trim()));
     if (roster.length) {
       const ny = mk("div", "cmq-notyet");
@@ -576,10 +588,9 @@
       }
       rs.appendChild(ny);
     }
-    grid.appendChild(rs);
 
     // Questions
-    const qs = section("Questions", b("Edit", act(host, () => openPage(it, "build")), "btn btn-ghost btn-small"));
+    const qs = psec(grid, "Questions", "pg-q-photo", "questions", b("Edit", act(host, () => openPage(it, "build")), "btn btn-ghost btn-small"));
     qs.appendChild(line("Sections", String(((quiz && quiz.sections) || []).filter((x) => (x.questions || []).length).length)));
     qs.appendChild(line("Questions", String(sm.questions || 0)));
     if (!isSurvey) {
@@ -592,15 +603,12 @@
         await c.libSave(); await c.syncPass(x.id); model = null; draw(host);
       }, say, "btn btn-ghost btn-small")));
     }
-    grid.appendChild(qs);
 
     // Courses (the quiz is shared)
-    const cs = section("Courses · shared quiz", b("Use in…", act(host, () => useInCourses(it, uses, model)), "btn btn-ghost btn-small"));
+    const cs = psec(grid, "Courses · shared quiz", "pg-q-fb", "courses", b("Use in…", act(host, () => useInCourses(it, uses, model)), "btn btn-ghost btn-small"));
     const chips = usedChips(c, it, uses); chips.firstChild.remove(); cs.appendChild(chips);
     cs.appendChild(mk("p", "hint", "A fix to the questions updates every course; each course keeps its own QR forms and answers."));
-    grid.appendChild(cs);
-    // each quadrant scrolls on its own under a fixed heading, so the whole screen fits the pad
-    [...grid.children].forEach((sec) => { const sb = mk("div", "cmq-sec-body"); [...sec.children].slice(1).forEach((x) => sb.appendChild(x)); sec.appendChild(sb); });
+
     if (metaOpen === it.id && !isSurvey) { // Quiz game settings open in place of the four quadrants
       const ms = section("Quiz game settings", b("Done", () => { metaOpen = null; model = null; draw(host); }, "btn btn-primary btn-small"), "cmq-meta-sec");
       ms.appendChild(metaEditor(host, it));
@@ -647,6 +655,7 @@
     const test = ScoringModule.findTest(tool.id, upSel);
     if (!test || test.quiz) { upSel = null; box.appendChild(mk("p", "hint", "Pick an uploaded test in the index.")); return box; }
     const st = testBankStatus.get(tool.id); if (st) { box.appendChild(mk("p", "result", String(st).replace(/\s*Click Save Scoring to store it\.?/, ""))); testBankStatus.delete(tool.id); }
+    box.classList.add("cmq-pg");
     const top = mk("div", "cmq-uphead");
     const ni = mk("input"); ni.type = "text"; ni.value = test.name; ni.className = "cmq-upname"; ni.title = "Its name";
     ni.addEventListener("change", () => { ScoringModule.renameTest(tool.id, test.id, ni.value); redraw(); });
@@ -654,11 +663,14 @@
     const del = b("Delete", () => { if (!confirm(`Delete "${test.name}"? Items and Progress Tracker columns pulling from it will lose those scores.`)) return; ScoringModule.removeTest(tool.id, test.id); upSel = null; selCourse = null; redraw(); }, "btn btn-ghost btn-small");
     top.append(ni, rm, del);
     box.appendChild(top);
-    const br = section("Bridge · where its scores go", null, "cmq-bridge");
-    br.appendChild(QuizPage.bridgeEditor(tool.id, test.id, redraw));
-    box.appendChild(br);
     const unm = test.unmatched || [], matched = Object.keys(test.scores || {}).length;
-    const sc = section(`Scores · ${matched}/${RosterModule.students.length} matched${unm.length ? ` · ${unm.length} not matched` : ""}`, null, "cmq-upscores");
+    const max = Number(test.maxPoints) || 0, vals = Object.values(test.scores || {}).map(Number).filter((v) => Number.isFinite(v));
+    const asPct = (v) => (max ? `${Math.round((v / max) * 100)}%` : String(Math.round(v * 100) / 100));
+    box.appendChild(statTiles([["matched", `${matched} / ${RosterModule.students.length}`], ["average", vals.length ? asPct(vals.reduce((a, x) => a + x, 0) / vals.length) : "—"], ["highest", vals.length ? asPct(Math.max(...vals)) : "—"], ["lowest", vals.length ? asPct(Math.min(...vals)) : "—"], ["not matched", String(unm.length)]]));
+    const list = mk("div", "pg-quads cmq-quads");
+    const br = psec(list, "Bridge", "pg-q-rub", "up-bridge");
+    br.appendChild(QuizPage.bridgeEditor(tool.id, test.id, redraw));
+    const sc = psec(list, "Scores", "pg-q-text", "up-scores");
     const mrow = mk("label", "cmq-upmax"); const mi = mk("input"); mi.type = "text"; mi.inputMode = "decimal"; mi.placeholder = "—"; mi.value = test.maxPoints || "";
     mi.title = "Highest possible score. When set, scores sent to an item are scaled to that item's own points.";
     mi.addEventListener("change", () => { ScoringModule.setTestMaxPoints(tool.id, test.id, mi.value); redraw(); });
@@ -678,7 +690,7 @@
       unm.forEach((r) => ul.appendChild(mk("li", "recall-unknown-id", `${[r.name, r.schoolId].filter(Boolean).join(" · ") || "(no name or ID)"}: ${r.score}`)));
       sc.appendChild(ul);
     }
-    box.appendChild(sc);
+    box.appendChild(list);
     return box;
   }
 
@@ -1203,6 +1215,14 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 .cmq-bsel { max-width:180px; font:inherit; font-size:.8rem; padding:2px 4px; }
 .cmq-pct { width:12px; color:var(--ink-soft); } .cmq-bnote { font-size:.72rem; color:var(--ink-soft); }
 .cmq-upload { display:flex; flex-direction:column; gap:12px; }
+/* Quiz information and uploaded tests: stat tiles, then numbered sections (the Paper Grader's look) */
+.cmq-host .jr-pad-detbody:has(> .cmq-pg) { overflow:auto; }
+.cmq-info.cmq-pg { flex:1 1 auto; min-height:0; overflow:auto; gap:12px; }
+.cmq-pg > .pg-stats { gap:8px; } .cmq-pg > .pg-stats .pg-stat { padding:4px 12px; min-width:80px; } .cmq-pg > .pg-stats .pg-statv { font-size:1.15rem; }
+.cmq-pg .cmq-quads { flex:none; }
+.cmq-pg .pg-quadbody .cmq-line { padding:4px 0; }
+.cmq-pg .pg-quadbody .cmq-names { max-height:none; overflow:visible; }
+.cmq-pg .pg-quadhead .btn { flex:none; }
 .cmq-uphead { display:flex; gap:8px; align-items:center; flex-wrap:wrap; } .cmq-upname { flex:1; min-width:12em; font:inherit; font-size:1.05rem; font-weight:700; }
 .cmq-upmax { display:inline-flex; align-items:center; gap:8px; margin:0 0 8px; } .cmq-upmax input { width:5em; }
 .cmq-uptable .cmq-upmissing td { opacity:.6; }
