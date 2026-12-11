@@ -5247,18 +5247,50 @@ function buildPresPenaltyGrid(tool, cfg, container) {
   box.appendChild(wrap);
   sessions.forEach((s) => mark(s.id));
 
-  // who is penalized, kept current as you type
-  const hitP = document.createElement("p");
-  hitP.className = "hint pres-pen-hit";
+  // who is penalized, kept current as you type: a grid of the students (class #, name, pronunciation, School ID)
+  const hitBox = document.createElement("div");
+  hitBox.className = "pres-pen-hit";
   const showHits = () => {
+    hitBox.textContent = "";
     const hit = cfg.roster.filter((e) => e.group && ScoringModule.isPresentationPenalized(cfg, e.studentId));
-    hitP.textContent = hit.length ? "Penalized: " + hit.map((e) => {
-      const v = ScoringModule.computePresentationStudentSum(tool.id, cfg.id, e.studentId);
-      return `${e.name || "(unnamed)"} (${ScoringModule.presentationPenaltyInfo(cfg, e.studentId).code || "forced"}) → ${v === null ? "—" : Math.round(v * 100) / 100}`;
-    }).join(" · ") : "No one is penalized.";
+    const h = document.createElement("p");
+    h.className = "hint";
+    h.textContent = hit.length ? `Penalized (${hit.length}):` : "No one is penalized.";
+    hitBox.appendChild(h);
+    if (!hit.length) return;
+    const fmt = (v) => String(Math.round(v * 100) / 100);
+    const t = document.createElement("table");
+    t.className = "attendance-table pres-pen-hittable";
+    const hr = document.createElement("tr");
+    ["#", "Name", "Pronunciation", "School ID", "Group", "Penalty", "Group total", "Student total"].forEach((x) => { const c = document.createElement("th"); c.textContent = x; hr.appendChild(c); });
+    const th = document.createElement("thead"); th.appendChild(hr); t.appendChild(th);
+    const tb = document.createElement("tbody");
+    const num = (e) => { const n = Number(e.classNumber); return Number.isFinite(n) && n > 0 ? n : Infinity; };
+    hit.map((e) => Object.assign({}, RosterModule.students.find((x) => x.id === e.studentId) || {}, e))
+      .sort((a, z) => num(a) - num(z) || String(a.name).localeCompare(String(z.name)))
+      .forEach((e) => {
+        const info = ScoringModule.presentationPenaltyInfo(cfg, e.studentId);
+        const groupSum = ScoringModule.computePresentationSum(tool.id, cfg.id, e.group);
+        const v = ScoringModule.computePresentationStudentSum(tool.id, cfg.id, e.studentId);
+        const what = info.items.map((x) => `${x.code} ${x.label.length === 10 ? x.label.slice(5).replace("-", "/") : x.label}: −${fmt(x.amount)}${x.mode === "points" ? " pts" : "%"}`).join(" · ");
+        const tr = document.createElement("tr");
+        [e.classNumber ? `#${e.classNumber}` : "—", e.name || "(unnamed)", e.pronunciation || "", e.schoolId || "", `Group ${e.group}`, what || "forced",
+          groupSum === null ? "—" : fmt(groupSum), v === null ? "—" : fmt(v)].forEach((x, i) => {
+          const c = document.createElement("td"); c.textContent = x;
+          if (i === 2 || i === 3) c.className = "hint";
+          if (i >= 6) c.className = "attendance-stat-cell";
+          tr.appendChild(c);
+        });
+        tb.appendChild(tr);
+      });
+    t.appendChild(tb);
+    const w = document.createElement("div");
+    w.className = "attendance-table-wrap pres-pen-wrap";
+    w.appendChild(t);
+    hitBox.appendChild(w);
   };
   showHits();
-  box.appendChild(hitP);
+  box.appendChild(hitBox);
   // the rest of the page (totals, By student) is redrawn once you leave the grid, keeping your place
   let changed = false;
   function dirty() { changed = true; showHits(); }
