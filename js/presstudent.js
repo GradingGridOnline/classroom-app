@@ -5,12 +5,7 @@
 const presScoreView = new Map(); // "toolId|projectId" -> "group" | "student"
 
 function presAttendanceLabel(project) {
-  const A = window.AttendanceModule;
-  if (!project.absenceSession || !A) return "";
-  const i = A.sessions.findIndex((x) => x.id === project.absenceSession);
-  if (i < 0) return "";
-  const s = A.sessions[i];
-  return s.date ? s.date : `class ${s.number || i + 1}`;
+  return ScoringModule.presentationPenaltyDates(project).map((d) => d.label).join(", ");
 }
 
 function buildPresStudentTable(tool, project, container, columns) {
@@ -61,7 +56,7 @@ function buildPresStudentTable(tool, project, container, columns) {
       if (id === (project.absenceOverride[entry.studentId] || "")) o.selected = true;
       sel.appendChild(o);
     });
-    sel.title = "Automatic uses the attendance record of the chosen class date. Penalize applies the penalty for A; Waive removes any penalty (an excused absence, say).";
+    sel.title = "Automatic uses the attendance record of the penalty dates. Penalize applies the penalty for A on each of them; Waive removes any penalty (an excused absence, say).";
     sel.addEventListener("change", () => { ScoringModule.setPresentationAbsenceOverride(tool.id, project.id, entry.studentId, sel.value); renderScoringToolView(tool, container); });
     ovTd.appendChild(sel); tr.appendChild(ovTd);
     const total = ScoringModule.computePresentationStudentSum(tool.id, project.id, entry.studentId);

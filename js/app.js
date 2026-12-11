@@ -3952,6 +3952,13 @@ function renderScoringToolTabs() {
 /** Dispatches to the render function for `tool.type`, filling `container`. */
 function renderScoringToolView(tool, container) {
   const renderFn = SCORING_TOOL_RENDERERS[tool.type];
+  // A redraw keeps its place: the window's scroll, and the datapad screen's height and scroll (same page only), so
+  // changing a setting doesn't flash the page and send it back to the top.
+  const winY = window.scrollY;
+  const oldBody = container.querySelector(".jr-pad-detbody");
+  const oldScreen = oldBody && oldBody.closest(".jr-pad-screen");
+  const keep = oldBody ? { key: oldBody.dataset.key || "", top: oldBody.scrollTop, h: oldScreen ? oldScreen.style.height : "" } : null;
+  container.style.minHeight = `${container.offsetHeight}px`; // no collapse while it's rebuilt
   container.innerHTML = "";
   if (!renderFn) {
     const p = document.createElement("p");
@@ -3960,7 +3967,17 @@ function renderScoringToolView(tool, container) {
     container.appendChild(p);
     return;
   }
-  renderFn(tool, container);
+  try { renderFn(tool, container); } finally { container.style.minHeight = ""; }
+  if (keep) {
+    const nb = container.querySelector(".jr-pad-detbody");
+    if (nb && (nb.dataset.key || "") === keep.key) {
+      const sc = nb.closest(".jr-pad-screen");
+      if (sc && keep.h && !sc.style.height) sc.style.height = keep.h;
+      nb.scrollTop = keep.top;
+      requestAnimationFrame(() => { if (nb.isConnected && Math.abs(nb.scrollTop - keep.top) > 1) nb.scrollTop = keep.top; });
+    }
+  }
+  if (Math.abs(window.scrollY - winY) > 1) window.scrollTo(window.scrollX, winY);
   // The name box sits at the bottom of the tool's Settings section (or at the bottom of the tab if it has none).
   const settingsSections = container.querySelectorAll(".attendance-settings");
   let nameHost;
@@ -5117,67 +5134,15 @@ function buildPresentationScoresPage(tool, cfg, container) {
     scoresSection.body.appendChild(wrap);
   }
 
-  // Penalty for missing (or being late to) the presentations, taken from the attendance record of one class date.
+  // Penalty for missing (or being late to) the presentations: a grid with one column per class on the attendance
+  // sheet. Each column has its own kind of penalty (% or points) and an amount for each attendance code.
   if (groups.length > 0) {
     const abs = makePresSection("Absences");
     const note = document.createElement("p");
     note.className = "hint";
-    note.textContent = "Choose the class date on which the presentations were given. Each student's attendance code on that date (A = absent, L = late, …) decides their penalty, set below. Only that student's own score is reduced; the rest of their group keeps the group's score. The penalty applies in Main Scores and on the student's report page. Use the By student view to waive or force a penalty for one student.";
+    note.textContent = "Fill in the columns of the classes when the presentations were given. A student's attendance code on that class (A = absent, L = late, …) decides their penalty there; leave a box empty for no penalty. Penalties on several classes add up. Only that student's own score is reduced; the rest of their group keeps the group's score. The penalty applies in Main Scores and on the student's report page. Use the By student view to waive or force a penalty for one student.";
     abs.body.appendChild(note);
-    const sessions = AttendanceModule.currentCourseId === ScoringModule.currentCourseId ? AttendanceModule.sessions : [];
-    const dateRow = document.createElement("div");
-    dateRow.className = "mapping-row";
-    const dateLabel = document.createElement("label");
-    dateLabel.textContent = "Class date";
-    const dateSel = document.createElement("select");
-    const none = document.createElement("option"); none.value = ""; none.textContent = sessions.length ? "(no penalty — choose a date)" : "(no attendance sessions yet)"; dateSel.appendChild(none);
-    sessions.forEach((s, i) => {
-      const o = document.createElement("option"); o.value = s.id;
-      o.textContent = `Class ${s.number || i + 1}${s.date ? " — " + s.date : " (no date set)"}`;
-      if (s.id === cfg.absenceSession) o.selected = true;
-      dateSel.appendChild(o);
-    });
-    dateSel.addEventListener("change", () => { ScoringModule.setPresentationAbsenceSession(tool.id, cfg.id, dateSel.value); renderScoringToolView(tool, container); });
-    dateRow.append(dateLabel, dateSel);
-    abs.body.appendChild(dateRow);
-
-    const modeRow = document.createElement("div");
-    modeRow.className = "mapping-row";
-    const modeLabel = document.createElement("label");
-    modeLabel.textContent = "Penalty is";
-    const modeSel = document.createElement("select");
-    [["percent", "a % of the student's Total Score"], ["points", "points off the Total Score"]].forEach(([id, text]) => {
-      const o = document.createElement("option"); o.value = id; o.textContent = text; if (id === cfg.absencePenalty.mode) o.selected = true; modeSel.appendChild(o);
-    });
-    modeSel.addEventListener("change", () => { ScoringModule.setPresentationAbsencePenalty(tool.id, cfg.id, modeSel.value); renderScoringToolView(tool, container); });
-    modeRow.append(modeLabel, modeSel);
-    abs.body.appendChild(modeRow);
-
-    const unit = cfg.absencePenalty.mode === "points" ? "points" : "%";
-    AttendanceModule.settings.participationTypes.filter((code) => code !== "P").forEach((code) => {
-      const row = document.createElement("div");
-      row.className = "mapping-row";
-      const label = document.createElement("label");
-      label.textContent = `Penalty for "${code}"`;
-      const input = document.createElement("input");
-      input.type = "text"; input.inputMode = "decimal"; input.className = "point-value-input";
-      input.value = cfg.absencePenalty.amounts[code] ? String(cfg.absencePenalty.amounts[code]) : "";
-      input.placeholder = "0";
-      input.addEventListener("change", () => { ScoringModule.setPresentationAbsencePenalty(tool.id, cfg.id, null, code, input.value); renderScoringToolView(tool, container); });
-      row.append(label, input, document.createTextNode(` ${unit}`));
-      abs.body.appendChild(row);
-    });
-
-    const hit = cfg.roster.filter((e) => e.group && ScoringModule.isPresentationPenalized(cfg, e.studentId));
-    if (hit.length) {
-      const sum = document.createElement("p");
-      sum.className = "hint";
-      sum.textContent = "Penalized: " + hit.map((e) => {
-        const v = ScoringModule.computePresentationStudentSum(tool.id, cfg.id, e.studentId);
-        return `${e.name || "(unnamed)"} (${ScoringModule.presentationPenaltyInfo(cfg, e.studentId).code || "forced"}) → ${v === null ? "—" : Math.round(v * 100) / 100}`;
-      }).join(" · ");
-      abs.body.appendChild(sum);
-    }
+    abs.body.appendChild(buildPresPenaltyGrid(tool, cfg, container));
     page.appendChild(abs.section);
   }
 
@@ -5185,6 +5150,122 @@ function buildPresentationScoresPage(tool, cfg, container) {
   page.appendChild(presSectionFromBlock(buildPresentationPrintSection(tool, cfg), "Print"));
   page.appendChild(presSectionFromBlock(buildPresentationEmailSection(tool, cfg), "Email as PDF"));
   return page;
+}
+
+/** The absence-penalty grid: rows = "Penalty is" and each attendance code; columns = the classes on the attendance
+ *  sheet. Edits are saved at once; the rest of the page is redrawn when you leave the grid (so typing and Tab work). */
+function buildPresPenaltyGrid(tool, cfg, container) {
+  const box = document.createElement("div");
+  box.className = "pres-pen";
+  const sessions = AttendanceModule.currentCourseId === ScoringModule.currentCourseId ? AttendanceModule.sessions : [];
+  if (!sessions.length) {
+    const p = document.createElement("p"); p.className = "hint";
+    p.textContent = "No classes on the attendance sheet yet (set the number of classes in Attendance Settings).";
+    box.appendChild(p);
+    return box;
+  }
+  const codes = AttendanceModule.settings.participationTypes.filter((code) => code !== "P");
+  const label = (code) => (AttendanceModule.typeLabel ? AttendanceModule.typeLabel(code) : "") || "";
+  const wrap = document.createElement("div");
+  wrap.className = "attendance-table-wrap pres-pen-wrap";
+  const table = document.createElement("table");
+  table.className = "attendance-table pres-pen-table";
+  const th = (text, cls) => { const x = document.createElement("th"); x.textContent = text; if (cls) x.className = cls; return x; };
+  const colOn = (sid) => { const d = cfg.absenceDates[sid]; return !!d && Object.values(d.amounts).some((v) => Number(v) > 0); };
+  const cells = new Map(); // sessionId -> every cell of that column (for the "used" tint)
+  const mark = (sid) => (cells.get(sid) || []).forEach((c) => c.classList.toggle("pres-pen-on", colOn(sid)));
+  const addCell = (sid, el) => { if (!cells.has(sid)) cells.set(sid, []); cells.get(sid).push(el); return el; };
+
+  const thead = document.createElement("thead");
+  const r1 = document.createElement("tr"); r1.appendChild(th("Class"));
+  const r2 = document.createElement("tr"); r2.appendChild(th("Date", "pres-pen-sub"));
+  sessions.forEach((s, i) => {
+    r1.appendChild(addCell(s.id, th(String(s.number || i + 1))));
+    r2.appendChild(addCell(s.id, th(s.date ? s.date.slice(5).replace("-", "/") : "—", "pres-pen-sub")));
+  });
+  thead.append(r1, r2);
+  table.appendChild(thead);
+
+  const tbody = document.createElement("tbody");
+  const modeRow = document.createElement("tr");
+  const ml = document.createElement("td"); ml.textContent = "Penalty is"; modeRow.appendChild(ml);
+  const units = new Map(); // sessionId -> the unit labels of that column
+  sessions.forEach((s) => {
+    const td = addCell(s.id, document.createElement("td"));
+    const sel = document.createElement("select");
+    sel.className = "pres-pen-mode";
+    sel.title = `Class ${s.number || ""}${s.date ? " (" + s.date + ")" : ""}: a % of the student's Total Score, or points off it`;
+    [["percent", "% of total"], ["points", "points off"]].forEach(([id, text]) => {
+      const o = document.createElement("option"); o.value = id; o.textContent = text; sel.appendChild(o);
+    });
+    sel.value = (cfg.absenceDates[s.id] || {}).mode === "points" ? "points" : "percent";
+    sel.addEventListener("change", () => {
+      ScoringModule.setPresentationAbsenceDate(tool.id, cfg.id, s.id, { mode: sel.value });
+      (units.get(s.id) || []).forEach((u) => { u.textContent = sel.value === "points" ? "pts" : "%"; });
+      dirty();
+    });
+    td.appendChild(sel);
+    modeRow.appendChild(td);
+  });
+  tbody.appendChild(modeRow);
+  codes.forEach((code) => {
+    const tr = document.createElement("tr");
+    const lt = document.createElement("td");
+    lt.className = "pres-pen-code";
+    const c = document.createElement("strong"); c.textContent = code;
+    lt.append(c, document.createTextNode(label(code) ? ` ${label(code)}` : ""));
+    tr.appendChild(lt);
+    sessions.forEach((s) => {
+      const td = addCell(s.id, document.createElement("td"));
+      const d = cfg.absenceDates[s.id];
+      const input = document.createElement("input");
+      input.type = "text"; input.inputMode = "decimal"; input.className = "pres-pen-amt";
+      input.value = d && d.amounts[code] ? String(d.amounts[code]) : "";
+      input.placeholder = "—";
+      input.setAttribute("aria-label", `Penalty for ${code} on class ${s.number || ""}`);
+      const unit = document.createElement("span");
+      unit.className = "pres-pen-unit";
+      unit.textContent = d && d.mode === "points" ? "pts" : "%";
+      if (!units.has(s.id)) units.set(s.id, []);
+      units.get(s.id).push(unit);
+      input.addEventListener("change", () => {
+        ScoringModule.setPresentationAbsenceDate(tool.id, cfg.id, s.id, { code, amount: input.value });
+        const v = (cfg.absenceDates[s.id] || { amounts: {} }).amounts[code];
+        input.value = v ? String(v) : "";
+        mark(s.id);
+        dirty();
+      });
+      const cell = document.createElement("span"); cell.className = "pres-pen-cell";
+      cell.append(input, unit);
+      td.appendChild(cell);
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+  wrap.appendChild(table);
+  box.appendChild(wrap);
+  sessions.forEach((s) => mark(s.id));
+
+  // who is penalized, kept current as you type
+  const hitP = document.createElement("p");
+  hitP.className = "hint pres-pen-hit";
+  const showHits = () => {
+    const hit = cfg.roster.filter((e) => e.group && ScoringModule.isPresentationPenalized(cfg, e.studentId));
+    hitP.textContent = hit.length ? "Penalized: " + hit.map((e) => {
+      const v = ScoringModule.computePresentationStudentSum(tool.id, cfg.id, e.studentId);
+      return `${e.name || "(unnamed)"} (${ScoringModule.presentationPenaltyInfo(cfg, e.studentId).code || "forced"}) → ${v === null ? "—" : Math.round(v * 100) / 100}`;
+    }).join(" · ") : "No one is penalized.";
+  };
+  showHits();
+  box.appendChild(hitP);
+  // the rest of the page (totals, By student) is redrawn once you leave the grid, keeping your place
+  let changed = false;
+  function dirty() { changed = true; showHits(); }
+  box.addEventListener("focusout", () => {
+    setTimeout(() => { if (changed && !box.contains(document.activeElement) && box.isConnected) { changed = false; renderScoringToolView(tool, container); } }, 0);
+  });
+  return box;
 }
 
 // ----- Student Groups page -----

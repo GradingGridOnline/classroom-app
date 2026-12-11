@@ -982,6 +982,13 @@ const ScoringModule = {
     if (pen.mode !== "points") pen.mode = "percent";
     if (!pen.amounts || typeof pen.amounts !== "object") pen.amounts = {};
     if (typeof pen.amount === "number") { if (pen.amount > 0 && pen.amounts.A === undefined) pen.amounts.A = pen.amount; delete pen.amount; } // older single penalty = the penalty for "A"
+    // Penalties per class date (the grid): { sessionId: { mode: "percent"|"points", amounts: { code: n } } }.
+    // A project from before the grid had one date and one set of penalties: that becomes its one column.
+    if (!project.absenceDates || typeof project.absenceDates !== "object") {
+      project.absenceDates = {};
+      if (project.absenceSession && Object.keys(pen.amounts).length) project.absenceDates[project.absenceSession] = { mode: pen.mode, amounts: Object.assign({}, pen.amounts) };
+    }
+    Object.values(project.absenceDates).forEach((d) => { if (d.mode !== "points") d.mode = "percent"; if (!d.amounts || typeof d.amounts !== "object") d.amounts = {}; });
     if (project.absent && typeof project.absent === "object") { // older check marks = "penalize"
       Object.keys(project.absent).forEach((id) => { if (project.absent[id] && !project.absenceOverride[id]) project.absenceOverride[id] = "penalize"; });
       delete project.absent;
@@ -1353,33 +1360,64 @@ const ScoringModule = {
     return max > 0 ? { mode: "max", maxPoints: Math.round(max * 100) / 100 } : { mode: "raw", maxPoints: 0 };
   },
 
-  /** The attendance code (P, A, L, E, …) a student has on the class date chosen for this project ("" if none). */
-  presentationAttendanceCode(project, studentId) {
-    if (!project || !project.absenceSession || !window.AttendanceModule) return "";
+  /** The class dates that carry a penalty for this project, in attendance-sheet order: [{ id, label, mode, amounts }]. */
+  presentationPenaltyDates(project) {
     const A = window.AttendanceModule;
-    if (A.currentCourseId !== this.currentCourseId || !A.sessions.some((x) => x.id === project.absenceSession)) return "";
-    return (A.getRecord(studentId, project.absenceSession) || {}).code || "";
+    if (!project || !project.absenceDates || !A || A.currentCourseId !== this.currentCourseId) return [];
+    return A.sessions.map((s, i) => ({ s, i, d: project.absenceDates[s.id] }))
+      .filter((x) => x.d && Object.values(x.d.amounts).some((v) => Number(v) > 0))
+      .map((x) => ({ id: x.s.id, label: x.s.date || `class ${x.s.number || x.i + 1}`, mode: x.d.mode, amounts: x.d.amounts }));
   },
 
-  /** What a student's status costs, as { code, source: "attendance"|"penalize"|"waived", amount } (amount in % or points, per absencePenalty.mode). */
+  /** The attendance code(s) (A, L, …; not P) a student has on the penalty dates, e.g. "A" or "A, L" ("" if none). */
+  presentationAttendanceCode(project, studentId) {
+    const A = window.AttendanceModule;
+    if (!A) return "";
+    return this.presentationPenaltyDates(project).map((d) => (A.getRecord(studentId, d.id) || {}).code || "").filter((c) => c && c !== "P").join(", ");
+  },
+
+  /** What a student's attendance costs: { code, source: "attendance"|"penalize"|"waived", amount, items: [{ label, code, mode, amount }] }.
+   *  "Penalize" (By student view) counts as "A" on every penalty date. amount > 0 when there is any penalty. */
   presentationPenaltyInfo(project, studentId) {
-    const amounts = (project.absencePenalty && project.absencePenalty.amounts) || {};
-    const code = this.presentationAttendanceCode(project, studentId);
+    const A = window.AttendanceModule;
     const override = (project.absenceOverride || {})[studentId];
-    if (override === "waive") return { code, source: "waived", amount: 0 };
-    if (override === "penalize") return { code, source: "penalize", amount: Number(amounts.A) || Math.max(0, ...Object.values(amounts).map(Number).filter(Number.isFinite)) };
-    return { code, source: "attendance", amount: code ? Number(amounts[code]) || 0 : 0 };
+    const items = [];
+    this.presentationPenaltyDates(project).forEach((d) => {
+      const code = A ? (A.getRecord(studentId, d.id) || {}).code || "" : "";
+      const amount = override === "penalize" ? Number(d.amounts.A) || Math.max(0, ...Object.values(d.amounts).map(Number).filter(Number.isFinite))
+        : code ? Number(d.amounts[code]) || 0 : 0;
+      if (amount > 0) items.push({ label: d.label, code: override === "penalize" ? code || "forced" : code, mode: d.mode, amount });
+    });
+    const code = this.presentationAttendanceCode(project, studentId);
+    if (override === "waive") return { code, source: "waived", amount: 0, items: [] };
+    return { code: items.length > 1 ? items.map((x) => `${x.code} ${x.label}`).join(", ") : code, source: override === "penalize" ? "penalize" : "attendance", amount: items.length ? items.reduce((a, x) => a + x.amount, 0) : 0, items };
   },
 
-  /** How much a student loses from a Total Score of `sum`. */
+  /** How much a student loses from a Total Score of `sum` (the penalties of every date added up; % are of `sum`). */
   presentationAbsenceDeduction(project, sum, studentId) {
     const info = this.presentationPenaltyInfo(project, studentId);
-    if (!(info.amount > 0)) return 0;
-    return Math.min(sum, project.absencePenalty.mode === "points" ? info.amount : (sum * info.amount) / 100);
+    if (!info.items.length) return 0;
+    const off = info.items.reduce((a, x) => a + (x.mode === "points" ? x.amount : (sum * x.amount) / 100), 0);
+    return Math.min(sum, off);
   },
 
   isPresentationPenalized(project, studentId) {
-    return this.presentationPenaltyInfo(project, studentId).amount > 0;
+    return this.presentationPenaltyInfo(project, studentId).items.length > 0;
+  },
+
+  /** One box of the penalty grid: change: { mode } or { code, amount }. */
+  setPresentationAbsenceDate(toolId, projectId, sessionId, change) {
+    const project = this.getPresentationProject(toolId, projectId);
+    if (!project || !sessionId) return;
+    const d = project.absenceDates[sessionId] || (project.absenceDates[sessionId] = { mode: "percent", amounts: {} });
+    if (change.mode) d.mode = change.mode === "points" ? "points" : "percent";
+    if (change.code) {
+      let v = Math.max(0, Number(change.amount) || 0);
+      if (d.mode === "percent") v = Math.min(100, v);
+      if (v > 0) d.amounts[change.code] = Math.round(v * 100) / 100; else delete d.amounts[change.code];
+    }
+    if (d.mode === "percent") Object.keys(d.amounts).forEach((k) => { if (d.amounts[k] > 100) d.amounts[k] = 100; });
+    if (!Object.keys(d.amounts).length && d.mode === "percent") delete project.absenceDates[sessionId];
   },
 
   setPresentationAbsenceSession(toolId, projectId, sessionId) {

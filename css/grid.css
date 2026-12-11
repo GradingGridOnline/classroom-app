@@ -1172,3 +1172,19 @@ html[data-textsize="large"] { font-size: 118%; }
 }
 .attendance-table-wrap { isolation: isolate; }
 [data-theme="tron-legacy"] body::after { will-change: transform; contain: strict; }
+
+/* ===== Presentation Calc → Scores → Absences: the penalty grid (one column per class) ===== */
+.pres-pen { display: flex; flex-direction: column; gap: 8px; }
+.pres-pen-wrap { overflow-x: auto; max-width: 100%; }
+.pres-pen-table { width: auto; }
+.pres-pen-table th, .pres-pen-table td { text-align: center; padding: 4px 6px; white-space: nowrap; }
+.pres-pen-table th:first-child, .pres-pen-table td:first-child { text-align: left; }
+.pres-pen-table .pres-pen-sub { font-size: 0.7rem; font-weight: 400; }
+.pres-pen-code { font-size: 0.85rem; }
+.pres-pen-mode { font-size: 0.75rem; max-width: 7.5em; }
+.pres-pen-cell { display: inline-flex; align-items: center; gap: 3px; }
+.pres-pen-amt { width: 3.4em; text-align: center; padding: 3px 4px; }
+.pres-pen-unit { font-size: 0.72rem; opacity: 0.75; min-width: 1.6em; text-align: left; }
+.pres-pen-table .pres-pen-on { background: color-mix(in srgb, var(--green) 14%, transparent); }
+[data-theme="tron-legacy"] .pres-pen-table .pres-pen-on { background: rgba(0, 217, 255, 0.12); box-shadow: inset 0 0 0 1px rgba(0, 217, 255, 0.25); }
+.pres-pen-hit { margin: 0; }
