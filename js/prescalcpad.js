@@ -129,8 +129,9 @@
       const groups = ScoringModule.presentationGroups(tool.id, p.id);
       const sub = [plural(groups.length, "group"), `${(p.teacherRubrics || []).length + (p.audienceRubrics || []).length} rubrics`, plural((p.scoreUploads || []).length, "data set")].join(" · ");
       const sb = b("Score ▸", () => pick(p.id, "scores"), `btn btn-small pcp-scorebtn ${on && page === "scores" ? "btn-primary" : "btn-ghost"}`, "Open this project's Scores");
-      const t = mk("span", "jr-pad-t pcp-ptitle"); t.append(mk("span", "pcp-pname", p.name), sb);
-      r.append(top, t, mk("span", "jr-pad-s", sub));
+      const t = mk("span", "jr-pad-t pcp-ptitle", p.name);
+      const lo = mk("span", "pcp-plow"); lo.append(mk("span", "jr-pad-s", sub), sb);
+      r.append(top, t, lo);
       r.addEventListener("click", () => pick(p.id, "settings"));
       r.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === r) { e.preventDefault(); pick(p.id, "settings"); } });
       rowsEl.appendChild(r);
@@ -270,8 +271,10 @@
 .pcp-host .pcp-sec .pres-section > .pres-section-head, .pcp-host .pcp-sec .pres-subhead { position:static !important; background:color-mix(in srgb, var(--sc) 24%, var(--paper)) !important; color:var(--ink) !important; border-top:1px solid color-mix(in srgb, var(--sc) 35%, var(--line)) !important; border-bottom:1px solid color-mix(in srgb, var(--sc) 35%, var(--line)) !important; }
 .pcp-host .pcp-sec .pres-subhead { padding:5px 10px; border-radius:4px; border-top:0 !important; border-bottom:0 !important; }
 .pcp-host .pcp-sec .pres-section .pres-section > .pres-section-head { padding:5px 10px !important; border-radius:4px; border:0 !important; }
-.pcp-host .pcp-ptitle { display:flex; align-items:center; gap:8px; }
-.pcp-host .pcp-pname { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.pcp-host .pcp-ptitle { display:block; white-space:normal !important; overflow:visible !important; text-overflow:clip !important; overflow-wrap:anywhere; }
+.pcp-host .pcp-plow { display:flex; align-items:center; gap:8px; }
+.pcp-host .pcp-plow .jr-pad-s { flex:1; min-width:0; }
+.pcp-host .pcp-plow .pcp-scorebtn { flex:none; margin-left:auto; }
 .pcp-host .pcp-prow { cursor:pointer; }
 .pcp-host .pcp-backbtn { margin-left:auto; }
 .pcp-host .pcp-cat { position:sticky; top:0; z-index:1; display:flex; gap:8px; padding:6px 12px; border-bottom:1px solid var(--line); background:var(--paper); font-size:.78rem; font-weight:700; }
