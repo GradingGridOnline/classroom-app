@@ -844,3 +844,11 @@
 @media print {
   [data-theme="tron-legacy"] body::after { display: none; }
 }
+
+/* ----- Steady layers: the tab underlines get their own layer from the start, so hovering a tab (which animates
+   its underline) doesn't reshuffle the page's layers. That reshuffle made sections further down (e.g. the
+   Presentation Calc's) flicker while the mouse moved over the tabs. ----- */
+[data-theme="tron-legacy"] .main-tab-row .tab-btn::after { will-change: transform, opacity; }
+/* The datapads, the course tabs and the autosave note also keep one steady layer each (opacity, so nothing inside
+   them changes position), instead of being split off and merged back whenever something above them animates. */
+[data-theme="tron-legacy"] :is(.jr-bookwrap, .main-tab-row .tab-btn, .autosave-indicator) { will-change: opacity; }
