@@ -405,7 +405,7 @@
 
     const wrap = mk("div", "jr-bookwrap jr-pad cmq-pad pcp-pad pg-pad");
     const head = mk("div", "jr-stage-head");
-    head.append(mk("span", "", tool.name), mk("span", "pg-headinfo", paper ? `${paper.name} · ${graded} of ${plural(targets.length, paper.by === "groups" ? "group" : "student")} graded` : plural(cfg.papers.length, "paper")));
+    head.append(mk("span", "", tool.name)); // the paper's name and progress are in the index, not the selector line
 
     // ----- Command -----
     const cmd = mk("div", "jr-pad-cmd");
@@ -1421,6 +1421,18 @@
 [data-theme="tron-legacy"] .pg-switch input:checked + .pg-track { background:#00d9ff; }
 [data-theme="tron-legacy"] .pg-onnote { color:#7fe6ff; }
 [data-theme="tron-legacy"] .pg-rubtable td { border-top-color:rgba(0,217,255,.18); }
+/* sections run edge to edge (like Class Material → Quizzes and the Presentation Calc): thick coloured left edge against
+   the index, thin lines above and below, a dark see-through tint of the section's colour, one scrollbar (the screen's) */
+.pg-q-rub { --qc:#3d6fb6; } .pg-q-text { --qc:#2f8f6b; } .pg-q-photo { --qc:#c07a1c; } .pg-q-fb { --qc:#8a4fbf; } .pg-q-qr { --qc:#b4443c; }
+[data-theme="tron-legacy"] .pg-q-rub { --qc:#00d9ff; } [data-theme="tron-legacy"] .pg-q-text { --qc:#3dffb0; } [data-theme="tron-legacy"] .pg-q-photo { --qc:#ffb347; } [data-theme="tron-legacy"] .pg-q-fb { --qc:#c792ff; } [data-theme="tron-legacy"] .pg-q-qr { --qc:#ff6b6b; }
+.pg-host .pg-info-page .pg-quads { margin:0 -18px; gap:10px; }
+.pg-host .pg-quads > .pg-quad.pg-quad, [data-theme] .pg-host .pg-quads > .pg-quad.pg-quad { border-radius:0; border-right:0; border-left:6px solid var(--qc, var(--line)); border-top:1px solid var(--line); border-bottom:1px solid var(--line); box-shadow:none;
+  background:color-mix(in srgb, color-mix(in srgb, var(--qc, #888) 40%, #000) 14%, transparent); }
+[data-theme="tron-legacy"] .pg-host .pg-quads > .pg-quad.pg-quad { border-top-color:rgba(0,217,255,.3); border-bottom-color:rgba(0,217,255,.3); }
+.pg-host .pg-quads > .pg-quad > .pg-quadhead, [data-theme] .pg-host .pg-quads > .pg-quad > .pg-quadhead { background:color-mix(in srgb, color-mix(in srgb, var(--qc, #888) 40%, #000) 24%, transparent); }
+.pg-host .pg-quads > .pg-quad .pg-quadnum, [data-theme] .pg-host .pg-quads > .pg-quad .pg-quadnum { background:var(--qc); }
+.pg-host .pg-quads > .pg-quad > .pg-quadbody { max-height:none; overflow:visible; }
+.pg-host .pg-quads > .pg-q-empty.pg-q-empty { border-radius:0; border-left:6px dashed var(--line); border-right:0; padding:12px 18px; }
 .pg-upblock { display:flex; flex-direction:column; gap:8px; }
 .pg-extras { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
 .pg-exhint { margin:0; }
