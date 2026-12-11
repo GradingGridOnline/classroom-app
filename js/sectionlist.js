@@ -36,8 +36,12 @@
    *         redraw(), emptyText, addItem?(sectionId) , addLabel? }
    * helpers: { sectionSelect(item), arrows(item) }
    */
+  // "No section" has no stored record of its own, so whether it's folded is kept here, per list (the list's
+  // sections array lives as long as the bank does), so it stays folded when the list redraws.
+  const noneShut = new WeakMap();
   function build(opts) {
     const { sections, items } = opts;
+    const noneKey = sections && typeof sections === "object" ? sections : opts;
     const wrap = el("div", "sb-wrap");
     const secOf = (it) => (it.section && sections.some((s) => s.id === it.section) ? it.section : "");
     const commit = async () => {
@@ -94,12 +98,12 @@
       const isNone = !section;
       const box = el("div", "sb-group");
       const head = el("div", "sb-head");
-      const collapsed = isNone ? !!opts._noneCollapsed : !!section.collapsed;
+      const collapsed = isNone ? !!noneShut.get(noneKey) : !!section.collapsed;
       const tog = el("button", "sb-toggle", collapsed ? "▸" : "▾");
       tog.type = "button";
       tog.title = collapsed ? "Expand" : "Collapse";
       tog.addEventListener("click", () => {
-        if (isNone) opts._noneCollapsed = !collapsed;
+        if (isNone) noneShut.set(noneKey, !collapsed);
         else { section.collapsed = !collapsed; }
         if (isNone) opts.redraw(); else commit();
       });
@@ -171,7 +175,7 @@
       all.addEventListener("click", () => {
         const to = !sections.every((s) => s.collapsed);
         sections.forEach((s) => { s.collapsed = to; });
-        opts._noneCollapsed = to;
+        noneShut.set(noneKey, to);
         commit();
       });
       bar.appendChild(all);
