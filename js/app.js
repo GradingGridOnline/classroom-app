@@ -5184,8 +5184,18 @@ function buildPresentationScoresPage(tool, cfg, container) {
     page.appendChild(abs.section);
   }
 
-  // Same raw / out-of-max setting as the Progress Tracker's Total Score column.
-  page.appendChild(presSectionFromBlock(buildTableTotalColumnBlock(tool, cfg, container, cfg.id), "Total Score Column"));
+  // The raw / out-of-a-maximum choice is no longer offered here (raw points). A project still set to "out of a maximum"
+  // from before keeps working that way, and says so with a button to switch it to raw points.
+  if (cfg.totalColumn && cfg.totalColumn.mode === "max") {
+    const old = document.createElement("p");
+    old.className = "hint";
+    old.textContent = `This project still sends its Total Score to Main Scores out of a maximum of ${cfg.totalColumn.maxPoints || "?"} (an older setting). `;
+    const sw = document.createElement("button");
+    sw.type = "button"; sw.className = "btn btn-ghost btn-small"; sw.textContent = "Use raw points";
+    sw.addEventListener("click", async () => { ScoringModule.setTableTotalMode(tool.id, "raw", cfg.id); await saveScoringToolThen(tool, container); });
+    old.appendChild(sw);
+    page.appendChild(old);
+  }
   page.appendChild(presSectionFromBlock(buildPresentationPrintSection(tool, cfg), "Print"));
   page.appendChild(presSectionFromBlock(buildPresentationEmailSection(tool, cfg), "Email as PDF"));
   return page;
