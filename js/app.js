@@ -6594,6 +6594,29 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
     styleLab.className = "pres-cs-stylename";
     styleLab.textContent = `Style: ${styleName()}`;
     line(s1, btns.limit, btns.attempts, btns.style, styleLab);
+    // Instructions (Teacher / Audience): what the form says at the top, for this form
+    if (kind === "teacher" || kind === "audience") {
+      const si = sec("instructions", "Instructions");
+      const ta = document.createElement("textarea");
+      ta.rows = 3;
+      ta.className = "pres-cs-instr";
+      const ts0 = project.templateSettings || {};
+      ta.placeholder = kind === "teacher" ? PresentationFormsModule.DEFAULT_TEACHER : (ts0.audienceInstructions || "").trim() || PresentationFormsModule.DEFAULT_AUDIENCE;
+      ta.value = set.instructions || "";
+      ta.setAttribute("aria-label", "Instructions shown at the top of this form");
+      const note = document.createElement("p");
+      note.className = "hint";
+      note.textContent = "Shown at the top of this form. Leave it blank for the text shown in grey.";
+      ta.addEventListener("change", async () => {
+        set.instructions = ta.value.trim() || null;
+        presFormsSave();
+        if (!set.token) return;
+        try { await PresentationFormsModule.refresh(tool.id, project.id, set.id); say(`"${set.name}": the open form has the new instructions.`); }
+        catch (err) { say(`"${set.name}": instructions saved, but the open form couldn't be updated (${err.message}).`); }
+        if (statusEl) statusEl.textContent = presFormStatus.get(key) || "";
+      });
+      si.append(ta, note);
+    }
     // 2 · Responses: get responses · view data (the data opens right below)
     const s2 = sec("responses", "Responses");
     const dataBox = document.createElement("div");
@@ -6688,6 +6711,9 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
   return outer;
 }
 
+// QR Forms: which sections have their ⓘ instructions open (while the page is open)
+const presInfoOpen = new Set();
+
 function buildPresentationTemplatesPage(tool, cfg, container) {
   const page = document.createElement("div");
   const settings = cfg.templateSettings;
@@ -6702,18 +6728,40 @@ function buildPresentationTemplatesPage(tool, cfg, container) {
     return textarea;
   };
 
+  // The instructions for you (how the section works) pop out from the ⓘ in its header.
   const addSection = (kind, title, hintText) => {
     const { section, body } = makePresSection(title);
+    const head = section.querySelector(".pres-section-head");
+    const info = document.createElement("div");
+    info.className = "pres-info-pop";
+    info.hidden = !presInfoOpen.has(kind);
     const hint = document.createElement("p");
     hint.className = "hint";
     hint.textContent = hintText;
-    body.appendChild(hint);
+    info.appendChild(hint);
+    const ib = document.createElement("button");
+    ib.type = "button";
+    ib.className = "pres-info-btn";
+    ib.textContent = "i";
+    ib.title = "How this works";
+    ib.setAttribute("aria-label", `How ${title} works`);
+    ib.setAttribute("aria-expanded", String(!info.hidden));
+    ib.addEventListener("click", (e) => {
+      e.stopPropagation();
+      info.hidden = !info.hidden;
+      if (info.hidden) presInfoOpen.delete(kind); else presInfoOpen.add(kind);
+      ib.setAttribute("aria-expanded", String(!info.hidden));
+      ib.classList.toggle("on", !info.hidden);
+    });
+    ib.classList.toggle("on", !info.hidden);
+    head.appendChild(ib);
+    body.appendChild(info);
     page.appendChild(section);
-    return { body, kind };
+    return { body, kind, info };
   };
 
   /** Settings go first; then the launch button, a status line, and the data set table at the bottom. */
-  const finishSection = ({ body, kind }) => {
+  const finishSection = ({ body, kind, info }) => {
     const key = `${tool.id}|${cfg.id}|${kind}`;
     const bar = document.createElement("div");
     bar.className = "panel-toolbar-buttons";
@@ -6751,7 +6799,7 @@ function buildPresentationTemplatesPage(tool, cfg, container) {
     explain.className = "hint";
     explain.textContent =
       "Get Responses copies what students have submitted so far into the data set. The form always follows your current rubrics, groups and roster, so there is nothing to update. New QR Form (below the data sets) adds an empty data set; Launch New QR Code opens a form on it (it then reads Show QR Code); with a Time limit set (on each form's line; for Peer Evaluation, above), each person's countdown starts when they log in and their answers are sent automatically when it runs out; Close QR Code stops new answers, keeps the data set, and lets you launch again. The data set marked \"In use\" is loaded into the Scores grid and used for reports; choosing another one (Use this set) loads it right away.";
-    body.appendChild(explain);
+    (info || body).appendChild(explain); // in the ⓘ box
 
     const status = document.createElement("p");
     status.className = "result";
@@ -6784,11 +6832,7 @@ function buildPresentationTemplatesPage(tool, cfg, container) {
     "Audience Scores — QR Code",
     "Students scan the QR code and type their School ID, then score every other group on the Active Audience Rubrics. They can leave a comment for each group."
   );
-  audience.body.appendChild(
-    makeTextarea(settings.audienceInstructions, `Instructions (leave blank for: "${DEFAULT_AUDIENCE_INSTRUCTIONS}")`, (value) => {
-      settings.audienceInstructions = value;
-    })
-  );
+  // Instructions are set on each QR form (Control Settings → Instructions)
   // Comments on/off is set on each QR form (its buttons line)
   finishSection(audience);
 

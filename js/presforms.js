@@ -39,6 +39,8 @@ const PresentationFormsModule = {
   },
 
   /** What students see and who may answer, built from the project as it is right now. */
+  DEFAULT_TEACHER: "Score each group that presents. Higher numbers are good, lower numbers are bad. You can leave a comment for each group.",
+  DEFAULT_AUDIENCE: "Rate each group that presents. Higher numbers are good, lower numbers are bad. You can leave a comment for each group. Only the teacher can see your answer.",
   build(toolId, projectId, kind, set) {
     const project = ScoringModule.getPresentationProject(toolId, projectId);
     if (!project) throw new Error("That project no longer exists.");
@@ -55,11 +57,10 @@ const PresentationFormsModule = {
         .filter((c) => c.kind === kind)
         .map((c) => ({ id: c.entryId, text: c.text, points: c.points }));
       if (rubrics.length === 0) throw new Error(`Activate at least one ${isTeacher ? "Teacher" : "Audience"} rubric first (the "Rubrics" subtab).`);
-      const custom = (ts.audienceInstructions || "").trim();
+      const custom = (ts.audienceInstructions || "").trim(); // older, section-wide (Audience)
+      const own = String((set && set.instructions) || "").trim(); // this form's own (Control Settings → Instructions)
       const config = {
-        instructions: isTeacher
-          ? "Score each group that presents. Higher numbers are good, lower numbers are bad. You can leave a comment for each group."
-          : custom || "Rate each group that presents. Higher numbers are good, lower numbers are bad. You can leave a comment for each group. Only the teacher can see your answer.",
+        instructions: own || (isTeacher ? PresentationFormsModule.DEFAULT_TEACHER : custom || PresentationFormsModule.DEFAULT_AUDIENCE),
         comments: ScoringModule.presentationSetComments(project, set, kind), // each QR form has its own Comments on/off
         rubrics,
         groups,

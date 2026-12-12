@@ -1334,3 +1334,11 @@ html[data-textsize="large"] { font-size: 118%; }
 .pres-dataset-table .pres-cs-head { background: color-mix(in srgb, color-mix(in srgb, var(--cs) 35%, #000) 55%, transparent); border-bottom-color: var(--cs); color: inherit; }
 [data-theme="tron-legacy"] .pres-dataset-table .pres-cs-head { color: #cdf3ff; }
 .pres-cs-sechead:focus-visible { outline-color: var(--cs); }
+
+/* QR Forms: ⓘ in a section's header pops out its instructions (same colour as the header) */
+.pres-section-head .pres-info-btn { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; width: 1.35em; height: 1.35em; margin-left: 12px; border: 2px solid currentColor; border-radius: 50%; color: inherit; font: italic 700 0.8em/1 Georgia, "Times New Roman", serif; letter-spacing: 0; text-transform: none; cursor: pointer; vertical-align: middle; opacity: 0.85; }
+.pres-section-head .pres-info-btn:hover, .pres-section-head .pres-info-btn.on { opacity: 1; background: color-mix(in srgb, currentColor 18%, transparent); }
+.pres-section-head .pres-info-btn:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.pres-info-pop { border-left: 3px solid currentColor; padding: 6px 12px; margin: 4px 0 10px; background: rgba(127, 127, 127, 0.07); border-radius: 0 6px 6px 0; }
+.pres-info-pop > .hint { margin: 4px 0; }
+.pres-cs-instr { width: 100%; box-sizing: border-box; font: inherit; }
