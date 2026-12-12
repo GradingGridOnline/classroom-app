@@ -1292,3 +1292,10 @@ html[data-textsize="large"] { font-size: 118%; }
 .pres-dataset-table .pres-ds-actions > td { border-bottom: 0; }
 .pres-dataset-table .pres-ds-phrases > td { padding: 0 12px; border-top: 0; }
 .pres-dataset-table .pres-ds-phraseslide.open .pres-ds-trayin { padding: 10px 12px; margin: 4px 0 10px; }
+/* Last updated and Responses stay on one line (headings and values) */
+.pres-dataset-table th:nth-child(3) { width: 5.5em; }
+.pres-dataset-table th:nth-child(4) { width: 9.5em; }
+.pres-dataset-table th:nth-child(5) { width: 7.5em; }
+.pres-dataset-table th:nth-child(4), .pres-dataset-table th:nth-child(5),
+.pres-dataset-table .pres-ds-info td:nth-child(4), .pres-dataset-table .pres-ds-info td:nth-child(5) { white-space: nowrap; overflow-wrap: normal; }
+.pres-dataset-table .pres-ds-use + td + td + td, .pres-dataset-table .pres-ds-use ~ td:nth-last-child(-n+2) { white-space: nowrap; }
