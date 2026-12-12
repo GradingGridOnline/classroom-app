@@ -6261,7 +6261,7 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
     tr2.className = "pres-ds-actions";
 
     const useTd = document.createElement("td");
-    useTd.rowSpan = 2;
+    useTd.rowSpan = 3; // its info line, its buttons line, and the Control Menu tray
     useTd.className = "pres-ds-use";
     if (ticks) { // this set counts or not (Fill in the blank, Comparative, Averaged)
       const l = document.createElement("label");
@@ -6332,7 +6332,7 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
     tr.appendChild(countTd);
 
     const actionsTd = document.createElement("td");
-    actionsTd.colSpan = 4;
+    actionsTd.colSpan = 1; // under the data set's name; the Control Menu takes the three columns to its right
     actionsTd.className = "pres-ds-buttons";
     const btns = {};
     if (!set.token) {
@@ -6514,7 +6514,15 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
     menuBtn.className = `btn btn-small pres-ds-menubtn ${trayOpen ? "btn-primary" : "btn-ghost"}`;
     menuBtn.textContent = trayOpen ? "Control Menu ▴" : "Control Menu ▾";
     menuBtn.setAttribute("aria-expanded", String(trayOpen));
-    menuBtn.title = "View Data, Comments, Time limit, Attempts, Style, Close QR Code, Delete";
+    menuBtn.title = "Comments, Time limit, Attempts, Style, Close QR Code, Delete";
+    const menuTd = document.createElement("td");
+    menuTd.colSpan = 3;
+    menuTd.className = "pres-ds-menucell";
+    const tr3 = document.createElement("tr");
+    tr3.className = "pres-ds-trayrow";
+    const trayTd = document.createElement("td");
+    trayTd.colSpan = 4;
+    tr3.appendChild(trayTd);
     const ind = document.createElement("span");
     ind.className = "pres-ds-ind";
     const chip = (text, tip, on) => { const c = document.createElement("span"); c.className = `pres-ds-chip${on ? " on" : ""}`; c.textContent = text; c.title = tip; ind.appendChild(c); };
@@ -6533,7 +6541,7 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
     tray.className = `pres-ds-tray${trayOpen ? " open" : ""}`;
     const trayIn = document.createElement("div");
     trayIn.className = "pres-ds-trayin";
-    trayIn.append(...[btns.view, btns.comments, btns.limit, btns.attempts, btns.style, divider, btns.close, btns.del].filter(Boolean));
+    trayIn.append(...[btns.comments, btns.limit, btns.attempts, btns.style, divider, btns.close, btns.del].filter(Boolean));
     tray.appendChild(trayIn);
     ["change", "click"].forEach((ev) => trayIn.addEventListener(ev, () => setTimeout(drawChips, 0))); // the indicators follow what you change in the tray
     menuBtn.addEventListener("click", () => {
@@ -6544,9 +6552,11 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
       menuBtn.classList.toggle("btn-primary", now); menuBtn.classList.toggle("btn-ghost", !now);
       menuBtn.setAttribute("aria-expanded", String(now));
     });
-    actionsTd.append(...[btns.launch, btns.show, btns.get].filter(Boolean), menuBtn, ind, tray);
-    tr2.appendChild(actionsTd);
-    tbody.append(tr, tr2);
+    actionsTd.append(...[btns.launch, btns.show, btns.get, btns.view].filter(Boolean), ind);
+    menuTd.appendChild(menuBtn);
+    trayTd.appendChild(tray);
+    tr2.append(actionsTd, menuTd);
+    tbody.append(tr, tr2, tr3);
 
     if ((kind === "teacher" || kind === "audience") && presPhraseOpen.has(set.id)) {
       const pr = document.createElement("tr");

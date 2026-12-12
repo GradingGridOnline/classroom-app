@@ -1280,3 +1280,13 @@ html[data-textsize="large"] { font-size: 118%; }
 .pres-dataset-table .pres-ds-tray.open .pres-ds-trayin { padding: 8px 10px 2px; margin: 2px 0 6px; border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--green) 5%, transparent); }
 [data-theme="tron-legacy"] .pres-dataset-table .pres-ds-tray.open .pres-ds-trayin { border-color: rgba(0, 217, 255, 0.35); background: rgba(0, 217, 255, 0.05); }
 @media (prefers-reduced-motion: reduce) { .pres-dataset-table .pres-ds-tray { transition: none; } }
+
+/* Control Menu: on the right, as wide as the three info columns above it, solid in the section's colour */
+.pres-dataset-table .pres-ds-menucell { padding: 4px 8px 10px; vertical-align: top; }
+.pres-dataset-table .btn.pres-ds-menubtn { display: block; width: 100%; margin: 0; padding: 6px 10px; font-weight: 700; border: 0; border-radius: 6px;
+  background: var(--sc, #c07a1c); color: #14161a; box-shadow: none; text-shadow: none; letter-spacing: 0.04em; }
+.pres-dataset-table .btn.pres-ds-menubtn:hover { filter: brightness(1.1); }
+.pres-dataset-table .btn.pres-ds-menubtn[aria-expanded="true"] { filter: brightness(1.18); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.3); }
+.pres-dataset-table .pres-ds-trayrow > td { padding: 0 8px; border-top: 0; }
+.pres-dataset-table .pres-ds-tray.open { padding-bottom: 6px; }
+.pres-dataset-table .pres-ds-actions > td { border-bottom: 0; }
