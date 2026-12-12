@@ -1342,3 +1342,20 @@ html[data-textsize="large"] { font-size: 118%; }
 .pres-info-pop { border-left: 3px solid currentColor; padding: 6px 12px; margin: 4px 0 10px; background: rgba(127, 127, 127, 0.07); border-radius: 0 6px 6px 0; }
 .pres-info-pop > .hint { margin: 4px 0; }
 .pres-cs-instr { width: 100%; box-sizing: border-box; font: inherit; }
+
+/* QR Forms header = the gateway: Scoring mode + View Scores, then the column titles */
+.pres-dataset-table thead tr.pres-gw > th { text-align: left; font-weight: 400; text-transform: none; letter-spacing: 0; white-space: normal; padding: 10px 12px; }
+.pres-gw-top { display: flex; align-items: flex-start; gap: 10px 16px; flex-wrap: wrap; }
+.pres-gw-top .pres-ds-mode { flex: 1 1 420px; }
+.pres-gw-top .pres-ds-mode label { font-size: 0.95rem; }
+.pres-gw-view { flex: none; }
+.pres-gw-scores:empty { display: none; }
+.pres-gw-box { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.pres-gw-box > .hint { margin: 0; }
+.pres-gw-table { width: auto; }
+.pres-gw-table th, .pres-gw-table td { padding: 5px 10px; white-space: nowrap; text-transform: none; }
+.pres-gw-cmp { font-size: 0.72rem; opacity: 0.7; }
+.pres-dataset-table thead tr.pres-gw-cols > th { border-top: 1px solid var(--line); }
+.pres-dataset-table col.c-use { width: 6.5em; } .pres-dataset-table col.c-qr { width: 5.5em; } .pres-dataset-table col.c-when { width: 9.5em; } .pres-dataset-table col.c-resp { width: 7.5em; }
+.pres-dataset-table thead tr.pres-gw-cols > th { white-space: nowrap; }
+.pres-dataset-table thead tr.pres-gw > th { width: auto !important; }
