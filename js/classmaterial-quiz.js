@@ -873,7 +873,25 @@
     return body;
   }
 
+  /** Redraws the pad in place: what's on screen stays while quizzes reload, and afterwards the pad keeps its
+   *  height and where the index and the information were scrolled to (so nothing flashes or jumps). */
   async function draw(host, keepModel) {
+    const screen0 = host && host.querySelector(".jr-pad-screen");
+    const db0 = host && host.querySelector(".jr-pad-detbody"), rows0 = host && host.querySelector(".jr-pad-rows");
+    const keep = screen0 ? { h: screen0.style.height, det: db0 ? db0.scrollTop : 0, rows: rows0 ? rows0.scrollTop : 0, y: window.scrollY, hh: host.offsetHeight } : null;
+    if (keep) host.style.minHeight = `${keep.hh}px`;
+    try { await drawPad(host, keepModel); }
+    finally {
+      if (host) host.style.minHeight = "";
+      if (keep && host) {
+        const sc = host.querySelector(".jr-pad-screen"), db = host.querySelector(".jr-pad-detbody"), rw = host.querySelector(".jr-pad-rows");
+        if (sc && keep.h && !sc.style.height) sc.style.height = keep.h;
+        const put = () => { if (db) db.scrollTop = keep.det; if (rw) rw.scrollTop = keep.rows; if (Math.abs(window.scrollY - keep.y) > 1) window.scrollTo(window.scrollX, keep.y); };
+        put(); requestAnimationFrame(put);
+      }
+    }
+  }
+  async function drawPad(host, keepModel) {
     const c = core();
     if (!page && hostEl) { const old = hostEl.querySelector(".cmq-page"); if (old && window.QuizPage) { const t = ScoringModule.tools.find((x) => x.type === "testbank"); QuizPage.unmount(old, t && t.id); } } // left a quiz's page
     if (!c) { host.textContent = "The quiz engine isn't loaded."; return; }
@@ -882,7 +900,9 @@
     busy = true; pendingHost = null;
     try {
       if (!keepModel || !model) {
-        host.textContent = ""; host.appendChild(mk("p", "hint", "Loading your quizzes…"));
+        // first load: a message; a reload (after Get responses, say): the pad stays on screen until the new one is ready
+        if (!host.querySelector(".jr-pad-screen")) { host.textContent = ""; host.appendChild(mk("p", "hint", "Loading your quizzes…")); }
+        else host.classList.add("cmq-reloading");
         await c.batch(async () => { // one read of the Library and of the index for the whole load
           await c.libEnsure();
           const ad = await c.adoptOrphans(); // quizzes made in a Test & Quiz Bank, or before the one-list change
@@ -894,6 +914,7 @@
       }
     } catch (e) { host.textContent = ""; host.appendChild(mk("p", "hint", `Couldn't load: ${e.message}`)); busy = false; return; }
     busy = false;
+    host.classList.remove("cmq-reloading");
     if (pendingHost) { host = pendingHost; hostEl = host; pendingHost = null; } // the section was re-rendered while loading
     mirrorPadCss();
     host.textContent = ""; host.classList.add("qts-root", "cmq-host");
@@ -1155,6 +1176,7 @@
 .cmq-host .jr-pad-list { display:flex; flex-direction:column; min-height:0; border-right:1px solid var(--line); }
 .cmq-host .jr-pad-listhead, .cmq-host .jr-pad-dethead { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 12px; border-bottom:1px solid var(--line); font-weight:700; font-size:.85rem; }
 .cmq-host .jr-pad-rows { flex:1; min-height:0; overflow:auto; }
+.cmq-host.cmq-reloading { cursor:progress; }
 .cmq-host .jr-pad-cat { position:sticky; top:0; z-index:1; display:flex; gap:8px; width:100%; padding:6px 12px; border:0; border-bottom:1px solid var(--line); background:var(--paper); color:var(--ink); font:inherit; font-size:.78rem; font-weight:700; cursor:pointer; text-align:left; }
 .cmq-host .jr-pad-cat-name { flex:1; }
 .cmq-host .jr-pad-row { display:grid; gap:2px; width:100%; padding:8px 12px; border:0; border-bottom:1px solid var(--line); background:none; color:var(--ink); font:inherit; text-align:left; cursor:pointer; }
