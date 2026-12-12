@@ -334,7 +334,8 @@
             if (timeUp()) { $("id-form").hidden = true; $("answer-form").hidden = true; return; }
             renderQuestions();
             showStep("answer");
-            if (attemptsLeft > 0) say(attemptsLeft === 1 ? "This is your last attempt on this form." : "You can send your answers " + attemptsLeft + " more times on this form.");
+            const showLeft = !(form.config && form.config.hideAttempts); // the teacher can hide "attempts left"
+            if (attemptsLeft > 0 && showLeft) say(attemptsLeft === 1 ? "This is your last attempt on this form." : "You can send your answers " + attemptsLeft + " more times on this form.");
             if (kind === "audience" && !(form.groups || []).length) say("There are no other groups to score.", true);
             if (kind === "peer" && !(form.members || []).length) say("You have no group members to rate.", true);
           } else {
@@ -376,7 +377,7 @@
           const result = await rpc("pres_submit", { p_token: token, p_school_id: schoolId, p_payload: payload });
           if (result === "ok") {
             say(""); clearInterval(timerId); $("timer").hidden = true; showStep("done");
-            if (attemptsLeft > 0) $("done-left").textContent = attemptsLeft - 1 > 0 ? "You can send answers " + (attemptsLeft - 1) + " more time" + (attemptsLeft - 1 === 1 ? "" : "s") + " on this form." : "That was your last attempt on this form.";
+            if (attemptsLeft > 0 && !(form && form.config && form.config.hideAttempts)) $("done-left").textContent = attemptsLeft - 1 > 0 ? "You can send answers " + (attemptsLeft - 1) + " more time" + (attemptsLeft - 1 === 1 ? "" : "s") + " on this form." : "That was your last attempt on this form.";
           }
           else if (result === "attempts_used") { say(MESSAGES.attempts_used, true); $("answer-form").hidden = true; }
           else {

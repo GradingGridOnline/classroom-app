@@ -6471,7 +6471,32 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
         if (statusEl) statusEl.textContent = presFormStatus.get(key) || "";
       });
       al.append(document.createTextNode("Attempts"), ai);
-      btns.attempts = al;
+      // whether people are told how many attempts they have left (at login and after sending)
+      const show = set.showAttempts !== false;
+      const sb = document.createElement("button");
+      sb.type = "button";
+      sb.className = `btn btn-small pres-ds-showleft ${show ? "btn-primary" : "btn-ghost"}`;
+      sb.textContent = show ? "Show left: On" : "Show left: Off";
+      sb.setAttribute("aria-pressed", String(show));
+      sb.title = "Whether people see how many attempts they have left (at login and after sending). Someone who has used them all is always told.";
+      sb.disabled = !set.maxAttempts;
+      sb.addEventListener("click", async () => {
+        set.showAttempts = set.showAttempts === false;
+        const on = set.showAttempts !== false;
+        sb.textContent = on ? "Show left: On" : "Show left: Off";
+        sb.classList.toggle("btn-primary", on); sb.classList.toggle("btn-ghost", !on); sb.setAttribute("aria-pressed", String(on));
+        presFormsSave();
+        const what = on ? "people see how many attempts they have left." : "attempts left are hidden.";
+        if (!set.token) { say(`"${set.name}": ${what}`); if (statusEl) statusEl.textContent = presFormStatus.get(key) || ""; return; }
+        try { await PresentationFormsModule.refresh(tool.id, project.id, set.id); say(`"${set.name}": ${what} The open form has it now.`); }
+        catch (err) { say(`"${set.name}": saved, but the open form couldn't be updated (${err.message}).`); }
+        if (statusEl) statusEl.textContent = presFormStatus.get(key) || "";
+      });
+      ai.addEventListener("change", () => { sb.disabled = !set.maxAttempts; });
+      const grp = document.createElement("span");
+      grp.className = "pres-ds-attgroup";
+      grp.append(al, sb);
+      btns.attempts = grp;
     }
     // the same order on every set: [Enter by hand] · Launch/Show QR Code · Get Responses · View Data · Comments · Time limit · Attempts · Style | Close QR Code · Delete
     if (btns.close) btns.close.classList.add("pres-ds-close");

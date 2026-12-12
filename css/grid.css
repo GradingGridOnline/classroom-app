@@ -1264,3 +1264,6 @@ html[data-textsize="large"] { font-size: 118%; }
 [data-theme="tron-legacy"] .pres-ds-manual { border-color: rgba(0, 217, 255, 0.3); }
 .pres-ds-count { flex-direction: column; gap: 3px; font-size: 0.8rem; }
 .pres-ds-count input[type="checkbox"] { appearance: auto; -webkit-appearance: checkbox; width: 18px !important; height: 18px; min-width: 0; padding: 0; border: 0; background: none; box-shadow: none; flex: none; }
+.pres-dataset-table .pres-ds-attgroup { display: inline-flex; align-items: center; gap: 4px; margin: 0 6px 6px 0; vertical-align: middle; }
+.pres-dataset-table .pres-ds-attgroup > .pres-ds-limit { margin: 0; }
+.pres-dataset-table .pres-ds-attgroup > .btn { margin: 0; }

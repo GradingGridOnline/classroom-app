@@ -112,6 +112,7 @@ const PresentationFormsModule = {
     const { config, people } = this.build(toolId, projectId, kind, set);
     const maxA = Number(set && set.maxAttempts) || 0;
     if (maxA > 0) config.maxAttempts = maxA; // attempts per person (checked by the server: sql/pres-attempts.sql)
+    if (maxA > 0 && set.showAttempts === false) config.hideAttempts = true; // don't tell people how many attempts they have left
     config.closesAt = closesAt || null; // (older forms) a fixed closing time for everyone
     config.timeLimit = Number(timeLimit) > 0 ? Number(timeLimit) : null; // minutes each student gets, counted from when THEY log in
     const title = `${project.name}${kind === "peer" ? " — rate your group members" : kind === "teacher" ? " — teacher scores" : " — score the presentations"}`;
