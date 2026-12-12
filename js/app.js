@@ -6047,8 +6047,9 @@ const DEFAULT_AUDIENCE_INSTRUCTIONS =
 
 const PRES_KIND_LABEL = { teacher: "Teacher Scores", audience: "Audience Scores", peer: "Peer Evaluation" };
 
-// Which data sets have their Control Menu tray open.
+// Which data sets have their Control Settings panel open; which of its sections are folded (all forms).
 const presTrayOpen = new Set();
+const presCsShut = new Set((() => { try { return JSON.parse(localStorage.getItem("ggo-pres-cs-shut") || "[]"); } catch (e) { return []; } })());
 // Which data sets have their comment-phrases editor open (under the set).
 const presPhraseOpen = new Set();
 // A phrase change reaches an open form shortly after you stop typing.
@@ -6347,7 +6348,7 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
     if (set.token) {
       btns.show = action(actionsTd, "Show QR Code", async () => {
         window.open(`presqr.html?k=${kind}&u=${encodeURIComponent(PresentationFormsModule.urlFor(set.token) + (window.QRStyles ? QRStyles.query(set.style) : ""))}${qrCourseQuery()}`, "ggo-pres-qr", "width=480,height=620");
-        rerender();
+        if (btns.show) btns.show.disabled = false; // no redraw: nothing flashes
       });
       if (window.QRStyles) {
         QRStyles.ensureLoaded().catch(() => {});
@@ -6380,9 +6381,9 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
       });
     }
     btns.view = action(actionsTd, expanded.has(set.id) ? "Hide Data" : "View Data", async () => {
-      if (expanded.has(set.id)) expanded.delete(set.id);
-      else expanded.add(set.id);
-      rerender();
+      const on = !expanded.has(set.id);
+      if (on) expanded.add(set.id); else expanded.delete(set.id);
+      if (btns.viewShow) btns.viewShow(on); else rerender(); // opens right below, in Control Settings
     });
     btns.del = action(actionsTd, "Delete", async () => {
       if (!confirm(`Delete the data set "${set.name}"?${set.token ? " Its QR code will stop working." : ""} Scores already placed in the grid are not changed.`)) {
@@ -6437,7 +6438,7 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
       });
       const split = document.createElement("span");
       split.className = "pres-ds-split";
-      split.append(cb, arrow);
+      split.append(cb);
       btns.comments = split;
       const tl = document.createElement("label");
       tl.className = "pres-ds-limit";
@@ -6509,94 +6510,130 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
     const divider = document.createElement("span");
     divider.className = "pres-ds-divider";
     divider.setAttribute("aria-hidden", "true");
-    // always in view: [Enter by hand] · Launch / Show QR Code · Get Responses · Control Menu (with small indicators);
-    // the rest slide down in the Control Menu tray
-    const trayOpen = presTrayOpen.has(set.id);
+    // ===== Main line: [Enter by hand] · Show QR Code (or Launch New QR Code) · indicators; on the right the
+    // Control Settings bar, which slides down a panel with collapsible sections:
+    //   Form: Time limit · Attempts · Show left · Style (its name) — Responses: Get Responses · View Data (data opens
+    //   there) — Comments: On/Off with the phrase editor below — QR code & data set: Close QR Code · Delete
+    const csOpen = presTrayOpen.has(set.id);
     const menuBtn = document.createElement("button");
     menuBtn.type = "button";
-    menuBtn.className = `btn btn-small pres-ds-menubtn ${trayOpen ? "btn-primary" : "btn-ghost"}`;
-    menuBtn.textContent = trayOpen ? "Control Menu ▴" : "Control Menu ▾";
-    menuBtn.setAttribute("aria-expanded", String(trayOpen));
-    menuBtn.title = "Comments, Time limit, Attempts, Style, Close QR Code, Delete";
+    menuBtn.className = "btn btn-small pres-ds-menubtn";
+    menuBtn.textContent = csOpen ? "Control Settings ▴" : "Control Settings ▾";
+    menuBtn.setAttribute("aria-expanded", String(csOpen));
+    menuBtn.title = "Time limit, attempts, style, responses, data, comments, close / delete";
     const menuTd = document.createElement("td");
     menuTd.colSpan = 3;
     menuTd.className = "pres-ds-menucell";
+    menuTd.appendChild(menuBtn);
     const tr3 = document.createElement("tr");
     tr3.className = "pres-ds-trayrow";
     const trayTd = document.createElement("td");
     trayTd.colSpan = 4;
     tr3.appendChild(trayTd);
+
+    // indicators beside the two main buttons
     const ind = document.createElement("span");
     ind.className = "pres-ds-ind";
-    const chip = (text, tip, on) => { const c = document.createElement("span"); c.className = `pres-ds-chip${on ? " on" : ""}`; c.textContent = text; c.title = tip; ind.appendChild(c); };
+    const styleName = () => (set.style && set.style.name) || "Default";
     const drawChips = () => {
-    ind.textContent = "";
-    if (kind === "teacher" || kind === "audience") {
-      const cOn = ScoringModule.presentationSetComments(project, set, kind);
-      chip(cOn ? "💬 on" : "💬 off", `Comments are ${cOn ? "on" : "off"}`, cOn);
-      chip(set.timeLimit ? `⏱ ${set.timeLimit} min` : "⏱ none", set.timeLimit ? `Time limit: ${set.timeLimit} min from login` : "No time limit", !!set.timeLimit);
-    }
-    chip(set.maxAttempts ? `↻ ${set.maxAttempts}${set.showAttempts === false ? " (hidden)" : ""}` : "↻ ∞", set.maxAttempts ? `${set.maxAttempts} attempt(s) per person${set.showAttempts === false ? "; attempts left are hidden" : ""}` : "Unlimited attempts", !!set.maxAttempts);
-    if (expanded.has(set.id)) chip("data shown", "View Data is open below", true);
+      ind.textContent = "";
+      const chip = (text, tip, on) => { const c = document.createElement("span"); c.className = `pres-ds-chip${on ? " on" : ""}`; c.textContent = text; c.title = tip; ind.appendChild(c); };
+      if (kind === "teacher" || kind === "audience") {
+        const cOn = ScoringModule.presentationSetComments(project, set, kind);
+        chip(cOn ? "💬 on" : "💬 off", `Comments are ${cOn ? "on" : "off"}`, cOn);
+        chip(set.timeLimit ? `⏱ ${set.timeLimit} min` : "⏱ none", set.timeLimit ? `Time limit: ${set.timeLimit} min from login` : "No time limit", !!set.timeLimit);
+      }
+      chip(set.maxAttempts ? `↻ ${set.maxAttempts}${set.showAttempts === false ? " (hidden)" : ""}` : "↻ ∞", set.maxAttempts ? `${set.maxAttempts} attempt(s) per person${set.showAttempts === false ? "; attempts left are hidden" : ""}` : "Unlimited attempts", !!set.maxAttempts);
+      chip(`🎨 ${styleName()}`, `Form style: ${styleName()}`, !!set.style);
     };
     drawChips();
+
+    // the panel
     const tray = document.createElement("div");
-    tray.className = `pres-ds-tray${trayOpen ? " open" : ""}`;
+    tray.className = `pres-ds-tray pres-cs${csOpen ? " open" : ""}`;
     const trayIn = document.createElement("div");
     trayIn.className = "pres-ds-trayin";
-    trayIn.append(...[btns.comments, btns.limit, btns.attempts, btns.style, divider, btns.close, btns.del].filter(Boolean));
     tray.appendChild(trayIn);
-    ["change", "click"].forEach((ev) => trayIn.addEventListener(ev, () => setTimeout(drawChips, 0))); // the indicators follow what you change in the tray
+    const csHead = document.createElement("div");
+    csHead.className = "pres-cs-head";
+    const csTitle = document.createElement("span");
+    csTitle.textContent = "Control Settings";
+    const csFor = document.createElement("span");
+    csFor.className = "pres-cs-for";
+    csFor.textContent = set.name;
+    csHead.append(csTitle, csFor);
+    trayIn.appendChild(csHead);
+    const sec = (key, title) => {
+      const shutNow = presCsShut.has(key);
+      const box = document.createElement("div");
+      box.className = `pres-cs-sec${shutNow ? " shut" : ""}`;
+      const h = document.createElement("button");
+      h.type = "button";
+      h.className = "pres-cs-sechead";
+      h.setAttribute("aria-expanded", String(!shutNow));
+      h.textContent = `${shutNow ? "▸" : "▾"} ${title}`;
+      const bodyEl = document.createElement("div");
+      bodyEl.className = "pres-cs-secbody";
+      h.addEventListener("click", () => {
+        const sh = !box.classList.contains("shut");
+        box.classList.toggle("shut", sh);
+        h.textContent = `${sh ? "▸" : "▾"} ${title}`;
+        h.setAttribute("aria-expanded", String(!sh));
+        if (sh) presCsShut.add(key); else presCsShut.delete(key);
+        try { localStorage.setItem("ggo-pres-cs-shut", JSON.stringify([...presCsShut])); } catch (e) {}
+      });
+      box.append(h, bodyEl);
+      trayIn.appendChild(box);
+      return bodyEl;
+    };
+    const line = (parent, ...els) => { const l = document.createElement("div"); l.className = "pres-cs-line"; l.append(...els.filter(Boolean)); parent.appendChild(l); return l; };
+
+    // 1 · Form: time limit · attempts · show left · style (with its name)
+    const s1 = sec("form", "Form");
+    const styleLab = document.createElement("span");
+    styleLab.className = "pres-cs-stylename";
+    styleLab.textContent = `Style: ${styleName()}`;
+    line(s1, btns.limit, btns.attempts, btns.style, styleLab);
+    // 2 · Responses: get responses · view data (the data opens right below)
+    const s2 = sec("responses", "Responses");
+    const dataBox = document.createElement("div");
+    dataBox.className = "pres-cs-data";
+    const showData = (on) => {
+      dataBox.textContent = "";
+      if (on) dataBox.appendChild(buildScoreSheetDetails(tool, project, set));
+      btns.view.textContent = on ? "Hide Data" : "View Data";
+      btns.view.disabled = false;
+    };
+    line(s2, btns.get, btns.view);
+    if (!btns.get) { const n = document.createElement("span"); n.className = "hint"; n.textContent = "Get Responses works while the QR code is open."; s2.firstChild.prepend(n); }
+    s2.appendChild(dataBox);
+    showData(expanded.has(set.id));
+    btns.viewShow = showData;
+    // 3 · Comments (Teacher / Audience): On/Off, with the phrases this form offers right below
+    if (btns.comments) {
+      const s3 = sec("comments", "Comments");
+      line(s3, btns.comments);
+      s3.appendChild(buildPresPhraseEditor(project, set, kind, () => {
+        presFormsSave();
+        if (set.token) presPhraseResend(tool, project, set, (t) => { say(t); if (statusEl) statusEl.textContent = t; });
+      }));
+    }
+    // 4 · QR code & data set: close the QR code, delete the set
+    const s4 = sec("manage", "QR code & data set");
+    line(s4, btns.close, btns.del);
+    // the indicators (and the style's name) follow what changes in the panel
+    ["change", "click"].forEach((ev) => trayIn.addEventListener(ev, () => setTimeout(() => { drawChips(); styleLab.textContent = `Style: ${styleName()}`; }, 0)));
     menuBtn.addEventListener("click", () => {
       const now = !tray.classList.contains("open");
       tray.classList.toggle("open", now);
       if (now) presTrayOpen.add(set.id); else presTrayOpen.delete(set.id);
-      menuBtn.textContent = now ? "Control Menu ▴" : "Control Menu ▾";
-      menuBtn.classList.toggle("btn-primary", now); menuBtn.classList.toggle("btn-ghost", !now);
+      menuBtn.textContent = now ? "Control Settings ▴" : "Control Settings ▾";
       menuBtn.setAttribute("aria-expanded", String(now));
     });
-    actionsTd.append(...[btns.launch, btns.show, btns.get, btns.view].filter(Boolean), ind);
-    menuTd.appendChild(menuBtn);
+    actionsTd.append(...[btns.launch, btns.show].filter(Boolean), ind);
     trayTd.appendChild(tray);
     tr2.append(actionsTd, menuTd);
     tbody.append(tr, tr2, tr3);
-
-    if (kind === "teacher" || kind === "audience") {
-      // the phrase editor row: built when first opened, then slid open / shut in place
-      const pr = document.createElement("tr");
-      pr.className = "pres-ds-phrases";
-      const pd = document.createElement("td");
-      pd.colSpan = 5;
-      const slide = document.createElement("div");
-      slide.className = "pres-ds-tray pres-ds-phraseslide";
-      const inner = document.createElement("div");
-      inner.className = "pres-ds-trayin";
-      slide.appendChild(inner);
-      pd.appendChild(slide);
-      pr.appendChild(pd);
-      let built = false;
-      const build = () => {
-        if (built) return; built = true;
-        inner.appendChild(buildPresPhraseEditor(project, set, kind, () => {
-          presFormsSave();
-          if (set.token) presPhraseResend(tool, project, set, (t) => { say(t); if (statusEl) statusEl.textContent = t; });
-        }));
-      };
-      phraseRow.toggle = (open) => {
-        if (open) { build(); pr.hidden = false; requestAnimationFrame(() => slide.classList.add("open")); }
-        else { slide.classList.remove("open"); setTimeout(() => { if (!slide.classList.contains("open")) pr.hidden = true; }, 240); }
-      };
-      if (presPhraseOpen.has(set.id)) { build(); slide.classList.add("open"); } else pr.hidden = true;
-      tbody.appendChild(pr);
-    }
-    if (expanded.has(set.id)) {
-      const detailTr = document.createElement("tr");
-      const detailTd = document.createElement("td");
-      detailTd.colSpan = 5;
-      detailTd.appendChild(buildScoreSheetDetails(tool, project, set));
-      detailTr.appendChild(detailTd);
-      tbody.appendChild(detailTr);
-    }
     table.appendChild(tbody);
   });
   // Selective manual: which data set each group's scores come from (and, opened, each rubric's)

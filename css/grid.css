@@ -1299,3 +1299,24 @@ html[data-textsize="large"] { font-size: 118%; }
 .pres-dataset-table th:nth-child(4), .pres-dataset-table th:nth-child(5),
 .pres-dataset-table .pres-ds-info td:nth-child(4), .pres-dataset-table .pres-ds-info td:nth-child(5) { white-space: nowrap; overflow-wrap: normal; }
 .pres-dataset-table .pres-ds-use + td + td + td, .pres-dataset-table .pres-ds-use ~ td:nth-last-child(-n+2) { white-space: nowrap; }
+
+/* ===== QR Forms: the Control Settings panel (slides down under a data set, a little narrower than it) ===== */
+.pres-dataset-table .pres-cs.open .pres-ds-trayin { padding: 0; margin: 2px 10px 12px; border: 1px solid var(--line); border-radius: 0 0 10px 10px; background: color-mix(in srgb, var(--sc, #c07a1c) 6%, transparent); overflow: hidden; }
+.pres-cs-head { display: flex; align-items: baseline; gap: 12px; padding: 9px 14px; font-size: 1.05rem; font-weight: 800; letter-spacing: 0.02em;
+  background: color-mix(in srgb, color-mix(in srgb, var(--sc, #c07a1c) 35%, #000) 55%, transparent); border-bottom: 2px solid var(--sc, #c07a1c); }
+.pres-cs-for { font-size: 0.8rem; font-weight: 400; opacity: 0.75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pres-cs-sec { border-bottom: 1px solid var(--line); }
+.pres-cs-sec:last-child { border-bottom: 0; }
+.pres-cs-sechead { all: unset; box-sizing: border-box; display: block; width: 100%; cursor: pointer; padding: 7px 14px; font-weight: 700; font-size: 0.85rem; letter-spacing: 0.04em; }
+.pres-cs-sechead:hover { background: rgba(127, 127, 127, 0.08); }
+.pres-cs-sechead:focus-visible { outline: 2px solid var(--sc, var(--green)); outline-offset: -2px; }
+.pres-cs-secbody { padding: 2px 14px 10px; display: flex; flex-direction: column; gap: 8px; }
+.pres-cs-sec.shut > .pres-cs-secbody { display: none; }
+.pres-cs-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.pres-cs-line > * { margin: 0 !important; }
+.pres-cs-stylename { font-size: 0.82rem; opacity: 0.85; }
+.pres-cs-data:empty { display: none; }
+.pres-cs .pres-phrases { margin-top: 2px; }
+[data-theme="tron-legacy"] .pres-dataset-table .pres-cs.open .pres-ds-trayin { border-color: rgba(0, 217, 255, 0.35); }
+[data-theme="tron-legacy"] .pres-cs-sec { border-bottom-color: rgba(0, 217, 255, 0.18); }
+[data-theme="tron-legacy"] .pres-cs-head { color: #ffd59a; }
