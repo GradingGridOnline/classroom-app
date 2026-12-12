@@ -6306,12 +6306,7 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
     const qrTd = document.createElement("td");
     qrTd.textContent = set.token ? "Open" : "Closed";
     if (set.token) qrTd.className = "pres-qr-open";
-    if (set.token && set.timeLimit) {
-      const lim = document.createElement("div");
-      lim.className = "hint";
-      lim.textContent = `${set.timeLimit} min each, from login`;
-      qrTd.appendChild(lim);
-    }
+    // (the time limit shows once, as the ⏱ indicator beside the buttons)
     if (set.token && set.closesAt) {
       const left = document.createElement("div");
       left.className = "hint pres-timer-left";
