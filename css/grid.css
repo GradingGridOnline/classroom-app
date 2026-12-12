@@ -1321,12 +1321,8 @@ html[data-textsize="large"] { font-size: 118%; }
 [data-theme="tron-legacy"] .pres-cs-sec { border-bottom-color: rgba(0, 217, 255, 0.18); }
 [data-theme="tron-legacy"] .pres-cs-head { color: #ffd59a; }
 
-/* Each QR form's title line (its name, QR code, last updated, responses): bigger, bold, a darker band, a solid bottom border */
-.pres-dataset-table .pres-ds-info > td:not(.pres-ds-use) { background: color-mix(in srgb, var(--sc, #c07a1c) 10%, #0b0d10); border-bottom: 3px solid var(--sc, #c07a1c); padding-top: 8px; padding-bottom: 8px; vertical-align: middle; }
-.pres-dataset-table .pres-ds-info .pres-dataset-name { font-size: 1.15rem; font-weight: 800; color: #fff4e3; background: transparent; border-color: transparent; }
-.pres-dataset-table .pres-ds-info .pres-dataset-name:hover, .pres-dataset-table .pres-ds-info .pres-dataset-name:focus { border-color: var(--sc, #c07a1c); }
-.pres-dataset-table .pres-ds-info > td:not(.pres-ds-use) { color: #f1f4f8; }
-[data-theme="tron-legacy"] .pres-dataset-table .pres-ds-info > td:not(.pres-ds-use) { background: color-mix(in srgb, #ffb347 9%, #03080b); border-bottom-color: #ffb347; }
-[data-theme="tron-legacy"] .pres-dataset-table .pres-ds-info .pres-dataset-name { color: #ffd59a; }
+/* Each QR form's title line (its name, QR code, last updated, responses): bold name, a solid bottom border */
+.pres-dataset-table .pres-ds-info > td:not(.pres-ds-use) { border-bottom: 3px solid var(--sc, #c07a1c); }
+[data-theme="tron-legacy"] .pres-dataset-table .pres-ds-info > td:not(.pres-ds-use) { border-bottom-color: #ffb347; }
+.pres-dataset-table .pres-ds-info .pres-dataset-name { font-weight: 800; }
 .pres-dataset-table .pres-ds-actions > td { padding-top: 8px; }
-.pres-dataset-table .pres-ds-info > td.pres-qr-open { color: #7ee2a8; font-weight: 800; }
