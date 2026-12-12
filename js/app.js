@@ -6047,6 +6047,8 @@ const DEFAULT_AUDIENCE_INSTRUCTIONS =
 
 const PRES_KIND_LABEL = { teacher: "Teacher Scores", audience: "Audience Scores", peer: "Peer Evaluation" };
 
+// Which data sets have their Control Menu tray open.
+const presTrayOpen = new Set();
 // Which data sets have their comment-phrases editor open (under the set).
 const presPhraseOpen = new Set();
 // A phrase change reaches an open form shortly after you stop typing.
@@ -6504,7 +6506,45 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
     const divider = document.createElement("span");
     divider.className = "pres-ds-divider";
     divider.setAttribute("aria-hidden", "true");
-    actionsTd.append(...[btns.launch, btns.show, btns.get, btns.view, btns.comments, btns.limit, btns.attempts, btns.style, divider, btns.close, btns.del].filter(Boolean));
+    // always in view: [Enter by hand] · Launch / Show QR Code · Get Responses · Control Menu (with small indicators);
+    // the rest slide down in the Control Menu tray
+    const trayOpen = presTrayOpen.has(set.id);
+    const menuBtn = document.createElement("button");
+    menuBtn.type = "button";
+    menuBtn.className = `btn btn-small pres-ds-menubtn ${trayOpen ? "btn-primary" : "btn-ghost"}`;
+    menuBtn.textContent = trayOpen ? "Control Menu ▴" : "Control Menu ▾";
+    menuBtn.setAttribute("aria-expanded", String(trayOpen));
+    menuBtn.title = "View Data, Comments, Time limit, Attempts, Style, Close QR Code, Delete";
+    const ind = document.createElement("span");
+    ind.className = "pres-ds-ind";
+    const chip = (text, tip, on) => { const c = document.createElement("span"); c.className = `pres-ds-chip${on ? " on" : ""}`; c.textContent = text; c.title = tip; ind.appendChild(c); };
+    const drawChips = () => {
+    ind.textContent = "";
+    if (kind === "teacher" || kind === "audience") {
+      const cOn = ScoringModule.presentationSetComments(project, set, kind);
+      chip(cOn ? "💬 on" : "💬 off", `Comments are ${cOn ? "on" : "off"}`, cOn);
+      chip(set.timeLimit ? `⏱ ${set.timeLimit} min` : "⏱ none", set.timeLimit ? `Time limit: ${set.timeLimit} min from login` : "No time limit", !!set.timeLimit);
+    }
+    chip(set.maxAttempts ? `↻ ${set.maxAttempts}${set.showAttempts === false ? " (hidden)" : ""}` : "↻ ∞", set.maxAttempts ? `${set.maxAttempts} attempt(s) per person${set.showAttempts === false ? "; attempts left are hidden" : ""}` : "Unlimited attempts", !!set.maxAttempts);
+    if (expanded.has(set.id)) chip("data shown", "View Data is open below", true);
+    };
+    drawChips();
+    const tray = document.createElement("div");
+    tray.className = `pres-ds-tray${trayOpen ? " open" : ""}`;
+    const trayIn = document.createElement("div");
+    trayIn.className = "pres-ds-trayin";
+    trayIn.append(...[btns.view, btns.comments, btns.limit, btns.attempts, btns.style, divider, btns.close, btns.del].filter(Boolean));
+    tray.appendChild(trayIn);
+    ["change", "click"].forEach((ev) => trayIn.addEventListener(ev, () => setTimeout(drawChips, 0))); // the indicators follow what you change in the tray
+    menuBtn.addEventListener("click", () => {
+      const now = !tray.classList.contains("open");
+      tray.classList.toggle("open", now);
+      if (now) presTrayOpen.add(set.id); else presTrayOpen.delete(set.id);
+      menuBtn.textContent = now ? "Control Menu ▴" : "Control Menu ▾";
+      menuBtn.classList.toggle("btn-primary", now); menuBtn.classList.toggle("btn-ghost", !now);
+      menuBtn.setAttribute("aria-expanded", String(now));
+    });
+    actionsTd.append(...[btns.launch, btns.show, btns.get].filter(Boolean), menuBtn, ind, tray);
     tr2.appendChild(actionsTd);
     tbody.append(tr, tr2);
 

@@ -1267,3 +1267,16 @@ html[data-textsize="large"] { font-size: 118%; }
 .pres-dataset-table .pres-ds-attgroup { display: inline-flex; align-items: center; gap: 4px; margin: 0 6px 6px 0; vertical-align: middle; }
 .pres-dataset-table .pres-ds-attgroup > .pres-ds-limit { margin: 0; }
 .pres-dataset-table .pres-ds-attgroup > .btn { margin: 0; }
+
+/* QR Forms: the Control Menu tray (slides down under a data set's main buttons) */
+.pres-dataset-table .pres-ds-ind { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: middle; margin: 0 6px 6px 0; }
+.pres-ds-chip { font-size: 0.7rem; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); opacity: 0.7; white-space: nowrap; }
+.pres-ds-chip.on { opacity: 1; border-color: var(--green); color: var(--green); }
+[data-theme="tron-legacy"] .pres-ds-chip { border-color: rgba(0, 217, 255, 0.35); color: #9fd8e8; }
+[data-theme="tron-legacy"] .pres-ds-chip.on { border-color: #00d9ff; color: #00d9ff; }
+.pres-dataset-table .pres-ds-tray { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.22s ease; }
+.pres-dataset-table .pres-ds-tray.open { grid-template-rows: 1fr; }
+.pres-dataset-table .pres-ds-trayin { overflow: hidden; min-height: 0; }
+.pres-dataset-table .pres-ds-tray.open .pres-ds-trayin { padding: 8px 10px 2px; margin: 2px 0 6px; border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--green) 5%, transparent); }
+[data-theme="tron-legacy"] .pres-dataset-table .pres-ds-tray.open .pres-ds-trayin { border-color: rgba(0, 217, 255, 0.35); background: rgba(0, 217, 255, 0.05); }
+@media (prefers-reduced-motion: reduce) { .pres-dataset-table .pres-ds-tray { transition: none; } }
