@@ -6417,13 +6417,21 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
       cb.setAttribute("aria-pressed", String(on));
       cb.title = kind === "teacher" ? "Whether this form has a comment box for each group" : "Whether audience members can leave a comment for each group on this form";
       const phrasesOpen = presPhraseOpen.has(set.id);
+      var phraseRow = {}; // filled in below, once the set's rows exist
       const arrow = document.createElement("button");
       arrow.type = "button";
       arrow.className = `btn btn-small pres-ds-comments-arrow ${on ? "btn-primary" : "btn-ghost"}`;
       arrow.textContent = phrasesOpen ? "▴" : "▾";
       arrow.title = "Comment phrases for this form: which collections it offers under each comment box, and the phrases in them";
       arrow.setAttribute("aria-expanded", String(phrasesOpen));
-      arrow.addEventListener("click", () => { if (presPhraseOpen.has(set.id)) presPhraseOpen.delete(set.id); else presPhraseOpen.add(set.id); rerender(); });
+      // opens / closes this form's phrase editor in place (no redraw: nothing flashes or jumps)
+      arrow.addEventListener("click", () => {
+        const now = !presPhraseOpen.has(set.id);
+        if (now) presPhraseOpen.add(set.id); else presPhraseOpen.delete(set.id);
+        arrow.textContent = now ? "▴" : "▾";
+        arrow.setAttribute("aria-expanded", String(now));
+        if (phraseRow.toggle) phraseRow.toggle(now);
+      });
       cb.addEventListener("click", async () => {
         const now = !ScoringModule.presentationSetComments(project, set, kind);
         set.commentsOn = now;
@@ -6558,16 +6566,32 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
     tr2.append(actionsTd, menuTd);
     tbody.append(tr, tr2, tr3);
 
-    if ((kind === "teacher" || kind === "audience") && presPhraseOpen.has(set.id)) {
+    if (kind === "teacher" || kind === "audience") {
+      // the phrase editor row: built when first opened, then slid open / shut in place
       const pr = document.createElement("tr");
       pr.className = "pres-ds-phrases";
       const pd = document.createElement("td");
       pd.colSpan = 5;
-      pd.appendChild(buildPresPhraseEditor(project, set, kind, () => {
-        presFormsSave();
-        if (set.token) presPhraseResend(tool, project, set, (t) => { say(t); if (statusEl) statusEl.textContent = t; });
-      }));
+      const slide = document.createElement("div");
+      slide.className = "pres-ds-tray pres-ds-phraseslide";
+      const inner = document.createElement("div");
+      inner.className = "pres-ds-trayin";
+      slide.appendChild(inner);
+      pd.appendChild(slide);
       pr.appendChild(pd);
+      let built = false;
+      const build = () => {
+        if (built) return; built = true;
+        inner.appendChild(buildPresPhraseEditor(project, set, kind, () => {
+          presFormsSave();
+          if (set.token) presPhraseResend(tool, project, set, (t) => { say(t); if (statusEl) statusEl.textContent = t; });
+        }));
+      };
+      phraseRow.toggle = (open) => {
+        if (open) { build(); pr.hidden = false; requestAnimationFrame(() => slide.classList.add("open")); }
+        else { slide.classList.remove("open"); setTimeout(() => { if (!slide.classList.contains("open")) pr.hidden = true; }, 240); }
+      };
+      if (presPhraseOpen.has(set.id)) { build(); slide.classList.add("open"); } else pr.hidden = true;
       tbody.appendChild(pr);
     }
     if (expanded.has(set.id)) {

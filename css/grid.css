@@ -1290,3 +1290,5 @@ html[data-textsize="large"] { font-size: 118%; }
 .pres-dataset-table .pres-ds-trayrow > td { padding: 0 8px; border-top: 0; }
 .pres-dataset-table .pres-ds-tray.open { padding-bottom: 6px; }
 .pres-dataset-table .pres-ds-actions > td { border-bottom: 0; }
+.pres-dataset-table .pres-ds-phrases > td { padding: 0 12px; border-top: 0; }
+.pres-dataset-table .pres-ds-phraseslide.open .pres-ds-trayin { padding: 10px 12px; margin: 4px 0 10px; }
