@@ -6450,13 +6450,36 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
       tl.append(document.createTextNode("Time limit"), ti, document.createTextNode("min"));
       btns.limit = tl;
     }
-    // the same order on every set: [Enter by hand] · Launch/Show QR Code · Get Responses · View Data · Comments · Time limit · Style | Close QR Code · Delete
+    // Attempts per person on this form (every kind; blank = unlimited; a change reaches an open form at once)
+    {
+      const al = document.createElement("label");
+      al.className = "pres-ds-limit pres-ds-attempts";
+      al.title = "How many times each person may send answers on this form (each send after logging in counts). Blank = unlimited. A new QR code starts the count again. Needs sql/pres-attempts.sql run once in Supabase.";
+      const ai = document.createElement("input");
+      ai.type = "number"; ai.min = "1"; ai.max = "99"; ai.placeholder = "∞";
+      ai.value = set.maxAttempts ? String(set.maxAttempts) : "";
+      ai.setAttribute("aria-label", "Attempts per person");
+      ai.addEventListener("change", async () => {
+        const v = Math.round(Number(ai.value));
+        set.maxAttempts = v > 0 ? Math.min(99, v) : null;
+        ai.value = set.maxAttempts ? String(set.maxAttempts) : "";
+        presFormsSave();
+        const what = set.maxAttempts ? `${set.maxAttempts} attempt${set.maxAttempts === 1 ? "" : "s"} per person.` : "unlimited attempts.";
+        if (!set.token) { say(`"${set.name}": ${what}`); if (statusEl) statusEl.textContent = presFormStatus.get(key) || ""; return; }
+        try { await PresentationFormsModule.refresh(tool.id, project.id, set.id); say(`"${set.name}": ${what} The open form has it now.`); }
+        catch (err) { say(`"${set.name}": saved, but the open form couldn't be updated (${err.message}). Get Responses tries again.`); }
+        if (statusEl) statusEl.textContent = presFormStatus.get(key) || "";
+      });
+      al.append(document.createTextNode("Attempts"), ai);
+      btns.attempts = al;
+    }
+    // the same order on every set: [Enter by hand] · Launch/Show QR Code · Get Responses · View Data · Comments · Time limit · Attempts · Style | Close QR Code · Delete
     if (btns.close) btns.close.classList.add("pres-ds-close");
     btns.del.classList.add("pres-ds-del");
     const divider = document.createElement("span");
     divider.className = "pres-ds-divider";
     divider.setAttribute("aria-hidden", "true");
-    actionsTd.append(...[btns.launch, btns.show, btns.get, btns.view, btns.comments, btns.limit, btns.style, divider, btns.close, btns.del].filter(Boolean));
+    actionsTd.append(...[btns.launch, btns.show, btns.get, btns.view, btns.comments, btns.limit, btns.attempts, btns.style, divider, btns.close, btns.del].filter(Boolean));
     tr2.appendChild(actionsTd);
     tbody.append(tr, tr2);
 

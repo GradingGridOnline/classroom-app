@@ -81,6 +81,7 @@
       <div class="tick">✓</div>
       <h2>Thank you!</h2>
       <p>Your answers have been saved. You can close this page.</p>
+      <p id="done-left"></p>
     </div>
   </main>
 
@@ -99,6 +100,7 @@
         slow_down: "Too many wrong tries just now. Please wait a minute and try again.",
         bad_answer: "Some answers weren't accepted. Reload the page and try again.",
         network: "Couldn't reach the server. Check your connection and try again.",
+        attempts_used: "You've already sent your answers the number of times allowed on this form. Ask your teacher if you need to change them.",
       };
       function say(text, bad) { msg.textContent = text || ""; msg.className = "msg" + (bad ? " bad" : ""); }
 
@@ -106,7 +108,11 @@
         const headers = { "Content-Type": "application/json", apikey: cfg.anonKey };
         if (String(cfg.anonKey).startsWith("eyJ")) headers.Authorization = "Bearer " + cfg.anonKey;
         const res = await fetch(cfg.url + "/rest/v1/rpc/" + fn, { method: "POST", headers, body: JSON.stringify(args) });
-        if (!res.ok) throw new Error("http " + res.status);
+        if (!res.ok) {
+          let body = ""; try { body = await res.text(); } catch (e) {}
+          if (/attempts_used/.test(body)) return "attempts_used"; // this person has used all their attempts
+          throw new Error("http " + res.status);
+        }
         return res.json();
       }
 
@@ -116,6 +122,7 @@
       let answers = {};     // audience: {group: {rubricId: n}}; peer: {studentId: n}
       let comments = {};    // audience: {group: text}
       let globalComment = "";
+      let attemptsLeft = -1; // -1 = no limit
 
       function showStep(which) {
         $("id-form").hidden = which !== "id";
@@ -317,10 +324,17 @@
               if (!st) { st = Date.now(); try { sessionStorage.setItem(k, String(st)); } catch (e) {} }
               endIso = new Date(st + lim * 60000).toISOString();
             }
+            // attempts per person (when the form has a limit)
+            attemptsLeft = -1;
+            if (Number(result.config && result.config.maxAttempts) > 0) {
+              try { const left = await rpc("pres_attempts_left", { p_token: token, p_school_id: value }); if (typeof left === "number") attemptsLeft = left; } catch (e) {}
+              if (attemptsLeft === 0) { say(MESSAGES.attempts_used, true); return; }
+            }
             startTimer(endIso);
             if (timeUp()) { $("id-form").hidden = true; $("answer-form").hidden = true; return; }
             renderQuestions();
             showStep("answer");
+            if (attemptsLeft > 0) say(attemptsLeft === 1 ? "This is your last attempt on this form." : "You can send your answers " + attemptsLeft + " more times on this form.");
             if (kind === "audience" && !(form.groups || []).length) say("There are no other groups to score.", true);
             if (kind === "peer" && !(form.members || []).length) say("You have no group members to rate.", true);
           } else {
@@ -360,7 +374,11 @@
         $("send-btn").disabled = true; $("blank-btn").disabled = true; say("Saving…");
         try {
           const result = await rpc("pres_submit", { p_token: token, p_school_id: schoolId, p_payload: payload });
-          if (result === "ok") { say(""); clearInterval(timerId); $("timer").hidden = true; showStep("done"); }
+          if (result === "ok") {
+            say(""); clearInterval(timerId); $("timer").hidden = true; showStep("done");
+            if (attemptsLeft > 0) $("done-left").textContent = attemptsLeft - 1 > 0 ? "You can send answers " + (attemptsLeft - 1) + " more time" + (attemptsLeft - 1 === 1 ? "" : "s") + " on this form." : "That was your last attempt on this form.";
+          }
+          else if (result === "attempts_used") { say(MESSAGES.attempts_used, true); $("answer-form").hidden = true; }
           else {
             say(MESSAGES[result] || MESSAGES.network, true);
             if (result === "bad_id") { schoolId = ""; showStep("id"); }

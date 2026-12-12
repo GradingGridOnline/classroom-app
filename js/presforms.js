@@ -110,6 +110,8 @@ const PresentationFormsModule = {
     if (window.PhraseBankModule) await PhraseBankModule.ensureLoaded();
     const project = ScoringModule.getPresentationProject(toolId, projectId);
     const { config, people } = this.build(toolId, projectId, kind, set);
+    const maxA = Number(set && set.maxAttempts) || 0;
+    if (maxA > 0) config.maxAttempts = maxA; // attempts per person (checked by the server: sql/pres-attempts.sql)
     config.closesAt = closesAt || null; // (older forms) a fixed closing time for everyone
     config.timeLimit = Number(timeLimit) > 0 ? Number(timeLimit) : null; // minutes each student gets, counted from when THEY log in
     const title = `${project.name}${kind === "peer" ? " — rate your group members" : kind === "teacher" ? " — teacher scores" : " — score the presentations"}`;
@@ -124,7 +126,7 @@ const PresentationFormsModule = {
     return ScoringModule.addPresentationUpload(toolId, projectId, { kind, name, token: null, respondentCount: 0 });
   },
 
-  /** An open form takes a changed setting (Comments, Time limit) at once: its questions are sent again. */
+  /** An open form takes a changed setting (Comments, Time limit, Attempts) at once: its questions are sent again. */
   async refresh(toolId, projectId, uploadId) {
     const project = ScoringModule.getPresentationProject(toolId, projectId);
     const set = project && this.setOf(project, uploadId);
