@@ -514,6 +514,167 @@
       return `“${f.name}” closed. Its answers are kept.`;
     }), "btn btn-ghost btn-small cmq-close-qr", "Collect this form's responses, then stop its link and QR code"));
   }
+  // ---------- QR forms of a quiz (in this course): the gateway table, like the Presentation Calc's ----------
+  const qgTray = new Set(), qgData = new Set(), qgScores = new Set(); // open Control Settings / View answers / View Scores
+  const qgShut = new Set((() => { try { return JSON.parse(localStorage.getItem("ggo-pres-cs-shut") || "[]"); } catch (e) { return []; } })());
+  function quizGateway(host, here, it, quiz, isSurvey) {
+    const forms = quiz.forms || [], test = ScoringModule.findTest(here.toolId, here.id);
+    const mode = ScoringModule.quizMode(quiz), mt = mode ? mode.type : null;
+    const ticks = !isSurvey && ["fill", "compare", "average"].includes(mt);
+    const ensure = () => (quiz.mode || (quiz.mode = { type: "standard", compare: "gain", average: "skip" }));
+    const regrade = async (msg) => { ScoringModule.regradeQuiz(here.toolId, here.id); await saveNow(); if (msg) say(msg); draw(host, true); };
+    const outer = mk("div", "pres-ds-outer cmq-gw");
+    const table = mk("table", "roster-table pres-dataset-table cmq-qgtable");
+    table.innerHTML = `<colgroup><col class="c-use"><col class="c-name"><col class="c-qr"><col class="c-when"><col class="c-resp"></colgroup><thead><tr class="pres-gw-cols"><th>${ticks ? "Counts" : isSurvey ? "" : "In use"}</th><th>QR form</th><th>QR code</th><th>Last answer</th><th>Responses</th></tr></thead>`;
+    outer.appendChild(table);
+    // gateway: how this course's answers become each student's score, and what comes through
+    if (!isSurvey) {
+      const gr = mk("tr", "pres-gw"), gth = mk("th"); gth.colSpan = 5;
+      const top = mk("div", "pres-gw-top"), mb = mk("div", "pres-ds-mode");
+      const lab = mk("label", "", "Scoring mode"), ms = mk("select");
+      if (!mode) { const o = mk("option", "", `${ScoringModule.quizModeLabel(quiz)} — choose a mode`); o.value = ""; ms.appendChild(o); }
+      [["standard", "Standard — one form counts"], ["manual", "Selective manual — a form per student"], ["fill", "Fill in the blank — ticked forms fill each other's gaps"], ["compare", "Comparative — first vs last ticked form"], ["average", "Averaged — ticked forms averaged"]].forEach(([v, t]) => { const o = mk("option", "", t); o.value = v; ms.appendChild(o); });
+      ms.value = mt || "";
+      ms.addEventListener("change", () => { if (!ms.value) return; ensure().type = ms.value; regrade(`Scoring mode: ${ScoringModule.quizModeLabel(quiz)}.`); });
+      lab.appendChild(ms); mb.appendChild(lab);
+      const sub = (opts, cur, field) => { const x = mk("select"); opts.forEach(([v, t]) => { const o = mk("option", "", t); o.value = v; x.appendChild(o); }); x.value = cur; x.addEventListener("change", () => { ensure()[field] = x.value; regrade(`Scoring mode: ${ScoringModule.quizModeLabel(quiz)}.`); }); mb.appendChild(x); };
+      if (mt === "compare") sub([["gain", "Learning gain (share of possible improvement; a drop = 0)"], ["shift", "Shifted scale (50% = no change)"]], mode.compare || "gain", "compare");
+      if (mt === "average") sub([["skip", "A form a student missed is skipped"], ["zeros", "A form a student missed counts 0"]], mode.average || "skip", "average");
+      if (mt === "manual") mb.appendChild(b("Choose per student…", act(host, () => openPage(it, "results")), "btn btn-ghost btn-small", "Results → By student: which form counts for each student (and per question)"));
+      mb.appendChild(mk("p", "hint", ({
+        standard: "The form marked In use counts; a student's attempts on it fill each other's blanks. Students who didn't use it get no score.",
+        manual: "Each student's answers come from the form you choose for them (In use for the rest).",
+        fill: "Every ticked form, oldest first: each question's first answer counts; later forms only fill questions left blank.",
+        compare: "Compares each student's first ticked form with their last; the change becomes the score.",
+        average: "Each student's score is the average of the ticked forms.",
+      })[mt] || "This quiz still uses the earlier rule. Choose a mode for this course."));
+      const vs = b(qgScores.has(here.id) ? "Hide Scores" : "View Scores", () => {
+        const on = !qgScores.has(here.id); if (on) qgScores.add(here.id); else qgScores.delete(here.id);
+        showScores(on);
+      }, "btn btn-small pres-gw-view", "Each student's score as it goes to Main Scores under this scoring mode");
+      top.append(mb, vs);
+      const view = mk("div", "pres-gw-scores");
+      const showScores = (on) => {
+        view.textContent = ""; vs.textContent = on ? "Hide Scores" : "View Scores";
+        if (!on) return;
+        const box = mk("div", "pres-gw-box"), max = Number(test && test.maxPoints) || 0, sc = (test && test.scores) || {};
+        box.appendChild(mk("p", "hint", `${ScoringModule.quizModeLabel(quiz)} — each student's score as it goes to Main Scores${max ? ` (out of ${max})` : ""}.`));
+        const roster = (window.RosterModule && RosterModule.students) || [];
+        const tb = mk("table", "attendance-table pres-gw-table"), hr = mk("tr");
+        ["#", "Name", "Pronunciation", "School ID", "Score", "%"].forEach((x) => hr.appendChild(mk("th", "", x)));
+        const thd = mk("thead"); thd.appendChild(hr); tb.appendChild(thd);
+        const body = mk("tbody");
+        const num = (st) => { const n = Number(st.classNumber); return Number.isFinite(n) && n > 0 ? n : Infinity; };
+        roster.slice().sort((a, z) => num(a) - num(z)).forEach((st) => {
+          const v = sc[st.id], tr = mk("tr", v === undefined ? "cmq-upmissing" : "");
+          const n = v === undefined ? null : Number(v);
+          tr.append(mk("td", "", st.classNumber ? `#${st.classNumber}` : "—"), mk("td", "", st.name || "(unnamed)"), mk("td", "hint", st.pronunciation || ""), mk("td", "hint", st.schoolId || ""),
+            mk("td", "attendance-stat-cell", n === null ? "—" : String(Math.round(n * 100) / 100)), mk("td", "", n === null || !max ? "—" : `${Math.round((100 * n) / max)}%`));
+          body.appendChild(tr);
+        });
+        tb.appendChild(body);
+        const w = mk("div", "attendance-table-wrap"); w.appendChild(tb); box.appendChild(w);
+        view.appendChild(box);
+      };
+      gth.append(top, view); gr.appendChild(gth);
+      table.tHead.insertBefore(gr, table.tHead.firstChild);
+      showScores(qgScores.has(here.id));
+    }
+    if (!forms.length) { const tb = mk("tbody"), tr = mk("tr"), td = mk("td", "hint", "No QR forms yet. A QR form is one sitting (a class period or a retake): “＋ Launch QR form” below."); td.colSpan = 5; tr.appendChild(td); tb.appendChild(tr); table.appendChild(tb); return outer; }
+    const ticked = forms.filter((f) => f.counts !== false), useId = ScoringModule.quizModeForm(quiz);
+    forms.forEach((f) => {
+      const mine = quiz.submissions.filter((x) => x.form === f.id), n = new Set(mine.map((x) => x.sid)).size;
+      const tbody = mk("tbody", `pres-ds-set${!ticks && !isSurvey && f.id === useId ? " pres-dataset-inuse" : ""}`);
+      const tr = mk("tr", "pres-ds-info"), tr2 = mk("tr", "pres-ds-actions"), tr3 = mk("tr", "pres-ds-trayrow");
+      // In use / Counts
+      const useTd = mk("td", "pres-ds-use"); useTd.rowSpan = 3;
+      if (isSurvey) {} else if (ticks) {
+        const l = mk("label", "pres-ds-count"), c = mk("input"); c.type = "checkbox"; c.checked = f.counts !== false;
+        c.addEventListener("change", () => { f.counts = c.checked; regrade(`“${f.name}” ${c.checked ? "counts" : "no longer counts"}.`); });
+        l.append(c, document.createTextNode("Counts")); useTd.appendChild(l);
+        if (mt === "compare" && c.checked && ticked.length >= 2) { const i = ticked.indexOf(f); if (i === 0 || i === ticked.length - 1) useTd.appendChild(mk("div", "pres-ds-tag", i === 0 ? "Before" : "After")); }
+      } else if (f.id === useId) useTd.appendChild(mk("span", "pres-inuse-badge", mt === "manual" ? "● Default" : "● In use"));
+      else useTd.appendChild(b(mt === "manual" ? "Make default" : "Use this form", () => { ensure().form = f.id; regrade(`“${f.name}” is ${mt === "manual" ? "the default form" : "the form that counts"}.`); }, "btn btn-ghost btn-small"));
+      tr.appendChild(useTd);
+      const nameTd = mk("td"), ni = mk("input", "pres-dataset-name"); ni.type = "text"; ni.value = f.name; ni.title = "Rename this QR form";
+      ni.addEventListener("change", async () => { if (!ni.value.trim()) { ni.value = f.name; return; } f.name = ni.value.trim(); await saveNow(); });
+      nameTd.appendChild(ni); tr.appendChild(nameTd);
+      tr.appendChild(mk("td", f.open ? "pres-qr-open" : "", f.open ? "Open" : "Closed"));
+      const last = mine.map((x) => x.at).filter(Boolean).sort().pop() || f.createdAt;
+      const when = last ? new Date(last) : null;
+      const wt = mk("td", "", when && !isNaN(when) ? when.toLocaleString(undefined, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—");
+      if (when && !isNaN(when)) wt.title = when.toLocaleString();
+      tr.appendChild(wt);
+      tr.appendChild(mk("td", "", `${n}${mine.length > n ? ` (${mine.length} tries)` : ""}`));
+      // main line: Show QR Code + indicators; Control Settings on the right
+      const actionsTd = mk("td", "pres-ds-buttons");
+      if (f.open) actionsTd.appendChild(b("Show QR Code", () => QuizPage.showQr(here.toolId, here.id, f.id), "btn btn-ghost btn-small"));
+      const ind = mk("span", "pres-ds-ind");
+      const chip = (t, tip, on) => { const c = mk("span", `pres-ds-chip${on ? " on" : ""}`, t); c.title = tip; ind.appendChild(c); };
+      if (!isSurvey) chip(f.counts !== false ? "✓ counts" : "not counted", f.counts !== false ? "This form's answers can count toward scores" : "Left out of the scores", f.counts !== false);
+      chip(`👥 ${n}`, `${n} student(s) answered on this form`, n > 0);
+      actionsTd.appendChild(ind);
+      const menuTd = mk("td", "pres-ds-menucell"); menuTd.colSpan = 3;
+      const open0 = qgTray.has(f.id);
+      const menuBtn = b(open0 ? "Control Settings ▴" : "Control Settings ▾", () => {
+        const now = !tray.classList.contains("open"); tray.classList.toggle("open", now);
+        if (now) qgTray.add(f.id); else qgTray.delete(f.id);
+        menuBtn.textContent = now ? "Control Settings ▴" : "Control Settings ▾"; menuBtn.setAttribute("aria-expanded", String(now));
+      }, "btn btn-small pres-ds-menubtn", "Responses, answers, link, close / delete");
+      menuBtn.setAttribute("aria-expanded", String(open0));
+      menuTd.appendChild(menuBtn);
+      tr2.append(actionsTd, menuTd);
+      // the Control Settings panel
+      const trayTd = mk("td"); trayTd.colSpan = 4;
+      const tray = mk("div", `pres-ds-tray pres-cs${open0 ? " open" : ""}`), trayIn = mk("div", "pres-ds-trayin");
+      const head = mk("div", "pres-cs-head"); head.append(mk("span", "", "Control Settings"), mk("span", "pres-cs-for", f.name)); trayIn.appendChild(head);
+      const sec = (key, title) => {
+        const shutNow = qgShut.has(key), box = mk("div", `pres-cs-sec${shutNow ? " shut" : ""}`);
+        const h = mk("button", "pres-cs-sechead", `${shutNow ? "▸" : "▾"} ${title}`); h.type = "button"; h.setAttribute("aria-expanded", String(!shutNow));
+        const bd = mk("div", "pres-cs-secbody");
+        h.addEventListener("click", () => { const sh = !box.classList.contains("shut"); box.classList.toggle("shut", sh); h.textContent = `${sh ? "▸" : "▾"} ${title}`; h.setAttribute("aria-expanded", String(!sh)); if (sh) qgShut.add(key); else qgShut.delete(key); try { localStorage.setItem("ggo-pres-cs-shut", JSON.stringify([...qgShut])); } catch (e) {} });
+        box.append(h, bd); trayIn.appendChild(box); return bd;
+      };
+      const lineOf = (parent, ...els) => { const l = mk("div", "pres-cs-line"); l.append(...els.filter(Boolean)); parent.appendChild(l); return l; };
+      // Responses: Get responses · View answers (opens right below)
+      const sr = sec("responses", "Responses");
+      const dataBox = mk("div", "pres-cs-data");
+      const viewB = b(qgData.has(f.id) ? "Hide Answers" : "View Answers", () => { const on = !qgData.has(f.id); if (on) qgData.add(f.id); else qgData.delete(f.id); showData(on); }, "btn btn-ghost btn-small", "Who answered on this form, their tries and their score on it");
+      const showData = (on) => {
+        dataBox.textContent = ""; viewB.textContent = on ? "Hide Answers" : "View Answers"; if (!on) return;
+        const sids = [...new Set(mine.map((x) => x.sid))];
+        if (!sids.length) { dataBox.appendChild(mk("p", "hint", "No answers on this form yet.")); return; }
+        const total = ScoringModule.quizTotal(quiz), tb = mk("table", "attendance-table pres-gw-table"), hr = mk("tr");
+        ["School ID", "Name", "Tries", ...(isSurvey ? [] : ["Score on this form"])].forEach((x) => hr.appendChild(mk("th", "", x)));
+        const thd = mk("thead"); thd.appendChild(hr); tb.appendChild(thd);
+        const body = mk("tbody");
+        sids.forEach((sid) => {
+          const list = mine.filter((x) => x.sid === sid), nm = (list.find((x) => x.name) || {}).name || "";
+          const tr = mk("tr"); tr.append(mk("td", "", sid), mk("td", "", nm), mk("td", "", String(list.length)));
+          if (!isSurvey) { const a = ScoringModule.quizFormAnswers(quiz, sid, f.id); const g = a ? ScoringModule.gradeQuizSubmission(quiz, a.answers || a) : null; tr.appendChild(mk("td", "attendance-stat-cell", g == null ? "—" : `${Math.round(g * 100) / 100}${total ? ` / ${total}` : ""}`)); }
+          body.appendChild(tr);
+        });
+        tb.appendChild(body); const w = mk("div", "attendance-table-wrap"); w.appendChild(tb); dataBox.appendChild(w);
+      };
+      lineOf(sr, f.open ? b("Get Responses", act(host, async () => { say(`Getting “${f.name}”'s responses…`); return QuizPage.getResponses(here.toolId, here.id, f.id); }), "btn btn-ghost btn-small") : mk("span", "hint", "Closed: its answers are kept here."), viewB, b("Results", act(host, () => { quiz.view = f.id; return openPage(it, "results"); }), "btn btn-ghost btn-small", "This form's answers on the quiz's Results page"));
+      sr.appendChild(dataBox); showData(qgData.has(f.id));
+      // QR form: link · close · delete
+      const sm2 = sec("manage", "QR form");
+      const copy = f.open && f.token && window.QuizFormsModule ? b("Copy link", async () => { try { await navigator.clipboard.writeText(QuizFormsModule.urlFor(f.token)); say("Link copied."); } catch (e) { say(QuizFormsModule.urlFor(f.token)); } }, "btn btn-ghost btn-small") : null;
+      const closeB = f.open ? closeQrButtons(host, here, it).find((x) => x.textContent.endsWith(f.name)) : null;
+      if (closeB) { closeB.textContent = "Close QR Code"; closeB.classList.add("pres-ds-close"); }
+      const delB = f.open ? null : b("Delete", act(host, async () => {
+        if (!confirm(`Delete “${f.name}” and its ${mine.length} saved attempt(s)? This cannot be undone.`)) return "";
+        quiz.forms = quiz.forms.filter((x) => x !== f); quiz.submissions = quiz.submissions.filter((x) => x.form !== f.id);
+        ScoringModule.normalizeQuiz(test); ScoringModule.regradeQuiz(here.toolId, here.id); await saveNow();
+        return `“${f.name}” deleted.`;
+      }), "btn btn-ghost btn-small pres-ds-del", "Delete this form and its answers");
+      lineOf(sm2, copy, closeB, delB);
+      tray.appendChild(trayIn); trayTd.appendChild(tray); tr3.appendChild(trayTd);
+      tbody.append(tr, tr2, tr3); table.appendChild(tbody);
+    });
+    return outer;
+  }
   const step = (host, it, n, label, view, primary) => { const x = b("", act(host, () => openPage(it, view)), `btn ${primary ? "btn-primary" : "btn-ghost"} cmq-step`); x.append(mk("span", "cmq-step-n", n), document.createTextNode(label)); return x; };
   // ---------- Quiz information: a quiz in this course ----------
   // Sections in the order a quiz is used: Bridge (where its scores go) → QR forms and Results (in class, after class)
@@ -566,24 +727,10 @@
     // QR forms
     const qf = psec(grid, "QR forms", "pg-q-qr", "qr", b("QR Form Details", act(host, () => openPage(it, "give")), "btn btn-ghost btn-small", "Every QR form for this quiz in this course: open or closed, which ones count, rename, delete"));
     const forms = (quiz && quiz.forms) || [];
-    if (!isSurvey && quiz) qf.appendChild(line("Scoring mode", ScoringModule.quizModeLabel(quiz)));
-    if (!forms.length) qf.appendChild(mk("p", "hint", "No QR forms yet. A QR form is one sitting (a class period or a retake)."));
-    forms.slice().sort((a, z) => (z.open ? 1 : 0) - (a.open ? 1 : 0)).forEach((f) => {
-      const n = new Set(quiz.submissions.filter((x) => x.form === f.id).map((x) => x.sid)).size;
-      // open forms: the status pill sits with the buttons; closed forms (no buttons) keep it beside the name
-      qf.appendChild(line(mk("strong", "", f.name), f.open ? null : mk("span", "cmq-val", `closed · ${n}`)));
-      if (f.open) {
-        const acts = mk("div", "cmq-acts cmq-form-acts"); // one line: buttons, then the status pill
-        acts.append(
-          b("Show QR", () => QuizPage.showQr(here.toolId, here.id, f.id), "btn btn-ghost btn-small"),
-          b("Get responses", act(host, async () => { say(`Getting “${f.name}”'s responses…`); return QuizPage.getResponses(here.toolId, here.id, f.id); }), "btn btn-ghost btn-small"),
-          ...closeQrButtons(host, here, it).filter((x) => x.textContent.endsWith(f.name)).map((x) => { x.title = x.textContent; x.textContent = "Close QR"; return x; }),
-          mk("span", "cmq-pill cmq-open", `open · ${n} in`));
-        qf.appendChild(acts);
-      }
-    });
+    // the QR forms, in the Presentation Calc's style: a gateway header (Scoring mode · View Scores), then each form
+    if (quiz) qf.appendChild(quizGateway(host, here, it, quiz, isSurvey));
     const qfBar = mk("div", "cmq-acts cmq-foot");
-    qfBar.appendChild(b(forms.length ? "＋ New QR form" : "＋ Launch QR form", act(host, async () => { const nm = await QuizPage.newForm(here.toolId, here.id); return nm ? `“${nm}” is open.` : ""; }), sm.questions ? "btn btn-primary btn-small" : "btn btn-ghost btn-small"));
+    qfBar.appendChild(b(forms.length ? "New QR Form" : "＋ Launch QR form", act(host, async () => { const nm = await QuizPage.newForm(here.toolId, here.id); return nm ? `“${nm}” is open.` : ""; }), sm.questions ? "btn btn-primary btn-small" : "btn btn-ghost btn-small"));
     if (!isSurvey && window.QuizGame) { // a live game on students' phones, from this quiz's multiple-choice questions
       const n = QuizGame.usable(quiz).list.length;
       const gb = b("▶ Quiz game", () => QuizGame.open(here.toolId, here.id), "btn btn-ghost btn-small", n ? `Play this quiz live: ${n} question${n === 1 ? "" : "s"} on the big screen, answers on students' phones` : "Needs multiple-choice or multiple-select questions");
@@ -1177,6 +1324,8 @@
 .cmq-host .jr-pad-listhead, .cmq-host .jr-pad-dethead { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 12px; border-bottom:1px solid var(--line); font-weight:700; font-size:.85rem; }
 .cmq-host .jr-pad-rows { flex:1; min-height:0; overflow:auto; }
 .cmq-host.cmq-reloading { cursor:progress; }
+.cmq-qgtable { --sc: var(--qc, #b4443c); margin-bottom: 8px; }
+.cmq-gw .pres-dataset-table .pres-ds-use .pres-ds-count input { width:auto; }
 .cmq-host .jr-pad-cat { position:sticky; top:0; z-index:1; display:flex; gap:8px; width:100%; padding:6px 12px; border:0; border-bottom:1px solid var(--line); background:var(--paper); color:var(--ink); font:inherit; font-size:.78rem; font-weight:700; cursor:pointer; text-align:left; }
 .cmq-host .jr-pad-cat-name { flex:1; }
 .cmq-host .jr-pad-row { display:grid; gap:2px; width:100%; padding:8px 12px; border:0; border-bottom:1px solid var(--line); background:none; color:var(--ink); font:inherit; text-align:left; cursor:pointer; }
