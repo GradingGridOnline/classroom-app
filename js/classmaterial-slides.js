@@ -708,6 +708,10 @@
 #cm-setup .cs-slide.sel { border-color:var(--green); background:color-mix(in srgb, var(--green) 10%, transparent); }
 #cm-setup .cs-slide .nm { flex:1; font-weight:600; }
 #cm-setup .cs-slide.off .nm { opacity:.5; text-decoration:line-through; }
+#cm-setup .cs-qrform { width:100%; text-align:left; font:inherit; background:none; color:inherit; margin:0 0 6px; border-style:dashed; }
+#cm-setup .cs-qrform .nm { font-weight:500; }
+#cm-setup .cs-qrform.added { border-style:solid; opacity:.75; }
+#cm-setup .cs-qrplus { font-weight:700; width:1.2em; text-align:center; color:var(--green); }
 #cm-setup .cs-covers { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:12px; margin:8px 0 14px; }
 #cm-setup .cs-cover { border:2px solid var(--line); border-radius:8px; padding:6px; cursor:pointer; text-align:center; font-size:.85rem; background:transparent; color:inherit; font:inherit; }
 #cm-setup .cs-cover.sel { border-color:var(--green); box-shadow:0 0 0 2px color-mix(in srgb, var(--green) 30%, transparent); }
@@ -767,7 +771,23 @@
         row.addEventListener("click", () => { st.sel = x.type; drawLeft(); drawRight(); });
         left.appendChild(row);
       });
-      if (CMX.qrNew) left.appendChild(btn("＋ QR code slide", "btn btn-ghost btn-small", () => { const type = CMX.qrNew(O); if (type) { st.sel = type; draw(); } }));
+      // a ready slide for every open QR form: click to add it (its QR code, title and what students fill in)
+      if (CMX.qrOpenForms) {
+        const forms = CMX.qrOpenForms(O);
+        left.appendChild(mk("div", "cs-h", "Open QR forms — click to add a slide"));
+        if (!forms.length) left.appendChild(mk("p", "hint", "No QR forms are open in this course right now. Launch one (Class Material → Quizzes, or Scoring → Presentation Calc → QR Forms) and it appears here."));
+        forms.forEach((x) => {
+          const row = mk("button", `cs-slide cs-qrform${x.added ? " added" : ""}`); row.type = "button";
+          row.title = x.added ? "Already in this slideshow (click to see it)" : "Add a slide with this form's QR code";
+          row.append(mk("span", "cs-qrplus", x.added ? "✓" : "＋"), mk("span", "nm", x.label));
+          row.addEventListener("click", () => {
+            if (x.added) { const t = O.order.find((o) => isQr(o.type) && O.qr[o.type.slice(3)] && JSON.stringify(O.qr[o.type.slice(3)].ref) === JSON.stringify(x.ref)); if (t) { st.sel = t.type; draw(); } return; }
+            const type = CMX.qrNew(O, x.ref); if (type) { st.sel = type; draw(); }
+          });
+          left.appendChild(row);
+        });
+      }
+      if (CMX.qrNew) left.appendChild(btn("＋ QR slide that follows a quiz or project", "btn btn-ghost btn-small", () => { const type = CMX.qrNew(O); if (type) { st.sel = type; draw(); } }));
     }
 
     function drawRight() {
