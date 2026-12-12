@@ -1326,3 +1326,11 @@ html[data-textsize="large"] { font-size: 118%; }
 [data-theme="tron-legacy"] .pres-dataset-table .pres-ds-info > td:not(.pres-ds-use) { border-bottom-color: #ffb347; }
 .pres-dataset-table .pres-ds-info .pres-dataset-name { font-weight: 800; }
 .pres-dataset-table .pres-ds-actions > td { padding-top: 8px; }
+/* Control Settings: light blue (the bar and its panel) */
+.pres-dataset-table { --cs: #8fd0f2; }
+[data-theme="tron-legacy"] .pres-dataset-table { --cs: #8fe3ff; }
+.pres-dataset-table .btn.pres-ds-menubtn { background: var(--cs); color: #0d1b24; }
+.pres-dataset-table .pres-cs.open .pres-ds-trayin { background: color-mix(in srgb, var(--cs) 6%, transparent); border-color: color-mix(in srgb, var(--cs) 45%, transparent); }
+.pres-dataset-table .pres-cs-head { background: color-mix(in srgb, color-mix(in srgb, var(--cs) 35%, #000) 55%, transparent); border-bottom-color: var(--cs); color: inherit; }
+[data-theme="tron-legacy"] .pres-dataset-table .pres-cs-head { color: #cdf3ff; }
+.pres-cs-sechead:focus-visible { outline-color: var(--cs); }
