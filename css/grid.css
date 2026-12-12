@@ -1320,3 +1320,7 @@ html[data-textsize="large"] { font-size: 118%; }
 [data-theme="tron-legacy"] .pres-dataset-table .pres-cs.open .pres-ds-trayin { border-color: rgba(0, 217, 255, 0.35); }
 [data-theme="tron-legacy"] .pres-cs-sec { border-bottom-color: rgba(0, 217, 255, 0.18); }
 [data-theme="tron-legacy"] .pres-cs-head { color: #ffd59a; }
+/* Control Settings title: bigger, bold, a darker solid background, a solid bottom border */
+.pres-dataset-table .pres-cs-head { font-size: 1.35rem; font-weight: 800; padding: 12px 16px; background: color-mix(in srgb, var(--sc, #c07a1c) 22%, #0b0d10); color: #fff4e3; border-bottom: 3px solid var(--sc, #c07a1c); }
+.pres-dataset-table .pres-cs-head > span:first-child { font-weight: 800; }
+[data-theme="tron-legacy"] .pres-dataset-table .pres-cs-head { background: color-mix(in srgb, #ffb347 18%, #03080b); color: #ffd59a; border-bottom-color: #ffb347; }
