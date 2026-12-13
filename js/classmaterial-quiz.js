@@ -514,13 +514,12 @@
   /** The quiz's Gateway (the same panel as a Presentation Calc project's): QR forms in (Scoring mode) → View Scores → Main Scores out. */
   function quizGatewayBox(host, here, it, quiz, isSurvey, mode, ensure, regrade, test) {
     const roster = (window.RosterModule && RosterModule.students) || [];
-    if (isSurvey) return GGOGateway.build({ key: `q|${here.id}`, inputs: [{ label: "QR forms", note: "A survey isn't scored: its answers stay in Results." }], out: { links: [], none: "Surveys aren't scored, so nothing goes to Main Scores.", editor: () => mk("p", "hint", "Surveys aren't scored.") } });
+    if (isSurvey) return GGOGateway.build({ key: `q|${here.id}`, out: { links: [], none: "Surveys aren't scored, so nothing goes to Main Scores.", editor: () => mk("p", "hint", "Surveys aren't scored.") } });
     const links = QuizPage.bridge(here.toolId, here.id), sc = (test && test.scores) || {}, max = Number(test && test.maxPoints) || 0;
     const n = roster.filter((st) => sc[st.id] !== undefined).length;
     return GGOGateway.build({
       key: `q|${here.id}`,
-      inputs: [{ label: "QR forms", unit: "student", mode, onMode: (patch) => { Object.assign(ensure(), patch); regrade(`Scoring mode: ${ScoringModule.quizModeLabel(quiz)}.`); },
-        extra: mode && mode.type === "manual" ? [b("Choose per student…", act(host, () => openPage(it, "results")), "btn btn-ghost btn-small", "Results → By student: which form counts for each student (and per question)")] : [] }],
+      sub: `the QR forms' scores (${ScoringModule.quizModeLabel(quiz)}) → Main Scores`,
       scores: () => { const box = mk("div", "pres-gw-box"); box.appendChild(mk("p", "hint", `${ScoringModule.quizModeLabel(quiz)}${max ? ` · out of ${max}` : ""}.`)); box.appendChild(GGOGateway.studentTable(roster.slice().sort((a, z) => (Number(a.classNumber) || 1e9) - (Number(z.classNumber) || 1e9)).map((st) => ({ st, value: sc[st.id] === undefined ? null : Number(sc[st.id]), max })))); return box; },
       out: { links, status: links.length ? `Live: ${n} of ${roster.length} student${roster.length === 1 ? "" : "s"} have a score going through.` : "", editor: () => QuizPage.bridgeEditor(here.toolId, here.id, async () => { await saveNow(); draw(host, true); }) },
     });
@@ -693,6 +692,12 @@
     // QR forms: in the QR Form Manager (the blue half under the quiz), not among the quiz's own sections
     const qf = mk("div", "ggo-qrm-group");
     qf.appendChild(mk("div", "ggo-qrm-ghead", "Quiz forms"));
+    if (quiz) { // how these forms are counted (the Scoring mode)
+      if (isSurvey) qf.appendChild(GGOGateway.countBox({ note: "A survey isn't scored: its answers stay in Results." }));
+      else { const { mode, ensure, regrade } = quizParts(host, here, quiz);
+        qf.appendChild(GGOGateway.countBox({ label: "Quiz forms", unit: "student", mode, onMode: (patch) => { Object.assign(ensure(), patch); regrade(`Scoring mode: ${ScoringModule.quizModeLabel(quiz)}.`); },
+          extra: mode && mode.type === "manual" ? [b("Choose per student…", act(host, () => openPage(it, "results")), "btn btn-ghost btn-small", "Results → By student: which form counts for each student (and per question)")] : [] })); }
+    }
     const forms = (quiz && quiz.forms) || [];
     // the QR forms, in the Presentation Calc's style: a gateway header (Scoring mode · View Scores), then each form
     if (quiz) qf.appendChild(quizGateway(host, here, it, quiz, isSurvey));

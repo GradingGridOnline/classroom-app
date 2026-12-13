@@ -1415,3 +1415,7 @@ html[data-textsize="large"] { font-size: 118%; }
 .pcp-host .ggo-qrm .pcp-secbody > *, .pcp-host .ggo-qrm .pres-section > *, [data-theme] .pcp-host .ggo-qrm .pcp-secbody > * { margin-left: 0 !important; margin-right: 0 !important; }
 .pcp-host .ggo-qrm .pcp-secbody > :first-child { margin-top: 0 !important; }
 .ggo-qrm p.result:empty { display: none; }
+/* "Counted by": a form group's Scoring mode, above its forms in the QR Form Manager */
+.ggo-qrm-count { display: grid; grid-template-columns: 96px 1fr; gap: 6px 10px; align-items: start; padding: 2px 4px 6px; }
+.ggo-qrm-countk { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--qrm); padding-top: 5px; }
+.ggo-qrm-count > .hint { margin: 4px 0 0; }

@@ -6755,9 +6755,10 @@ function buildPresGatewayScores(tool, project, kind) {
  * Peer evaluation → View Scores (each student's total as Main Scores receives it, and what each input brings) → the
  * Main Scores items that take this project (edited in place).
  */
-function buildPresProjectGateway(tool, project, container) {
+/** How one kind of a project's QR forms is counted (its Scoring mode), for the QR Form Manager. */
+function presModeInput(tool, project, container, kind, label) {
   const rerender = () => renderScoringToolView(tool, container);
-  const input = (kind, label) => ({
+  return {
     label, unit: "group", mode: ScoringModule.presDataMode(project, kind),
     onMode: (patch) => {
       ScoringModule.setPresDataMode(tool.id, project.id, kind, patch);
@@ -6766,7 +6767,10 @@ function buildPresProjectGateway(tool, project, container) {
       presFormStatus.set(`${tool.id}|${project.id}|${kind}`, `Scoring mode: ${ScoringModule.presDataModeLabel(project, kind)}.`);
       presFormsSave(); rerender();
     },
-  });
+  };
+}
+function buildPresProjectGateway(tool, project, container) {
+  const rerender = () => renderScoringToolView(tool, container);
   const roster = (window.RosterModule && RosterModule.students) || [];
   const totals = () => roster.slice().sort((a, z) => (Number(a.classNumber) || 1e9) - (Number(z.classNumber) || 1e9)).map((st) => {
     const entry = (project.roster || []).find((e) => e.studentId === st.id), g = entry && entry.group;
@@ -6783,7 +6787,7 @@ function buildPresProjectGateway(tool, project, container) {
   const nIn = totals().filter((r) => r.value !== null).length;
   return GGOGateway.build({
     key: `p|${project.id}`,
-    inputs: [input("teacher", "Teacher forms"), input("audience", "Audience forms"), { label: "Peer evaluation", note: "Each group's average peer rating, from the Peer Evaluation forms." }],
+    sub: `Teacher (${ScoringModule.presDataModeLabel(project, "teacher")}), Audience (${ScoringModule.presDataModeLabel(project, "audience")}) and Peer scores → Main Scores`,
     scores: () => GGOGateway.tabs([
       ["Students → Main Scores", () => GGOGateway.studentTable(totals(), { cols: ["Group"] })],
       ["Teacher forms", () => buildPresGatewayScores(tool, project, "teacher")],
@@ -6889,6 +6893,8 @@ function buildPresentationTemplatesPage(tool, cfg, container) {
     status.textContent = presFormStatus.get(key) || "";
     body.appendChild(status);
 
+    // how this kind of form is counted (its Scoring mode), above its forms
+    body.appendChild(GGOGateway.countBox(kind === "peer" ? { note: "Each group's average peer rating (every Peer evaluation form counts)." } : presModeInput(tool, cfg, container, kind, PRES_KIND_LABEL[kind])));
     body.appendChild(buildPresDataSetTable(tool, cfg, container, kind, status));
     const addBar = document.createElement("div");
     addBar.className = "panel-toolbar-buttons pres-ds-addbar";

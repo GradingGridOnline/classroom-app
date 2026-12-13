@@ -50,10 +50,10 @@
   function build(o) {
     const box = mk("div", "ggo-gw");
     const head = mk("div", "ggo-gw-head");
-    head.append(mk("span", "ggo-gw-title", "Gateway"), mk("span", "ggo-gw-sub", "QR forms in → scores → Main Scores out"));
+    head.append(mk("span", "ggo-gw-title", "Gateway"), mk("span", "ggo-gw-sub", o.sub || "scores → Main Scores"));
     box.appendChild(head);
     // In
-    o.inputs.forEach((inp, i) => {
+    (o.inputs || []).forEach((inp, i) => {
       const r = mk("div", "ggo-gw-row");
       r.append(mk("span", "ggo-gw-k", i ? "" : "In"), mk("span", "ggo-gw-name", inp.label));
       const v = mk("div", "ggo-gw-v");
@@ -136,5 +136,12 @@
   }
   window.GGOQRM = { build: qrm };
 
-  window.GGOGateway = { build, label, studentTable, tabs, MODES, HELP };
+  /** "Counted by": how a group of QR forms makes scores (the Scoring mode), shown in the QR Form Manager above its forms. */
+  function countBox(inp) {
+    const box = mk("div", "ggo-qrm-count");
+    box.append(mk("span", "ggo-qrm-countk", "Counted by"));
+    if (inp.onMode) box.appendChild(modeControls(inp)); else box.appendChild(mk("p", "hint", inp.note || ""));
+    return box;
+  }
+  window.GGOGateway = { build, label, studentTable, tabs, MODES, HELP, countBox };
 })();
