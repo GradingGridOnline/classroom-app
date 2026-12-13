@@ -1020,9 +1020,10 @@
     return s;
   }
   function tabPanel(t, n) {
-    const p = mk("section", `cmq-tabpanel ${t.color}`), h = mk("div", "cmq-tabhead");
-    h.append(mk("span", "cmq-tabn", String(n)), mk("span", "cmq-tabtitle", t.title)); t.btns.forEach((x) => h.appendChild(x));
-    p.append(h, t.body); return p;
+    // the tab above already names it: only the section's own buttons (Edit, Open…) sit on a bar, right-aligned
+    const p = mk("section", `cmq-tabpanel ${t.color}`); p.setAttribute("aria-label", t.title);
+    if (t.btns.length) { const h = mk("div", "cmq-tabhead"); t.btns.forEach((x) => h.appendChild(x)); p.appendChild(h); }
+    p.appendChild(t.body); return p;
   }
 
   /** Redraws the pad in place: what's on screen stays while quizzes reload, and afterwards the pad keeps its
@@ -1511,7 +1512,7 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 .cmq-open > .cmq-pg:empty { display:none; }
 .cmq-tabpanel { border-left:4px solid var(--qc); background:color-mix(in srgb, var(--qc) 12%, transparent); }
 .jr-pad-detbody .cmq-tabpanel { margin-top:4px; }
-.cmq-tabhead { display:flex; align-items:center; gap:10px; padding:7px 12px; background:color-mix(in srgb, var(--qc) 22%, transparent); }
+.cmq-tabhead { display:flex; align-items:center; justify-content:flex-end; gap:8px; padding:8px 14px 0; }
 .cmq-tabhead > .cmq-tabtitle { font-weight:800; font-size:1.05rem; color:var(--qc); margin-right:auto; }
 [data-theme="tron-legacy"] .cmq-tabhead > .cmq-tabtitle { text-shadow:0 0 6px color-mix(in srgb, var(--qc) 50%, transparent); }
 .cmq-report { margin-top:12px; padding-top:10px; border-top:1px solid color-mix(in srgb, var(--qc, #888) 40%, transparent); display:flex; flex-direction:column; gap:6px; }
