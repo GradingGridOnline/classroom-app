@@ -6194,7 +6194,7 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
     const td = document.createElement("td");
     td.colSpan = 5;
     td.className = "hint";
-    td.textContent = `No data sets yet — click "New QR Form" below, then "Launch New QR Code" on its row.`;
+    td.textContent = `No QR forms yet — click "New QR Form" below, then "Launch New QR Code" on its row.`;
     tr.appendChild(td);
     tbody.appendChild(tr);
     table.appendChild(tbody);
@@ -6900,7 +6900,7 @@ function buildPresentationTemplatesPage(tool, cfg, container) {
     body.appendChild(addBar);
   };
 
-  page.appendChild(buildPresProjectGateway(tool, cfg, container));
+  // (the project's Gateway is its own section: 1 Bridge)
 
   // ----- Teacher -----
   const teacher = addSection(

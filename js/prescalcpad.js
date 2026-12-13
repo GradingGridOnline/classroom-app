@@ -11,10 +11,14 @@
   const flush = () => { try { if (window.GGOAutosave && GGOAutosave.enabled()) GGOAutosave.flush(); } catch (e) {} };
   const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
-  const PAGES = { print: "Print/Email Scores", scores: "Scores", groups: "Student Groups", rubrics: "Rubrics", templates: "QR Forms", shared: "Shared Projects", settings: "Project settings" };
-  const SEC_CLASS = { groups: "pcp-sec-groups", rubrics: "pcp-sec-rubrics", templates: "pcp-sec-qr", scores: "pcp-sec-scores", print: "pcp-sec-print" };
-  const VIEWS = [["normal", "Normal view", "The Index and the project side by side"], ["expanded", "Expanded view", "The project covers the Index"], ["full", "Full screen", "The project fills the whole screen"]];
-  let view = "normal"; try { const v = localStorage.getItem("ggo-pcp-view"); if (VIEWS.some((x) => x[0] === v)) view = v; } catch (e) {}
+  const PAGES = { bridge: "Bridge", print: "Print/Email Scores", scores: "Scores", groups: "Student Groups", rubrics: "Rubrics", templates: "QR Forms", shared: "Shared Projects", settings: "Project settings" };
+  const SEC_CLASS = { bridge: "pcp-sec-bridge", groups: "pcp-sec-groups", rubrics: "pcp-sec-rubrics", templates: "pcp-sec-qr", scores: "pcp-sec-scores", print: "pcp-sec-print" };
+  // Views (as in Class Material → Quizzes): Expanded — every project listed full width as a card, its sections as coloured
+  // tabs that open underneath; Focused — the Index beside the picked project with all its sections at once.
+  const VIEWS = [["normal", "Expanded view", "Every project listed full width; its coloured tabs open its sections underneath"], ["focused", "Focused view", "The Index beside the picked project, with all its sections"]];
+  let view = "normal"; try { const v = localStorage.getItem("ggo-pcp-view2"); if (VIEWS.some((x) => x[0] === v)) view = v; } catch (e) {}
+  const TAB_COL = { bridge: "pg-q-none", groups: "pg-q-grp", rubrics: "pg-q-photo", templates: "pg-q-qr", scores: "pg-q-text", print: "pg-q-fb", shared: "pg-q-rub" };
+  const tabOpen = new Map(); // projectId (or "shared") -> its open tab ("" = closed)
   // collapsed sections (remembered on this computer)
   const shut = new Set((() => { try { return JSON.parse(localStorage.getItem("ggo-pcp-shut") || "[]"); } catch (e) { return []; } })());
   const saveShut = () => { try { localStorage.setItem("ggo-pcp-shut", JSON.stringify([...shut])); } catch (e) {} };
@@ -51,6 +55,7 @@
     if (key === "groups") return [plural((project.roster || []).length, "student"), plural(groups.length, "group"), project.sourceBankName ? `from ${project.sourceBankName}` : ""].filter(Boolean).join(" · ");
     if (key === "rubrics") return `${(project.teacherRubrics || []).length} teacher · ${(project.audienceRubrics || []).length} audience`;
     if (key === "templates") return plural((project.scoreUploads || []).length, "QR form");
+    if (key === "bridge") { const n = window.QuizPage ? QuizPage.projectBridge(tool.id, project.id).length : 0; return n ? `→ ${plural(n, "Main Scores item")}` : "not connected to Main Scores"; }
     if (key === "print") return "comments · group and student score pages · email as PDF";
     return "Reuse a project's setup in any course";
   }
@@ -61,6 +66,7 @@
     // keep the big screen's scroll position through a redraw of the same page
     const old = container.querySelector(".pcp-pad .jr-pad-detbody");
     if (old && old.dataset.key) scrollAt.set(old.dataset.key, old.scrollTop);
+    const oldRows = container.querySelector(".pcp-pad .jr-pad-rows"); if (oldRows) scrollAt.set(`${tool.id}|rows`, oldRows.scrollTop);
     container.innerHTML = "";
     const rerender = () => renderScoringToolView(tool, container);
     mirrorPadCss();
@@ -100,18 +106,9 @@
     const ro = mk("div", "pad-readout pad-readout-tron");
     ro.append(mk("span", "count-badge", String(cfg.projects.length)), mk("span", "pad-readout-label", "Projects"));
     const main = mk("div", "panel-toolbar-buttons pad-main");
-    const pg = mk("div", "pad-group"); pg.dataset.label = "Project";
-    if (project) {
-      pg.append(
-        b("Rename", () => { const name = prompt("Rename project:", project.name); if (name === null) return; ScoringModule.renamePresentationProject(tool.id, project.id, name); flush(); rerender(); }),
-        b("Delete", () => {
-          if (!confirm(`Delete the project "${project.name}"? Its groups, rubrics, and scores are removed, and Main Scores items pulling from it lose those scores.`)) return;
-          ScoringModule.removePresentationProject(tool.id, project.id); flush(); rerender();
-        }, "btn btn-ghost btn-small cmq-danger"));
-    } else pg.appendChild(mk("span", "hint", "No project yet"));
     const cr = mk("div", "pad-group"); cr.dataset.label = "Create";
     cr.appendChild(b("+ New Project", addProject, null, "A new project (it appears in the Index)"));
-    main.append(pg, cr); bar.append(ro, main); cmd.append(strip, bar);
+    main.append(cr); bar.append(ro, main); cmd.append(strip, bar);
 
     // ----- Screen: index + the page -----
     const stack = mk("div", "jr-pad-stack");
@@ -120,6 +117,36 @@
     const list = mk("div", "jr-pad-list");
     const lh = mk("div", "jr-pad-listhead"); lh.appendChild(mk("span", "", "Index"));
     const rowsEl = mk("div", "jr-pad-rows");
+    // Rename / Delete sit under the picked project in the list
+    const manage = (p) => { const m = mk("div", "cmq-row cmq-manage cmq-manage-row");
+      m.append(b("Rename", () => { const name = prompt("Rename project:", p.name); if (name === null) return; ScoringModule.renamePresentationProject(tool.id, p.id, name); flush(); rerender(); }),
+        b("Delete", () => { if (!confirm(`Delete the project "${p.name}"? Its groups, rubrics, and scores are removed, and Main Scores items pulling from it lose those scores.`)) return; ScoringModule.removePresentationProject(tool.id, p.id); flush(); rerender(); }, "btn btn-ghost btn-small cmq-danger"));
+      return m; };
+    const expanded = view === "normal";
+    // an entry: its row in a card with (picked) Rename / Delete and (Expanded view) its sections as tabs; an open tab's section below it
+    const entry = (r, on, id, keys, pickIt, p) => {
+      const wrap = mk("div", `cmq-entry${on ? " on" : ""}`); wrap.appendChild(r);
+      if (on && p) wrap.appendChild(manage(p));
+      rowsEl.appendChild(wrap);
+      if (!expanded) return;
+      const cur = tabOpen.get(id) || "";
+      const strip = mk("div", `cmq-tabs${on ? " on" : ""}`);
+      keys.forEach((k, i) => {
+        const t = mk("button", `cmq-tab ${TAB_COL[k] || "pg-q-rub"}${k === cur ? " on" : ""}`); t.type = "button"; t.setAttribute("aria-expanded", String(k === cur));
+        t.append(mk("span", "cmq-tabn", String(i + 1)), mk("span", "cmq-tabt", PAGES[k]));
+        t.addEventListener("click", (e) => { e.stopPropagation(); tabOpen.set(id, cur === k ? "" : k); pickIt(); });
+        strip.appendChild(t);
+      });
+      wrap.appendChild(strip);
+      if (!cur || !keys.includes(cur)) return;
+      wrap.classList.add("open");
+      const below = mk("div", "cmq-open pcp-body");
+      const panel = mk("section", `pcp-sec ${SEC_CLASS[cur] || ""} cmq-tabpanel ${TAB_COL[cur] || "pg-q-rub"}`); panel.dataset.k = cur; panel.setAttribute("aria-label", PAGES[cur]);
+      try { panel.appendChild(cur === "shared" ? SharedProjectsModule.buildSection(tool, container) : sectionBody(cur, tool, p, container)); }
+      catch (e) { panel.appendChild(mk("p", "hint", `Couldn't show this section: ${e.message}`)); }
+      below.appendChild(panel); rowsEl.appendChild(below);
+      foldSubs(panel);
+    };
     const go = (k) => { presentationToolPage.set(tool.id, k); rerender(); };
     const pick = (pid, k) => { presentationToolProject.set(tool.id, pid); presentationToolPage.set(tool.id, k); rerender(); };
     const cat = (label, count) => { const hd = mk("div", "jr-pad-cat pcp-cat"); hd.append(mk("span", "jr-pad-cat-name", label), mk("span", "jr-pad-cat-count", String(count).padStart(2, "0"))); rowsEl.appendChild(hd); };
@@ -132,11 +159,11 @@
       top.append(mk("span", "jr-pad-n", String(i + 1).padStart(2, "0")), mk("span", "jr-pad-d", "Project"));
       if (qrOpen(p)) top.appendChild(mk("span", "jr-pad-task cmq-qr", "● QR open"));
       const groups = ScoringModule.presentationGroups(tool.id, p.id);
-      const sub = [plural(groups.length, "group"), `${(p.teacherRubrics || []).length + (p.audienceRubrics || []).length} rubrics`, plural((p.scoreUploads || []).length, "data set")].join(" · ");
+      const sub = [plural(groups.length, "group"), `${(p.teacherRubrics || []).length + (p.audienceRubrics || []).length} rubrics`, plural((p.scoreUploads || []).length, "QR form")].join(" · ");
       r.append(top, mk("span", "jr-pad-t pcp-ptitle", p.name), mk("span", "jr-pad-s", sub));
       r.addEventListener("click", () => pick(p.id, "settings"));
       r.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === r) { e.preventDefault(); pick(p.id, "settings"); } });
-      rowsEl.appendChild(r);
+      entry(r, on, p.id, ["bridge", ...order(cfg), "scores", "print"], () => pick(p.id, "settings"), p);
     });
     if (window.SharedProjectsModule && SharedProjectsModule.buildSection) {
       cat("Library", 1);
@@ -144,14 +171,15 @@
       const top = mk("span", "jr-pad-rowtop"); top.append(mk("span", "jr-pad-n", "01"), mk("span", "jr-pad-d", "Library"));
       r.append(top, mk("span", "jr-pad-t", PAGES.shared), mk("span", "jr-pad-s", facts(tool, project, "shared")));
       r.addEventListener("click", () => go("shared"));
-      rowsEl.appendChild(r);
+      entry(r, page === "shared", "shared", ["shared"], () => go("shared"), null);
     }
     list.append(lh, rowsEl);
+    if (expanded) { const vw = viewMenu(container); vw.style.marginLeft = "auto"; lh.style.display = "flex"; lh.style.alignItems = "center"; lh.appendChild(vw); }
 
     const det = mk("div", "jr-pad-detail");
     const dh = mk("div", "jr-pad-dethead");
     dh.appendChild(mk("span", "jr-pad-dlabel", page === "none" ? "Presentation Calc" : page === "shared" ? PAGES.shared : project ? project.name : PAGES[page]));
-    dh.appendChild(viewMenu(container));
+    if (!expanded) dh.appendChild(viewMenu(container)); // (Expanded view: in the list's head)
     const db = mk("div", "jr-pad-detbody pcp-body");
     const key = `${tool.id}|${projectId || ""}|${page}`; db.dataset.key = key;
     try {
@@ -172,6 +200,7 @@
     container.appendChild(wrap);
     applyView(container);
     if (scrollAt.has(key)) { const y = scrollAt.get(key); requestAnimationFrame(() => { db.scrollTop = y; }); }
+    if (scrollAt.has(`${tool.id}|rows`)) { const y = scrollAt.get(`${tool.id}|rows`); rowsEl.scrollTop = y; requestAnimationFrame(() => { rowsEl.scrollTop = y; }); }
     fitSoon();
   }
 
@@ -195,23 +224,20 @@
   // a click anywhere else closes an open View menu
   document.addEventListener("click", (e) => { document.querySelectorAll(".pcp-viewwrap").forEach((w) => { if (!w.contains(e.target)) { const m = w.querySelector(".pcp-viewmenu"); if (m) m.hidden = true; } }); }, true);
   function setView(k, container) {
-    const was = view; view = k;
-    try { localStorage.setItem("ggo-pcp-view", k); } catch (e) {}
-    if (k === "full") { try { if (!document.fullscreenElement && container.requestFullscreen) container.requestFullscreen().catch(() => {}); } catch (e) {} }
-    else if (was === "full") { try { if (document.fullscreenElement === container) document.exitFullscreen().catch(() => {}); } catch (e) {} }
+    view = k;
+    try { localStorage.setItem("ggo-pcp-view2", k); } catch (e) {}
     hosts.forEach((h) => { if (h.isConnected) renderScoringToolView(ScoringModule.tools.find((t) => t.id === h.dataset.pcpTool) || { id: h.dataset.pcpTool, type: "presentation" }, h); });
   }
   function applyView(container) {
-    container.classList.toggle("pcp-v-expanded", view === "expanded");
-    container.classList.toggle("pcp-v-full", view === "full");
+    container.classList.remove("pcp-v-expanded", "pcp-v-full");
+    container.classList.toggle("cmq-v-normal", view === "normal"); // the Quizzes pad's Expanded view styles
   }
 
   /** A project's settings: numbered, coloured, collapsible sections (Student Groups, Rubrics, QR Forms, Scores) in one list. */
   function settingsList(tool, cfg, project, container, jump, db) {
     const box = mk("div", "pcp-list");
-    const build = { groups: buildPresentationGroupsPage, rubrics: buildPresentationRubricsPage, templates: buildPresentationTemplatesPage, scores: buildPresentationScoresPage, print: buildPresentationPrintPage };
     let n = 0, jumpEl = null;
-    [...order(cfg), "scores", "print"].forEach((k) => {
+    ["bridge", ...order(cfg), "scores", "print"].forEach((k) => {
       const sec = mk("section", `pcp-sec ${SEC_CLASS[k]}${shut.has(k) && k !== jump ? " shut" : ""}`);
       const head = mk("div", "pcp-sechead");
       const tg = mk("button", "pcp-sectoggle"); tg.type = "button";
@@ -222,15 +248,7 @@
       setT();
       head.append(tg, mk("span", "pcp-secfacts", facts(tool, project, k)));
       if (k === "templates" && qrOpen(project)) head.appendChild(mk("span", "jr-pad-task cmq-qr", "● QR open"));
-      const body = mk("div", "pcp-secbody");
-      try {
-        const built = build[k](tool, project, container);
-        // a page that is one section with this same title: use its contents (no duplicate heading)
-        const only = built.children.length === 1 && built.firstElementChild.classList.contains("pres-section") ? built.firstElementChild : null;
-        const oh = only && only.querySelector(":scope > .pres-section-head");
-        if (oh && oh.textContent.trim() === PAGES[k]) { const ob = only.querySelector(":scope > .pres-section-body"); while (ob.firstChild) body.appendChild(ob.firstChild); }
-        else body.appendChild(built);
-      } catch (e) { body.appendChild(mk("p", "hint", `Couldn't show this section: ${e.message}`)); }
+      const body = sectionBody(k, tool, project, container);
       sec.dataset.k = k;
       sec.append(head, body);
       box.appendChild(sec);
@@ -239,6 +257,21 @@
     if (jumpEl) requestAnimationFrame(() => { db.scrollTop = jumpEl.offsetTop; });
     foldSubs(box);
     return box;
+  }
+
+  /** One section's contents. The Bridge: the project's Gateway (forms in → View Scores → Main Scores out). */
+  function sectionBody(k, tool, project, container) {
+    const body = mk("div", "pcp-secbody");
+    const build = { bridge: buildPresProjectGateway, groups: buildPresentationGroupsPage, rubrics: buildPresentationRubricsPage, templates: buildPresentationTemplatesPage, scores: buildPresentationScoresPage, print: buildPresentationPrintPage };
+    try {
+      const built = build[k](tool, project, container);
+      // a page that is one section with this same title: use its contents (no duplicate heading)
+      const only = built.children.length === 1 && built.firstElementChild.classList.contains("pres-section") ? built.firstElementChild : null;
+      const oh = only && only.querySelector(":scope > .pres-section-head");
+      if (oh && oh.textContent.trim() === PAGES[k]) { const ob = only.querySelector(":scope > .pres-section-body"); while (ob.firstChild) body.appendChild(ob.firstChild); }
+      else body.appendChild(built);
+    } catch (e) { body.appendChild(mk("p", "hint", `Couldn't show this section: ${e.message}`)); }
+    return body;
   }
 
   // ---------- sub-headings fold too (remembered on this computer) ----------
@@ -284,7 +317,6 @@
   function fitOne(host) {
     const wrap = host.querySelector(".pcp-pad"), screen = wrap && wrap.querySelector(".jr-pad-stack > .jr-pad-screen");
     if (!screen || !wrap.offsetHeight) return;
-    if (host.classList.contains("pcp-v-full")) { screen.style.height = ""; return; } // CSS stretches it to the display
     const ring = 8, top = wrap.getBoundingClientRect().top + window.scrollY, rest = wrap.offsetHeight - screen.offsetHeight;
     let end = 0;
     for (const el of document.body.children) {
@@ -350,7 +382,11 @@
 .pcp-host .pcp-list { display:flex; flex-direction:column; gap:14px; padding:14px 16px 24px; }
 .pcp-host .pcp-sec { --sc:#3d6fb6; border:1px solid var(--line); border-left:5px solid var(--sc); border-radius:10px; overflow:clip; }
 .pcp-host .pcp-sec-c1 { --sc:#3d6fb6; } .pcp-host .pcp-sec-c2 { --sc:#8a4fbf; } .pcp-host .pcp-sec-c3 { --sc:#c07a1c; } .pcp-host .pcp-sec-c4 { --sc:#2f8f6b; }
-.pcp-host .pcp-sec-groups { --sc:#2f8f6b; } .pcp-host .pcp-sec-rubrics { --sc:#3d6fb6; } .pcp-host .pcp-sec-qr { --sc:#c07a1c; } .pcp-host .pcp-sec-scores { --sc:#8a4fbf; } .pcp-host .pcp-sec-print { --sc:#b4443c; }
+.pcp-host .pcp-sec-bridge { --sc:var(--cmq-edge, #2f5233); } .pcp-host .pcp-sec-groups { --sc:#a88a12; } .pcp-host .pcp-sec-rubrics { --sc:#c07a1c; } .pcp-host .pcp-sec-qr { --sc:#b4443c; } .pcp-host .pcp-sec-scores { --sc:#2f8f6b; } .pcp-host .pcp-sec-print { --sc:#8a4fbf; }
+.cmq-tab.pg-q-grp, .cmq-tabpanel.pg-q-grp { --qc:#a88a12; } [data-theme="tron-legacy"] .cmq-tab.pg-q-grp, [data-theme="tron-legacy"] .cmq-tabpanel.pg-q-grp { --qc:#f2d33c; }
+.pcp-host .pcp-sec.cmq-tabpanel, [data-theme] .pcp-host .pcp-sec.cmq-tabpanel { --sc:var(--qc); border:0; border-left:4px solid var(--qc); border-radius:0; background:color-mix(in srgb, var(--qc) 12%, transparent); overflow:visible; }
+.pcp-host .cmq-tabpanel > .pcp-secbody { padding:0 0 12px; }
+.pcp-host .cmq-open .pres-section > .pres-section-head { position:static !important; }
 /* View ▾ */
 :is(.pcp-host, .cmq-host) .pcp-viewwrap { position:relative; margin-left:auto; }
 :is(.pcp-host, .cmq-host) .pcp-viewmenu { position:absolute; right:0; top:calc(100% + 4px); z-index:30; min-width:180px; background:var(--card); border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.25); padding:4px; display:flex; flex-direction:column; }
@@ -404,8 +440,8 @@
 [data-theme="tron-legacy"] .pcp-host .pcp-cat { background:rgba(0,20,26,.96); font-family:var(--font-heading); font-size:.58rem; font-weight:400; letter-spacing:.22em; text-transform:uppercase; color:#4fe0ff; border-bottom-color:rgba(0,217,255,.25); }
 [data-theme="tron-legacy"] .pcp-host .pcp-grip { color:#4fe0ff; }
 [data-theme="tron-legacy"] .pcp-host .pcp-sec-c1 { --sc:#00d9ff; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-c2 { --sc:#c792ff; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-c3 { --sc:#ffb347; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-c4 { --sc:#3dffb0; }
-[data-theme="tron-legacy"] .pcp-host .pcp-sec-print { --sc:#ff6b6b; }
-[data-theme="tron-legacy"] .pcp-host .pcp-sec-groups { --sc:#3dffb0; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-rubrics { --sc:#00d9ff; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-qr { --sc:#ffb347; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-scores { --sc:#c792ff; }
+[data-theme="tron-legacy"] .pcp-host .pcp-sec-print { --sc:#c792ff; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-bridge { --sc:#00d9ff; }
+[data-theme="tron-legacy"] .pcp-host .pcp-sec-groups { --sc:#f2d33c; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-rubrics { --sc:#ffb347; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-qr { --sc:#ff6b6b; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-scores { --sc:#3dffb0; }
 [data-theme="tron-legacy"] .pcp-host .pcp-sec { border-color:rgba(0,217,255,.3); border-left-color:var(--sc); background:rgba(0,217,255,.02); }
 [data-theme="tron-legacy"] .pcp-host .pcp-sechead { background:color-mix(in srgb, var(--sc) 14%, #071319); border-bottom-color:color-mix(in srgb, var(--sc) 40%, transparent); }
 [data-theme="tron-legacy"] .pcp-host .pcp-sectitle { color:var(--sc); text-shadow:0 0 8px color-mix(in srgb, var(--sc) 40%, transparent); }
