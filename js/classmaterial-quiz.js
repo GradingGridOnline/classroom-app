@@ -752,6 +752,7 @@
     const cs = psec(grid, "Sharing", "pg-q-fb", "courses", b("Use in…", act(host, () => useInCourses(it, uses, model)), "btn btn-ghost btn-small"));
     const chips = usedChips(c, it, uses); chips.firstChild.remove(); cs.appendChild(chips);
     cs.appendChild(mk("p", "hint", "A fix to the questions updates every course; each course keeps its own QR forms and answers."));
+    if (window.QuizReport && quiz) { const co = window.CoursesModule ? CoursesModule.find(RosterModule.currentCourseId) : null; cs.appendChild(QuizReport.section(quiz, { toolId: here.toolId, testId: here.id, quizName: it.name, courseName: co ? co.name : "", save: saveNow })); }
 
     if (metaOpen === it.id && !isSurvey) { // Quiz game settings open in place of the four quadrants
       const ms = section("Quiz game settings", b("Done", () => { metaOpen = null; model = null; draw(host); }, "btn btn-primary btn-small"), "cmq-meta-sec");
@@ -1504,6 +1505,12 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 .cmq-tabhead { display:flex; align-items:center; gap:10px; padding:7px 12px; background:color-mix(in srgb, var(--qc) 22%, transparent); }
 .cmq-tabhead > .cmq-tabtitle { font-weight:800; font-size:1.05rem; color:var(--qc); margin-right:auto; }
 [data-theme="tron-legacy"] .cmq-tabhead > .cmq-tabtitle { text-shadow:0 0 6px color-mix(in srgb, var(--qc) 50%, transparent); }
+.cmq-report { margin-top:12px; padding-top:10px; border-top:1px solid color-mix(in srgb, var(--qc, #888) 40%, transparent); display:flex; flex-direction:column; gap:6px; }
+.cmq-report .cmq-h4 { margin:0; }
+.cmq-rep-row { display:grid; grid-template-columns:110px minmax(0, 520px); align-items:center; gap:8px; }
+.cmq-rep-row > span { font-weight:600; font-size:.88rem; }
+.cmq-rep-row textarea, .cmq-rep-row input[type=text], .cmq-rep-row select { width:100%; box-sizing:border-box; }
+.cmq-rep-ticks { display:flex; gap:16px; flex-wrap:wrap; } .cmq-rep-chk { display:inline-flex; align-items:center; gap:6px; } .cmq-rep-chk input { width:auto; appearance:auto; }
 .cmq-tabpanel > .pg-quadbody { padding:10px 14px 14px; max-height:none; overflow:visible; display:block; }
 .cmq-pg > .pg-stats { gap:8px; } .cmq-pg > .pg-stats .pg-stat { padding:4px 12px; min-width:80px; } .cmq-pg > .pg-stats .pg-statv { font-size:1.15rem; }
 .cmq-pg .cmq-quads { flex:none; }
