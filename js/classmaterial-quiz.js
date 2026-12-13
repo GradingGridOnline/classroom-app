@@ -517,6 +517,13 @@
   // ---------- QR forms of a quiz (in this course): the gateway table, like the Presentation Calc's ----------
   const qgTray = new Set(), qgData = new Set(), qgScores = new Set(); // open Control Settings / View answers / View Scores
   const qgShut = new Set((() => { try { return JSON.parse(localStorage.getItem("ggo-pres-cs-shut") || "[]"); } catch (e) { return []; } })());
+  /** Mark sheets (print / read scans) for a quiz in this course; saved scans become a paper form. */
+  function openMarkSheets(host, here, it, quiz, tab, formId) {
+    if (!window.OMR) return;
+    const course = window.CoursesModule && window.RosterModule ? CoursesModule.find(RosterModule.currentCourseId) : null;
+    OMR.open(quiz, { quizName: it.name || (ScoringModule.findTest(here.toolId, here.id) || {}).name, courseName: course ? course.name : "", formId, save: saveNow,
+      onSaved: async (form, n) => { ScoringModule.regradeQuiz(here.toolId, here.id); await saveNow(); say(`${n} sheet${n === 1 ? "" : "s"} saved to “${form.name}”.`); draw(host, true); } }, tab);
+  }
   function quizGateway(host, here, it, quiz, isSurvey) {
     const forms = quiz.forms || [], test = ScoringModule.findTest(here.toolId, here.id);
     const mode = ScoringModule.quizMode(quiz), mt = mode ? mode.type : null;
@@ -599,7 +606,7 @@
       const nameTd = mk("td"), ni = mk("input", "pres-dataset-name"); ni.type = "text"; ni.value = f.name; ni.title = "Rename this QR form";
       ni.addEventListener("change", async () => { if (!ni.value.trim()) { ni.value = f.name; return; } f.name = ni.value.trim(); await saveNow(); });
       nameTd.appendChild(ni); tr.appendChild(nameTd);
-      tr.appendChild(mk("td", f.open ? "pres-qr-open" : "", f.open ? "Open" : "Closed"));
+      tr.appendChild(mk("td", f.open ? "pres-qr-open" : "", f.paper ? "Paper" : f.open ? "Open" : "Closed"));
       const last = mine.map((x) => x.at).filter(Boolean).sort().pop() || f.createdAt;
       const when = last ? new Date(last) : null;
       const wt = mk("td", "", when && !isNaN(when) ? when.toLocaleString(undefined, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—");
@@ -609,6 +616,7 @@
       // main line: Show QR Code + indicators; Control Settings on the right
       const actionsTd = mk("td", "pres-ds-buttons");
       if (f.open) actionsTd.appendChild(b("Show QR Code", () => QuizPage.showQr(here.toolId, here.id, f.id), "btn btn-ghost btn-small"));
+      if (f.paper) actionsTd.appendChild(b("Add scans", () => openMarkSheets(host, here, it, quiz, "read", f.id), "btn btn-ghost btn-small", "Read more scanned mark sheets into this form (a student's new sheet replaces their old one)"));
       const ind = mk("span", "pres-ds-ind");
       const chip = (t, tip, on) => { const c = mk("span", `pres-ds-chip${on ? " on" : ""}`, t); c.title = tip; ind.appendChild(c); };
       if (!isSurvey) chip(f.counts !== false ? "✓ counts" : "not counted", f.counts !== false ? "This form's answers can count toward scores" : "Left out of the scores", f.counts !== false);
@@ -656,7 +664,7 @@
         });
         tb.appendChild(body); const w = mk("div", "attendance-table-wrap"); w.appendChild(tb); dataBox.appendChild(w);
       };
-      lineOf(sr, f.open ? b("Get Responses", act(host, async () => { say(`Getting “${f.name}”'s responses…`); return QuizPage.getResponses(here.toolId, here.id, f.id); }), "btn btn-ghost btn-small") : mk("span", "hint", "Closed: its answers are kept here."), viewB, b("Results", act(host, () => { quiz.view = f.id; return openPage(it, "results"); }), "btn btn-ghost btn-small", "This form's answers on the quiz's Results page"));
+      lineOf(sr, f.paper ? mk("span", "hint", "Answers come from scanned mark sheets.") : f.open ? b("Get Responses", act(host, async () => { say(`Getting “${f.name}”'s responses…`); return QuizPage.getResponses(here.toolId, here.id, f.id); }), "btn btn-ghost btn-small") : mk("span", "hint", "Closed: its answers are kept here."), viewB, b("Results", act(host, () => { quiz.view = f.id; return openPage(it, "results"); }), "btn btn-ghost btn-small", "This form's answers on the quiz's Results page"));
       sr.appendChild(dataBox); showData(qgData.has(f.id));
       // QR form: link · close · delete
       const sm2 = sec("manage", "QR form");
@@ -737,6 +745,7 @@
       qfBar.appendChild(gb); // (if it can't run, the button says why when clicked)
       qfBar.appendChild(b(metaOpen === it.id ? "Done" : "Quiz game settings", () => { metaOpen = metaOpen === it.id ? null : it.id; model = null; draw(host); }, metaOpen === it.id ? "btn btn-primary btn-small" : "btn btn-ghost btn-small", "Textbook, unit, topic, difficulty, CEFR level, grammar… (used by Class Material → Quiz Game)"));
     }
+    if (window.OMR) qfBar.appendChild(b("Mark sheets", () => openMarkSheets(host, here, it, quiz, "print"), "btn btn-ghost btn-small", "Print answer sheets students fill in with a pencil, then read the scans (multiple-choice and multiple-select questions)"));
     qf.appendChild(qfBar);
 
     // Results (the numbers are in the tiles above; here: who hasn't answered)
