@@ -67,14 +67,20 @@
     if (!Array.isArray(rep.deliveries)) rep.deliveries = [];
     const box = mk("div", "cmq-report");
     box.appendChild(mk("h4", "cmq-h4", "Print / email scores"));
-    box.appendChild(mk("p", "hint", "One page per student: their score, and (if ticked) their answers. Email sends each student their page as a PDF through your Google account; students need an email address on the Roster."));
+    box.appendChild(mk("p", "hint", "One page per student: their total score alone, or with their answers. Email sends each student their page as a PDF through your Google account; students need an email address on the Roster."));
     const row = (lab, el) => { const l = mk("label", "cmq-rep-row"); l.append(mk("span", "", lab), el); box.appendChild(l); return l; };
     const all = results(ctx, quiz), withScore = all.filter((r) => r.answers || r.score != null);
     const who = mk("select"); const o0 = mk("option", "", `Every student with a score (${withScore.length})`); o0.value = ""; who.appendChild(o0);
     withScore.forEach((r) => { const op = mk("option", "", `${r.st.classNumber ? `#${r.st.classNumber} ` : ""}${r.st.name}`); op.value = r.st.id; who.appendChild(op); });
     row("Students", who);
-    const chk = (k, t) => { const l = mk("label", "cmq-rep-chk"), c = mk("input"); c.type = "checkbox"; c.checked = rep[k] !== false; c.addEventListener("change", () => { rep[k] = c.checked; ctx.save(); }); l.append(c, document.createTextNode(t)); return l; };
-    const ticks = mk("div", "cmq-rep-ticks"); ticks.append(chk("answers", "Their answers"), chk("key", "The right answers")); row("Include", ticks);
+    // what each page shows (older settings: the two ticks)
+    if (!rep.content) rep.content = rep.answers === false ? "score" : rep.key === false ? "answers" : "key";
+    const what = mk("div", "cmq-rep-ticks");
+    [["score", "Total score only"], ["answers", "Score and their answers"], ["key", "Score, answers and the right answers"]].forEach(([v, t]) => {
+      const l = mk("label", "cmq-rep-chk"), r = mk("input"); r.type = "radio"; r.name = `cmq-rep-${ctx.testId}`; r.checked = rep.content === v;
+      r.addEventListener("change", () => { if (r.checked) { rep.content = v; ctx.save(); } }); l.append(r, document.createTextNode(t)); what.appendChild(l);
+    });
+    row("Page shows", what);
     const subj = mk("input"); subj.type = "text"; subj.placeholder = DEF_SUBJECT; subj.value = rep.subject || ""; subj.addEventListener("change", () => { rep.subject = subj.value; ctx.save(); }); row("Subject", subj);
     const msg = mk("textarea"); msg.rows = 3; msg.placeholder = DEF_MESSAGE; msg.value = rep.message || ""; msg.addEventListener("change", () => { rep.message = msg.value; ctx.save(); }); row("Message", msg);
     box.appendChild(mk("p", "hint", "{name}, {quiz}, {score} and {course} are filled in for each student. Blank = the standard wording."));
@@ -82,12 +88,12 @@
     const status = mk("p", "result"); let log = null;
     const btns = mk("div", "cmq-row");
     const picked = () => withScore.filter((r) => !who.value || r.st.id === who.value);
-    const opts = () => ({ answers: rep.answers !== false, key: rep.key !== false });
+    const opts = () => ({ answers: rep.content !== "score", key: rep.content === "key" });
     const pb = mk("button", "btn btn-ghost btn-small", "Print"); pb.type = "button";
     pb.addEventListener("click", () => {
       const list = picked(); if (!list.length) { status.textContent = "Nobody has a score yet."; return; }
       const w = window.open("", "_blank"); if (!w) { status.textContent = "Allow pop-ups for this site to print."; return; }
-      w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(ctx.quizName)} — scores</title><style>@page{size:A4;margin:12mm}body{margin:0}.pg{break-after:page;page-break-after:always}</style></head><body>${list.map((r) => `<div class="pg">${sheet(ctx, quiz, r, opts()).outerHTML}</div>`).join("")}</body></html>`);
+      w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(ctx.quizName)} — scores</title><style>@page{size:A4;margin:12mm}body{margin:0}.pg{break-after:page;page-break-after:always}.slip{break-inside:avoid;page-break-inside:avoid;border-bottom:1px dashed #999;padding-bottom:2mm;margin-bottom:3mm}</style></head><body>${list.map((r) => `<div class="${rep.content === "score" ? "slip" : "pg"}">${sheet(ctx, quiz, r, opts()).outerHTML}</div>`).join("")}</body></html>`); // total score only: slips, several to a page, to cut apart
       w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 300);
       if (window.DeliveryLog) { DeliveryLog.record(rep.deliveries, { kind: "scores", method: "print", recipients: list.map((r) => r.st.name || "(unnamed)"), test: false }); ctx.save(); }
       status.textContent = `${list.length} page${list.length === 1 ? "" : "s"} sent to the printer.`;
