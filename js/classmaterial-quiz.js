@@ -63,7 +63,7 @@
   let page = null, sel = null, padCtl = "filter";
   // View: normal (the quizzes listed full width, in the index's style; each opens its sections underneath) or
   // focused (the index beside the picked quiz's information). Each quiz's sections are coloured tabs under it.
-  const QVIEWS = [["normal", "Normal view", "Every quiz listed full width; its coloured tabs open its sections underneath"], ["focused", "Focused view", "The index beside the picked quiz's information"]];
+  const QVIEWS = [["normal", "Expanded view", "Every quiz listed full width; its coloured tabs open its sections underneath"], ["focused", "Focused view", "The index beside the picked quiz's information"]];
   let qview = "normal"; try { const v = localStorage.getItem("ggo-cmq-view2"); if (QVIEWS.some((x) => x[0] === v)) qview = v; } catch (e) {}
   function setQView(k, host) { qview = k; try { localStorage.setItem("ggo-cmq-view2", k); } catch (e) {} draw(host, true); }
   const tabOpen = new Map(); // entry ("courseId|libId", "up|testId") -> its open tab (a section key); "" = closed
@@ -1483,6 +1483,15 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 .cmq-host { --cmq-edge:var(--green); } [data-theme="tron-legacy"] .cmq-host { --cmq-edge:#00d9ff; }
 /* a quiz in the list: row, buttons and tabs in one block with a solid edge on the left (the picked one's is coloured) */
 .cmq-host .jr-pad-rows > .cmq-entry { border-left:4px solid transparent; border-bottom:1px solid var(--line); }
+/* Expanded view: each quiz (with its open section) is its own card, with a gap between quizzes */
+.cmq-host.cmq-v-normal .jr-pad-rows > .cmq-entry { margin:10px 10px 0; border:1px solid var(--line); border-left-width:4px; border-radius:4px; box-shadow:0 2px 6px rgba(0,0,0,.12); overflow:hidden; }
+.cmq-host.cmq-v-normal .jr-pad-rows > .cmq-entry.open { border-bottom:0; border-radius:4px 4px 0 0; box-shadow:none; }
+.cmq-host.cmq-v-normal .jr-pad-rows > .cmq-open { margin:0 10px 0; border:1px solid var(--line); border-top:0; border-radius:0 0 4px 4px; overflow:hidden; box-shadow:0 2px 6px rgba(0,0,0,.12); }
+.cmq-host.cmq-v-normal .jr-pad-rows > :is(.jr-pad-cat, .jr-blank) + .cmq-entry { margin-top:10px; }
+.cmq-host.cmq-v-normal .jr-pad-rows > .cmq-entry:has(+ .jr-pad-cat), .cmq-host.cmq-v-normal .jr-pad-rows > .cmq-open:has(+ .jr-pad-cat), .cmq-host.cmq-v-normal .jr-pad-rows > :is(.cmq-entry, .cmq-open):last-child { margin-bottom:12px; }
+[data-theme="tron-legacy"] .cmq-host.cmq-v-normal .jr-pad-rows > :is(.cmq-entry, .cmq-open) { border-color:rgba(0,217,255,.28); box-shadow:0 0 10px rgba(0,217,255,.08); }
+[data-theme="tron-legacy"] .cmq-host.cmq-v-normal .jr-pad-rows > .cmq-entry.on { border-left-color:#00d9ff; }
+.cmq-host.cmq-v-normal .jr-pad-rows > .cmq-entry.on { border-left-color:var(--cmq-edge); }
 .cmq-host .jr-pad-rows > .cmq-entry.on { border-left-color:var(--cmq-edge); background:color-mix(in srgb, var(--cmq-edge) 6%, transparent); }
 .cmq-host .cmq-entry > .jr-pad-row, [data-theme] .cmq-host .cmq-entry > .jr-pad-row { box-shadow:none !important; border-left:0 !important; }
 .cmq-host .cmq-entry > .cmq-manage-row, [data-theme] .cmq-host .cmq-entry > .cmq-manage-row { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px; margin:0; padding:2px 12px 8px; border:0 !important; background:transparent !important; }
