@@ -1249,24 +1249,24 @@
       const db = mk("div", "jr-pad-detbody");
       // each entry: Duplicate / Rename / Export / Delete under the picked one, then its coloured tabs; a tab opens its section
       // underneath (Normal view) or on the right (Focused view)
-      const pickTab = (e, key, cur) => { e.pick(); tabOpen.set(e.ek, cur === key && normal ? "" : key); draw(host, true); };
+      const pickTab = (e, key, cur) => { e.pick(); tabOpen.set(e.ek, cur === key ? "" : key); draw(host, true); };
       entries.forEach((e) => {
         if (!normal && !e.on) return;
         let d; try { d = e.build(); } catch (err) { d = mk("p", "hint", `Couldn't show it: ${err.message}`); }
-        const parts = splitDet(d), after = [];
-        let cur = tabOpen.get(e.ek);
-        if (!cur && !normal) cur = parts.tabs[0] && parts.tabs[0].key; // Focused view: the first section unless another is picked
+        if (!normal) { // Focused view: the picked quiz on the right with all its sections at once; its Duplicate / Rename… row under it in the index
+          const mg = d.querySelector(":scope > .cmq-manage");
+          const wrap = mk("div", "cmq-entry on"); e.el.before(wrap); wrap.appendChild(e.el);
+          if (mg) { mg.classList.add("cmq-manage-row"); wrap.appendChild(mg); }
+          db.appendChild(statusEl); db.appendChild(d);
+          return;
+        }
+        const parts = splitDet(d), after = []; // Normal view: tabs under every quiz
+        const cur = tabOpen.get(e.ek);
         const tab = parts.tabs.find((t) => t.key === cur);
         if (e.on && parts.manage) { parts.manage.classList.add("cmq-manage-row"); after.push(parts.manage); }
         if (parts.tabs.length) after.push(tabStrip(parts.tabs, tab ? tab.key : "", (k) => pickTab(e, k, tab ? tab.key : ""), e.on));
         let below = null;
-        if (normal) {
-          if (tab) { below = mk("div", "cmq-open"); const head = parts.head; head.querySelectorAll(":scope > .cmq-headrow, :scope > .cmq-title, :scope > .cmq-meta").forEach((x) => x.remove()); if (head.children.length) below.appendChild(head); below.appendChild(tabPanel(tab, parts.tabs.indexOf(tab) + 1)); }
-        } else {
-          db.appendChild(statusEl);
-          parts.head.appendChild(tab ? tabPanel(tab, parts.tabs.indexOf(tab) + 1) : mk("p", "hint", "Choose a section: the coloured tabs under the quiz in the index."));
-          db.appendChild(parts.head);
-        }
+        if (tab) { below = mk("div", "cmq-open"); const head = parts.head; head.querySelectorAll(":scope > .cmq-headrow, :scope > .cmq-title, :scope > .cmq-meta").forEach((x) => x.remove()); if (head.children.length) below.appendChild(head); below.appendChild(tabPanel(tab, parts.tabs.indexOf(tab) + 1)); }
         // one block per quiz: its row, its buttons and its tabs, edged on the left; an open section runs full width below it
         const wrap = mk("div", `cmq-entry${e.on ? " on" : ""}${tab ? " open" : ""}`);
         e.el.before(wrap); wrap.append(e.el, ...after);
@@ -1478,7 +1478,7 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 /* an entry's sections: coloured tabs under it; a tab opens its section (underneath, or on the right) on a tint of its colour */
 .cmq-tab.pg-q-rub, .cmq-tabpanel.pg-q-rub { --qc:#3d6fb6; } .cmq-tab.pg-q-qr, .cmq-tabpanel.pg-q-qr { --qc:#b4443c; } .cmq-tab.pg-q-text, .cmq-tabpanel.pg-q-text { --qc:#2f8f6b; } .cmq-tab.pg-q-photo, .cmq-tabpanel.pg-q-photo { --qc:#c07a1c; } .cmq-tab.pg-q-fb, .cmq-tabpanel.pg-q-fb { --qc:#8a4fbf; }
 [data-theme="tron-legacy"] .cmq-tab.pg-q-rub, [data-theme="tron-legacy"] .cmq-tabpanel.pg-q-rub { --qc:#00d9ff; } [data-theme="tron-legacy"] .cmq-tab.pg-q-qr, [data-theme="tron-legacy"] .cmq-tabpanel.pg-q-qr { --qc:#ff6b6b; } [data-theme="tron-legacy"] .cmq-tab.pg-q-text, [data-theme="tron-legacy"] .cmq-tabpanel.pg-q-text { --qc:#3dffb0; } [data-theme="tron-legacy"] .cmq-tab.pg-q-photo, [data-theme="tron-legacy"] .cmq-tabpanel.pg-q-photo { --qc:#ffb347; } [data-theme="tron-legacy"] .cmq-tab.pg-q-fb, [data-theme="tron-legacy"] .cmq-tabpanel.pg-q-fb { --qc:#c792ff; }
-.cmq-tab.pg-q-none, .cmq-tabpanel.pg-q-none { --qc:#8a949c; } [data-theme="tron-legacy"] .cmq-tab.pg-q-none, [data-theme="tron-legacy"] .cmq-tabpanel.pg-q-none { --qc:#9fb6c2; }
+.cmq-tab.pg-q-none, .cmq-tabpanel.pg-q-none, .cmq-pq.pg-q-none, [data-theme] .cmq-pq.pg-q-none { --qc:var(--cmq-edge); } /* the Bridge: the quiz's own colour */
 .cmq-host { --cmq-edge:var(--green); } [data-theme="tron-legacy"] .cmq-host { --cmq-edge:#00d9ff; }
 /* a quiz in the list: row, buttons and tabs in one block with a solid edge on the left (the picked one's is coloured) */
 .cmq-host .jr-pad-rows > .cmq-entry { border-left:4px solid transparent; border-bottom:1px solid var(--line); }
