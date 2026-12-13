@@ -61,17 +61,12 @@
   const rebuildTabs = () => { try { if (typeof renderScoringToolTabs === "function") renderScoringToolTabs(); } catch (e) {} };
   // the quiz page open in the pad: { libId, view } (null = the index)
   let page = null, sel = null, padCtl = "filter";
-  // View: normal (index + information), expanded (information covers the index), full (fills the display)
-  const QVIEWS = [["normal", "Normal view", "The index and the information side by side"], ["expanded", "Expanded view", "The information covers the index"], ["full", "Full screen", "The information fills the whole screen"]];
-  let qview = "normal"; try { const v = localStorage.getItem("ggo-cmq-view"); if (QVIEWS.some((x) => x[0] === v)) qview = v; } catch (e) {}
-  function setQView(k, host) {
-    const was = qview; qview = k; try { localStorage.setItem("ggo-cmq-view", k); } catch (e) {}
-    if (k === "full") { try { if (!document.fullscreenElement && host.requestFullscreen) host.requestFullscreen().catch(() => {}); } catch (e) {} }
-    else if (was === "full") { try { if (document.fullscreenElement === host) document.exitFullscreen().catch(() => {}); } catch (e) {} }
-    draw(host, true);
-  }
-  // Esc out of the browser's full screen: back to the normal view
-  document.addEventListener("fullscreenchange", () => { if (qview === "full" && hostEl && !document.fullscreenElement && hostEl.isConnected && hostEl.classList.contains("cmq-v-full")) setQView("normal", hostEl); });
+  // View: normal (the quizzes listed full width, in the index's style; each opens its sections underneath) or
+  // focused (the index beside the picked quiz's information). Each quiz's sections are coloured tabs under it.
+  const QVIEWS = [["normal", "Normal view", "Every quiz listed full width; its coloured tabs open its sections underneath"], ["focused", "Focused view", "The index beside the picked quiz's information"]];
+  let qview = "normal"; try { const v = localStorage.getItem("ggo-cmq-view2"); if (QVIEWS.some((x) => x[0] === v)) qview = v; } catch (e) {}
+  function setQView(k, host) { qview = k; try { localStorage.setItem("ggo-cmq-view2", k); } catch (e) {} draw(host, true); }
+  const tabOpen = new Map(); // entry ("courseId|libId", "up|testId") -> its open tab (a section key); "" = closed
   function qviewMenu(host) {
     const w = mk("span", "pcp-viewwrap cmq-viewwrap"), cur = QVIEWS.find((x) => x[0] === qview);
     const menu = mk("div", "pcp-viewmenu"); menu.hidden = true; menu.setAttribute("role", "menu");
@@ -665,7 +660,7 @@
     const setT = () => { const sh = q.classList.contains("shut"); tg.title = sh ? "Expand" : "Collapse"; tg.setAttribute("aria-expanded", String(!sh)); tg.firstChild.textContent = sh ? "▸" : "▾"; };
     tg.addEventListener("click", () => { q.classList.toggle("shut"); if (q.classList.contains("shut")) shutQ.add(key); else shutQ.delete(key); try { localStorage.setItem("ggo-cmq-shut", JSON.stringify([...shutQ])); } catch (e) {} setT(); });
     setT(); h.appendChild(tg); btns.filter(Boolean).forEach((x) => h.appendChild(x));
-    const body = mk("div", "pg-quadbody"); q.append(h, body); list.appendChild(q); body.sec = q;
+    const body = mk("div", "pg-quadbody"); q.dataset.key = key; q.append(h, body); list.appendChild(q); body.sec = q;
     return body;
   }
   /** Stat tiles across the top (the Paper Grader's). tiles: [[label, value], …] */
@@ -761,11 +756,12 @@
     return body;
   }
   /** An uploaded test (scores marked outside GGO): matching a new file's columns, or its Gateway and its scores. */
-  function uploadDetail(host) {
+  function uploadDetail(host, tid) {
+    if (tid === undefined) tid = upSel;
     const tool = liveTool(), box = mk("div", "cmq-upload");
     const redraw = async () => { await saveNow(); draw(host, true); };
     const importing = testBankImports.get(tool.id);
-    if (upSel === "import" || importing) {
+    if (tid === "import" || (importing && tid === upSel)) {
       if (!importing) { upSel = null; box.appendChild(mk("p", "hint", "Choose “Upload scores” in Command.")); return box; }
       const before = ScoringModule.testBankTests(tool.id).filter((t) => !t.quiz).map((t) => t.id);
       const after = async () => { // imported (or cancelled): show the new test
@@ -778,8 +774,8 @@
       const st = testBankStatus.get(tool.id); if (st) box.appendChild(mk("p", "result", st));
       return box;
     }
-    const test = ScoringModule.findTest(tool.id, upSel);
-    if (!test || test.quiz) { upSel = null; box.appendChild(mk("p", "hint", "Pick an uploaded test in the index.")); return box; }
+    const test = ScoringModule.findTest(tool.id, tid);
+    if (!test || test.quiz) { if (tid === upSel) upSel = null; box.appendChild(mk("p", "hint", "Pick an uploaded test in the index.")); return box; }
     const st = testBankStatus.get(tool.id); if (st) { box.appendChild(mk("p", "result", String(st).replace(/\s*Click Save Scoring to store it\.?/, ""))); testBankStatus.delete(tool.id); }
     box.classList.add("cmq-pg");
     const top = mk("div", "cmq-uphead");
@@ -974,6 +970,45 @@
     return body;
   }
 
+  // ---------- an entry's sections as coloured tabs ----------
+  /** Takes a quiz's (or upload's) information apart: its head (title, tiles…), its sections as tabs, and its Duplicate / Rename… row.
+   *  Information laid out without sections becomes one "Information" tab. */
+  function splitDet(det) {
+    const grid = det.querySelector(":scope > .pg-quads"), manage = det.querySelector(":scope > .cmq-manage");
+    let tabs = [];
+    if (grid) {
+      tabs = [...grid.querySelectorAll(":scope > .cmq-pq")].map((sec) => {
+        const h = sec.querySelector(":scope > .pg-quadhead");
+        return { key: sec.dataset.key, title: h.querySelector(".pg-quadtitle").textContent, color: [...sec.classList].find((k) => /^pg-q-/.test(k)) || "pg-q-rub",
+          btns: [...h.children].filter((x) => !x.classList.contains("pg-quadtoggle")), body: sec.querySelector(":scope > .pg-quadbody") };
+      });
+      grid.remove();
+    }
+    if (manage) manage.remove();
+    if (!tabs.length) {
+      const body = mk("div", "pg-quadbody");
+      [...det.children].filter((x) => !x.matches(".cmq-title, .cmq-meta, .cmq-headrow, .qts-badge")).forEach((x) => body.appendChild(x));
+      if (body.children.length) tabs = [{ key: "info", title: "Information", color: "pg-q-rub", btns: [], body }];
+    }
+    return { head: det, tabs, manage };
+  }
+  function tabStrip(tabs, cur, onPick, on) {
+    const s = mk("div", `cmq-tabs${on ? " on" : ""}`);
+    tabs.forEach((t, i) => {
+      const x = mk("button", `cmq-tab ${t.color}${t.key === cur ? " on" : ""}`); x.type = "button";
+      x.append(mk("span", "cmq-tabn", String(i + 1)), mk("span", "cmq-tabt", t.title));
+      x.setAttribute("aria-expanded", String(t.key === cur));
+      x.addEventListener("click", (ev) => { ev.stopPropagation(); onPick(t.key); });
+      s.appendChild(x);
+    });
+    return s;
+  }
+  function tabPanel(t, n) {
+    const p = mk("section", `cmq-tabpanel ${t.color}`), h = mk("div", "cmq-tabhead");
+    h.append(mk("span", "cmq-tabn", String(n)), mk("span", "cmq-tabtitle", t.title)); t.btns.forEach((x) => h.appendChild(x));
+    p.append(h, t.body); return p;
+  }
+
   /** Redraws the pad in place: what's on screen stays while quizzes reload, and afterwards the pad keeps its
    *  height and where the index and the information were scrolled to (so nothing flashes or jumps). */
   async function draw(host, keepModel) {
@@ -1019,8 +1054,8 @@
     if (pendingHost) { host = pendingHost; hostEl = host; pendingHost = null; } // the section was re-rendered while loading
     mirrorPadCss();
     host.textContent = ""; host.classList.add("qts-root", "cmq-host");
-    host.classList.toggle("cmq-v-expanded", !page && qview === "expanded");
-    host.classList.toggle("cmq-v-full", !page && qview === "full");
+    host.classList.remove("cmq-v-expanded", "cmq-v-full");
+    host.classList.toggle("cmq-v-normal", !page && qview === "normal");
     const lib = c.getLib(), cid = live(), q = F.q.trim().toLowerCase();
     const rows = model.rows.filter((r) => r.d.kind !== "test");
     const all = lib.items.map((it) => ({ it, uses: rows.filter((r) => r.d.libId === it.id) }));
@@ -1105,6 +1140,13 @@
       if (gm) { const t = mk("span", "", "Quiz Game index "); t.appendChild(mk("span", "cmq-sortnote", `by ${GSORT[G.sort] ? GSORT[G.sort][0].toLowerCase() : "name"}`)); lh.append(t, lhBtns); }
       else lh.append(mk("span", "", quizzesView ? "Quiz information" : "Quiz index"), lhBtns);
       const rowsEl = mk("div", "jr-pad-rows");
+      const entries = []; // every row drawn: its tabs go under it
+      const buildDet = (x, courseId) => {
+        if (courseId === GAMES || (quizzesView && isGame(x.it))) return gameDetail(host, c, x.it, x.uses);
+        if (quizzesView) return quizDetail(host, c, x.it, x.uses);
+        if (!courseId || courseId === cid || courseId === HOMELESS) return detail(host, c, x.it, x.uses);
+        const co = model.courses.find((y) => y.id === courseId); return co ? otherDetail(host, c, x.it, x.uses, co) : detail(host, c, x.it, x.uses);
+      };
       const row = (x, num, courseId) => {
         const { it, uses } = x, isSurvey = isSurveyKind2(it.kind);
         const onIt = it.id === sel && (quizzesView || courseId === selCourse);
@@ -1129,6 +1171,7 @@
         r.append(top, mk("span", "jr-pad-t", it.name || "(untitled)"), mk("span", "jr-pad-s jr-pad-s-partial", facts.filter(Boolean).join(" · ")));
         if (quizzesView) { const courses = [...new Set(uses.map((u) => u.courseName))]; r.appendChild(mk("span", "jr-pad-who", courses.length ? `${courses.length} course${courses.length === 1 ? "" : "s"}` : "Not used in any course")); }
         r.addEventListener("click", () => { sel = it.id; selCourse = courseId || null; draw(host, true); });
+        entries.push({ el: r, on: onIt, ek: `${courseId || ""}|${it.id}`, pick: () => { sel = it.id; selCourse = courseId || null; }, build: () => buildDet(x, courseId) });
         return r;
       };
       // this course's uploaded tests (scores marked outside GGO), listed like quizzes
@@ -1151,6 +1194,7 @@
           r.append(top, mk("span", "jr-pad-t", t.name || "(untitled)"), mk("span", "jr-pad-s jr-pad-s-partial", [`${Object.keys(t.scores || {}).length}/${RosterModule.students.length} matched`, t.maxPoints ? `out of ${t.maxPoints}` : "", links ? `→ ${plural(links, "item")}` : "not bridged"].filter(Boolean).join(" · ")));
           r.addEventListener("click", () => { testBankImports.delete(tool.id); upSel = t.id; selCourse = UPLOADS; sel = null; draw(host, true); });
           rowsEl.appendChild(r);
+          entries.push({ el: r, on: onIt, ek: `up|${t.id}`, pick: () => { testBankImports.delete(tool.id); upSel = t.id; selCourse = UPLOADS; sel = null; }, build: () => uploadDetail(host, t.id) });
         });
       };
       const category = (key, label, items, courseId, empty) => {
@@ -1182,22 +1226,44 @@
         category("games", "Quiz Games", shown.filter((x) => isGame(x.it) || played(x.it)).sort((a, z) => (isGame(z.it) - isGame(a.it)) || String(a.it.name).localeCompare(String(z.it.name))), GAMES, F.q || F.type ? "Nothing matches." : "No Quiz Games yet. Make one with “+ New ▸ Quiz Game”, or play any quiz as a game.");
       }
       list.append(lh, rowsEl);
+      const normal = qview === "normal";
       const det = mk("div", "jr-pad-detail");
       const dh = mk("div", "jr-pad-dethead");
       dh.appendChild(mk("span", "jr-pad-dlabel", gm ? "Quiz Game information" : quizzesView ? "Quiz index" : "Quiz information"));
       det.appendChild(dh);
       const db = mk("div", "jr-pad-detbody");
-      db.appendChild(statusEl);
-      if (!gm && selCourse === UPLOADS && upSel) { dh.firstChild.textContent = upSel === "import" ? "Upload scores" : "Uploaded scores"; db.appendChild(uploadDetail(host)); }
-      else if (!open) db.appendChild(mk("p", "hint", gm ? "Pick one in the index, or make one with “+ New Quiz Game”." : "Pick a quiz in the index, or make one with “+ New”."));
-      else if (selCourse === GAMES || (quizzesView && isGame(open.it))) db.appendChild(gameDetail(host, c, open.it, open.uses));
-      else if (quizzesView) db.appendChild(quizDetail(host, c, open.it, open.uses));
-      else if (!selCourse || selCourse === cid || selCourse === HOMELESS) db.appendChild(detail(host, c, open.it, open.uses));
-      else { const co = model.courses.find((x) => x.id === selCourse); db.appendChild(co ? otherDetail(host, c, open.it, open.uses, co) : detail(host, c, open.it, open.uses)); }
-      const mg = db.querySelector(".cmq-info > .cmq-manage"); // Duplicate / Rename / Export / Delete sit under the picked quiz in the index
-      const onRow = rowsEl.querySelector(".jr-pad-row.on");
-      if (mg && onRow) { mg.classList.add("cmq-manage-row"); onRow.after(mg); } else if (mg) mg.remove();
-      dh.appendChild(qviewMenu(host));
+      // each entry: Duplicate / Rename / Export / Delete under the picked one, then its coloured tabs; a tab opens its section
+      // underneath (Normal view) or on the right (Focused view)
+      const pickTab = (e, key, cur) => { e.pick(); tabOpen.set(e.ek, cur === key && normal ? "" : key); draw(host, true); };
+      entries.forEach((e) => {
+        if (!normal && !e.on) return;
+        let d; try { d = e.build(); } catch (err) { d = mk("p", "hint", `Couldn't show it: ${err.message}`); }
+        const parts = splitDet(d), after = [];
+        let cur = tabOpen.get(e.ek);
+        if (!cur && !normal) cur = parts.tabs[0] && parts.tabs[0].key; // Focused view: the first section unless another is picked
+        const tab = parts.tabs.find((t) => t.key === cur);
+        if (e.on && parts.manage) { parts.manage.classList.add("cmq-manage-row"); after.push(parts.manage); }
+        if (parts.tabs.length) after.push(tabStrip(parts.tabs, tab ? tab.key : "", (k) => pickTab(e, k, tab ? tab.key : ""), e.on));
+        if (normal) {
+          if (tab) { const open = mk("div", "cmq-open"); const head = parts.head; head.querySelectorAll(":scope > .cmq-headrow, :scope > .cmq-title, :scope > .cmq-meta").forEach((x) => x.remove()); if (head.children.length) open.appendChild(head); open.appendChild(tabPanel(tab, parts.tabs.indexOf(tab) + 1)); after.push(open); }
+        } else {
+          db.appendChild(statusEl);
+          parts.head.appendChild(tab ? tabPanel(tab, parts.tabs.indexOf(tab) + 1) : mk("p", "hint", "Choose a section: the coloured tabs under the quiz in the index."));
+          db.appendChild(parts.head);
+        }
+        e.el.after(...after);
+      });
+      if (normal) {
+        rowsEl.prepend(statusEl);
+        if (!gm && selCourse === UPLOADS && upSel === "import") { const imp = mk("div", "cmq-open cmq-import"); imp.appendChild(uploadDetail(host, "import")); rowsEl.prepend(imp); }
+        lhBtns.appendChild(qviewMenu(host));
+      } else {
+        if (!db.contains(statusEl)) db.appendChild(statusEl);
+        if (!gm && selCourse === UPLOADS && upSel === "import") { dh.firstChild.textContent = "Upload scores"; db.appendChild(uploadDetail(host, "import")); }
+        else if (!gm && selCourse === UPLOADS && upSel) dh.firstChild.textContent = "Uploaded scores";
+        if (db.children.length <= 1) db.appendChild(mk("p", "hint", gm ? "Pick one in the index, or make one with “+ New Quiz Game”." : "Pick a quiz in the index, or make one with “+ New”."));
+        dh.appendChild(qviewMenu(host));
+      }
       det.appendChild(db);
       screen.append(list, det);
     }
@@ -1216,7 +1282,6 @@
     const wrap = host.querySelector(".cmq-pad"), screen = wrap && wrap.querySelector(".jr-pad-stack > .jr-pad-screen:not(.jr-pad-alt)");
     if (!screen || !wrap.offsetHeight) return;
     if (screen.classList.contains("cmq-pagemode")) { screen.style.height = "auto"; return; } // a quiz's page: full length, the page scrolls
-    if (host.classList.contains("cmq-v-full")) { screen.style.height = ""; return; } // CSS stretches it to the display
     const ring = 8, top = wrap.getBoundingClientRect().top + window.scrollY, rest = wrap.offsetHeight - screen.offsetHeight;
     let end = 0;
     for (const el of document.body.children) {
@@ -1389,15 +1454,30 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 [data-theme="tron-legacy"] .cmq-host .jr-pad-rows > .cmq-manage-row { border-left-color:#00d9ff; background:rgba(0,217,255,.06); border-top:0; }
 .cmq-manage-row .btn { padding:2px 8px; font-size:.72rem; letter-spacing:0; text-transform:none; white-space:nowrap; }
 .cmq-host .jr-pad-dethead > .cmq-viewwrap { margin-left:auto; }
-/* View: Expanded (the information covers the index) and Full screen (fills the display) */
-.cmq-host.cmq-v-expanded .jr-pad-screen, .cmq-host.cmq-v-full .jr-pad-screen, [data-theme] .cmq-host.cmq-v-expanded .jr-pad-screen, [data-theme] .cmq-host.cmq-v-full .jr-pad-screen { grid-template-columns:minmax(0, 1fr) !important; }
-.cmq-host.cmq-v-expanded .jr-pad-screen > .jr-pad-list, .cmq-host.cmq-v-full .jr-pad-screen > .jr-pad-list { display:none !important; }
-.cmq-host.cmq-v-full .cmq-pad { position:fixed !important; inset:0; z-index:9000; margin:0 !important; max-width:none !important; width:auto !important; border-radius:0 !important; background:var(--paper); overflow:hidden; display:flex !important; flex-direction:column; padding:0 !important; }
-.cmq-host.cmq-v-full .cmq-pad > .jr-stage-head, .cmq-host.cmq-v-full .cmq-pad > .jr-stage-foot, .cmq-host.cmq-v-full .jr-pad-stack > .jr-pad-cmd, .cmq-host.cmq-v-full .jr-pad-stack > :not(.jr-pad-screen), .cmq-host.cmq-v-full .jr-pad-stack::before, .cmq-host.cmq-v-full .jr-pad-stack::after { display:none !important; }
-.cmq-host.cmq-v-full .jr-pad-stack { flex:1 1 auto; min-height:0; display:flex !important; flex-direction:column; margin:0 !important; padding:0 !important; gap:0 !important; }
-.cmq-host.cmq-v-full .jr-pad-stack > .jr-pad-screen { flex:1 1 auto; min-height:0; height:auto !important; border-radius:0 !important; margin:0 !important; }
-.cmq-host.cmq-v-full:fullscreen { background:var(--paper); }
-[data-theme="tron-legacy"] .cmq-host.cmq-v-full .cmq-pad, [data-theme="tron-legacy"] .cmq-host.cmq-v-full:fullscreen { background:#020c12; }
+/* Normal view: the index's list fills the screen (no information panel); Focused view: index + information */
+.cmq-host.cmq-v-normal .jr-pad-screen, [data-theme] .cmq-host.cmq-v-normal .jr-pad-screen { grid-template-columns:minmax(0, 1fr) !important; }
+.cmq-host.cmq-v-normal .jr-pad-screen > .jr-pad-detail { display:none !important; }
+.cmq-host .cmq-lh-btns > .cmq-viewwrap { margin-left:6px; }
+/* an entry's sections: coloured tabs under it; a tab opens its section (underneath, or on the right) on a tint of its colour */
+.cmq-tab.pg-q-rub, .cmq-tabpanel.pg-q-rub { --qc:#3d6fb6; } .cmq-tab.pg-q-qr, .cmq-tabpanel.pg-q-qr { --qc:#b4443c; } .cmq-tab.pg-q-text, .cmq-tabpanel.pg-q-text { --qc:#2f8f6b; } .cmq-tab.pg-q-photo, .cmq-tabpanel.pg-q-photo { --qc:#c07a1c; } .cmq-tab.pg-q-fb, .cmq-tabpanel.pg-q-fb { --qc:#8a4fbf; }
+[data-theme="tron-legacy"] .cmq-tab.pg-q-rub, [data-theme="tron-legacy"] .cmq-tabpanel.pg-q-rub { --qc:#00d9ff; } [data-theme="tron-legacy"] .cmq-tab.pg-q-qr, [data-theme="tron-legacy"] .cmq-tabpanel.pg-q-qr { --qc:#ff6b6b; } [data-theme="tron-legacy"] .cmq-tab.pg-q-text, [data-theme="tron-legacy"] .cmq-tabpanel.pg-q-text { --qc:#3dffb0; } [data-theme="tron-legacy"] .cmq-tab.pg-q-photo, [data-theme="tron-legacy"] .cmq-tabpanel.pg-q-photo { --qc:#ffb347; } [data-theme="tron-legacy"] .cmq-tab.pg-q-fb, [data-theme="tron-legacy"] .cmq-tabpanel.pg-q-fb { --qc:#c792ff; }
+.cmq-host .jr-pad-rows > .cmq-tabs { display:flex; flex-wrap:wrap; gap:5px; padding:4px 12px 10px; margin:0; border-bottom:1px solid var(--line); }
+.cmq-host .jr-pad-rows > .cmq-tabs.on { border-left:3px solid var(--green); background:color-mix(in srgb, var(--green) 8%, transparent); }
+[data-theme="tron-legacy"] .cmq-host .jr-pad-rows > .cmq-tabs.on { border-left-color:#00d9ff; background:rgba(0,217,255,.06); }
+.cmq-tab, [data-theme] .cmq-tab { display:inline-flex; align-items:center; gap:7px; padding:4px 12px 4px 5px; margin:0; border:1px solid color-mix(in srgb, var(--qc) 55%, transparent); border-left:5px solid var(--qc); border-radius:3px;
+  background:color-mix(in srgb, var(--qc) 13%, transparent); color:var(--ink); font:inherit; font-size:.82rem; font-weight:700; letter-spacing:0; text-transform:none; cursor:pointer; box-shadow:none; }
+.cmq-tab:hover { background:color-mix(in srgb, var(--qc) 26%, transparent); }
+.cmq-tab.on, [data-theme] .cmq-tab.on { background:color-mix(in srgb, var(--qc) 42%, transparent); border-color:var(--qc); }
+.cmq-tabn { display:inline-grid; place-items:center; flex:none; width:19px; height:19px; border-radius:50%; background:var(--qc); color:#fff; font-size:.7rem; font-weight:800; }
+[data-theme="tron-legacy"] .cmq-tabn { color:#00121a; }
+[data-theme="tron-legacy"] .cmq-tab { color:#e6fbff; }
+.cmq-host .jr-pad-rows > .cmq-open { display:flex; flex-direction:column; gap:10px; padding:10px 12px 14px; border-bottom:1px solid var(--line); font-family:var(--font-body, inherit); }
+.cmq-open > .cmq-pg, .cmq-open > .cmq-det { display:flex; flex-direction:column; gap:10px; max-width:none !important; }
+.cmq-tabpanel { border-left:6px solid var(--qc); background:color-mix(in srgb, var(--qc) 12%, transparent); border-radius:0 4px 4px 0; }
+.cmq-tabhead { display:flex; align-items:center; gap:10px; padding:7px 12px; background:color-mix(in srgb, var(--qc) 24%, transparent); }
+.cmq-tabhead > .cmq-tabtitle { font-weight:800; font-size:1.05rem; color:var(--qc); margin-right:auto; }
+[data-theme="tron-legacy"] .cmq-tabhead > .cmq-tabtitle { text-shadow:0 0 6px color-mix(in srgb, var(--qc) 50%, transparent); }
+.cmq-tabpanel > .pg-quadbody { padding:10px 14px 14px; max-height:none; overflow:visible; display:block; }
 .cmq-pg > .pg-stats { gap:8px; } .cmq-pg > .pg-stats .pg-stat { padding:4px 12px; min-width:80px; } .cmq-pg > .pg-stats .pg-statv { font-size:1.15rem; }
 .cmq-pg .cmq-quads { flex:none; }
 .cmq-pg .pg-quadbody .cmq-line { padding:4px 0; }
