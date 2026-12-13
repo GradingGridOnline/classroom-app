@@ -455,7 +455,7 @@
       if (window.QuizSheet) r1.append(b("Upload from sheet", () => uploadQuiz((m) => say(m))), b("Download example sheet", () => QuizSheet.example("standard")));
       body.appendChild(r1);
       body.appendChild(mk("h4", "", "Grading"));
-      body.appendChild(mk("p", "hint", "A quiz's scores reach Main Scores through the Items it counts toward (its Bridge, in Quiz information)."));
+      body.appendChild(mk("p", "hint", "A quiz's scores reach Main Scores through the Items it counts toward (the Gateway in its QR forms, in Quiz information)."));
       body.appendChild(mk("h4", "", "Look of the student QR form"));
       body.appendChild(mk("p", "hint", "Each quiz has its own style: open a quiz and use “Style”."));
     }
@@ -515,7 +515,21 @@
     }), "btn btn-ghost btn-small cmq-close-qr", "Collect this form's responses, then stop its link and QR code"));
   }
   // ---------- QR forms of a quiz (in this course): the gateway table, like the Presentation Calc's ----------
-  const qgTray = new Set(), qgData = new Set(), qgScores = new Set(); // open Control Settings / View answers / View Scores
+  const qgTray = new Set(), qgData = new Set(); // open Control Settings / View answers
+  /** The quiz's Gateway (the same panel as a Presentation Calc project's): QR forms in (Scoring mode) → View Scores → Main Scores out. */
+  function quizGatewayBox(host, here, it, quiz, isSurvey, mode, ensure, regrade, test) {
+    const roster = (window.RosterModule && RosterModule.students) || [];
+    if (isSurvey) return GGOGateway.build({ key: `q|${here.id}`, inputs: [{ label: "QR forms", note: "A survey isn't scored: its answers stay in Results." }], out: { links: [], none: "Surveys aren't scored, so nothing goes to Main Scores.", editor: () => mk("p", "hint", "Surveys aren't scored.") } });
+    const links = QuizPage.bridge(here.toolId, here.id), sc = (test && test.scores) || {}, max = Number(test && test.maxPoints) || 0;
+    const n = roster.filter((st) => sc[st.id] !== undefined).length;
+    return GGOGateway.build({
+      key: `q|${here.id}`,
+      inputs: [{ label: "QR forms", unit: "student", mode, onMode: (patch) => { Object.assign(ensure(), patch); regrade(`Scoring mode: ${ScoringModule.quizModeLabel(quiz)}.`); },
+        extra: mode && mode.type === "manual" ? [b("Choose per student…", act(host, () => openPage(it, "results")), "btn btn-ghost btn-small", "Results → By student: which form counts for each student (and per question)")] : [] }],
+      scores: () => { const box = mk("div", "pres-gw-box"); box.appendChild(mk("p", "hint", `${ScoringModule.quizModeLabel(quiz)}${max ? ` · out of ${max}` : ""}.`)); box.appendChild(GGOGateway.studentTable(roster.slice().sort((a, z) => (Number(a.classNumber) || 1e9) - (Number(z.classNumber) || 1e9)).map((st) => ({ st, value: sc[st.id] === undefined ? null : Number(sc[st.id]), max })))); return box; },
+      out: { links, status: links.length ? `Live: ${n} of ${roster.length} student${roster.length === 1 ? "" : "s"} have a score going through.` : "", editor: () => QuizPage.bridgeEditor(here.toolId, here.id, async () => { await saveNow(); draw(host, true); }) },
+    });
+  }
   const qgShut = new Set((() => { try { return JSON.parse(localStorage.getItem("ggo-pres-cs-shut") || "[]"); } catch (e) { return []; } })());
   /** Mark sheets (print / read scans) for a quiz in this course; saved scans become a paper form. */
   function openMarkSheets(host, here, it, quiz, tab, formId) {
@@ -531,62 +545,10 @@
     const ensure = () => (quiz.mode || (quiz.mode = { type: "standard", compare: "gain", average: "skip" }));
     const regrade = async (msg) => { ScoringModule.regradeQuiz(here.toolId, here.id); await saveNow(); if (msg) say(msg); draw(host, true); };
     const outer = mk("div", "pres-ds-outer cmq-gw");
+    outer.appendChild(quizGatewayBox(host, here, it, quiz, isSurvey, mode, ensure, regrade, test));
     const table = mk("table", "roster-table pres-dataset-table cmq-qgtable");
-    table.innerHTML = `<colgroup><col class="c-use"><col class="c-name"><col class="c-qr"><col class="c-when"><col class="c-resp"></colgroup><thead><tr class="pres-gw-cols"><th>${ticks ? "Counts" : isSurvey ? "" : "In use"}</th><th>QR form</th><th>QR code</th><th>Last answer</th><th>Responses</th></tr></thead>`;
+    table.innerHTML = `<colgroup><col class="c-use"><col class="c-name"><col class="c-qr"><col class="c-when"><col class="c-resp"></colgroup><thead><tr class="pres-gw-cols"><th>${ticks ? "Counts" : isSurvey ? "" : "In use"}</th><th>QR form</th><th>QR code</th><th>Last updated</th><th>Responses</th></tr></thead>`;
     outer.appendChild(table);
-    // gateway: how this course's answers become each student's score, and what comes through
-    if (!isSurvey) {
-      const gr = mk("tr", "pres-gw"), gth = mk("th"); gth.colSpan = 5;
-      const top = mk("div", "pres-gw-top"), mb = mk("div", "pres-ds-mode");
-      const lab = mk("label", "", "Scoring mode"), ms = mk("select");
-      if (!mode) { const o = mk("option", "", `${ScoringModule.quizModeLabel(quiz)} — choose a mode`); o.value = ""; ms.appendChild(o); }
-      [["standard", "Standard — one form counts"], ["manual", "Selective manual — a form per student"], ["fill", "Fill in the blank — ticked forms fill each other's gaps"], ["compare", "Comparative — first vs last ticked form"], ["average", "Averaged — ticked forms averaged"]].forEach(([v, t]) => { const o = mk("option", "", t); o.value = v; ms.appendChild(o); });
-      ms.value = mt || "";
-      ms.addEventListener("change", () => { if (!ms.value) return; ensure().type = ms.value; regrade(`Scoring mode: ${ScoringModule.quizModeLabel(quiz)}.`); });
-      lab.appendChild(ms); mb.appendChild(lab);
-      const sub = (opts, cur, field) => { const x = mk("select"); opts.forEach(([v, t]) => { const o = mk("option", "", t); o.value = v; x.appendChild(o); }); x.value = cur; x.addEventListener("change", () => { ensure()[field] = x.value; regrade(`Scoring mode: ${ScoringModule.quizModeLabel(quiz)}.`); }); mb.appendChild(x); };
-      if (mt === "compare") sub([["gain", "Learning gain (share of possible improvement; a drop = 0)"], ["shift", "Shifted scale (50% = no change)"]], mode.compare || "gain", "compare");
-      if (mt === "average") sub([["skip", "A form a student missed is skipped"], ["zeros", "A form a student missed counts 0"]], mode.average || "skip", "average");
-      if (mt === "manual") mb.appendChild(b("Choose per student…", act(host, () => openPage(it, "results")), "btn btn-ghost btn-small", "Results → By student: which form counts for each student (and per question)"));
-      mb.appendChild(mk("p", "hint", ({
-        standard: "The form marked In use counts; a student's attempts on it fill each other's blanks. Students who didn't use it get no score.",
-        manual: "Each student's answers come from the form you choose for them (In use for the rest).",
-        fill: "Every ticked form, oldest first: each question's first answer counts; later forms only fill questions left blank.",
-        compare: "Compares each student's first ticked form with their last; the change becomes the score.",
-        average: "Each student's score is the average of the ticked forms.",
-      })[mt] || "This quiz still uses the earlier rule. Choose a mode for this course."));
-      const vs = b(qgScores.has(here.id) ? "Hide Scores" : "View Scores", () => {
-        const on = !qgScores.has(here.id); if (on) qgScores.add(here.id); else qgScores.delete(here.id);
-        showScores(on);
-      }, "btn btn-small pres-gw-view", "Each student's score as it goes to Main Scores under this scoring mode");
-      top.append(mb, vs);
-      const view = mk("div", "pres-gw-scores");
-      const showScores = (on) => {
-        view.textContent = ""; vs.textContent = on ? "Hide Scores" : "View Scores";
-        if (!on) return;
-        const box = mk("div", "pres-gw-box"), max = Number(test && test.maxPoints) || 0, sc = (test && test.scores) || {};
-        box.appendChild(mk("p", "hint", `${ScoringModule.quizModeLabel(quiz)} — each student's score as it goes to Main Scores${max ? ` (out of ${max})` : ""}.`));
-        const roster = (window.RosterModule && RosterModule.students) || [];
-        const tb = mk("table", "attendance-table pres-gw-table"), hr = mk("tr");
-        ["#", "Name", "Pronunciation", "School ID", "Score", "%"].forEach((x) => hr.appendChild(mk("th", "", x)));
-        const thd = mk("thead"); thd.appendChild(hr); tb.appendChild(thd);
-        const body = mk("tbody");
-        const num = (st) => { const n = Number(st.classNumber); return Number.isFinite(n) && n > 0 ? n : Infinity; };
-        roster.slice().sort((a, z) => num(a) - num(z)).forEach((st) => {
-          const v = sc[st.id], tr = mk("tr", v === undefined ? "cmq-upmissing" : "");
-          const n = v === undefined ? null : Number(v);
-          tr.append(mk("td", "", st.classNumber ? `#${st.classNumber}` : "—"), mk("td", "", st.name || "(unnamed)"), mk("td", "hint", st.pronunciation || ""), mk("td", "hint", st.schoolId || ""),
-            mk("td", "attendance-stat-cell", n === null ? "—" : String(Math.round(n * 100) / 100)), mk("td", "", n === null || !max ? "—" : `${Math.round((100 * n) / max)}%`));
-          body.appendChild(tr);
-        });
-        tb.appendChild(body);
-        const w = mk("div", "attendance-table-wrap"); w.appendChild(tb); box.appendChild(w);
-        view.appendChild(box);
-      };
-      gth.append(top, view); gr.appendChild(gth);
-      table.tHead.insertBefore(gr, table.tHead.firstChild);
-      showScores(qgScores.has(here.id));
-    }
     if (!forms.length) { const tb = mk("tbody"), tr = mk("tr"), td = mk("td", "hint", "No QR forms yet. A QR form is one sitting (a class period or a retake): “＋ Launch QR form” below."); td.colSpan = 5; tr.appendChild(td); tb.appendChild(tr); table.appendChild(tb); return outer; }
     const ticked = forms.filter((f) => f.counts !== false), useId = ScoringModule.quizModeForm(quiz);
     forms.forEach((f) => {
@@ -685,7 +647,7 @@
   }
   const step = (host, it, n, label, view, primary) => { const x = b("", act(host, () => openPage(it, view)), `btn ${primary ? "btn-primary" : "btn-ghost"} cmq-step`); x.append(mk("span", "cmq-step-n", n), document.createTextNode(label)); return x; };
   // ---------- Quiz information: a quiz in this course ----------
-  // Sections in the order a quiz is used: Bridge (where its scores go) → QR forms and Results (in class, after class)
+  // Sections in the order a quiz is used: QR forms with the Gateway (where its scores go) and Results (in class, after class)
   // → Questions and Courses (the quiz itself, shared) → a row of housekeeping. Each section's button opens its full page.
   function section(label, btn, cls) {
     const sec = mk("section", `cmq-sec${cls ? " " + cls : ""}`), head = mk("div", "cmq-sec-head");
@@ -721,16 +683,6 @@
     body.appendChild(statTiles([["answered", roster.length ? `${sm.students || 0} / ${roster.length}` : String(sm.students || 0)],
       ...(isSurvey ? [] : [["average", pct(sm.avg)], ["highest", pct(sm.hi)], ["lowest", pct(sm.lo)]]), ["QR open", String(nOpenForms)]]));
     const grid = mk("div", "pg-quads cmq-quads");
-
-    // Bridge
-    const links = isSurvey ? [] : QuizPage.bridge(here.toolId, here.id);
-    const editing = !isSurvey && bridgeOpen === it.id;
-    const br = psec(grid, "Bridge", "pg-q-rub", "bridge", isSurvey ? null : b(editing ? "Done" : links.length ? "Change…" : "Choose…", () => { bridgeOpen = editing ? null : it.id; draw(host, true); }, editing ? "btn btn-primary btn-small" : "btn btn-ghost btn-small"));
-    br.sec.classList.add("cmq-bridge"); if (editing) br.sec.classList.remove("shut");
-    if (isSurvey) br.appendChild(mk("p", "hint", "Surveys aren't scored, so there's nothing to bridge."));
-    else if (editing) br.appendChild(bridgeEditor(host, here, quiz));
-    else if (!links.length) br.appendChild(mk("p", "cmq-warn", "Not bridged yet: its scores don't reach Main Scores. Choose the items it should feed."));
-    else links.forEach((l) => { const r = mk("div", "cmq-line cmq-bridge-link"); r.appendChild(mk("span", "", l.split(" › ").join(" > "))); br.appendChild(r); }); // "Category > Item"
 
     // QR forms
     const qf = psec(grid, "QR forms", "pg-q-qr", "qr", b("QR Form Details", act(host, () => openPage(it, "give")), "btn btn-ghost btn-small", "Every QR form for this quiz in this course: open or closed, which ones count, rename, delete"));
@@ -808,16 +760,7 @@
     body.appendChild(foot);
     return body;
   }
-  // ---------- Bridge, edited in place: which Main Scores items this quiz feeds, and each item's Sources (as in Main Scores) ----------
-  let bridgeOpen = null; // the quiz (library id) whose Bridge editor is open
-  function bridgeEditor(host, here, quiz) {
-    // the Bridge editor (shared with uploaded tests)
-    const redraw = async () => { await saveNow(); draw(host, true); };
-    const box = QuizPage.bridgeEditor(here.toolId, here.id, redraw);
-    return box;
-  }
-
-  /** An uploaded test (scores marked outside GGO): matching a new file's columns, or its Bridge and its scores. */
+  /** An uploaded test (scores marked outside GGO): matching a new file's columns, or its Gateway and its scores. */
   function uploadDetail(host) {
     const tool = liveTool(), box = mk("div", "cmq-upload");
     const redraw = async () => { await saveNow(); draw(host, true); };
@@ -851,8 +794,10 @@
     const asPct = (v) => (max ? `${Math.round((v / max) * 100)}%` : String(Math.round(v * 100) / 100));
     box.appendChild(statTiles([["matched", `${matched} / ${RosterModule.students.length}`], ["average", vals.length ? asPct(vals.reduce((a, x) => a + x, 0) / vals.length) : "—"], ["highest", vals.length ? asPct(Math.max(...vals)) : "—"], ["lowest", vals.length ? asPct(Math.min(...vals)) : "—"], ["not matched", String(unm.length)]]));
     const list = mk("div", "pg-quads cmq-quads");
-    const br = psec(list, "Bridge", "pg-q-rub", "up-bridge");
-    br.appendChild(QuizPage.bridgeEditor(tool.id, test.id, redraw));
+    const br = psec(list, "Gateway", "pg-q-rub", "up-bridge");
+    { const links = QuizPage.bridge(tool.id, test.id);
+      br.appendChild(GGOGateway.build({ key: `u|${test.id}`, inputs: [{ label: "Uploaded file", note: `${test.sourceFile || "a CSV / Excel file"} · ${matched} of ${RosterModule.students.length} students matched${max ? ` · out of ${max}` : ""}` }],
+        out: { links, status: links.length ? `Live: ${matched} student${matched === 1 ? "" : "s"} have a score going through.` : "", editor: () => QuizPage.bridgeEditor(tool.id, test.id, redraw) } })); }
     const sc = psec(list, "Scores", "pg-q-text", "up-scores");
     const mrow = mk("label", "cmq-upmax"); const mi = mk("input"); mi.type = "text"; mi.inputMode = "decimal"; mi.placeholder = "—"; mi.value = test.maxPoints || "";
     mi.title = "Highest possible score. When set, scores sent to an item are scaled to that item's own points.";

@@ -6181,85 +6181,12 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
   const outer = document.createElement("div");
   outer.className = "pres-ds-outer";
   const reload = (what) => { say(what + loadIntoGrid()); presFormsSave(); rerender(); };
-  // Scoring mode (Teacher / Audience, as for quizzes): how several QR forms make one score
-  if (moded) {
-    const mb = document.createElement("div");
-    mb.className = "pres-ds-mode";
-    const lab = document.createElement("label");
-    lab.textContent = "Scoring mode";
-    const ms = document.createElement("select");
-    [["standard", "Standard — the data set in use"], ["manual", "Selective manual — choose a data set per group"], ["fill", "Fill in the blank — ticked sets fill each other's gaps"], ["compare", "Comparative — first vs last ticked set"], ["average", "Averaged — ticked sets averaged"]].forEach(([v, t]) => {
-      const o = document.createElement("option"); o.value = v; o.textContent = t; ms.appendChild(o);
-    });
-    ms.value = mode.type;
-    ms.addEventListener("change", () => { ScoringModule.setPresDataMode(tool.id, project.id, kind, { type: ms.value }); reload(`Scoring mode: ${ScoringModule.presDataModeLabel(project, kind)}.`); });
-    lab.appendChild(ms);
-    mb.appendChild(lab);
-    const sub = (opts, cur, field) => {
-      const x = document.createElement("select");
-      opts.forEach(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; x.appendChild(o); });
-      x.value = cur;
-      x.addEventListener("change", () => { ScoringModule.setPresDataMode(tool.id, project.id, kind, { [field]: x.value }); reload(`Scoring mode: ${ScoringModule.presDataModeLabel(project, kind)}.`); });
-      mb.appendChild(x);
-    };
-    if (mode.type === "compare") sub([["gain", "Learning gain (share of possible improvement; a drop = 0)"], ["shift", "Shifted scale (50% = no change)"]], mode.compare || "gain", "compare");
-    if (mode.type === "average") sub([["skip", "A set without a score is skipped"], ["zeros", "A set without a score counts 0"]], mode.average || "skip", "average");
-    const help = document.createElement("p");
-    help.className = "hint";
-    help.textContent = {
-      standard: "The data set marked In use fills the Scores grid.",
-      manual: "Each group's scores come from the data set chosen for it below (In use for the rest); open a group's row to choose per rubric.",
-      fill: "Every ticked data set, oldest first: each cell keeps the first score it gets; later sets only fill cells still empty.",
-      compare: "Each cell compares the first ticked data set with the last. Tick exactly the two to compare (or more: the first and last count).",
-      average: "Each cell is the average of the ticked data sets.",
-    }[mode.type];
-    mb.appendChild(help);
-    var modeBar = mb; // goes into the table's header (the "gateway" between the QR forms and the project)
-  }
   const table = document.createElement("table");
   table.className = "roster-table pres-dataset-table";
   outer.appendChild(table);
   // each data set takes two lines: its name, QR code, last update and responses; then its buttons
   // column widths (a colgroup, because the gateway row on top spans every column)
-  table.innerHTML = `<colgroup><col class="c-use"><col class="c-name"><col class="c-qr"><col class="c-when"><col class="c-resp"></colgroup><thead><tr class="pres-gw-cols"><th>${ticks ? "Counts" : "In use"}</th><th>Data set</th><th>QR code</th><th>Last updated</th><th>Responses</th></tr></thead>`;
-  // The header is the gateway: how the QR forms' answers become this project's scores (Scoring mode), and View Scores
-  // shows what comes through it (the scores the mode produces, cell by cell).
-  if (moded) {
-    const thead = table.tHead;
-    const gr = document.createElement("tr");
-    gr.className = "pres-gw";
-    const gth = document.createElement("th");
-    gth.colSpan = 5;
-    const top = document.createElement("div");
-    top.className = "pres-gw-top";
-    const vs = document.createElement("button");
-    vs.type = "button";
-    vs.className = "btn btn-small pres-gw-view";
-    const open0 = presGatewayOpen.has(`${project.id}|${kind}`);
-    vs.textContent = open0 ? "Hide Scores" : "View Scores";
-    vs.setAttribute("aria-expanded", String(open0));
-    vs.title = "The scores that come through with this scoring mode (what fills the Scores grid)";
-    if (modeBar) top.appendChild(modeBar);
-    top.appendChild(vs);
-    gth.appendChild(top);
-    const view = document.createElement("div");
-    view.className = "pres-gw-scores";
-    const showScores = (on) => {
-      view.textContent = "";
-      if (on) view.appendChild(buildPresGatewayScores(tool, project, kind));
-      vs.textContent = on ? "Hide Scores" : "View Scores";
-      vs.setAttribute("aria-expanded", String(on));
-    };
-    vs.addEventListener("click", () => {
-      const k = `${project.id}|${kind}`, on = !presGatewayOpen.has(k);
-      if (on) presGatewayOpen.add(k); else presGatewayOpen.delete(k);
-      showScores(on);
-    });
-    showScores(open0);
-    gth.appendChild(view);
-    gr.appendChild(gth);
-    thead.insertBefore(gr, thead.firstChild);
-  }
+  table.innerHTML = `<colgroup><col class="c-use"><col class="c-name"><col class="c-qr"><col class="c-when"><col class="c-resp"></colgroup><thead><tr class="pres-gw-cols"><th>${ticks ? "Counts" : "In use"}</th><th>QR form</th><th>QR code</th><th>Last updated</th><th>Responses</th></tr></thead>`;
   const tickedSets = sets.filter((x) => ScoringModule.presSetCounts(x));
   if (sets.length === 0) {
     const tbody = document.createElement("tbody");
@@ -6321,7 +6248,7 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
       badge.textContent = "● In use";
       useTd.appendChild(badge);
     } else {
-      action(useTd, "Use this set", async () => {
+      action(useTd, "Use this form", async () => {
         ScoringModule.presentationSelectSet(tool.id, project.id, kind, set.id);
         say(`"${set.name}" is now the ${PRES_KIND_LABEL[kind]} data set in use.` + loadIntoGrid());
         presFormsSave();
@@ -6751,7 +6678,6 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
 }
 
 // QR Forms: which gateways ("projectId|kind") show View Scores (while the page is open)
-const presGatewayOpen = new Set();
 
 /** What comes through a Teacher / Audience gateway: each group's score for each rubric under the current scoring
  *  mode (exactly what fills the Scores grid), with a total; Comparative also shows each cell's before → after. */
@@ -6822,6 +6748,50 @@ function buildPresGatewayScores(tool, project, kind) {
   box.appendChild(w);
   if (!any) { const p = document.createElement("p"); p.className = "hint"; p.textContent = "Nothing comes through yet: no scores in the data set(s) this mode uses."; box.appendChild(p); }
   return box;
+}
+
+/**
+ * The project's Gateway (the same panel as a quiz's): Teacher and Audience forms in, each with its Scoring mode, and
+ * Peer evaluation → View Scores (each student's total as Main Scores receives it, and what each input brings) → the
+ * Main Scores items that take this project (edited in place).
+ */
+function buildPresProjectGateway(tool, project, container) {
+  const rerender = () => renderScoringToolView(tool, container);
+  const input = (kind, label) => ({
+    label, unit: "group", mode: ScoringModule.presDataMode(project, kind),
+    onMode: (patch) => {
+      ScoringModule.setPresDataMode(tool.id, project.id, kind, patch);
+      const m = ScoringModule.presDataMode(project, kind);
+      if (ScoringModule.presentationSelectedSet(tool.id, project.id, kind) || m.type !== "standard") ScoringModule.presLoadDataSet(tool.id, project.id, kind);
+      presFormStatus.set(`${tool.id}|${project.id}|${kind}`, `Scoring mode: ${ScoringModule.presDataModeLabel(project, kind)}.`);
+      presFormsSave(); rerender();
+    },
+  });
+  const roster = (window.RosterModule && RosterModule.students) || [];
+  const totals = () => roster.slice().sort((a, z) => (Number(a.classNumber) || 1e9) - (Number(z.classNumber) || 1e9)).map((st) => {
+    const entry = (project.roster || []).find((e) => e.studentId === st.id), g = entry && entry.group;
+    const value = g ? ScoringModule.computePresentationStudentSum(tool.id, project.id, st.id) : null;
+    const tc = g ? ScoringModule.presentationTotalColumn(tool.id, project.id, g) : null;
+    let note = "";
+    if (value !== null && ScoringModule.isPresentationPenalized(project, st.id)) {
+      const gs = ScoringModule.computePresentationSum(tool.id, project.id, g), d = gs === null ? 0 : ScoringModule.presentationAbsenceDeduction(project, gs, st.id);
+      if (d) note = `attendance penalty −${Math.round(d * 100) / 100}`;
+    }
+    return { st, value, max: tc && tc.mode === "max" ? tc.maxPoints : 0, cells: [g ? `Group ${g}` : "—"], note };
+  });
+  const links = window.QuizPage ? QuizPage.projectBridge(tool.id, project.id) : [];
+  const nIn = totals().filter((r) => r.value !== null).length;
+  return GGOGateway.build({
+    key: `p|${project.id}`,
+    inputs: [input("teacher", "Teacher forms"), input("audience", "Audience forms"), { label: "Peer evaluation", note: "Each group's average peer rating, from the Peer Evaluation forms." }],
+    scores: () => GGOGateway.tabs([
+      ["Students → Main Scores", () => GGOGateway.studentTable(totals(), { cols: ["Group"] })],
+      ["Teacher forms", () => buildPresGatewayScores(tool, project, "teacher")],
+      ["Audience forms", () => buildPresGatewayScores(tool, project, "audience")],
+    ], `p|${project.id}`),
+    out: { links, status: links.length ? `Live: ${nIn} of ${roster.length} student${roster.length === 1 ? "" : "s"} have a score going through.` : "",
+      editor: () => (window.QuizPage ? QuizPage.projectBridgeEditor(tool.id, project.id, () => { presFormsSave(); rerender(); }) : document.createElement("div")) },
+  });
 }
 
 // QR Forms: which sections have their ⓘ instructions open (while the page is open)
@@ -6921,7 +6891,7 @@ function buildPresentationTemplatesPage(tool, cfg, container) {
 
     const tableHeading = document.createElement("h4");
     tableHeading.className = "pres-subhead";
-    tableHeading.textContent = `Data sets — ${PRES_KIND_LABEL[kind]}`;
+    tableHeading.textContent = `QR forms — ${PRES_KIND_LABEL[kind]}`;
     body.appendChild(tableHeading);
     body.appendChild(buildPresDataSetTable(tool, cfg, container, kind, status));
     const addBar = document.createElement("div");
@@ -6929,6 +6899,8 @@ function buildPresentationTemplatesPage(tool, cfg, container) {
     addBar.appendChild(add); // below the last data set
     body.appendChild(addBar);
   };
+
+  page.appendChild(buildPresProjectGateway(tool, cfg, container));
 
   // ----- Teacher -----
   const teacher = addSection(

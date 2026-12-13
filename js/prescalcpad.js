@@ -50,7 +50,7 @@
     if (key === "scores") return [plural(groups.length, "group"), plural(cols.filter((c) => c.kind !== "peer").length, "rubric column")].join(" · ");
     if (key === "groups") return [plural((project.roster || []).length, "student"), plural(groups.length, "group"), project.sourceBankName ? `from ${project.sourceBankName}` : ""].filter(Boolean).join(" · ");
     if (key === "rubrics") return `${(project.teacherRubrics || []).length} teacher · ${(project.audienceRubrics || []).length} audience`;
-    if (key === "templates") return plural((project.scoreUploads || []).length, "data set");
+    if (key === "templates") return plural((project.scoreUploads || []).length, "QR form");
     if (key === "print") return "comments · group and student score pages · email as PDF";
     return "Reuse a project's setup in any course";
   }
