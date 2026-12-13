@@ -105,12 +105,15 @@
 
   // ----- pills: Table · Seating Grid · Settings -----
   const PAGES = [["table", "Table"], ["seating", "Seating Grid"], ["settings", "Settings"]];
-  let page = typeof attendanceView !== "undefined" && attendanceView === "seating" ? "seating" : "table";
+  // the last page used (Table / Seating Grid / Settings) is remembered on this computer
+  const remember = (k) => { try { localStorage.setItem("ggo-att-view", k); } catch (e) {} };
+  let saved = null; try { saved = localStorage.getItem("ggo-att-view"); } catch (e) {}
+  let page = PAGES.some((x) => x[0] === saved) ? saved : typeof attendanceView !== "undefined" && attendanceView === "seating" ? "seating" : "table";
   PAGES.forEach(([k, label]) => {
     const x = mk("button", "jr-pad-bar"); x.type = "button"; x.setAttribute("role", "tab"); x.dataset.page = k;
     x.append(mk("i"), mk("span", "", label));
     x.addEventListener("click", () => {
-      page = k;
+      page = k; remember(k);
       if (k !== "settings") setAttendanceView(k); else sync();
       if (k === "table") requestAnimationFrame(() => { sizeTail(); scrollToLatest(true); });
       window.scrollTo({ top: Math.min(window.scrollY, host.getBoundingClientRect().top + window.scrollY - 8) });
@@ -137,7 +140,9 @@
     requestAnimationFrame(() => { sizeTail(); scrollToLatest(false); });
   }
   const origView = window.setAttendanceView;
-  window.setAttendanceView = function (v) { const r = origView.apply(this, arguments); page = v === "seating" ? "seating" : "table"; sync(); return r; };
+  window.setAttendanceView = function (v) { const r = origView.apply(this, arguments); page = v === "seating" ? "seating" : "table"; remember(page); sync(); return r; };
+  // open on the remembered page (the Seating Grid needs its view switched on; Settings sits over the table)
+  if (page === "seating") { try { origView("seating"); } catch (e) {} }
   // Seating Grid: lock it to the screen's width (desks share the width instead of a 170px minimum that scrolls sideways)
   const sgrid = $("attendance-seating-grid");
   const lockGrid = () => { const v = sgrid.style.gridTemplateColumns; if (/minmax\(\s*\d+px/.test(v)) sgrid.style.gridTemplateColumns = v.replace(/minmax\(\s*\d+px\s*,/g, "minmax(0,"); };
