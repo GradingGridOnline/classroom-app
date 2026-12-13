@@ -744,7 +744,7 @@
         await c.libLoad(true); const x = c.itemById(it.id); if (!x) return;
         x.style = st || undefined; x.hash = c.hashOf(c.itemTest(x)); x.rev += 1; x.updatedAt = new Date().toISOString();
         await c.libSave(); await c.syncPass(x.id); model = null; draw(host);
-      }, say, "btn btn-ghost btn-small")));
+      }, say, "btn btn-ghost btn-small cmq-stylebtn", { showName: true })));
     }
 
     // Courses (the quiz is shared)
@@ -1515,6 +1515,7 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 .cmq-tabhead { display:flex; align-items:center; justify-content:flex-end; gap:8px; padding:8px 14px 0; }
 .cmq-tabhead > .cmq-tabtitle { font-weight:800; font-size:1.05rem; color:var(--qc); margin-right:auto; }
 [data-theme="tron-legacy"] .cmq-tabhead > .cmq-tabtitle { text-shadow:0 0 6px color-mix(in srgb, var(--qc) 50%, transparent); }
+.cmq-stylebtn { display:inline-flex; align-items:center; gap:7px; max-width:100%; }
 .cmq-report { margin-top:12px; padding-top:10px; border-top:1px solid color-mix(in srgb, var(--qc, #888) 40%, transparent); display:flex; flex-direction:column; gap:6px; }
 .cmq-report .cmq-h4 { margin:0; }
 .cmq-rep-row { display:grid; grid-template-columns:110px minmax(0, 520px); align-items:center; gap:8px; }

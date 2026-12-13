@@ -177,8 +177,19 @@
    *  set(s)  → store a new stamp (or null) on the form; may be async
    *  say(t)  → show a status message
    */
-  QRStyles.menuButton = function (get, set, say, cls) {
+  QRStyles.menuButton = function (get, set, say, cls, opts) {
     const btn = mk("button", cls || "btn btn-ghost btn-small", "Style ▾");
+    // opts.showName: the button reads "Style: <current style> ▾", with its colour
+    const showName = !!(opts && opts.showName);
+    const relabel = () => {
+      if (!showName) return;
+      const cur = get(), t = QRStyles.find(cur ? cur.id : "b-default") || null, name = (cur && cur.name) || (t && t.name) || "Default";
+      btn.textContent = "";
+      const sw = mk("span", "qs-swatch"); sw.style.background = (t && t.accent) || (BUILTIN[0] && BUILTIN[0].accent) || "#888"; btn.appendChild(sw);
+      btn.appendChild(document.createTextNode(`Style: ${name} ▾`));
+    };
+    relabel();
+    if (showName && QRStyles.ensureLoaded) QRStyles.ensureLoaded().then(relabel).catch(() => {}); // a style of your own: its colour once your styles are loaded
     btn.type = "button"; btn.setAttribute("aria-haspopup", "true");
     btn.title = "Colors and font of the form students see";
     btn.addEventListener("click", async (e) => {
@@ -194,7 +205,7 @@
         b.addEventListener("click", (ev) => { ev.stopPropagation(); closeMenu(); fn(); });
         list.appendChild(b);
       };
-      const apply = async (t) => { try { await set(QRStyles.stamp(t)); say(t && t.id !== "b-default" ? `Style “${t.name}” applied. Click Show QR Code to get the updated code.` : "Default style applied. Click Show QR Code to get the updated code."); } catch (err) { say(`Couldn't apply the style: ${err.message}`); } };
+      const apply = async (t) => { try { await set(QRStyles.stamp(t)); relabel(); say(t && t.id !== "b-default" ? `Style “${t.name}” applied. Click Show QR Code to get the updated code.` : "Default style applied. Click Show QR Code to get the updated code."); } catch (err) { say(`Couldn't apply the style: ${err.message}`); } };
       const curId = cur ? cur.id : "b-default";
       BUILTIN.forEach((t) => item(t.name, () => apply(t), t.accent, t.id === curId));
       if (user.length) list.appendChild(mk("hr"));
