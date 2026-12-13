@@ -533,14 +533,22 @@
     OMR.open(quiz, { quizName: it.name || (ScoringModule.findTest(here.toolId, here.id) || {}).name, courseName: course ? course.name : "", formId, save: saveNow,
       onSaved: async (form, n) => { ScoringModule.regradeQuiz(here.toolId, here.id); await saveNow(); say(`${n} sheet${n === 1 ? "" : "s"} saved to “${form.name}”.`); draw(host, true); } }, tab);
   }
-  function quizGateway(host, here, it, quiz, isSurvey) {
-    const forms = quiz.forms || [], test = ScoringModule.findTest(here.toolId, here.id);
-    const mode = ScoringModule.quizMode(quiz), mt = mode ? mode.type : null;
-    const ticks = !isSurvey && ["fill", "compare", "average"].includes(mt);
+  /** The quiz's moving parts: its mode, and how a change to it is saved and re-graded. */
+  function quizParts(host, here, quiz) {
+    const test = ScoringModule.findTest(here.toolId, here.id), mode = ScoringModule.quizMode(quiz);
     const ensure = () => (quiz.mode || (quiz.mode = { type: "standard", compare: "gain", average: "skip" }));
     const regrade = async (msg) => { ScoringModule.regradeQuiz(here.toolId, here.id); await saveNow(); if (msg) say(msg); draw(host, true); };
+    return { test, mode, ensure, regrade };
+  }
+  /** The Bridge section: the quiz's Gateway (QR forms in → View Scores → Main Scores out). */
+  function quizBridge(host, here, it, quiz, isSurvey) {
+    const { test, mode, ensure, regrade } = quizParts(host, here, quiz);
+    return quizGatewayBox(host, here, it, quiz, isSurvey, mode, ensure, regrade, test);
+  }
+  function quizGateway(host, here, it, quiz, isSurvey) {
+    const forms = quiz.forms || [], { test, mode, ensure, regrade } = quizParts(host, here, quiz), mt = mode ? mode.type : null;
+    const ticks = !isSurvey && ["fill", "compare", "average"].includes(mt);
     const outer = mk("div", "pres-ds-outer cmq-gw");
-    outer.appendChild(quizGatewayBox(host, here, it, quiz, isSurvey, mode, ensure, regrade, test));
     const table = mk("table", "roster-table pres-dataset-table cmq-qgtable");
     table.innerHTML = `<colgroup><col class="c-use"><col class="c-name"><col class="c-qr"><col class="c-when"><col class="c-resp"></colgroup><thead><tr class="pres-gw-cols"><th>${ticks ? "Counts" : isSurvey ? "" : "In use"}</th><th>QR form</th><th>QR code</th><th>Last updated</th><th>Responses</th></tr></thead>`;
     outer.appendChild(table);
@@ -675,12 +683,15 @@
     { const hr = mk("div", "cmq-headrow"); hr.append(body.querySelector(".cmq-title"), body.querySelector(".cmq-meta")); body.prepend(hr); } // title and meta on one line
     const roster = (window.RosterModule && RosterModule.students) || [];
     const nOpenForms = ((quiz && quiz.forms) || []).filter((f) => f.open).length;
-    body.appendChild(statTiles([["answered", roster.length ? `${sm.students || 0} / ${roster.length}` : String(sm.students || 0)],
-      ...(isSurvey ? [] : [["average", pct(sm.avg)], ["highest", pct(sm.hi)], ["lowest", pct(sm.lo)]]), ["QR open", String(nOpenForms)]]));
     const grid = mk("div", "pg-quads cmq-quads");
 
+    // Bridge (no colour): where the scores go
+    const br = psec(grid, "Bridge", "pg-q-none", "bridge");
+    if (quiz) br.appendChild(quizBridge(host, here, it, quiz, isSurvey));
+    const qsHost = mk("div"); grid.appendChild(qsHost); // Questions goes here (built further down)
+
     // QR forms
-    const qf = psec(grid, "QR forms", "pg-q-qr", "qr", b("QR Form Details", act(host, () => openPage(it, "give")), "btn btn-ghost btn-small", "Every QR form for this quiz in this course: open or closed, which ones count, rename, delete"));
+    const qf = psec(grid, "QR Forms", "pg-q-qr", "qr", b("QR Form Details", act(host, () => openPage(it, "give")), "btn btn-ghost btn-small", "Every QR form for this quiz in this course: open or closed, which ones count, rename, delete"));
     const forms = (quiz && quiz.forms) || [];
     // the QR forms, in the Presentation Calc's style: a gateway header (Scoring mode · View Scores), then each form
     if (quiz) qf.appendChild(quizGateway(host, here, it, quiz, isSurvey));
@@ -697,6 +708,8 @@
 
     // Results (the numbers are in the tiles above; here: who hasn't answered)
     const rs = psec(grid, "Results", "pg-q-text", "results", b("Open", act(host, () => openPage(it, "results")), "btn btn-ghost btn-small", "Every student's answers and score"));
+    { const tb0 = mk("div"); const body0 = tb0; body0.appendChild(statTiles([["answered", roster.length ? `${sm.students || 0} / ${roster.length}` : String(sm.students || 0)],
+      ...(isSurvey ? [] : [["average", pct(sm.avg)], ["highest", pct(sm.hi)], ["lowest", pct(sm.lo)]]), ["QR open", String(nOpenForms)]])); rs.appendChild(tb0.firstChild); }
     const answered = new Set(((quiz && quiz.submissions) || []).map((x) => String(x.sid).trim()));
     if (!roster.length) rs.appendChild(mk("p", "hint", "No students on the roster."));
     const notYet = roster.filter((st) => !answered.has(String(st.schoolId == null ? "" : st.schoolId).trim()));
@@ -720,7 +733,7 @@
     }
 
     // Questions
-    const qs = psec(grid, "Questions", "pg-q-photo", "questions", b("Edit", act(host, () => openPage(it, "build")), "btn btn-ghost btn-small"));
+    const qs = psec(qsHost, "Questions", "pg-q-photo", "questions", b("Edit", act(host, () => openPage(it, "build")), "btn btn-ghost btn-small"));
     qs.appendChild(line("Sections", String(((quiz && quiz.sections) || []).filter((x) => (x.questions || []).length).length)));
     qs.appendChild(line("Questions", String(sm.questions || 0)));
     if (!isSurvey) {
@@ -735,7 +748,8 @@
     }
 
     // Courses (the quiz is shared)
-    const cs = psec(grid, "Courses · shared quiz", "pg-q-fb", "courses", b("Use in…", act(host, () => useInCourses(it, uses, model)), "btn btn-ghost btn-small"));
+    qsHost.replaceWith(qs.sec); qs.sec.querySelector(".pg-quadnum").textContent = "2"; // second, after the Bridge
+    const cs = psec(grid, "Sharing", "pg-q-fb", "courses", b("Use in…", act(host, () => useInCourses(it, uses, model)), "btn btn-ghost btn-small"));
     const chips = usedChips(c, it, uses); chips.firstChild.remove(); cs.appendChild(chips);
     cs.appendChild(mk("p", "hint", "A fix to the questions updates every course; each course keeps its own QR forms and answers."));
 
@@ -788,13 +802,14 @@
     const unm = test.unmatched || [], matched = Object.keys(test.scores || {}).length;
     const max = Number(test.maxPoints) || 0, vals = Object.values(test.scores || {}).map(Number).filter((v) => Number.isFinite(v));
     const asPct = (v) => (max ? `${Math.round((v / max) * 100)}%` : String(Math.round(v * 100) / 100));
-    box.appendChild(statTiles([["matched", `${matched} / ${RosterModule.students.length}`], ["average", vals.length ? asPct(vals.reduce((a, x) => a + x, 0) / vals.length) : "—"], ["highest", vals.length ? asPct(Math.max(...vals)) : "—"], ["lowest", vals.length ? asPct(Math.min(...vals)) : "—"], ["not matched", String(unm.length)]]));
+    const upTiles = (statTiles([["matched", `${matched} / ${RosterModule.students.length}`], ["average", vals.length ? asPct(vals.reduce((a, x) => a + x, 0) / vals.length) : "—"], ["highest", vals.length ? asPct(Math.max(...vals)) : "—"], ["lowest", vals.length ? asPct(Math.min(...vals)) : "—"], ["not matched", String(unm.length)]]));
     const list = mk("div", "pg-quads cmq-quads");
-    const br = psec(list, "Gateway", "pg-q-rub", "up-bridge");
+    const br = psec(list, "Bridge", "pg-q-none", "up-bridge");
     { const links = QuizPage.bridge(tool.id, test.id);
       br.appendChild(GGOGateway.build({ key: `u|${test.id}`, inputs: [{ label: "Uploaded file", note: `${test.sourceFile || "a CSV / Excel file"} · ${matched} of ${RosterModule.students.length} students matched${max ? ` · out of ${max}` : ""}` }],
         out: { links, status: links.length ? `Live: ${matched} student${matched === 1 ? "" : "s"} have a score going through.` : "", editor: () => QuizPage.bridgeEditor(tool.id, test.id, redraw) } })); }
     const sc = psec(list, "Scores", "pg-q-text", "up-scores");
+    sc.appendChild(upTiles);
     const mrow = mk("label", "cmq-upmax"); const mi = mk("input"); mi.type = "text"; mi.inputMode = "decimal"; mi.placeholder = "—"; mi.value = test.maxPoints || "";
     mi.title = "Highest possible score. When set, scores sent to an item are scaled to that item's own points.";
     mi.addEventListener("change", () => { ScoringModule.setTestMaxPoints(tool.id, test.id, mi.value); redraw(); });
@@ -1244,14 +1259,18 @@
         const tab = parts.tabs.find((t) => t.key === cur);
         if (e.on && parts.manage) { parts.manage.classList.add("cmq-manage-row"); after.push(parts.manage); }
         if (parts.tabs.length) after.push(tabStrip(parts.tabs, tab ? tab.key : "", (k) => pickTab(e, k, tab ? tab.key : ""), e.on));
+        let below = null;
         if (normal) {
-          if (tab) { const open = mk("div", "cmq-open"); const head = parts.head; head.querySelectorAll(":scope > .cmq-headrow, :scope > .cmq-title, :scope > .cmq-meta").forEach((x) => x.remove()); if (head.children.length) open.appendChild(head); open.appendChild(tabPanel(tab, parts.tabs.indexOf(tab) + 1)); after.push(open); }
+          if (tab) { below = mk("div", "cmq-open"); const head = parts.head; head.querySelectorAll(":scope > .cmq-headrow, :scope > .cmq-title, :scope > .cmq-meta").forEach((x) => x.remove()); if (head.children.length) below.appendChild(head); below.appendChild(tabPanel(tab, parts.tabs.indexOf(tab) + 1)); }
         } else {
           db.appendChild(statusEl);
           parts.head.appendChild(tab ? tabPanel(tab, parts.tabs.indexOf(tab) + 1) : mk("p", "hint", "Choose a section: the coloured tabs under the quiz in the index."));
           db.appendChild(parts.head);
         }
-        e.el.after(...after);
+        // one block per quiz: its row, its buttons and its tabs, edged on the left; an open section runs full width below it
+        const wrap = mk("div", `cmq-entry${e.on ? " on" : ""}${tab ? " open" : ""}`);
+        e.el.before(wrap); wrap.append(e.el, ...after);
+        if (below) wrap.after(below);
       });
       if (normal) {
         rowsEl.prepend(statusEl);
@@ -1450,8 +1469,6 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 .cmq-pg .cmq-quads > .cmq-pq > .pg-quadhead, [data-theme] .cmq-pg .cmq-quads > .cmq-pq > .pg-quadhead { background:color-mix(in srgb, color-mix(in srgb, var(--qc) 40%, #000) 24%, transparent); }
 .cmq-pg .cmq-quads > .cmq-pq .pg-quadnum { background:var(--qc); }
 /* Duplicate / Rename / Export / Delete under the picked quiz in the index */
-.cmq-host .jr-pad-rows > .cmq-manage-row { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px; margin:0; padding:2px 12px 8px; border:0; border-left:3px solid var(--green); background:color-mix(in srgb, var(--green) 8%, transparent); }
-[data-theme="tron-legacy"] .cmq-host .jr-pad-rows > .cmq-manage-row { border-left-color:#00d9ff; background:rgba(0,217,255,.06); border-top:0; }
 .cmq-manage-row .btn { padding:2px 8px; font-size:.72rem; letter-spacing:0; text-transform:none; white-space:nowrap; }
 .cmq-host .jr-pad-dethead > .cmq-viewwrap { margin-left:auto; }
 /* Normal view: the index's list fills the screen (no information panel); Focused view: index + information */
@@ -1461,20 +1478,30 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 /* an entry's sections: coloured tabs under it; a tab opens its section (underneath, or on the right) on a tint of its colour */
 .cmq-tab.pg-q-rub, .cmq-tabpanel.pg-q-rub { --qc:#3d6fb6; } .cmq-tab.pg-q-qr, .cmq-tabpanel.pg-q-qr { --qc:#b4443c; } .cmq-tab.pg-q-text, .cmq-tabpanel.pg-q-text { --qc:#2f8f6b; } .cmq-tab.pg-q-photo, .cmq-tabpanel.pg-q-photo { --qc:#c07a1c; } .cmq-tab.pg-q-fb, .cmq-tabpanel.pg-q-fb { --qc:#8a4fbf; }
 [data-theme="tron-legacy"] .cmq-tab.pg-q-rub, [data-theme="tron-legacy"] .cmq-tabpanel.pg-q-rub { --qc:#00d9ff; } [data-theme="tron-legacy"] .cmq-tab.pg-q-qr, [data-theme="tron-legacy"] .cmq-tabpanel.pg-q-qr { --qc:#ff6b6b; } [data-theme="tron-legacy"] .cmq-tab.pg-q-text, [data-theme="tron-legacy"] .cmq-tabpanel.pg-q-text { --qc:#3dffb0; } [data-theme="tron-legacy"] .cmq-tab.pg-q-photo, [data-theme="tron-legacy"] .cmq-tabpanel.pg-q-photo { --qc:#ffb347; } [data-theme="tron-legacy"] .cmq-tab.pg-q-fb, [data-theme="tron-legacy"] .cmq-tabpanel.pg-q-fb { --qc:#c792ff; }
-.cmq-host .jr-pad-rows > .cmq-tabs { display:flex; flex-wrap:wrap; gap:5px; padding:4px 12px 10px; margin:0; border-bottom:1px solid var(--line); }
-.cmq-host .jr-pad-rows > .cmq-tabs.on { border-left:3px solid var(--green); background:color-mix(in srgb, var(--green) 8%, transparent); }
-[data-theme="tron-legacy"] .cmq-host .jr-pad-rows > .cmq-tabs.on { border-left-color:#00d9ff; background:rgba(0,217,255,.06); }
-.cmq-tab, [data-theme] .cmq-tab { display:inline-flex; align-items:center; gap:7px; padding:4px 12px 4px 5px; margin:0; border:1px solid color-mix(in srgb, var(--qc) 55%, transparent); border-left:5px solid var(--qc); border-radius:3px;
-  background:color-mix(in srgb, var(--qc) 13%, transparent); color:var(--ink); font:inherit; font-size:.82rem; font-weight:700; letter-spacing:0; text-transform:none; cursor:pointer; box-shadow:none; }
-.cmq-tab:hover { background:color-mix(in srgb, var(--qc) 26%, transparent); }
-.cmq-tab.on, [data-theme] .cmq-tab.on { background:color-mix(in srgb, var(--qc) 42%, transparent); border-color:var(--qc); }
-.cmq-tabn { display:inline-grid; place-items:center; flex:none; width:19px; height:19px; border-radius:50%; background:var(--qc); color:#fff; font-size:.7rem; font-weight:800; }
+.cmq-tab.pg-q-none, .cmq-tabpanel.pg-q-none { --qc:#8a949c; } [data-theme="tron-legacy"] .cmq-tab.pg-q-none, [data-theme="tron-legacy"] .cmq-tabpanel.pg-q-none { --qc:#9fb6c2; }
+.cmq-host { --cmq-edge:var(--green); } [data-theme="tron-legacy"] .cmq-host { --cmq-edge:#00d9ff; }
+/* a quiz in the list: row, buttons and tabs in one block with a solid edge on the left (the picked one's is coloured) */
+.cmq-host .jr-pad-rows > .cmq-entry { border-left:4px solid transparent; border-bottom:1px solid var(--line); }
+.cmq-host .jr-pad-rows > .cmq-entry.on { border-left-color:var(--cmq-edge); background:color-mix(in srgb, var(--cmq-edge) 6%, transparent); }
+.cmq-host .cmq-entry > .jr-pad-row, [data-theme] .cmq-host .cmq-entry > .jr-pad-row { box-shadow:none !important; border-left:0 !important; }
+.cmq-host .cmq-entry > .cmq-manage-row, [data-theme] .cmq-host .cmq-entry > .cmq-manage-row { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px; margin:0; padding:2px 12px 8px; border:0 !important; background:transparent !important; }
+/* the tabs: flat, equal blocks edge to edge (from the quiz's edge to the right edge); the open one gains a line on top */
+.cmq-entry > .cmq-tabs { display:flex; gap:0; margin:0; padding:0; border:0; }
+.cmq-tab, [data-theme] .cmq-tab { flex:1 1 0; min-width:0; display:flex; align-items:center; gap:8px; margin:0; padding:9px 12px; border:0; border-top:3px solid transparent; border-radius:0;
+  background:color-mix(in srgb, var(--qc) 16%, transparent); color:var(--ink); font:inherit; font-size:.85rem; font-weight:700; letter-spacing:0; text-transform:none; cursor:pointer; box-shadow:none; white-space:nowrap; overflow:hidden; }
+.cmq-tab > .cmq-tabt { overflow:hidden; text-overflow:ellipsis; }
+.cmq-tab:hover, [data-theme] .cmq-tab:hover { background:color-mix(in srgb, var(--qc) 28%, transparent); }
+.cmq-tab.on, [data-theme] .cmq-tab.on { border-top-color:var(--qc); background:color-mix(in srgb, var(--qc) 30%, transparent); }
+.cmq-tabn { display:inline-grid; place-items:center; flex:none; width:20px; height:20px; border-radius:50%; background:var(--qc); color:#fff; font-size:.72rem; font-weight:800; }
 [data-theme="tron-legacy"] .cmq-tabn { color:#00121a; }
 [data-theme="tron-legacy"] .cmq-tab { color:#e6fbff; }
-.cmq-host .jr-pad-rows > .cmq-open { display:flex; flex-direction:column; gap:10px; padding:10px 12px 14px; border-bottom:1px solid var(--line); font-family:var(--font-body, inherit); }
-.cmq-open > .cmq-pg, .cmq-open > .cmq-det { display:flex; flex-direction:column; gap:10px; max-width:none !important; }
-.cmq-tabpanel { border-left:6px solid var(--qc); background:color-mix(in srgb, var(--qc) 12%, transparent); border-radius:0 4px 4px 0; }
-.cmq-tabhead { display:flex; align-items:center; gap:10px; padding:7px 12px; background:color-mix(in srgb, var(--qc) 24%, transparent); }
+/* an open section: full width under its quiz, on a tint of its colour, edged on the left in its colour */
+.cmq-host .jr-pad-rows > .cmq-open { display:flex; flex-direction:column; gap:0; padding:0; margin:0 0 6px; border:0; }
+.cmq-open > .cmq-pg, .cmq-open > .cmq-det, .cmq-open > .cmq-upload { display:flex; flex-direction:column; gap:10px; max-width:none !important; padding:8px 12px; }
+.cmq-open > .cmq-pg:empty { display:none; }
+.cmq-tabpanel { border-left:4px solid var(--qc); background:color-mix(in srgb, var(--qc) 12%, transparent); }
+.jr-pad-detbody .cmq-tabpanel { margin-top:4px; }
+.cmq-tabhead { display:flex; align-items:center; gap:10px; padding:7px 12px; background:color-mix(in srgb, var(--qc) 22%, transparent); }
 .cmq-tabhead > .cmq-tabtitle { font-weight:800; font-size:1.05rem; color:var(--qc); margin-right:auto; }
 [data-theme="tron-legacy"] .cmq-tabhead > .cmq-tabtitle { text-shadow:0 0 6px color-mix(in srgb, var(--qc) 50%, transparent); }
 .cmq-tabpanel > .pg-quadbody { padding:10px 14px 14px; max-height:none; overflow:visible; display:block; }
