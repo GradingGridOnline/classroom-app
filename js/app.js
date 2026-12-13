@@ -6889,10 +6889,6 @@ function buildPresentationTemplatesPage(tool, cfg, container) {
     status.textContent = presFormStatus.get(key) || "";
     body.appendChild(status);
 
-    const tableHeading = document.createElement("h4");
-    tableHeading.className = "pres-subhead";
-    tableHeading.textContent = `QR forms — ${PRES_KIND_LABEL[kind]}`;
-    body.appendChild(tableHeading);
     body.appendChild(buildPresDataSetTable(tool, cfg, container, kind, status));
     const addBar = document.createElement("div");
     addBar.className = "panel-toolbar-buttons pres-ds-addbar";
@@ -6905,7 +6901,7 @@ function buildPresentationTemplatesPage(tool, cfg, container) {
   // ----- Teacher -----
   const teacher = addSection(
     "teacher",
-    "Teacher Scores — QR Code",
+    "Teacher forms",
     "Teachers scan the QR code, type their name, and score every group on the Active Teacher Rubrics (with comments)."
   );
   // Comment phrases are chosen on each QR form (the ▾ beside its Comments switch)
@@ -6914,7 +6910,7 @@ function buildPresentationTemplatesPage(tool, cfg, container) {
   // ----- Audience -----
   const audience = addSection(
     "audience",
-    "Audience Scores — QR Code",
+    "Audience forms",
     "Students scan the QR code and type their School ID, then score every other group on the Active Audience Rubrics. They can leave a comment for each group."
   );
   // Instructions are set on each QR form (Control Settings → Instructions)
@@ -6924,7 +6920,7 @@ function buildPresentationTemplatesPage(tool, cfg, container) {
   // ----- Peer Evaluation -----
   const peer = addSection(
     "peer",
-    "Peer Evaluation — QR Code",
+    "Peer evaluation forms",
     "Students scan the QR code and type their School ID, then rate each member of their own group from 0 to the highest score below."
   );
   const peerRow = document.createElement("div");

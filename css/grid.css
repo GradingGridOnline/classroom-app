@@ -1383,3 +1383,35 @@ html[data-textsize="large"] { font-size: 118%; }
 .ggo-gw-table td .pres-gw-cmp { white-space: nowrap; }
 [data-theme="tron-legacy"] .ggo-gw-title { color: var(--gw); text-shadow: 0 0 6px color-mix(in srgb, var(--gw) 60%, transparent); }
 @media (max-width: 720px) { .ggo-gw-row { grid-template-columns: 34px 1fr auto; } .ggo-gw-v { grid-column: 2 / -1; } }
+
+/* ===== Quizzes and Presentation Calc projects: two halves ===== */
+/* the top half is the quiz or the project — each its own colour, so they are easy to tell apart */
+.cmq-host.pcp-host { --cmq-edge: #b03a8a; }
+[data-theme="tron-legacy"] .cmq-host.pcp-host { --cmq-edge: #ff5fd2; }
+/* the bottom half is the QR Form Manager: always the same translucent blue panel, the same layout, wherever it is */
+.ggo-qrm { --qrm: #2f6fd1; --sc: var(--qrm); --qc: var(--qrm); border-top: 3px solid var(--qrm); background: color-mix(in srgb, var(--qrm) 11%, transparent); }
+[data-theme="tron-legacy"] .ggo-qrm { --qrm: #4f8bff; }
+.jr-pad-detbody .ggo-qrm, .pcp-list > .ggo-qrm { border: 1px solid color-mix(in srgb, var(--qrm) 55%, transparent); border-top-width: 3px; border-left: 6px solid var(--qrm); border-radius: 0; }
+.cmq-pg > .ggo-qrm { margin: 0 -14px; }
+.ggo-qrm-head { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: color-mix(in srgb, var(--qrm) 22%, transparent); }
+.ggo-qrm.shut .ggo-qrm-body { display: none; }
+.ggo-qrm-toggle { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.ggo-qrm-chev { width: 1em; opacity: 0.8; }
+.ggo-qrm-title { font-weight: 800; font-size: 0.92rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--qrm); }
+[data-theme="tron-legacy"] .ggo-qrm-title { text-shadow: 0 0 8px color-mix(in srgb, var(--qrm) 60%, transparent); }
+.ggo-qrm-facts { font-size: 0.82rem; opacity: 0.8; }
+.ggo-qrm-body { padding: 10px 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+/* each kind of form (Quiz forms; Teacher / Audience / Peer evaluation forms) under the same blue group heading */
+.ggo-qrm-ghead, .ggo-qrm .pres-section > .pres-section-head,
+[data-theme] .pcp-host .ggo-qrm.ggo-qrm .pres-section > .pres-section-head, [data-theme] .pcp-host .ggo-qrm.ggo-qrm .pres-subhead {
+  position: static !important; display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; padding: 5px 10px !important; border: 0 !important; border-left: 3px solid var(--qrm) !important; border-radius: 0 !important;
+  background: color-mix(in srgb, var(--qrm) 20%, transparent) !important; color: var(--ink) !important; font-family: inherit !important; font-size: 0.9rem !important; font-weight: 700 !important; letter-spacing: normal !important; text-transform: none !important; box-shadow: none !important; animation: none !important; }
+[data-theme="tron-legacy"] .ggo-qrm-ghead, [data-theme="tron-legacy"] .pcp-host .ggo-qrm.ggo-qrm .pres-section > .pres-section-head { color: #dfeaff !important; }
+.ggo-qrm .pres-section, [data-theme] .pcp-host .ggo-qrm .pres-section { margin: 0 0 6px !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+.ggo-qrm .pres-section-body { padding: 0 !important; }
+.ggo-qrm-group { display: flex; flex-direction: column; gap: 8px; }
+.cmq-card > .ggo-qrm, [data-theme] .cmq-card > .ggo-qrm { border: 0; border-top: 3px solid var(--qrm); border-radius: 0; margin: 0; }
+.pcp-host .ggo-qrm .pcp-secbody, [data-theme] .pcp-host .ggo-qrm .pcp-secbody { padding: 0 !important; }
+.pcp-host .ggo-qrm .pcp-secbody > *, .pcp-host .ggo-qrm .pres-section > *, [data-theme] .pcp-host .ggo-qrm .pcp-secbody > * { margin-left: 0 !important; margin-right: 0 !important; }
+.pcp-host .ggo-qrm .pcp-secbody > :first-child { margin-top: 0 !important; }
+.ggo-qrm p.result:empty { display: none; }

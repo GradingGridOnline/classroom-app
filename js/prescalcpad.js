@@ -125,10 +125,12 @@
     const expanded = view === "normal";
     // an entry: its row in a card with (picked) Rename / Delete and (Expanded view) its sections as tabs; an open tab's section below it
     const entry = (r, on, id, keys, pickIt, p) => {
-      const wrap = mk("div", `cmq-entry${on ? " on" : ""}`); wrap.appendChild(r);
+      // a card: the project half (its row, buttons, tabs and open section), then the QR Form Manager half
+      const card = mk("div", `cmq-card${on ? " on" : ""}`), wrap = mk("div", `cmq-entry${on ? " on" : ""}`); wrap.appendChild(r); card.appendChild(wrap);
       if (on && p) wrap.appendChild(manage(p));
-      rowsEl.appendChild(wrap);
+      rowsEl.appendChild(card);
       if (!expanded) return;
+      const tail = () => { if (p) card.appendChild(qrmOf(tool, p, container)); }; // the QR Form Manager: last, under any open section
       const cur = tabOpen.get(id) || "";
       const strip = mk("div", `cmq-tabs${on ? " on" : ""}`);
       keys.forEach((k, i) => {
@@ -138,14 +140,16 @@
         strip.appendChild(t);
       });
       wrap.appendChild(strip);
-      if (!cur || !keys.includes(cur)) return;
+      if (!cur || !keys.includes(cur)) { tail(); return; }
       wrap.classList.add("open");
       const below = mk("div", "cmq-open pcp-body");
+      card.appendChild(below);
       const panel = mk("section", `pcp-sec ${SEC_CLASS[cur] || ""} cmq-tabpanel ${TAB_COL[cur] || "pg-q-rub"}`); panel.dataset.k = cur; panel.setAttribute("aria-label", PAGES[cur]);
       try { panel.appendChild(cur === "shared" ? SharedProjectsModule.buildSection(tool, container) : sectionBody(cur, tool, p, container)); }
       catch (e) { panel.appendChild(mk("p", "hint", `Couldn't show this section: ${e.message}`)); }
-      below.appendChild(panel); rowsEl.appendChild(below);
+      below.appendChild(panel);
       foldSubs(panel);
+      tail();
     };
     const go = (k) => { presentationToolPage.set(tool.id, k); rerender(); };
     const pick = (pid, k) => { presentationToolProject.set(tool.id, pid); presentationToolPage.set(tool.id, k); rerender(); };
@@ -163,7 +167,7 @@
       r.append(top, mk("span", "jr-pad-t pcp-ptitle", p.name), mk("span", "jr-pad-s", sub));
       r.addEventListener("click", () => pick(p.id, "settings"));
       r.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === r) { e.preventDefault(); pick(p.id, "settings"); } });
-      entry(r, on, p.id, ["bridge", ...order(cfg), "scores", "print"], () => pick(p.id, "settings"), p);
+      entry(r, on, p.id, ["bridge", ...order(cfg).filter((k) => k !== "templates"), "scores", "print"], () => pick(p.id, "settings"), p);
     });
     if (window.SharedProjectsModule && SharedProjectsModule.buildSection) {
       cat("Library", 1);
@@ -174,7 +178,7 @@
       entry(r, page === "shared", "shared", ["shared"], () => go("shared"), null);
     }
     list.append(lh, rowsEl);
-    if (expanded) { const vw = viewMenu(container); vw.style.marginLeft = "auto"; lh.style.display = "flex"; lh.style.alignItems = "center"; lh.appendChild(vw); }
+    if (expanded) { const vw = viewMenu(container); vw.style.marginLeft = "auto"; vw.style.flex = "none"; lh.style.display = "flex"; lh.style.alignItems = "center"; if (lh.firstChild) lh.firstChild.style.flex = "1"; lh.appendChild(vw); }
 
     const det = mk("div", "jr-pad-detail");
     const dh = mk("div", "jr-pad-dethead");
@@ -237,7 +241,7 @@
   function settingsList(tool, cfg, project, container, jump, db) {
     const box = mk("div", "pcp-list");
     let n = 0, jumpEl = null;
-    ["bridge", ...order(cfg), "scores", "print"].forEach((k) => {
+    ["bridge", ...order(cfg).filter((k) => k !== "templates"), "scores", "print"].forEach((k) => {
       const sec = mk("section", `pcp-sec ${SEC_CLASS[k]}${shut.has(k) && k !== jump ? " shut" : ""}`);
       const head = mk("div", "pcp-sechead");
       const tg = mk("button", "pcp-sectoggle"); tg.type = "button";
@@ -254,11 +258,19 @@
       box.appendChild(sec);
       if (k === jump) jumpEl = sec;
     });
+    box.appendChild(qrmOf(tool, project, container)); // the QR forms: the QR Form Manager, under the project's own sections
+    if (jump === "templates") jumpEl = box.lastElementChild;
     if (jumpEl) requestAnimationFrame(() => { db.scrollTop = jumpEl.offsetTop; });
     foldSubs(box);
     return box;
   }
 
+  /** The project's QR Form Manager: its Teacher, Audience and Peer evaluation forms (the same blue panel as under a quiz). */
+  function qrmOf(tool, project, container) {
+    const ups = project.scoreUploads || [], nOpen = ups.filter((u) => u.token).length;
+    return GGOQRM.build({ key: `p|${project.id}`, open: view !== "normal", facts: `${plural(ups.length, "form")}${nOpen ? ` · ● ${nOpen} open` : ""}`,
+      body: () => sectionBody("templates", tool, project, container), after: (b) => foldSubs(b) });
+  }
   /** One section's contents. The Bridge: the project's Gateway (forms in → View Scores → Main Scores out). */
   function sectionBody(k, tool, project, container) {
     const body = mk("div", "pcp-secbody");
@@ -440,7 +452,7 @@
 [data-theme="tron-legacy"] .pcp-host .pcp-cat { background:rgba(0,20,26,.96); font-family:var(--font-heading); font-size:.58rem; font-weight:400; letter-spacing:.22em; text-transform:uppercase; color:#4fe0ff; border-bottom-color:rgba(0,217,255,.25); }
 [data-theme="tron-legacy"] .pcp-host .pcp-grip { color:#4fe0ff; }
 [data-theme="tron-legacy"] .pcp-host .pcp-sec-c1 { --sc:#00d9ff; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-c2 { --sc:#c792ff; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-c3 { --sc:#ffb347; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-c4 { --sc:#3dffb0; }
-[data-theme="tron-legacy"] .pcp-host .pcp-sec-print { --sc:#c792ff; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-bridge { --sc:#00d9ff; }
+[data-theme="tron-legacy"] .pcp-host .pcp-sec-print { --sc:#c792ff; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-bridge { --sc:var(--cmq-edge); }
 [data-theme="tron-legacy"] .pcp-host .pcp-sec-groups { --sc:#f2d33c; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-rubrics { --sc:#ffb347; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-qr { --sc:#ff6b6b; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-scores { --sc:#3dffb0; }
 [data-theme="tron-legacy"] .pcp-host .pcp-sec { border-color:rgba(0,217,255,.3); border-left-color:var(--sc); background:rgba(0,217,255,.02); }
 [data-theme="tron-legacy"] .pcp-host .pcp-sechead { background:color-mix(in srgb, var(--sc) 14%, #071319); border-bottom-color:color-mix(in srgb, var(--sc) 40%, transparent); }

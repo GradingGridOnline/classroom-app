@@ -114,5 +114,27 @@
   }
   tabs.at = new Map();
 
+  // ---------- the QR Form Manager: the same blue panel under every quiz and every Presentation Calc project ----------
+  // GGOQRM.build({ key, facts, btns: [Element], body: Element | () => Element, open (default when not yet toggled), after(bodyEl) })
+  const qrmOpen = new Map();
+  function qrm(o) {
+    const box = mk("section", "ggo-qrm"), head = mk("div", "ggo-qrm-head");
+    const tg = mk("button", "ggo-qrm-toggle"); tg.type = "button";
+    const chev = mk("span", "ggo-qrm-chev", "");
+    tg.append(chev, mk("span", "ggo-qrm-title", "QR Form Manager"), mk("span", "ggo-qrm-facts", o.facts || ""));
+    head.appendChild(tg); (o.btns || []).forEach((x) => { if (x) head.appendChild(x); });
+    const body = mk("div", "ggo-qrm-body");
+    box.append(head, body);
+    let built = false;
+    const show = (on) => {
+      box.classList.toggle("shut", !on); chev.textContent = on ? "▾" : "▸"; tg.setAttribute("aria-expanded", String(on)); tg.title = on ? "Hide the QR forms" : "Show the QR forms";
+      if (on && !built) { built = true; let el; try { el = typeof o.body === "function" ? o.body() : o.body; } catch (e) { el = mk("p", "hint", `Couldn't show the QR forms: ${e.message}`); } if (el) body.appendChild(el); if (o.after) o.after(body); }
+    };
+    tg.addEventListener("click", () => { const on = box.classList.contains("shut"); qrmOpen.set(o.key, on); show(on); });
+    show(qrmOpen.has(o.key) ? qrmOpen.get(o.key) : o.open !== false);
+    return box;
+  }
+  window.GGOQRM = { build: qrm };
+
   window.GGOGateway = { build, label, studentTable, tabs, MODES, HELP };
 })();

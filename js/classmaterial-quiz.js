@@ -690,8 +690,9 @@
     if (quiz) br.appendChild(quizBridge(host, here, it, quiz, isSurvey));
     const qsHost = mk("div"); grid.appendChild(qsHost); // Questions goes here (built further down)
 
-    // QR forms
-    const qf = psec(grid, "QR Forms", "pg-q-qr", "qr", b("QR Form Details", act(host, () => openPage(it, "give")), "btn btn-ghost btn-small", "Every QR form for this quiz in this course: open or closed, which ones count, rename, delete"));
+    // QR forms: in the QR Form Manager (the blue half under the quiz), not among the quiz's own sections
+    const qf = mk("div", "ggo-qrm-group");
+    qf.appendChild(mk("div", "ggo-qrm-ghead", "Quiz forms"));
     const forms = (quiz && quiz.forms) || [];
     // the QR forms, in the Presentation Calc's style: a gateway header (Scoring mode · View Scores), then each form
     if (quiz) qf.appendChild(quizGateway(host, here, it, quiz, isSurvey));
@@ -759,6 +760,10 @@
       ms.appendChild(metaEditor(host, it));
       body.appendChild(ms);
     } else body.appendChild(grid);
+
+    { const nOpen = forms.filter((f) => f.open).length;
+      body.appendChild(GGOQRM.build({ key: `q|${it.id}`, open: qview !== "normal", facts: `${forms.length} form${forms.length === 1 ? "" : "s"}${nOpen ? ` · ● ${nOpen} open` : ""}`,
+        btns: [b("QR Form Details", act(host, () => openPage(it, "give")), "btn btn-ghost btn-small", "Every QR form for this quiz in this course on one page")], body: qf })); }
 
     // housekeeping
     const foot = mk("div", "cmq-row cmq-manage");
@@ -990,7 +995,8 @@
   /** Takes a quiz's (or upload's) information apart: its head (title, tiles…), its sections as tabs, and its Duplicate / Rename… row.
    *  Information laid out without sections becomes one "Information" tab. */
   function splitDet(det) {
-    const grid = det.querySelector(":scope > .pg-quads"), manage = det.querySelector(":scope > .cmq-manage");
+    const grid = det.querySelector(":scope > .pg-quads"), manage = det.querySelector(":scope > .cmq-manage"), qrmEl = det.querySelector(":scope > .ggo-qrm");
+    if (qrmEl) qrmEl.remove();
     let tabs = [];
     if (grid) {
       tabs = [...grid.querySelectorAll(":scope > .cmq-pq")].map((sec) => {
@@ -1004,9 +1010,10 @@
     if (!tabs.length) {
       const body = mk("div", "pg-quadbody");
       [...det.children].filter((x) => !x.matches(".cmq-title, .cmq-meta, .cmq-headrow, .qts-badge")).forEach((x) => body.appendChild(x));
+      if (qrmEl) det.appendChild(qrmEl);
       if (body.children.length) tabs = [{ key: "info", title: "Information", color: "pg-q-rub", btns: [], body }];
     }
-    return { head: det, tabs, manage };
+    return { head: det, tabs, manage, qrm: qrmEl };
   }
   function tabStrip(tabs, cur, onPick, on) {
     const s = mk("div", `cmq-tabs${on ? " on" : ""}`);
@@ -1257,7 +1264,7 @@
         let d; try { d = e.build(); } catch (err) { d = mk("p", "hint", `Couldn't show it: ${err.message}`); }
         if (!normal) { // Focused view: the picked quiz on the right with all its sections at once; its Duplicate / Rename… row under it in the index
           const mg = d.querySelector(":scope > .cmq-manage");
-          const wrap = mk("div", "cmq-entry on"); e.el.before(wrap); wrap.appendChild(e.el);
+          const card = mk("div", "cmq-card on"), wrap = mk("div", "cmq-entry on"); e.el.before(card); card.appendChild(wrap); wrap.appendChild(e.el);
           if (mg) { mg.classList.add("cmq-manage-row"); wrap.appendChild(mg); }
           db.appendChild(statusEl); db.appendChild(d);
           return;
@@ -1270,13 +1277,15 @@
         let below = null;
         if (tab) { below = mk("div", "cmq-open"); const head = parts.head; head.querySelectorAll(":scope > .cmq-headrow, :scope > .cmq-title, :scope > .cmq-meta").forEach((x) => x.remove()); if (head.children.length) below.appendChild(head); below.appendChild(tabPanel(tab, parts.tabs.indexOf(tab) + 1)); }
         // one block per quiz: its row, its buttons and its tabs, edged on the left; an open section runs full width below it
-        const wrap = mk("div", `cmq-entry${e.on ? " on" : ""}${tab ? " open" : ""}`);
-        e.el.before(wrap); wrap.append(e.el, ...after);
-        if (below) wrap.after(below);
+        // a card: the quiz half (its row, buttons, tabs and open section), then the QR Form Manager half
+        const card = mk("div", `cmq-card${e.on ? " on" : ""}`), wrap = mk("div", `cmq-entry${e.on ? " on" : ""}${tab ? " open" : ""}`);
+        e.el.before(card); card.appendChild(wrap); wrap.append(e.el, ...after);
+        if (below) card.appendChild(below);
+        if (parts.qrm) card.appendChild(parts.qrm);
       });
       if (normal) {
         rowsEl.prepend(statusEl);
-        if (!gm && selCourse === UPLOADS && upSel === "import") { const imp = mk("div", "cmq-open cmq-import"); imp.appendChild(uploadDetail(host, "import")); rowsEl.prepend(imp); }
+        if (!gm && selCourse === UPLOADS && upSel === "import") { const imp = mk("div", "cmq-card"), io = mk("div", "cmq-open cmq-import"); io.appendChild(uploadDetail(host, "import")); imp.appendChild(io); rowsEl.prepend(imp); }
         lhBtns.appendChild(qviewMenu(host));
       } else {
         if (!db.contains(statusEl)) db.appendChild(statusEl);
@@ -1483,17 +1492,14 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 .cmq-tab.pg-q-none, .cmq-tabpanel.pg-q-none, .cmq-pq.pg-q-none, [data-theme] .cmq-pq.pg-q-none { --qc:var(--cmq-edge); } /* the Bridge: the quiz's own colour */
 .cmq-host { --cmq-edge:var(--green); } [data-theme="tron-legacy"] .cmq-host { --cmq-edge:#00d9ff; }
 /* a quiz in the list: row, buttons and tabs in one block with a solid edge on the left (the picked one's is coloured) */
-.cmq-host .jr-pad-rows > .cmq-entry { border-left:4px solid transparent; border-bottom:1px solid var(--line); }
+.cmq-host .jr-pad-rows > .cmq-card { border-bottom:1px solid var(--line); }
+.cmq-card > .cmq-entry { border-left:4px solid transparent; }
 /* Expanded view: each quiz (with its open section) is its own card, with a gap between quizzes */
-.cmq-host.cmq-v-normal .jr-pad-rows > .cmq-entry { margin:10px 10px 0; border:1px solid var(--line); border-left-width:4px; border-radius:4px; box-shadow:0 2px 6px rgba(0,0,0,.12); overflow:hidden; }
-.cmq-host.cmq-v-normal .jr-pad-rows > .cmq-entry.open { border-bottom:0; border-radius:4px 4px 0 0; box-shadow:none; }
-.cmq-host.cmq-v-normal .jr-pad-rows > .cmq-open { margin:0 10px 0; border:1px solid var(--line); border-top:0; border-radius:0 0 4px 4px; overflow:hidden; box-shadow:0 2px 6px rgba(0,0,0,.12); }
-.cmq-host.cmq-v-normal .jr-pad-rows > :is(.jr-pad-cat, .jr-blank) + .cmq-entry { margin-top:10px; }
-.cmq-host.cmq-v-normal .jr-pad-rows > .cmq-entry:has(+ .jr-pad-cat), .cmq-host.cmq-v-normal .jr-pad-rows > .cmq-open:has(+ .jr-pad-cat), .cmq-host.cmq-v-normal .jr-pad-rows > :is(.cmq-entry, .cmq-open):last-child { margin-bottom:12px; }
-[data-theme="tron-legacy"] .cmq-host.cmq-v-normal .jr-pad-rows > :is(.cmq-entry, .cmq-open) { border-color:rgba(0,217,255,.28); box-shadow:0 0 10px rgba(0,217,255,.08); }
-[data-theme="tron-legacy"] .cmq-host.cmq-v-normal .jr-pad-rows > .cmq-entry.on { border-left-color:#00d9ff; }
-.cmq-host.cmq-v-normal .jr-pad-rows > .cmq-entry.on { border-left-color:var(--cmq-edge); }
-.cmq-host .jr-pad-rows > .cmq-entry.on { border-left-color:var(--cmq-edge); background:color-mix(in srgb, var(--cmq-edge) 6%, transparent); }
+.cmq-host.cmq-v-normal .jr-pad-rows > .cmq-card { margin:10px 10px 0; border:1px solid var(--line); border-radius:5px; box-shadow:0 2px 6px rgba(0,0,0,.12); overflow:hidden; }
+.cmq-host.cmq-v-normal .jr-pad-rows > :is(.jr-pad-cat, .jr-blank) + .cmq-card { margin-top:10px; }
+.cmq-host.cmq-v-normal .jr-pad-rows > .cmq-card:has(+ .jr-pad-cat), .cmq-host.cmq-v-normal .jr-pad-rows > .cmq-card:last-child { margin-bottom:12px; }
+[data-theme="tron-legacy"] .cmq-host.cmq-v-normal .jr-pad-rows > .cmq-card { border-color:rgba(0,217,255,.28); box-shadow:0 0 10px rgba(0,217,255,.08); }
+.cmq-card > .cmq-entry.on { border-left-color:var(--cmq-edge); background:color-mix(in srgb, var(--cmq-edge) 6%, transparent); }
 .cmq-host .cmq-entry > .jr-pad-row, [data-theme] .cmq-host .cmq-entry > .jr-pad-row { box-shadow:none !important; border-left:0 !important; }
 .cmq-host .cmq-entry > .cmq-manage-row, [data-theme] .cmq-host .cmq-entry > .cmq-manage-row { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px; margin:0; padding:2px 12px 8px; border:0 !important; background:transparent !important; }
 /* the tabs: flat, equal blocks edge to edge (from the quiz's edge to the right edge); the open one gains a line on top */
@@ -1507,7 +1513,7 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 [data-theme="tron-legacy"] .cmq-tabn { color:#00121a; }
 [data-theme="tron-legacy"] .cmq-tab { color:#e6fbff; }
 /* an open section: full width under its quiz, on a tint of its colour, edged on the left in its colour */
-.cmq-host .jr-pad-rows > .cmq-open { display:flex; flex-direction:column; gap:0; padding:0; margin:0 0 6px; border:0; }
+.cmq-card > .cmq-open { display:flex; flex-direction:column; gap:0; padding:0; margin:0; border:0; }
 .cmq-open > .cmq-pg, .cmq-open > .cmq-det, .cmq-open > .cmq-upload { display:flex; flex-direction:column; gap:10px; max-width:none !important; padding:8px 12px; }
 .cmq-open > .cmq-pg:empty { display:none; }
 .cmq-tabpanel { border-left:4px solid var(--qc); background:color-mix(in srgb, var(--qc) 12%, transparent); }
