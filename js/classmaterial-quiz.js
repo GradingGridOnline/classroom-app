@@ -1521,6 +1521,11 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 .cmq-rep-row > span { font-weight:600; font-size:.88rem; }
 .cmq-rep-row textarea, .cmq-rep-row input[type=text], .cmq-rep-row select { width:100%; box-sizing:border-box; }
 .cmq-rep-ticks { display:flex; gap:16px; flex-wrap:wrap; } .cmq-rep-chk { display:inline-flex; align-items:center; gap:6px; } .cmq-rep-chk input { width:auto; appearance:auto; }
+/* the quiz's Gateway inside its Bridge section: no box of its own, rows ruled like the other sections' lines */
+:is(.cmq-tabpanel, .cmq-pq) .ggo-gw, [data-theme] :is(.cmq-tabpanel, .cmq-pq) .ggo-gw { border:0; border-radius:0; margin:0; background:transparent; box-shadow:none; }
+:is(.cmq-tabpanel, .cmq-pq) .ggo-gw-head { background:transparent; border-bottom:0; padding:2px 0 6px; }
+:is(.cmq-tabpanel, .cmq-pq) .ggo-gw-row, :is(.cmq-tabpanel, .cmq-pq) .ggo-gw-outrow { padding:7px 0; background:transparent; border-bottom:0; border-top:1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+:is(.cmq-tabpanel, .cmq-pq) .ggo-gw-panel { padding:8px 0; border-bottom:0; border-top:1px solid color-mix(in srgb, var(--line) 60%, transparent); }
 .cmq-tabpanel > .pg-quadbody { padding:10px 14px 14px; max-height:none; overflow:visible; display:block; }
 .cmq-pg > .pg-stats { gap:8px; } .cmq-pg > .pg-stats .pg-stat { padding:4px 12px; min-width:80px; } .cmq-pg > .pg-stats .pg-statv { font-size:1.15rem; }
 .cmq-pg .cmq-quads { flex:none; }
