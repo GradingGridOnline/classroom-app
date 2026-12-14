@@ -341,5 +341,23 @@
   window.SeatingLook = {
     get: () => look, set: (v) => { if (!LOOKS.includes(v)) return; look = v; try { localStorage.setItem("ggo-seat-look", v); } catch (e) {} },
     getOutline: () => outline, setOutline: (v) => { if (!OUTLINES.includes(v)) return; outline = v; try { localStorage.setItem("ggo-seat-outline", v); } catch (e) {} },
+    // the phone check-in QR code on the pop-out: where (off / top-left … bottom-right), how big, and whether only during check-in time
+    getQr: () => { try { return localStorage.getItem("ggo-seat-qr") || "off"; } catch (e) { return "off"; } },
+    setQr: (v) => { try { localStorage.setItem("ggo-seat-qr", v); } catch (e) {} },
+    getQrSize: () => { try { return localStorage.getItem("ggo-seat-qrsize") || "medium"; } catch (e) { return "medium"; } },
+    setQrSize: (v) => { try { localStorage.setItem("ggo-seat-qrsize", v); } catch (e) {} },
+    getQrOnlyOpen: () => { try { return localStorage.getItem("ggo-seat-qronly") !== "0"; } catch (e) { return true; } },
+    setQrOnlyOpen: (v) => { try { localStorage.setItem("ggo-seat-qronly", v ? "1" : "0"); } catch (e) {} },
+    /** What the pop-out shows: { url, title, state } or null (check-in off for this course / not during its time). */
+    qrNow() {
+      const CI = window.AttCheckIn; if (!CI || !window.AttendanceModule || !window.SeatingModule || AttendanceModule.currentCourseId !== SeatingModule.currentCourseId) return null;
+      const c = AttendanceModule.settings && AttendanceModule.settings.checkin;
+      if (!c || !c.token || c.open === false) return null;
+      const now = new Date(), ws = CI.windows().sort((x, y) => new Date(x.from) - new Date(y.from));
+      const cur = ws.find((w) => new Date(w.from) <= now && now <= new Date(w.to)), next = ws.find((w) => new Date(w.from) > now);
+      if (!cur && this.getQrOnlyOpen()) return null;
+      const t = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      return { url: CI.url(c.token), state: cur ? `Open until ${t(cur.to)}` : next ? `Opens ${new Date(next.from).toDateString() === now.toDateString() ? t(next.from) : new Date(next.from).toLocaleString([], { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}` : "Not open" };
+    },
   };
 })();

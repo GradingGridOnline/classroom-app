@@ -1802,6 +1802,24 @@ function renderSeatingSettings() {
       seg2.appendChild(b);
     });
     body.appendChild(seg2);
+    // the phone check-in QR code (Attendance → Settings → Phone check-in) on the pop-out
+    const qh = document.createElement("h4"); qh.textContent = "Pop-out check-in QR code"; body.appendChild(qh);
+    const cfgCI = window.AttendanceModule && AttendanceModule.settings && AttendanceModule.settings.checkin;
+    const qp = document.createElement("p"); qp.className = "hint";
+    qp.textContent = cfgCI && cfgCI.token ? "Show the Attendance phone check-in QR code on the Pop Out ↗ chart, beside the desks (they make room for it)." : "Turn on phone check-in first (Attendance → Settings → Phone check-in); then its QR code can show on the Pop Out ↗ chart.";
+    body.appendChild(qp);
+    const mkSeg = (opts, cur, set) => { const sg = document.createElement("div"); sg.className = "sc-lookseg"; sg.setAttribute("role", "radiogroup");
+      opts.forEach(([k, t]) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; const on = cur === k; b.className = `btn btn-small ${on ? "btn-primary" : "btn-ghost"}`; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(on)); b.addEventListener("click", () => { set(k); renderSeatingSettings(); }); sg.appendChild(b); });
+      return sg; };
+    body.appendChild(mkSeg([["off", "Off"], ["top-left", "Top left"], ["middle-left", "Left"], ["bottom-left", "Bottom left"], ["top-right", "Top right"], ["middle-right", "Right"], ["bottom-right", "Bottom right"]], window.SeatingLook.getQr(), (k) => window.SeatingLook.setQr(k)));
+    if (window.SeatingLook.getQr() !== "off") {
+      body.appendChild(mkSeg([["small", "Small"], ["medium", "Medium"], ["large", "Large"]], window.SeatingLook.getQrSize(), (k) => window.SeatingLook.setQrSize(k)));
+      const ol = document.createElement("label"); ol.className = "sc-qr-only";
+      const oc = document.createElement("input"); oc.type = "checkbox"; oc.checked = window.SeatingLook.getQrOnlyOpen();
+      oc.addEventListener("change", () => window.SeatingLook.setQrOnlyOpen(oc.checked));
+      ol.append(oc, document.createTextNode(" Only during check-in time (it appears and disappears by itself)"));
+      body.appendChild(ol);
+    }
   }
   if (window.buildSeatingPrintSchematic) body.appendChild(window.buildSeatingPrintSchematic());
   const heading = document.createElement("h4");

@@ -110,6 +110,14 @@
     html.outline-thick #popout-grid .desk:not(.desk-inactive) { border-width:8px !important; }
     html.outline-medium #popout-grid .desk-inactive { border-width:2px !important; }
     html.outline-thick #popout-grid .desk-inactive { border-width:3px !important; }
+    /* the phone check-in QR code (Seating Chart Settings) */
+    #popout-qr { position:fixed; z-index:20; background:#fff; color:#111; border-radius:12px; padding:12px 14px 10px; text-align:center; box-shadow:0 4px 18px rgba(0,0,0,.35); font-family:var(--font-body, sans-serif); }
+    #popout-qr .pq-title { font-weight:800; font-size:1.15rem; margin-bottom:6px; }
+    #popout-qr .pq-code { display:flex; justify-content:center; } #popout-qr .pq-code img, #popout-qr .pq-code canvas { display:block; }
+    #popout-qr .pq-state { font-weight:700; margin-top:6px; } #popout-qr .pq-note { font-size:.8rem; color:#555; }
+    #popout-qr.pq-top-left { top:14px; left:14px; } #popout-qr.pq-top-right { top:14px; right:14px; }
+    #popout-qr.pq-bottom-left { bottom:14px; left:14px; } #popout-qr.pq-bottom-right { bottom:14px; right:14px; }
+    #popout-qr.pq-middle-left { top:50%; left:14px; transform:translateY(-50%); } #popout-qr.pq-middle-right { top:50%; right:14px; transform:translateY(-50%); }
   </style>
 </head>
 <body>
@@ -124,6 +132,6 @@
     <p id="popout-status" class="popout-status"></p>
   </div>
 
-  <script src="js/popout.js?v=d41647f5"></script>
+  <script src="js/popout.js?v=a55aa625"></script>
 </body>
 </html>

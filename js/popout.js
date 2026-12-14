@@ -69,7 +69,8 @@ function render() {
   const DESK_ASPECT = 2 / 1;
   const reservedHeight = 80;
   // minus the page's padding (8px each side) and the 4px gaps between desks, so the edge desks aren't cut off
-  const availableWidth = window.innerWidth * 0.99 - 16 - (seating.cols - 1) * 4;
+  const qrSpace = drawCheckinQr(opener); // the check-in QR code's column, if shown
+  const availableWidth = window.innerWidth * 0.99 - 16 - qrSpace - (seating.cols - 1) * 4;
   const availableHeight = window.innerHeight - reservedHeight - (seating.rows - 1) * 4;
   // Convert the width budget into an equivalent height budget (at the
   // target aspect ratio) so both constraints can be compared directly,
@@ -129,6 +130,42 @@ function render() {
   }
 
   statusEl.textContent = "";
+}
+
+/**
+ * The Attendance phone check-in QR code (Seating Chart Settings → Pop-out check-in QR code): in a corner or the middle
+ * of the left / right side. The desks make room for it. Returns the width it takes (0 when not shown).
+ */
+let qrDrawn = "";
+function drawCheckinQr(opener) {
+  const L = opener.SeatingLook, wrap = document.querySelector(".popout-wrap");
+  let box = document.getElementById("popout-qr");
+  const pos = L && L.getQr ? L.getQr() : "off", info = pos !== "off" && L.qrNow ? L.qrNow() : null;
+  if (!info) { if (box) box.remove(); qrDrawn = ""; wrap.style.marginLeft = wrap.style.marginRight = ""; return 0; }
+  const want = { small: 0.2, medium: 0.28, large: 0.38 }[L.getQrSize()] || 0.28;
+  const size = Math.round(Math.max(120, Math.min(window.innerHeight * want * 1.25, window.innerWidth * want * 0.62)));
+  if (!box) {
+    box = document.createElement("div"); box.id = "popout-qr";
+    box.innerHTML = '<div class="pq-title">Check in 📱</div><div class="pq-code"></div><div class="pq-state"></div><div class="pq-note">School Wi-Fi only</div>';
+    document.body.appendChild(box);
+  }
+  box.className = `pq-${pos}`;
+  box.querySelector(".pq-state").textContent = info.state;
+  const key = `${info.url}|${size}`;
+  if (qrDrawn !== key) {
+    const holder = box.querySelector(".pq-code"); holder.textContent = "";
+    const draw = () => { holder.textContent = ""; try { new QRCode(holder, { text: info.url, width: size, height: size, correctLevel: QRCode.CorrectLevel.M }); qrDrawn = key; } catch (e) { holder.textContent = info.url; } };
+    if (window.QRCode) draw();
+    else if (!document.getElementById("pq-lib")) {
+      const sc = document.createElement("script"); sc.id = "pq-lib"; sc.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+      sc.onload = draw; sc.onerror = () => { holder.textContent = "The QR code couldn't load (check the internet connection)."; };
+      document.head.appendChild(sc);
+    }
+  }
+  const space = size + 40;
+  const left = /left$/.test(pos);
+  wrap.style.marginLeft = left ? `${space}px` : ""; wrap.style.marginRight = left ? "" : `${space}px`;
+  return space;
 }
 
 /** Returns "#ffffff" if `bgColorStr` (a computed "rgb(r,g,b)" string) is dark enough to need white text, or null to leave the theme's own default color in place. */

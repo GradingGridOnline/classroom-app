@@ -127,6 +127,7 @@
 <li><b>Attendance Codes</b> (a printed-chart section) — prints the letters and labels of the participation types and infractions from <b>Attendance → Settings</b>.</li>
 <li><b>Pop-out look</b> — draw the <b>Pop Out ↗</b> seating chart in the app's theme (<b>Theme-based</b>) or in a plain <b>Neutral bright</b> or <b>Neutral dark</b> look. An open pop-out changes right away. Kept on this computer.</li>
 <li><b>Pop-out desk outlines</b> — <b>Thin</b> (the theme's own), <b>Medium</b> or <b>Thick</b> desk outlines in the Pop Out ↗ chart, easier to see when projected.</li>
+<li><b>Pop-out check-in QR code</b> — shows the Attendance <b>phone check-in</b> QR code on the Pop Out ↗ chart: <b>Top left</b>, <b>Left</b>, <b>Bottom left</b>, <b>Top right</b>, <b>Right</b> or <b>Bottom right</b> (the desks move over to make room), <b>Small / Medium / Large</b>, with “Open until 9:15” under it. <b>Only during check-in time</b> (on at first): it appears when check-in opens and disappears when it closes, by itself. Needs phone check-in turned on for the course (Attendance → Settings).</li>
 <li><b>Label bank</b> — the labels you can put on a desk. Add or remove them here.</li>
 </ul>
 <p>To keep a student out of the chart, use the <b>Seating</b> toggle beside their name on the Attendance tab.</p>`);
