@@ -78,6 +78,7 @@ const AttendanceModule = {
       this.sessions = Array.isArray(data.sessions) ? data.sessions : [];
       this.records = data.records || {};
       this.notes = data.notes || {};
+      this.checkins = data.checkins && typeof data.checkins === "object" ? data.checkins : {}; // phone check-ins (js/attcheckin.js)
       const saved = data.settings || {};
       this.settings = {
         participationTypes: this._withFixedTypes(saved.participationTypes || defaults.participationTypes),
@@ -96,11 +97,13 @@ const AttendanceModule = {
         // labels for your own codes (older files kept them as "paper codes" meanings)
         typeLabels: { ...((saved.paperCodes && saved.paperCodes.meanings) || {}), ...(saved.typeLabels || (saved.paperCodes ? {} : defaults.typeLabels)) },
         infractionCodes: { ...((saved.paperCodes && saved.paperCodes.infractions) || {}), ...(saved.infractionCodes || {}) },
+        checkin: saved.checkin && typeof saved.checkin === "object" ? saved.checkin : null, // phone check-in settings (js/attcheckin.js)
       };
     } else {
       this.sessions = [];
       this.records = {};
       this.notes = {};
+      this.checkins = {};
       this.settings = defaults;
     }
   },
@@ -111,6 +114,7 @@ const AttendanceModule = {
       sessions: this.sessions,
       records: this.records,
       notes: this.notes,
+      checkins: this.checkins || {},
       settings: this.settings,
     });
   },

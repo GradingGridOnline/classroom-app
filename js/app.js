@@ -9133,7 +9133,7 @@ document.getElementById("update-template-btn").addEventListener("click", async (
     },
     {
       name: "attendance", mod: AttendanceModule, scoped: true,
-      snap: () => ({ sessions: AttendanceModule.sessions, records: AttendanceModule.records, notes: AttendanceModule.notes, settings: AttendanceModule.settings }),
+      snap: () => ({ sessions: AttendanceModule.sessions, records: AttendanceModule.records, notes: AttendanceModule.notes, checkins: AttendanceModule.checkins, settings: AttendanceModule.settings }),
     },
     {
       name: "scoring", mod: ScoringModule, scoped: true,

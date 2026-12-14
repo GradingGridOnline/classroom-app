@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Check in</title>
+  <style>
+    :root { --paper:#f6f5f1; --ink:#2b2a28; --soft:#6b6560; --green:#2f5233; --dark:#223d26; --line:#ddd8cd; --bad:#b3261e; --good:#1e7a3c; --warn:#8a5a00; }
+    * { box-sizing: border-box; }
+    body { margin:0; min-height:100vh; background:var(--paper); color:var(--ink); font:17px/1.5 -apple-system,"Segoe UI",Roboto,"Hiragino Sans","Noto Sans JP",sans-serif; display:flex; justify-content:center; padding:20px 14px; }
+    .card { width:100%; max-width:460px; background:#fff; border:1px solid var(--line); border-radius:10px; padding:22px 18px; align-self:flex-start; }
+    h1 { font:700 1.35rem Georgia,serif; color:var(--dark); margin:0 0 2px; }
+    .sub { color:var(--soft); margin:0 0 16px; font-size:.95rem; }
+    input[type=text] { width:100%; font:inherit; font-size:1.2rem; padding:12px; border:1.5px solid var(--line); border-radius:8px; letter-spacing:.04em; }
+    input:focus { outline:none; border-color:var(--green); box-shadow:0 0 0 3px rgba(47,82,51,.18); }
+    .hint { color:var(--soft); font-size:.88rem; margin:6px 0 0; }
+    .msg { min-height:1.4em; margin:0 0 12px; font-size:.95rem; } .msg.bad { color:var(--bad); }
+    .status { border-radius:10px; padding:10px 12px; margin:0 0 14px; font-size:.95rem; }
+    .status.open { background:#e8f4ea; color:var(--good); } .status.wait { background:#fff8db; color:var(--warn); } .status.off { background:#fdecea; color:var(--bad); }
+    button.primary { width:100%; font:inherit; font-weight:700; font-size:1.1rem; padding:15px; border:0; border-radius:10px; background:var(--green); color:#fff; cursor:pointer; margin-top:12px; }
+    button.primary:disabled { opacity:.6; cursor:default; }
+    button.link { background:none; border:0; color:var(--green); font:inherit; font-size:.9rem; text-decoration:underline; cursor:pointer; padding:0; margin-top:12px; }
+    .done { text-align:center; padding:8px 0; } .big { font-size:3.4rem; line-height:1; margin:4px 0 8px; }
+    .done.ok .big { color:var(--good); } .done.no .big { color:var(--bad); }
+    .done h2 { margin:0 0 4px; font:700 1.25rem Georgia,serif; } .done p { margin:4px 0; }
+    .who { font-weight:700; font-size:1.15rem; margin:0 0 4px; }
+    [hidden] { display:none !important; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1 id="title">Check in</h1>
+    <p id="sub" class="sub">Attendance</p>
+    <p id="state" class="status" hidden></p>
+    <p id="msg" class="msg" aria-live="polite"></p>
+
+    <form id="id-form" novalidate hidden>
+      <p id="me" class="who" hidden></p>
+      <label for="sid" id="sid-label" style="font-weight:600;display:block;margin-bottom:6px">Your School ID</label>
+      <input id="sid" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" />
+      <button id="go" class="primary" type="submit">Check in</button>
+      <button id="notme" class="link" type="button" hidden>Not you? Use another School ID</button>
+      <p class="hint">Connect to the school Wi-Fi first: a check-in from phone data (4G / 5G) or from outside school isn't accepted.</p>
+    </form>
+
+    <div id="done" class="done" hidden>
+      <div class="big" id="done-mark">✓</div>
+      <h2 id="done-title"></h2>
+      <p id="done-text"></p>
+      <button id="back" class="link" type="button">Back</button>
+    </div>
+  </main>
+
+  <script src="js/config.js?v=3b907427"></script>
+  <script>
+    (function () {
+      const cfg = (typeof APP_CONFIG !== "undefined" && APP_CONFIG.supabase) || {};
+      const token = new URLSearchParams(location.search).get("c") || "";
+      const $ = (id) => document.getElementById(id);
+      const store = (fn) => { try { return fn(window.localStorage); } catch (e) { return null; } };
+      const headers = () => { const h = { apikey: cfg.anonKey }; if (String(cfg.anonKey).startsWith("eyJ")) h.Authorization = "Bearer " + cfg.anonKey; return h; };
+      async function rpc(fn, args) {
+        const res = await fetch(cfg.url + "/rest/v1/rpc/" + fn, { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, headers()), body: JSON.stringify(args) });
+        if (!res.ok) throw new Error("http " + res.status);
+        return res.json();
+      }
+      const say = (t, bad) => { $("msg").textContent = t || ""; $("msg").className = "msg" + (bad ? " bad" : ""); };
+      const time = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); };
+      const when = (iso) => { const d = new Date(iso); if (isNaN(d)) return ""; const today = new Date().toDateString() === d.toDateString(); return today ? time(iso) : d.toLocaleString([], { weekday: "short", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }); };
+      // this phone's own random code (so the teacher can see one phone checking in several people)
+      const device = store((s) => { let d = s.getItem("ggo-ci-device"); if (!d) { d = Array.from(crypto.getRandomValues(new Uint8Array(12)), (x) => x.toString(16).padStart(2, "0")).join(""); s.setItem("ggo-ci-device", d); } return d; }) || "";
+      const sidKey = "ggo-ci-sid-" + token;
+      let busy = false;
+
+      function showState(info) {
+        const st = $("state"); st.hidden = false;
+        if (info.open_now && info.network_ok) { st.className = "status open"; st.textContent = `Check-in is open${info.class ? ` for class ${info.class}` : ""} until ${time(info.closes)}.`; }
+        else if (info.open_now) { st.className = "status off"; st.textContent = "You're not on the school Wi-Fi. Connect to it, then check in."; }
+        else { st.className = "status wait"; st.textContent = info.next_from ? `Check-in isn't open now. It opens ${when(info.next_from)}${info.next_class ? ` (class ${info.next_class})` : ""}.` : "Check-in isn't open now."; }
+      }
+      function done(ok, title, text) {
+        $("id-form").hidden = true; $("done").hidden = false;
+        if (ok) $("state").hidden = true; // (the banner was about before checking in)
+        $("done").className = "done " + (ok ? "ok" : "no");
+        $("done-mark").textContent = ok ? "✓" : "✗";
+        $("done-title").textContent = title; $("done-text").textContent = text || "";
+      }
+      function askId() {
+        $("done").hidden = true; $("id-form").hidden = false;
+        const saved = store((s) => s.getItem(sidKey));
+        $("sid").value = saved || "";
+        $("notme").hidden = !saved;
+        if (!saved) setTimeout(() => $("sid").focus(), 50);
+      }
+
+      async function start() {
+        if (!token || !cfg.url) { say("This link isn't complete. Scan the QR code again.", true); return; }
+        let info = null;
+        try { info = await rpc("att_info", { p_token: token }); } catch (e) { say("Couldn't reach the server. Check your connection and reload.", true); return; }
+        if (!info) { say("This check-in link isn't active. Ask your teacher.", true); return; }
+        $("title").textContent = info.title || "Check in";
+        document.title = `Check in — ${info.title || ""}`;
+        showState(info);
+        askId();
+      }
+
+      $("notme").addEventListener("click", () => { store((s) => s.removeItem(sidKey)); $("sid").value = ""; $("notme").hidden = true; $("sid").focus(); });
+      $("back").addEventListener("click", () => { say(""); start(); });
+      $("id-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (busy) return;
+        const sid = $("sid").value.normalize("NFKC").trim();
+        if (!sid) { say("Type your School ID.", true); return; }
+        busy = true; $("go").disabled = true; say("Checking in…");
+        try {
+          const r = await rpc("att_check_in", { p_token: token, p_school_id: sid, p_device: device });
+          say("");
+          const st = r && r.status;
+          if (st === "ok" || st === "already") {
+            store((s) => s.setItem(sidKey, sid));
+            done(true, st === "ok" ? "You're checked in" : "Already checked in", `${r.name}${r.class ? ` · class ${r.class}` : ""} · ${time(r.at)}`);
+          } else if (st === "bad_id") say("That School ID isn't on this class's list. Check it and try again.", true);
+          else if (st === "off_network") { store((s) => s.setItem(sidKey, sid)); done(false, "Not checked in", "You're not on the school Wi-Fi. Connect to it and try again. (Phone data and other networks aren't accepted.)"); }
+          else if (st === "not_now") { store((s) => s.setItem(sidKey, sid)); done(false, "Check-in isn't open now", r.next_from ? `It opens ${when(r.next_from)}${r.next_class ? ` (class ${r.next_class})` : ""}.` : "Ask your teacher."); }
+          else if (st === "closed") say("This check-in link isn't active any more. Ask your teacher.", true);
+          else say("Something went wrong. Try again.", true);
+        } catch (err) { say("Couldn't reach the server. Check your connection and try again.", true); }
+        busy = false; $("go").disabled = false;
+      });
+      start();
+    })();
+  </script>
+</body>
+</html>
