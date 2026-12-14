@@ -172,6 +172,7 @@
 <p>The big table of every student and every scoring item, plus attendance.</p>
 <ul>
 <li>Type scores straight into the boxes, or let an item pull its score from a tool.</li>
+<li><b>⇤ next-to</b> — the small button at the lower left of each item's heading moves that item's column right beside the student names, enlarged, so you can type its scores without looking across many columns (Enter goes to the next student; the row you are typing in is highlighted; it stays beside the names while you scroll). The bar above the table shows which item it is, <b>− / +</b> to zoom (remembered on this computer), and <b>Back to all columns</b> (or <b>✕ next-to</b> on the item) puts it back.</li>
 <li><b>Sources</b> — on an item, open its Sources panel to choose where its score comes from: a Progress Tracker (its Total Score, or a single column — see below), a Presentation Calc project, or a test/quiz from the Test &amp; Quiz Bank. Each source has a weight.</li>
 <li>Totals and weighted scores update as you type.</li>
 <li>Use <b>Scoring Settings → Edit Settings</b> to add categories, items, weights and tools.</li>

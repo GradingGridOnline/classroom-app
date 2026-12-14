@@ -128,6 +128,9 @@ let scoringSettingsEditing = true; // Scoring Settings has its own page in the S
 // Which item ids currently have their "Sources" panel expanded in the
 // Main Scores header — UI state only, not persisted.
 const itemScoreSourcesOpen = new Set();
+// Main Scores "next-to" view: one item's column moved right beside the student names (and enlarged) for typing scores in.
+let scoringNextTo = null; // the item id, or null
+let scoringNextToZoom = (() => { try { const z = Number(localStorage.getItem("ggo-nextto-zoom")); return z >= 0.8 && z <= 2.5 ? z : 1.25; } catch (e) { return 1.25; } })();
 let consultationDisplayMode = "percent"; // "percent" or "points" — Total Score in Student Consultation
 
 // Per-tool "Edit Settings" state for Scoring tool tabs (Table, etc.) —
@@ -3150,6 +3153,11 @@ function renderScoring() {
     el.scoringTable = freshTable;
   }
 
+  if (scoringNextTo && !ScoringModule.findItem(scoringNextTo)) scoringNextTo = null;
+  el.scoringTable.classList.toggle("nt-on", !!scoringNextTo);
+  el.scoringTable.style.setProperty("--nt-zoom", String(scoringNextToZoom));
+  renderNextToBar();
+
   const thead = document.createElement("thead");
   const { row1, row2 } = buildScoringHeaderRows();
   thead.append(row1, row2);
@@ -3160,8 +3168,37 @@ function renderScoring() {
     tbody.appendChild(buildScoringStudentRow(student));
   });
   el.scoringTable.appendChild(tbody);
+  if (scoringNextTo) placeNextToColumn();
 
   renderScoringSettings();
+}
+
+/** The next-to column sticks right beside the (frozen) student column. */
+function placeNextToColumn() {
+  const first = el.scoringTable.querySelector("thead th:first-child");
+  if (!first) return;
+  const set = () => el.scoringTable.style.setProperty("--nt-left", `${first.getBoundingClientRect().width}px`);
+  set(); requestAnimationFrame(set);
+}
+
+/** The next-to bar above Main Scores: which item is beside the names, zoom − / +, and the way back to the usual order. */
+function renderNextToBar() {
+  const wrap = el.scoringTable.closest(".attendance-table-wrap") || el.scoringTable.parentElement;
+  let bar = document.getElementById("scoring-nextto-bar");
+  if (!scoringNextTo) { if (bar) bar.remove(); return; }
+  if (!bar) { bar = document.createElement("div"); bar.id = "scoring-nextto-bar"; bar.className = "nt-bar"; wrap.parentElement.insertBefore(bar, wrap); }
+  bar.innerHTML = "";
+  const item = ScoringModule.findItem(scoringNextTo), cat = ScoringModule.categories.find((c) => c.items.some((i) => i.id === scoringNextTo));
+  const lab = document.createElement("span"); lab.className = "nt-label";
+  const bold = (t) => { const x = document.createElement("b"); x.textContent = t; return x; };
+  const hint = document.createElement("span"); hint.className = "hint"; hint.textContent = ` (out of ${item ? item.maxPoints : ""}) — type down the column; Enter goes to the next student`;
+  lab.append(bold("Next-to: "), document.createTextNode(`${cat ? cat.name : ""} › `), bold(item ? item.name : ""), hint);
+  const zoom = (d) => { scoringNextToZoom = Math.round(Math.min(2.5, Math.max(0.8, scoringNextToZoom + d)) * 100) / 100; try { localStorage.setItem("ggo-nextto-zoom", String(scoringNextToZoom)); } catch (e) {} el.scoringTable.style.setProperty("--nt-zoom", String(scoringNextToZoom)); pct.textContent = `${Math.round(scoringNextToZoom * 100)}%`; placeNextToColumn(); };
+  const b = (t, fn, title, cls) => { const x = document.createElement("button"); x.type = "button"; x.className = cls || "btn btn-ghost btn-small"; x.textContent = t; if (title) x.title = title; x.addEventListener("click", fn); return x; };
+  const pct = document.createElement("span"); pct.className = "nt-pct"; pct.textContent = `${Math.round(scoringNextToZoom * 100)}%`;
+  const zm = document.createElement("span"); zm.className = "nt-zoom";
+  zm.append(b("−", () => zoom(-0.1), "Smaller"), pct, b("+", () => zoom(0.1), "Larger"));
+  bar.append(lab, zm, b("Back to all columns", () => { scoringNextTo = null; renderScoring(); }, "Put the item back in its place among the other columns", "btn btn-primary btn-small"));
 }
 
 function buildScoringHeaderRows() {
@@ -3172,6 +3209,17 @@ function buildScoringHeaderRows() {
   studentTh.rowSpan = 2;
   studentTh.textContent = "Student";
   row1.appendChild(studentTh);
+
+  // next-to: the chosen item first, right beside the names
+  const pinned = scoringNextTo ? ScoringModule.findItem(scoringNextTo) : null;
+  if (pinned) {
+    const pc = ScoringModule.categories.find((c) => c.items.includes(pinned));
+    const th = document.createElement("th");
+    th.className = "category-header-cell nt-col";
+    th.textContent = pc ? pc.name : "";
+    row1.appendChild(th);
+    row2.appendChild(buildItemHeaderTh(pinned));
+  }
 
   const totalTh = document.createElement("th");
   totalTh.rowSpan = 2;
@@ -3184,13 +3232,28 @@ function buildScoringHeaderRows() {
   row1.appendChild(attendanceTh);
 
   ScoringModule.categories.forEach((category) => {
+    const items = category.items.filter((i) => i !== pinned);
+    if (pinned && category.items.length && !items.length) return; // its only item is next to the names
     const th = document.createElement("th");
     th.className = "category-header-cell";
-    th.colSpan = Math.max(1, category.items.length);
+    th.colSpan = Math.max(1, items.length);
     th.textContent = `${category.name} (${ScoringModule.categoryWeight(category.id)})`;
     row1.appendChild(th);
 
-    category.items.forEach((item) => {
+    items.forEach((item) => row2.appendChild(buildItemHeaderTh(item)));
+  });
+
+  const rawPointsTh = document.createElement("th");
+  rawPointsTh.rowSpan = 2;
+  rawPointsTh.textContent = "Raw Points";
+  rawPointsTh.title = "Points earned / maximum possible — every scoring item's max points plus Attendance";
+  row1.appendChild(rawPointsTh);
+
+  return { row1, row2 };
+}
+
+/** One item's header: name, points, then a footer with "next-to" (lower left) and Sources. */
+function buildItemHeaderTh(item) {
       const itemTh = document.createElement("th");
       itemTh.className = "item-header-cell";
 
@@ -3216,19 +3279,27 @@ function buildScoringHeaderRows() {
       });
       itemTh.appendChild(sourcesToggleBtn);
 
+      // footer: next-to (lower left) · Sources
+      const foot = document.createElement("div");
+      foot.className = "item-head-foot";
+      const on = scoringNextTo === item.id;
+      const nt = document.createElement("button");
+      nt.type = "button";
+      nt.className = "nt-btn" + (on ? " on" : "");
+      nt.textContent = on ? "✕ next-to" : "⇤ next-to";
+      nt.title = on ? "Put this item back among the other columns" : "Show this item right next to the student names, larger — for typing its scores in";
+      nt.addEventListener("click", () => {
+        scoringNextTo = on ? null : item.id;
+        renderScoring();
+        if (!on) requestAnimationFrame(() => { const w = el.scoringTable.closest(".attendance-table-wrap"); if (w) w.scrollLeft = 0; const f = el.scoringTable.querySelector(`tbody .scoring-score-input[data-item-id="${item.id}"]`); if (f) f.focus({ preventScroll: true }); });
+      });
+      sourcesToggleBtn.remove();
+      foot.append(nt, sourcesToggleBtn);
+      itemTh.appendChild(foot);
+      if (on) itemTh.classList.add("nt-col");
+
       if (isOpen) itemTh.appendChild(buildItemScoreSourcesPanel(item));
-
-      row2.appendChild(itemTh);
-    });
-  });
-
-  const rawPointsTh = document.createElement("th");
-  rawPointsTh.rowSpan = 2;
-  rawPointsTh.textContent = "Raw Points";
-  rawPointsTh.title = "Points earned / maximum possible — every scoring item's max points plus Attendance";
-  row1.appendChild(rawPointsTh);
-
-  return { row1, row2 };
+      return itemTh;
 }
 
 /**
@@ -3687,6 +3758,10 @@ function buildScoringStudentRow(student) {
   infoTd.appendChild(nameRow);
   tr.appendChild(infoTd);
 
+  // ----- next-to: the chosen item's box right beside the name -----
+  const pinned = scoringNextTo ? ScoringModule.findItem(scoringNextTo) : null;
+  if (pinned) tr.appendChild(buildScoringItemCell(student, pinned, tr));
+
   // ----- Total score: points primary, percent secondary -----
   const totalTd = document.createElement("td");
   totalTd.className = "attendance-stat-cell attendance-score-cell";
@@ -3704,9 +3779,22 @@ function buildScoringStudentRow(student) {
 
   // ----- One cell per item, grouped by category (no separate cell needed — colspan lives in the header) -----
   ScoringModule.categories.forEach((category) => {
-    category.items.forEach((item) => {
+    category.items.forEach((item) => { if (item !== pinned) tr.appendChild(buildScoringItemCell(student, item, tr)); });
+  });
+
+  // ----- Raw Points (unweighted sum of all earned points across categories) -----
+  const rawPointsTd = document.createElement("td");
+  rawPointsTd.className = "attendance-stat-cell scoring-rawpoints-cell";
+  fillRawPointsCell(rawPointsTd, student.id);
+  tr.appendChild(rawPointsTd);
+
+  return tr;
+}
+
+/** One item's score box for one student. */
+function buildScoringItemCell(student, item, tr) {
       const td = document.createElement("td");
-      td.className = "scoring-item-cell";
+      td.className = "scoring-item-cell" + (scoringNextTo === item.id ? " nt-col" : "");
 
       const input = document.createElement("input");
       input.type = "text";
@@ -3753,18 +3841,7 @@ function buildScoringStudentRow(student) {
       } else {
         td.appendChild(input);
       }
-
-      tr.appendChild(td);
-    });
-  });
-
-  // ----- Raw Points (unweighted sum of all earned points across categories) -----
-  const rawPointsTd = document.createElement("td");
-  rawPointsTd.className = "attendance-stat-cell scoring-rawpoints-cell";
-  fillRawPointsCell(rawPointsTd, student.id);
-  tr.appendChild(rawPointsTd);
-
-  return tr;
+      return td;
 }
 
 /** Raw Points cell: "earned / possible" with the percent underneath. Hover for the items / Attendance split. */
