@@ -3235,16 +3235,17 @@ function buildScoringHeaderRows() {
     const items = category.items.filter((i) => i !== pinned);
     if (pinned && category.items.length && !items.length) return; // its only item is next to the names
     const th = document.createElement("th");
-    th.className = "category-header-cell";
+    th.className = "category-header-cell cat-start";
     th.colSpan = Math.max(1, items.length);
     th.textContent = `${category.name} (${ScoringModule.categoryWeight(category.id)})`;
     row1.appendChild(th);
 
-    items.forEach((item) => row2.appendChild(buildItemHeaderTh(item)));
+    items.forEach((item, k) => { const ith = buildItemHeaderTh(item); if (!k) ith.classList.add("cat-start"); row2.appendChild(ith); });
   });
 
   const rawPointsTh = document.createElement("th");
   rawPointsTh.rowSpan = 2;
+  rawPointsTh.className = "cat-start"; // (closes the last category's group)
   rawPointsTh.textContent = "Raw Points";
   rawPointsTh.title = "Points earned / maximum possible — every scoring item's max points plus Attendance";
   row1.appendChild(rawPointsTh);
@@ -3779,12 +3780,12 @@ function buildScoringStudentRow(student) {
 
   // ----- One cell per item, grouped by category (no separate cell needed — colspan lives in the header) -----
   ScoringModule.categories.forEach((category) => {
-    category.items.forEach((item) => { if (item !== pinned) tr.appendChild(buildScoringItemCell(student, item, tr)); });
+    category.items.filter((item) => item !== pinned).forEach((item, k) => { const td = buildScoringItemCell(student, item, tr); if (!k) td.classList.add("cat-start"); tr.appendChild(td); }); // (the first item of each category: a thicker line before it)
   });
 
   // ----- Raw Points (unweighted sum of all earned points across categories) -----
   const rawPointsTd = document.createElement("td");
-  rawPointsTd.className = "attendance-stat-cell scoring-rawpoints-cell";
+  rawPointsTd.className = "attendance-stat-cell scoring-rawpoints-cell cat-start";
   fillRawPointsCell(rawPointsTd, student.id);
   tr.appendChild(rawPointsTd);
 
@@ -3795,49 +3796,81 @@ function buildScoringStudentRow(student) {
  * Typing scores down a column: when the student's row isn't wholly on screen, the view moves —
  * a row below the screen becomes the second row from the top (the student just done stays wholly visible above it,
  * and the following rows show beneath); a row above the screen comes down to the top.
- * "The top" is the first line not covered by anything (a header or bar stuck to the top of the screen). The move is
- * checked again over the next moments, so a late change on the page (a box refreshing above) can't push it off.
+ * "The top" is the first line not covered by anything stuck to the top of the screen. Scroll positions are set
+ * (not added to), and held for a moment, so the browser's own "show the box being typed in" (Safari does this
+ * after the move) can't push the rows out of place.
  */
-let scoringRowPin = null; // { prev, until }: the row just done, kept at the top for a moment after a move
+let scoringRowMoving = false; // Enter is moving the cursor: the box's own focus handler leaves the view to it
 function scoringScroller(tr) {
-  let sc = tr.closest("table").parentElement;
-  while (sc && sc !== document.body) { const cs = getComputedStyle(sc); if (/(auto|scroll)/.test(cs.overflowY) && sc.scrollHeight > sc.clientHeight + 1) return sc; sc = sc.parentElement; }
-  return null; // the page itself
+  // the box that scrolls the table up and down: an inner box, the page's <body> (Safari, with overflow-x hidden on it), or the window
+  let e = tr.closest("table").parentElement;
+  while (e && e !== document.documentElement) {
+    const cs = getComputedStyle(e);
+    if (/(auto|scroll)/.test(cs.overflowY) && e.scrollHeight > e.clientHeight + 1) return e;
+    e = e.parentElement;
+  }
+  return null;
+}
+function scoringView(sc) {
+  if (!sc || sc === document.body) return { top: 0, bottom: window.innerHeight };
+  const r = sc.getBoundingClientRect();
+  return { top: Math.max(0, r.top), bottom: Math.min(window.innerHeight, r.bottom) };
+}
+function scoringScrollBy(sc, d) {
+  if (Math.abs(d) < 1) return;
+  if (sc) { sc.scrollTop = sc.scrollTop + d; return; }
+  const before = window.scrollY;
+  window.scrollTo(window.scrollX, before + d);
+  if (window.scrollY === before && document.scrollingElement) document.scrollingElement.scrollTop = before + d; // (a page that scrolls its root element)
 }
 function scoringVisibleTop(tr, sc) {
-  const box = sc ? sc.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+  const v = scoringView(sc);
   const cell = tr.querySelector("td.nt-col") || tr.cells[Math.min(1, tr.cells.length - 1)] || tr.cells[0];
   const cr = cell.getBoundingClientRect(), x = Math.max(cr.left + 3, Math.min(cr.right - 3, cr.left + cr.width / 2));
-  const tbody = tr.parentElement, start = Math.max(0, box.top);
-  for (let y = start; y < start + (box.bottom - start) / 2; y += 2) { // the first line where the table's rows show through
+  const tbody = tr.parentElement;
+  for (let y = v.top; y < v.top + (v.bottom - v.top) / 2; y += 2) { // the first line where the table's rows show through
     const hit = document.elementFromPoint(x, y);
     if (!hit) break;
-    if (tbody.contains(hit) || !hit.closest || !hit.closest("thead, .nt-bar, header, nav, [class*='sticky'], [class*='-head'], [class*='-bar']")) return y;
+    if (tbody.contains(hit)) return y;
+    const st = getComputedStyle(hit.closest("thead, header, nav") || hit).position;
+    if (!hit.closest("thead, header, nav") && st !== "fixed" && st !== "sticky") return y; // ordinary page content: nothing covers this line
   }
-  return start;
+  return v.top;
+}
+function placeScoringRow(tr) {
+  const sc = scoringScroller(tr), v = scoringView(sc), top = scoringVisibleTop(tr, sc);
+  const r = tr.getBoundingClientRect(), prev = tr.previousElementSibling;
+  if (r.bottom > v.bottom + 0.5) { // below the screen: the row just done at the top, this one second
+    scoringScrollBy(sc, (prev ? prev.getBoundingClientRect().top : r.top) - top);
+  } else if (r.top < top - 0.5) scoringScrollBy(sc, r.top - top); // above it: to the top
 }
 function keepScoringRowInView(tr) {
   if (!tr || !tr.isConnected) return;
-  const sc = scoringScroller(tr);
-  const bottom = sc ? sc.getBoundingClientRect().bottom : window.innerHeight;
-  const top = scoringVisibleTop(tr, sc);
-  const r = tr.getBoundingClientRect(), prev = tr.previousElementSibling;
-  let delta = 0;
-  if (r.bottom > bottom + 0.5) { delta = (prev ? prev.getBoundingClientRect().top : r.top) - top; if (prev) scoringRowPin = { prev, row: tr, until: Date.now() + 900 }; }
-  else if (r.top < top - 0.5) delta = r.top - top;
-  if (Math.abs(delta) >= 1) { if (sc) sc.scrollTop += delta; else window.scrollBy(0, delta); }
-  // hold the row just done at the top for a moment, in case something on the page shifts after the move
-  if (scoringRowPin && scoringRowPin.row === tr && !keepScoringRowInView.holding) {
-    keepScoringRowInView.holding = true;
-    const hold = () => {
-      const pin = scoringRowPin;
-      if (!pin || Date.now() > pin.until || !pin.prev.isConnected || document.activeElement && document.activeElement.closest("tr") !== pin.row) { keepScoringRowInView.holding = false; return; }
-      const d = pin.prev.getBoundingClientRect().top - scoringVisibleTop(pin.row, sc);
-      if (Math.abs(d) >= 1) { if (sc) sc.scrollTop += d; else window.scrollBy(0, d); }
-      requestAnimationFrame(hold);
-    };
-    requestAnimationFrame(hold);
-  }
+  placeScoringRow(tr);
+}
+/**
+ * Enter: work out where the view should be BEFORE the cursor moves (from the page as it is now), move the cursor,
+ * then set the view there and hold it for a moment — so a browser that scrolls to the new box on its own
+ * (Safari does, on focus and select) is put back.
+ */
+function scoringEnterMove(nextRow, nextInput) {
+  const sc = scoringScroller(nextRow), at = () => (sc ? sc.scrollTop : window.scrollY);
+  const v = scoringView(sc), top = scoringVisibleTop(nextRow, sc), r = nextRow.getBoundingClientRect(), prev = nextRow.previousElementSibling;
+  let want = at();
+  if (r.bottom > v.bottom + 0.5) want += (prev ? prev.getBoundingClientRect().top : r.top) - top; // the row just done at the top, the new one second
+  else if (r.top < top - 0.5) want += r.top - top;
+  scoringRowMoving = true;
+  try { nextInput.focus({ preventScroll: true }); nextInput.select(); } finally { scoringRowMoving = false; }
+  const until = Date.now() + 600, token = (scoringEnterMove.token = (scoringEnterMove.token || 0) + 1);
+  const hold = () => {
+    if (token !== scoringEnterMove.token || Date.now() > until) return; // a newer Enter takes over
+    if (document.activeElement !== nextInput) return;
+    if (Math.abs(at() - want) >= 1) scoringScrollBy(sc, want - at());
+  };
+  hold();
+  const frames = () => { hold(); if (token === scoringEnterMove.token && Date.now() <= until && document.activeElement === nextInput) requestAnimationFrame(frames); };
+  requestAnimationFrame(frames);
+  [0, 30, 80, 200, 400].forEach((ms) => setTimeout(hold, ms));
 }
 
 /** One item's score box for one student. */
@@ -3848,7 +3881,7 @@ function buildScoringItemCell(student, item, tr) {
       const input = document.createElement("input");
       input.type = "text";
       input.className = "scoring-score-input";
-      input.addEventListener("focus", () => keepScoringRowInView(tr)); // a row partly off screen comes fully into view
+      input.addEventListener("focus", () => { if (!scoringRowMoving) keepScoringRowInView(tr); }); // a row partly off screen comes fully into view
       input.dataset.itemId = item.id;
       input.value = ScoringModule.getRecord(student.id, item.id);
       input.placeholder = `/${item.maxPoints}`;
@@ -3870,11 +3903,7 @@ function buildScoringItemCell(student, item, tr) {
         const nextRow = tr.nextElementSibling;
         if (!nextRow) return;
         const nextInput = nextRow.querySelector(`.scoring-score-input[data-item-id="${item.id}"]`);
-        if (nextInput) {
-          nextInput.focus({ preventScroll: true });
-          nextInput.select();
-          keepScoringRowInView(nextRow);
-        }
+        if (nextInput) scoringEnterMove(nextRow, nextInput);
       });
 
       const itemSources = ScoringModule.getItemScoreSources(item.id);
