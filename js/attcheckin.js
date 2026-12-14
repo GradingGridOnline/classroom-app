@@ -166,6 +166,15 @@
     catch (e) { status(e.message, true); }
     finally { pending = false; }
   }
+  // every minute while Attendance is on screen (and the browser tab is in front), without waiting for a click
+  setInterval(() => {
+    const panel = document.getElementById("attendance-panel");
+    if (!CI.cfg || !A.currentCourseId || !(A.settings && A.settings.checkin && A.settings.checkin.token)) return;
+    if (document.hidden || !panel || panel.hidden || !panel.offsetParent) return;
+    const ae = document.activeElement;
+    if (ae && panel.contains(ae) && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) return; // not while you're typing or choosing in it
+    sync(false);
+  }, 20000);
   const origRender = window.renderAttendance;
   window.renderAttendance = function () {
     const r = origRender.apply(this, arguments);
