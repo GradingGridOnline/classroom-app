@@ -2475,3 +2475,7 @@ main.card { padding-left: 14px; padding-right: 14px; }
 :is(.pcp-host, .cmq-host, .pg-host, .sg-host) .jr-bookwrap.jr-pad { padding-left: 10px !important; padding-right: 10px !important; margin-left: 0 !important; margin-right: 0 !important; }
 /* the course-tab band bleeds to the card's edges: match the card's (now thinner) side padding */
 .main-tab-row { margin-left: -14px; margin-right: -14px; padding-left: 14px; padding-right: 14px; }
+
+/* Roster: the Special Needs checkboxes sit in the middle of their column (not stretched like text boxes) */
+th.roster-sn-th, td.roster-sn-cell { text-align: center !important; }
+input.roster-sn-cb, [data-theme] input.roster-sn-cb { display: inline-block; width: auto !important; min-width: 0 !important; margin: 0 !important; vertical-align: middle; }

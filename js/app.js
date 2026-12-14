@@ -1003,9 +1003,10 @@ function renderRosterCopyRow() {
 /** Special Needs: a checkbox (used by the "Students with Special Needs" section of the printed seating chart). */
 function makeSpecialNeedsCell(student) {
   const td = document.createElement("td");
-  td.style.textAlign = "center";
+  td.className = "roster-sn-cell";
   const cb = document.createElement("input");
   cb.type = "checkbox";
+  cb.className = "roster-sn-cb";
   cb.checked = !!student.specialNeeds;
   cb.title = "Special needs";
   cb.addEventListener("change", () => RosterModule.updateStudent(student.id, { specialNeeds: cb.checked }));
