@@ -3791,6 +3791,27 @@ function buildScoringStudentRow(student) {
   return tr;
 }
 
+/**
+ * Typing scores down a column: when the student's row isn't wholly on screen, the view moves —
+ * a row below the screen becomes the second row from the top (the one just typed stays above it, and the
+ * following rows show beneath); a row above the screen comes down to the top.
+ */
+function keepScoringRowInView(tr) {
+  if (!tr || !tr.isConnected) return;
+  let sc = tr.closest("table").parentElement;
+  while (sc && sc !== document.body) { const cs = getComputedStyle(sc); if (/(auto|scroll)/.test(cs.overflowY) && sc.scrollHeight > sc.clientHeight + 1) break; sc = sc.parentElement; }
+  const win = !sc || sc === document.body;
+  const box = win ? { top: 0, bottom: window.innerHeight } : sc.getBoundingClientRect();
+  const head = tr.closest("table").tHead, hr = head ? head.getBoundingClientRect() : null;
+  const top = hr && hr.top <= box.top + 1 && hr.bottom > box.top && hr.bottom < box.bottom - 40 ? hr.bottom : box.top; // below a header stuck to the top
+  const r = tr.getBoundingClientRect();
+  let delta = 0;
+  if (r.bottom > box.bottom) { const prev = tr.previousElementSibling; delta = (prev ? prev.getBoundingClientRect().top : r.top) - top; }
+  else if (r.top < top) delta = r.top - top;
+  if (!delta) return;
+  if (win) window.scrollBy(0, delta); else sc.scrollTop += delta;
+}
+
 /** One item's score box for one student. */
 function buildScoringItemCell(student, item, tr) {
       const td = document.createElement("td");
@@ -3799,6 +3820,7 @@ function buildScoringItemCell(student, item, tr) {
       const input = document.createElement("input");
       input.type = "text";
       input.className = "scoring-score-input";
+      input.addEventListener("focus", () => keepScoringRowInView(tr)); // a row partly off screen comes fully into view
       input.dataset.itemId = item.id;
       input.value = ScoringModule.getRecord(student.id, item.id);
       input.placeholder = `/${item.maxPoints}`;
@@ -3821,8 +3843,9 @@ function buildScoringItemCell(student, item, tr) {
         if (!nextRow) return;
         const nextInput = nextRow.querySelector(`.scoring-score-input[data-item-id="${item.id}"]`);
         if (nextInput) {
-          nextInput.focus();
+          nextInput.focus({ preventScroll: true });
           nextInput.select();
+          keepScoringRowInView(nextRow);
         }
       });
 
