@@ -118,6 +118,11 @@
     #popout-qr.pq-top-left { top:14px; left:14px; } #popout-qr.pq-top-right { top:14px; right:14px; }
     #popout-qr.pq-bottom-left { bottom:14px; left:14px; } #popout-qr.pq-bottom-right { bottom:14px; right:14px; }
     #popout-qr.pq-middle-left { top:50%; left:14px; transform:translateY(-50%); } #popout-qr.pq-middle-right { top:50%; right:14px; transform:translateY(-50%); }
+    #popout-qr.pq-top { top:14px; left:50%; transform:translateX(-50%); } #popout-qr.pq-bottom { bottom:14px; left:50%; transform:translateX(-50%); }
+    /* above / below the desks: the card lies on its side (code beside the words) to take less height */
+    #popout-qr.pq-top, #popout-qr.pq-bottom { display:grid; grid-template-columns:auto auto; grid-template-areas:"code title" "code state" "code note"; align-items:center; column-gap:16px; text-align:left; padding:10px 18px 10px 10px; }
+    #popout-qr.pq-top .pq-code, #popout-qr.pq-bottom .pq-code { grid-area:code; } #popout-qr.pq-top .pq-title, #popout-qr.pq-bottom .pq-title { grid-area:title; align-self:end; margin:0; }
+    #popout-qr.pq-top .pq-state, #popout-qr.pq-bottom .pq-state { grid-area:state; margin:0; } #popout-qr.pq-top .pq-note, #popout-qr.pq-bottom .pq-note { grid-area:note; align-self:start; }
   </style>
 </head>
 <body>
@@ -132,6 +137,6 @@
     <p id="popout-status" class="popout-status"></p>
   </div>
 
-  <script src="js/popout.js?v=a55aa625"></script>
+  <script src="js/popout.js?v=0a353554"></script>
 </body>
 </html>

@@ -332,6 +332,20 @@
 [data-theme="tron-legacy"] .sc-host .sc-statusbar { background:rgba(255,179,71,.07); border-bottom-color:rgba(0,217,255,.25); }
 /* the Pop-out look switch in Settings */
 .sc-lookseg { display:inline-flex; gap:6px; flex-wrap:wrap; margin:4px 0 14px; }
+/* the pop-out check-in QR code's place: a little screen with eight spots around the desks */
+.sc-qrpick { display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin:4px 0 10px; }
+.sc-qrscreen { position:relative; width:220px; height:138px; border:2px solid var(--ink-soft); border-radius:6px; background:color-mix(in srgb, var(--ink) 6%, transparent); }
+.sc-qrdesks { position:absolute; left:50%; top:50%; transform:translate(-50%, -50%); display:grid; grid-template-columns:repeat(4, 18px); gap:4px; }
+.sc-qrdesks i { display:block; height:11px; border:1px solid var(--ink-soft); border-radius:2px; opacity:.7; }
+.sc-qrspot { position:absolute; width:30px; height:30px; padding:0; border:1.5px dashed var(--ink-soft); border-radius:4px; background:transparent; color:var(--ink-soft); font-size:15px; line-height:1; cursor:pointer; opacity:.75; }
+.sc-qrspot:hover { opacity:1; border-style:solid; }
+.sc-qrspot.on { opacity:1; border:2px solid var(--green); background:var(--green); color:#fff; }
+.sc-qr-top-left { top:6px; left:6px; } .sc-qr-top { top:6px; left:calc(50% - 15px); } .sc-qr-top-right { top:6px; right:6px; }
+.sc-qr-middle-left { top:calc(50% - 15px); left:6px; } .sc-qr-middle-right { top:calc(50% - 15px); right:6px; }
+.sc-qr-bottom-left { bottom:6px; left:6px; } .sc-qr-bottom { bottom:6px; left:calc(50% - 15px); } .sc-qr-bottom-right { bottom:6px; right:6px; }
+.sc-qrside { display:flex; flex-direction:column; align-items:flex-start; gap:6px; }
+[data-theme="tron-legacy"] .sc-qrspot.on { background:#00d9ff; border-color:#00d9ff; color:#00121a; }
+[data-theme="tron-legacy"] .sc-qrscreen { border-color:rgba(0,217,255,.55); }
 `;
   document.head.appendChild(css);
   window.SeatingPad = { fit: fitSoon, show: (k) => { cur = k; show(); } };

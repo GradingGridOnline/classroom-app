@@ -69,9 +69,9 @@ function render() {
   const DESK_ASPECT = 2 / 1;
   const reservedHeight = 80;
   // minus the page's padding (8px each side) and the 4px gaps between desks, so the edge desks aren't cut off
-  const qrSpace = drawCheckinQr(opener); // the check-in QR code's column, if shown
-  const availableWidth = window.innerWidth * 0.99 - 16 - qrSpace - (seating.cols - 1) * 4;
-  const availableHeight = window.innerHeight - reservedHeight - (seating.rows - 1) * 4;
+  const qr = drawCheckinQr(opener); // the room the check-in QR code takes, beside or above / below the desks
+  const availableWidth = window.innerWidth * 0.99 - 16 - qr.w - (seating.cols - 1) * 4;
+  const availableHeight = window.innerHeight - reservedHeight - qr.h - (seating.rows - 1) * 4;
   // Convert the width budget into an equivalent height budget (at the
   // target aspect ratio) so both constraints can be compared directly,
   // then take whichever is tighter.
@@ -133,15 +133,16 @@ function render() {
 }
 
 /**
- * The Attendance phone check-in QR code (Seating Chart Settings → Pop-out check-in QR code): in a corner or the middle
- * of the left / right side. The desks make room for it. Returns the width it takes (0 when not shown).
+ * The Attendance phone check-in QR code (Seating Chart Settings → Pop-out check-in QR code): in a corner, or the middle
+ * of a side (top, bottom, left, right). The desks make room for it. Returns the room it takes: { w, h }.
  */
 let qrDrawn = "";
 function drawCheckinQr(opener) {
   const L = opener.SeatingLook, wrap = document.querySelector(".popout-wrap");
   let box = document.getElementById("popout-qr");
   const pos = L && L.getQr ? L.getQr() : "off", info = pos !== "off" && L.qrNow ? L.qrNow() : null;
-  if (!info) { if (box) box.remove(); qrDrawn = ""; wrap.style.marginLeft = wrap.style.marginRight = ""; return 0; }
+  const clear = () => { wrap.style.marginLeft = wrap.style.marginRight = wrap.style.marginTop = wrap.style.marginBottom = ""; };
+  if (!info) { if (box) box.remove(); qrDrawn = ""; clear(); return { w: 0, h: 0 }; }
   const want = { small: 0.2, medium: 0.28, large: 0.38 }[L.getQrSize()] || 0.28;
   const size = Math.round(Math.max(120, Math.min(window.innerHeight * want * 1.25, window.innerWidth * want * 0.62)));
   if (!box) {
@@ -162,10 +163,15 @@ function drawCheckinQr(opener) {
       document.head.appendChild(sc);
     }
   }
+  clear();
+  if (pos === "top" || pos === "bottom") { // above / below the desks
+    const h = (box.offsetHeight || size + 100) + 20;
+    wrap.style[pos === "top" ? "marginTop" : "marginBottom"] = `${h}px`;
+    return { w: 0, h };
+  }
   const space = size + 40;
-  const left = /left$/.test(pos);
-  wrap.style.marginLeft = left ? `${space}px` : ""; wrap.style.marginRight = left ? "" : `${space}px`;
-  return space;
+  wrap.style[/left$/.test(pos) ? "marginLeft" : "marginRight"] = `${space}px`;
+  return { w: space, h: 0 };
 }
 
 /** Returns "#ffffff" if `bgColorStr` (a computed "rgb(r,g,b)" string) is dark enough to need white text, or null to leave the theme's own default color in place. */

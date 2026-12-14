@@ -1811,7 +1811,29 @@ function renderSeatingSettings() {
     const mkSeg = (opts, cur, set) => { const sg = document.createElement("div"); sg.className = "sc-lookseg"; sg.setAttribute("role", "radiogroup");
       opts.forEach(([k, t]) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; const on = cur === k; b.className = `btn btn-small ${on ? "btn-primary" : "btn-ghost"}`; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(on)); b.addEventListener("click", () => { set(k); renderSeatingSettings(); }); sg.appendChild(b); });
       return sg; };
-    body.appendChild(mkSeg([["off", "Off"], ["top-left", "Top left"], ["middle-left", "Left"], ["bottom-left", "Bottom left"], ["top-right", "Top right"], ["middle-right", "Right"], ["bottom-right", "Bottom right"]], window.SeatingLook.getQr(), (k) => window.SeatingLook.setQr(k)));
+    // where: a little picture of the screen — click one of the eight places around the desks, or Off
+    {
+      const cur = window.SeatingLook.getQr();
+      const pick = document.createElement("div"); pick.className = "sc-qrpick";
+      const scr = document.createElement("div"); scr.className = "sc-qrscreen"; scr.setAttribute("role", "radiogroup"); scr.setAttribute("aria-label", "Where the QR code goes on the pop-out");
+      const desks = document.createElement("div"); desks.className = "sc-qrdesks";
+      for (let i = 0; i < 12; i++) desks.appendChild(document.createElement("i"));
+      scr.appendChild(desks);
+      [["top-left", "Top left"], ["top", "Top"], ["top-right", "Top right"], ["middle-left", "Left"], ["middle-right", "Right"], ["bottom-left", "Bottom left"], ["bottom", "Bottom"], ["bottom-right", "Bottom right"]].forEach(([k, t]) => {
+        const b = document.createElement("button"); b.type = "button"; b.className = `sc-qrspot sc-qr-${k}${cur === k ? " on" : ""}`; b.title = t; b.setAttribute("aria-label", t);
+        b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(cur === k)); b.textContent = "▦";
+        b.addEventListener("click", () => { window.SeatingLook.setQr(k); renderSeatingSettings(); });
+        scr.appendChild(b);
+      });
+      const side = document.createElement("div"); side.className = "sc-qrside";
+      const offB = document.createElement("button"); offB.type = "button"; offB.textContent = "Off"; offB.className = `btn btn-small ${cur === "off" ? "btn-primary" : "btn-ghost"}`;
+      offB.addEventListener("click", () => { window.SeatingLook.setQr("off"); renderSeatingSettings(); });
+      const names = { "top-left": "Top left", top: "Top", "top-right": "Top right", "middle-left": "Left", "middle-right": "Right", "bottom-left": "Bottom left", bottom: "Bottom", "bottom-right": "Bottom right" };
+      const now = document.createElement("span"); now.className = "hint"; now.textContent = cur === "off" ? "Not shown. Click a place on the screen to show it there." : `Shown: ${names[cur] || cur}.`;
+      side.append(offB, now);
+      pick.append(scr, side);
+      body.appendChild(pick);
+    }
     if (window.SeatingLook.getQr() !== "off") {
       body.appendChild(mkSeg([["small", "Small"], ["medium", "Medium"], ["large", "Large"]], window.SeatingLook.getQrSize(), (k) => window.SeatingLook.setQrSize(k)));
       const ol = document.createElement("label"); ol.className = "sc-qr-only";
