@@ -303,7 +303,8 @@
 .ci-qr-code { display:flex; justify-content:center; margin:0 auto 12px; } .ci-qr-code img, .ci-qr-code canvas { max-width:72vmin; height:auto !important; }
 .ci-qr-url { font:12px ui-monospace,monospace; color:#555; word-break:break-all; margin-bottom:12px; }
 .ci-qr-bar { display:flex; gap:8px; justify-content:center; }
-@media print { body > *:not(.ci-qr-ov) { display:none !important; } .ci-qr-ov { position:static; background:none; } .ci-qr-bar { display:none; } }
+/* only while the QR overlay is open — otherwise every other print (seating chart, reports) came out blank */
+@media print { body:has(> .ci-qr-ov) > *:not(.ci-qr-ov) { display:none !important; } .ci-qr-ov { position:static; background:none; } .ci-qr-bar { display:none; } }
 `;
   document.head.appendChild(st);
 })();
