@@ -4156,7 +4156,8 @@ function renderScoringToolView(tool, container) {
   const oldBody = container.querySelector(".jr-pad-detbody");
   const oldScreen = oldBody && oldBody.closest(".jr-pad-screen");
   const keep = oldBody ? { key: oldBody.dataset.key || "", top: oldBody.scrollTop, h: oldScreen ? oldScreen.style.height : "" } : null;
-  container.style.minHeight = `${container.offsetHeight}px`; // no collapse while it's rebuilt
+  const keepH = container.offsetHeight;
+  container.style.minHeight = `${keepH}px`; // no collapse while it's rebuilt (held until the new datapad is sized)
   container.innerHTML = "";
   if (!renderFn) {
     const p = document.createElement("p");
@@ -4165,10 +4166,14 @@ function renderScoringToolView(tool, container) {
     container.appendChild(p);
     return;
   }
-  try { renderFn(tool, container); } finally { container.style.minHeight = ""; }
+  try { renderFn(tool, container); } finally {
+    if (keepH && container.querySelector(".jr-pad-screen")) requestAnimationFrame(() => requestAnimationFrame(() => { container.style.minHeight = ""; }));
+    else container.style.minHeight = "";
+  }
   if (keep) {
     const nb = container.querySelector(".jr-pad-detbody");
     if (nb && (nb.dataset.key || "") === keep.key) {
+      nb.style.animation = "none"; // same page redrawn (e.g. a rubric added): no Tron wipe-in — that was the flash
       const sc = nb.closest(".jr-pad-screen");
       if (sc && keep.h && !sc.style.height) sc.style.height = keep.h;
       nb.scrollTop = keep.top;
