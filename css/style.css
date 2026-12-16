@@ -1897,7 +1897,7 @@ textarea {
      (just invisible), so its full height still counts toward the
      document's total printable height, causing extra blank pages to
      get generated past whatever #print-area itself needs. */
-  body > *:not(#print-area) {
+  body > *:not(#print-area):not(.ci-qr-ov) { /* .ci-qr-ov: the check-in QR overlay prints itself (attcheckin.js) */
     display: none !important;
   }
   #print-area {
