@@ -17,7 +17,7 @@
   // tabs that open underneath; Focused — the Index beside the picked project with all its sections at once.
   const VIEWS = [["normal", "Expanded view", "Every project listed full width; its coloured tabs open its sections underneath"], ["focused", "Focused view", "The Index beside the picked project, with all its sections"]];
   let view = "normal"; try { const v = localStorage.getItem("ggo-pcp-view2"); if (VIEWS.some((x) => x[0] === v)) view = v; } catch (e) {}
-  const TAB_COL = { bridge: "pg-q-none", groups: "pg-q-grp", rubrics: "pg-q-photo", templates: "pg-q-qr", scores: "pg-q-text", print: "pg-q-fb", shared: "pg-q-rub" };
+  const TAB_COL = { bridge: "pg-q-none", groups: "pg-q-grp", rubrics: "pg-q-photo", templates: "pg-q-qrm", scores: "pg-q-text", print: "pg-q-fb", shared: "pg-q-rub" };
   const tabOpen = new Map(); // projectId (or "shared") -> its open tab ("" = closed)
   // collapsed sections (remembered on this computer)
   const shut = new Set((() => { try { return JSON.parse(localStorage.getItem("ggo-pcp-shut") || "[]"); } catch (e) { return []; } })());
@@ -26,6 +26,8 @@
   const scrollAt = new Map(); // "toolId|projectId|page" -> scrollTop of the big screen, kept across redraws
   const hosts = new Set();
 
+  /** A project's sections, numbered in this order: 1 Bridge … 5 Print/Email Scores, 6 QR Forms. */
+  const KEYS = (cfg) => ["bridge", ...order(cfg).filter((k) => k !== "templates"), "scores", "print", "templates"];
   function order(cfg) {
     const o = Array.isArray(cfg.padOrder) ? cfg.padOrder.filter((k) => MOVABLE.includes(k)) : [];
     MOVABLE.forEach((k) => { if (!o.includes(k)) o.push(k); });
@@ -54,7 +56,7 @@
     if (key === "scores") return [plural(groups.length, "group"), plural(cols.filter((c) => c.kind !== "peer").length, "rubric column")].join(" · ");
     if (key === "groups") return [plural((project.roster || []).length, "student"), plural(groups.length, "group"), project.sourceBankName ? `from ${project.sourceBankName}` : ""].filter(Boolean).join(" · ");
     if (key === "rubrics") return `${(project.teacherRubrics || []).length} teacher · ${(project.audienceRubrics || []).length} audience`;
-    if (key === "templates") return plural((project.scoreUploads || []).length, "QR form");
+    if (key === "templates") return "Teacher · Audience · Peer evaluation — " + plural((project.scoreUploads || []).length, "form");
     if (key === "bridge") { const n = window.QuizPage ? QuizPage.projectBridge(tool.id, project.id).length : 0; return n ? `→ ${plural(n, "Main Scores item")}` : "not connected to Main Scores"; }
     if (key === "print") return "comments · group and student score pages · email as PDF";
     return "Reuse a project's setup in any course";
@@ -125,12 +127,11 @@
     const expanded = view === "normal";
     // an entry: its row in a card with (picked) Rename / Delete and (Expanded view) its sections as tabs; an open tab's section below it
     const entry = (r, on, id, keys, pickIt, p) => {
-      // a card: the project half (its row, buttons, tabs and open section), then the QR Form Manager half
+      // a card: the project's row, buttons, tabs (1 Bridge … 6 QR Forms) and its open section
       const card = mk("div", `cmq-card${on ? " on" : ""}`), wrap = mk("div", `cmq-entry${on ? " on" : ""}`); wrap.appendChild(r); card.appendChild(wrap);
       if (on && p) wrap.appendChild(manage(p));
       rowsEl.appendChild(card);
       if (!expanded) return;
-      const tail = () => { if (p) card.appendChild(qrmOf(tool, p, container)); }; // the QR Form Manager: last, under any open section
       const cur = tabOpen.get(id) || "";
       const strip = mk("div", `cmq-tabs${on ? " on" : ""}`);
       keys.forEach((k, i) => {
@@ -140,7 +141,7 @@
         strip.appendChild(t);
       });
       wrap.appendChild(strip);
-      if (!cur || !keys.includes(cur)) { tail(); return; }
+      if (!cur || !keys.includes(cur)) return;
       wrap.classList.add("open");
       const below = mk("div", "cmq-open pcp-body");
       card.appendChild(below);
@@ -149,7 +150,6 @@
       catch (e) { panel.appendChild(mk("p", "hint", `Couldn't show this section: ${e.message}`)); }
       below.appendChild(panel);
       foldSubs(panel);
-      tail();
     };
     const go = (k) => { presentationToolPage.set(tool.id, k); rerender(); };
     const pick = (pid, k) => { presentationToolProject.set(tool.id, pid); presentationToolPage.set(tool.id, k); rerender(); };
@@ -167,7 +167,7 @@
       r.append(top, mk("span", "jr-pad-t pcp-ptitle", p.name), mk("span", "jr-pad-s", sub));
       r.addEventListener("click", () => pick(p.id, "settings"));
       r.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === r) { e.preventDefault(); pick(p.id, "settings"); } });
-      entry(r, on, p.id, ["bridge", ...order(cfg).filter((k) => k !== "templates"), "scores", "print"], () => pick(p.id, "settings"), p);
+      entry(r, on, p.id, KEYS(cfg), () => pick(p.id, "settings"), p);
     });
     if (window.SharedProjectsModule && SharedProjectsModule.buildSection) {
       cat("Library", 1);
@@ -241,7 +241,7 @@
   function settingsList(tool, cfg, project, container, jump, db) {
     const box = mk("div", "pcp-list");
     let n = 0, jumpEl = null;
-    ["bridge", ...order(cfg).filter((k) => k !== "templates"), "scores", "print"].forEach((k) => {
+    KEYS(cfg).forEach((k) => {
       const sec = mk("section", `pcp-sec ${SEC_CLASS[k]}${shut.has(k) && k !== jump ? " shut" : ""}`);
       const head = mk("div", "pcp-sechead");
       const tg = mk("button", "pcp-sectoggle"); tg.type = "button";
@@ -258,19 +258,11 @@
       box.appendChild(sec);
       if (k === jump) jumpEl = sec;
     });
-    box.appendChild(qrmOf(tool, project, container)); // the QR forms: the QR Form Manager, under the project's own sections
-    if (jump === "templates") jumpEl = box.lastElementChild;
     if (jumpEl) requestAnimationFrame(() => { db.scrollTop = jumpEl.offsetTop; });
     foldSubs(box);
     return box;
   }
 
-  /** The project's QR Form Manager: its Teacher, Audience and Peer evaluation forms (the same blue panel as under a quiz). */
-  function qrmOf(tool, project, container) {
-    const ups = project.scoreUploads || [], nOpen = ups.filter((u) => u.token).length;
-    return GGOQRM.build({ key: `p|${project.id}`, open: view !== "normal", facts: `${plural(ups.length, "form")}${nOpen ? ` · ● ${nOpen} open` : ""}`,
-      body: () => sectionBody("templates", tool, project, container), after: (b) => foldSubs(b) });
-  }
   /** One section's contents. The Bridge: the project's Gateway (forms in → View Scores → Main Scores out). */
   function sectionBody(k, tool, project, container) {
     const body = mk("div", "pcp-secbody");
@@ -371,6 +363,8 @@
 
   const css = mk("style");
   css.textContent = `
+/* 6 QR Forms: blue (the forms' own colour everywhere) */
+.pcp-host :is(.cmq-tab, .cmq-tabpanel).pg-q-qrm { --qc:#2f6fd1; } [data-theme="tron-legacy"] .pcp-host :is(.cmq-tab, .cmq-tabpanel).pg-q-qrm { --qc:#4f8bff; }
 .pcp-host .jr-pad-screen, [data-theme] .pcp-host .jr-pad-screen { grid-template-columns:minmax(220px, 24%) 1fr !important; }
 /* the screen's sections look like the index: a thin category band (sticky while you scroll) over plain content */
 .pcp-host .pcp-body { padding:0 !important; }
@@ -394,7 +388,7 @@
 .pcp-host .pcp-list { display:flex; flex-direction:column; gap:14px; padding:14px 16px 24px; }
 .pcp-host .pcp-sec { --sc:#3d6fb6; border:1px solid var(--line); border-left:5px solid var(--sc); border-radius:10px; overflow:clip; }
 .pcp-host .pcp-sec-c1 { --sc:#3d6fb6; } .pcp-host .pcp-sec-c2 { --sc:#8a4fbf; } .pcp-host .pcp-sec-c3 { --sc:#c07a1c; } .pcp-host .pcp-sec-c4 { --sc:#2f8f6b; }
-.pcp-host .pcp-sec-bridge { --sc:var(--cmq-edge, #2f5233); } .pcp-host .pcp-sec-groups { --sc:#a88a12; } .pcp-host .pcp-sec-rubrics { --sc:#c07a1c; } .pcp-host .pcp-sec-qr { --sc:#b4443c; } .pcp-host .pcp-sec-scores { --sc:#2f8f6b; } .pcp-host .pcp-sec-print { --sc:#8a4fbf; }
+.pcp-host .pcp-sec-bridge { --sc:var(--cmq-edge, #2f5233); } .pcp-host .pcp-sec-groups { --sc:#a88a12; } .pcp-host .pcp-sec-rubrics { --sc:#c07a1c; } .pcp-host .pcp-sec-qr { --sc:#2f6fd1; } .pcp-host .pcp-sec-scores { --sc:#2f8f6b; } .pcp-host .pcp-sec-print { --sc:#8a4fbf; }
 .cmq-tab.pg-q-grp, .cmq-tabpanel.pg-q-grp { --qc:#a88a12; } [data-theme="tron-legacy"] .cmq-tab.pg-q-grp, [data-theme="tron-legacy"] .cmq-tabpanel.pg-q-grp { --qc:#f2d33c; }
 .pcp-host .pcp-sec.cmq-tabpanel, [data-theme] .pcp-host .pcp-sec.cmq-tabpanel { --sc:var(--qc); border:0; border-left:4px solid var(--qc); border-radius:0; background:color-mix(in srgb, var(--qc) 12%, transparent); overflow:visible; }
 .pcp-host .cmq-tabpanel > .pcp-secbody { padding:0 0 12px; }
@@ -453,7 +447,7 @@
 [data-theme="tron-legacy"] .pcp-host .pcp-grip { color:#4fe0ff; }
 [data-theme="tron-legacy"] .pcp-host .pcp-sec-c1 { --sc:#00d9ff; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-c2 { --sc:#c792ff; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-c3 { --sc:#ffb347; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-c4 { --sc:#3dffb0; }
 [data-theme="tron-legacy"] .pcp-host .pcp-sec-print { --sc:#c792ff; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-bridge { --sc:var(--cmq-edge); }
-[data-theme="tron-legacy"] .pcp-host .pcp-sec-groups { --sc:#f2d33c; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-rubrics { --sc:#ffb347; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-qr { --sc:#ff6b6b; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-scores { --sc:#3dffb0; }
+[data-theme="tron-legacy"] .pcp-host .pcp-sec-groups { --sc:#f2d33c; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-rubrics { --sc:#ffb347; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-qr { --sc:#4f8bff; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-scores { --sc:#3dffb0; }
 [data-theme="tron-legacy"] .pcp-host .pcp-sec { border-color:rgba(0,217,255,.3); border-left-color:var(--sc); background:rgba(0,217,255,.02); }
 [data-theme="tron-legacy"] .pcp-host .pcp-sechead { background:color-mix(in srgb, var(--sc) 14%, #071319); border-bottom-color:color-mix(in srgb, var(--sc) 40%, transparent); }
 [data-theme="tron-legacy"] .pcp-host .pcp-sectitle { color:var(--sc); text-shadow:0 0 8px color-mix(in srgb, var(--sc) 40%, transparent); }

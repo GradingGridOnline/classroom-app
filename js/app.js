@@ -6250,9 +6250,6 @@ const DEFAULT_AUDIENCE_INSTRUCTIONS =
 
 const PRES_KIND_LABEL = { teacher: "Teacher Scores", audience: "Audience Scores", peer: "Peer Evaluation" };
 
-// Which data sets have their Control Settings panel open; which of its sections are folded (all forms).
-const presTrayOpen = new Set();
-const presCsShut = new Set((() => { try { return JSON.parse(localStorage.getItem("ggo-pres-cs-shut") || "[]"); } catch (e) { return []; } })());
 // Which data sets have their comment-phrases editor open (under the set).
 const presPhraseOpen = new Set();
 // A phrase change reaches an open form shortly after you stop typing.
@@ -6431,7 +6428,7 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
     tr2.className = "pres-ds-actions";
 
     const useTd = document.createElement("td");
-    useTd.rowSpan = 3; // its info line, its buttons line, and the Control Menu tray
+    useTd.rowSpan = 3; // its info line, its buttons line, and its settings
     useTd.className = "pres-ds-use";
     if (ticks) { // this set counts or not (Fill in the blank, Comparative, Averaged)
       const l = document.createElement("label");
@@ -6497,7 +6494,7 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
     tr.appendChild(countTd);
 
     const actionsTd = document.createElement("td");
-    actionsTd.colSpan = 1; // under the data set's name; the Control Menu takes the three columns to its right
+    actionsTd.colSpan = 4; // the form's main buttons, across the row (its settings are all shown below, on the same field)
     actionsTd.className = "pres-ds-buttons";
     const btns = {};
     if (!set.token) {
@@ -6552,7 +6549,7 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
     btns.view = action(actionsTd, expanded.has(set.id) ? "Hide Data" : "View Data", async () => {
       const on = !expanded.has(set.id);
       if (on) expanded.add(set.id); else expanded.delete(set.id);
-      if (btns.viewShow) btns.viewShow(on); else rerender(); // opens right below, in Control Settings
+      if (btns.viewShow) btns.viewShow(on); else rerender(); // opens right below, in its Responses line
     });
     btns.del = action(actionsTd, "Delete", async () => {
       if (!confirm(`Delete the data set "${set.name}"?${set.token ? " Its QR code will stop working." : ""} Scores already placed in the grid are not changed.`)) {
@@ -6679,78 +6676,31 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
     const divider = document.createElement("span");
     divider.className = "pres-ds-divider";
     divider.setAttribute("aria-hidden", "true");
-    // ===== Main line: [Enter by hand] · Show QR Code (or Launch New QR Code) · indicators; on the right the
-    // Control Settings bar, which slides down a panel with collapsible sections:
-    //   Form: Time limit · Attempts · Show left · Style (its name) — Responses: Get Responses · View Data (data opens
-    //   there) — Comments: On/Off with the phrase editor below — QR code & data set: Close QR Code · Delete
-    const csOpen = presTrayOpen.has(set.id);
-    const menuBtn = document.createElement("button");
-    menuBtn.type = "button";
-    menuBtn.className = "btn btn-small pres-ds-menubtn";
-    menuBtn.textContent = csOpen ? "Control Settings ▴" : "Control Settings ▾";
-    menuBtn.setAttribute("aria-expanded", String(csOpen));
-    menuBtn.title = "Time limit, attempts, style, responses, data, comments, close / delete";
-    const menuTd = document.createElement("td");
-    menuTd.colSpan = 3;
-    menuTd.className = "pres-ds-menucell";
-    menuTd.appendChild(menuBtn);
+    // ===== Main line: [Enter by hand] · Show QR Code (or Launch New QR Code). Below it, always shown, one labelled
+    // line each: Form (Time limit · Attempts · Show left · Style) — Instructions — Responses (Get Responses · View Data,
+    // the data opens there) — Comments (On/Off and the phrase editor) — QR code & data set (Close QR Code · Delete)
     const tr3 = document.createElement("tr");
     tr3.className = "pres-ds-trayrow";
     const trayTd = document.createElement("td");
     trayTd.colSpan = 4;
     tr3.appendChild(trayTd);
 
-    // indicators beside the two main buttons
-    const ind = document.createElement("span");
-    ind.className = "pres-ds-ind";
     const styleName = () => (set.style && set.style.name) || "Default";
-    const drawChips = () => {
-      ind.textContent = "";
-      const chip = (text, tip, on) => { const c = document.createElement("span"); c.className = `pres-ds-chip${on ? " on" : ""}`; c.textContent = text; c.title = tip; ind.appendChild(c); };
-      if (kind === "teacher" || kind === "audience") {
-        const cOn = ScoringModule.presentationSetComments(project, set, kind);
-        chip(cOn ? "💬 on" : "💬 off", `Comments are ${cOn ? "on" : "off"}`, cOn);
-        chip(set.timeLimit ? `⏱ ${set.timeLimit} min` : "⏱ none", set.timeLimit ? `Time limit: ${set.timeLimit} min from login` : "No time limit", !!set.timeLimit);
-      }
-      chip(set.maxAttempts ? `↻ ${set.maxAttempts}${set.showAttempts === false ? " (hidden)" : ""}` : "↻ ∞", set.maxAttempts ? `${set.maxAttempts} attempt(s) per person${set.showAttempts === false ? "; attempts left are hidden" : ""}` : "Unlimited attempts", !!set.maxAttempts);
-      chip(`🎨 ${styleName()}`, `Form style: ${styleName()}`, !!set.style);
-    };
-    drawChips();
 
     // the panel
     const tray = document.createElement("div");
-    tray.className = `pres-ds-tray pres-cs${csOpen ? " open" : ""}`;
+    tray.className = "pres-ds-tray pres-cs open pres-cs-flat";
     const trayIn = document.createElement("div");
     trayIn.className = "pres-ds-trayin";
     tray.appendChild(trayIn);
-    const csHead = document.createElement("div");
-    csHead.className = "pres-cs-head";
-    const csTitle = document.createElement("span");
-    csTitle.textContent = "Control Settings";
-    const csFor = document.createElement("span");
-    csFor.className = "pres-cs-for";
-    csFor.textContent = set.name;
-    csHead.append(csTitle, csFor);
-    trayIn.appendChild(csHead);
-    const sec = (key, title) => {
-      const shutNow = presCsShut.has(key);
+    const sec = (key, title) => { // a labelled line (the label on the left, like Counted by)
       const box = document.createElement("div");
-      box.className = `pres-cs-sec${shutNow ? " shut" : ""}`;
-      const h = document.createElement("button");
-      h.type = "button";
-      h.className = "pres-cs-sechead";
-      h.setAttribute("aria-expanded", String(!shutNow));
-      h.textContent = `${shutNow ? "▸" : "▾"} ${title}`;
+      box.className = `pres-cs-sec pres-cs-sec-${key}`;
+      const h = document.createElement("span");
+      h.className = "pres-cs-label";
+      h.textContent = title;
       const bodyEl = document.createElement("div");
       bodyEl.className = "pres-cs-secbody";
-      h.addEventListener("click", () => {
-        const sh = !box.classList.contains("shut");
-        box.classList.toggle("shut", sh);
-        h.textContent = `${sh ? "▸" : "▾"} ${title}`;
-        h.setAttribute("aria-expanded", String(!sh));
-        if (sh) presCsShut.add(key); else presCsShut.delete(key);
-        try { localStorage.setItem("ggo-pres-cs-shut", JSON.stringify([...presCsShut])); } catch (e) {}
-      });
       box.append(h, bodyEl);
       trayIn.appendChild(box);
       return bodyEl;
@@ -6813,18 +6763,11 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
     // 4 · QR code & data set: close the QR code, delete the set
     const s4 = sec("manage", "QR code & data set");
     line(s4, btns.close, btns.del);
-    // the indicators (and the style's name) follow what changes in the panel
-    ["change", "click"].forEach((ev) => trayIn.addEventListener(ev, () => setTimeout(() => { drawChips(); styleLab.textContent = `Style: ${styleName()}`; }, 0)));
-    menuBtn.addEventListener("click", () => {
-      const now = !tray.classList.contains("open");
-      tray.classList.toggle("open", now);
-      if (now) presTrayOpen.add(set.id); else presTrayOpen.delete(set.id);
-      menuBtn.textContent = now ? "Control Settings ▴" : "Control Settings ▾";
-      menuBtn.setAttribute("aria-expanded", String(now));
-    });
-    actionsTd.append(...[btns.launch, btns.show].filter(Boolean), ind);
+    // the style's name follows a change
+    ["change", "click"].forEach((ev) => trayIn.addEventListener(ev, () => setTimeout(() => { styleLab.textContent = `Style: ${styleName()}`; }, 0)));
+    actionsTd.append(...[btns.launch, btns.show].filter(Boolean));
     trayTd.appendChild(tray);
-    tr2.append(actionsTd, menuTd);
+    tr2.append(actionsTd);
     tbody.append(tr, tr2, tr3);
     table.appendChild(tbody);
   });
@@ -6958,7 +6901,7 @@ function buildPresGatewayScores(tool, project, kind) {
  * Peer evaluation → View Scores (each student's total as Main Scores receives it, and what each input brings) → the
  * Main Scores items that take this project (edited in place).
  */
-/** How one kind of a project's QR forms is counted (its Scoring mode), for the QR Form Manager. */
+/** How one kind of a project's QR forms is counted (its Scoring mode), for 6 QR Forms. */
 function presModeInput(tool, project, container, kind, label) {
   const rerender = () => renderScoringToolView(tool, container);
   return {
@@ -7084,7 +7027,21 @@ function buildPresentationTemplatesPage(tool, cfg, container) {
     timerInput.addEventListener("input", () => { try { localStorage.setItem(`ggo-pres-timer-${kind}`, timerInput.value.trim()); } catch (e) {} });
     timerWrap.appendChild(timerInput);
     timerWrap.appendChild(document.createTextNode("minutes per student (blank = no limit)"));
-    if (kind === "peer") { bar.appendChild(timerWrap); body.appendChild(bar); } // Teacher / Audience: each form has its own
+    if (kind === "peer") { // Peer: its settings (instructions, highest score, time limit) on one labelled line; Teacher / Audience: each form has its own
+      bar.style.marginTop = "";
+      bar.appendChild(timerWrap);
+      const setRow = document.createElement("div");
+      setRow.className = "pres-qf-set";
+      const lab = document.createElement("span");
+      lab.className = "pres-cs-label";
+      lab.textContent = "Settings";
+      const setBody = document.createElement("div");
+      setBody.className = "pres-qf-setbody";
+      body.querySelectorAll(":scope > .pres-qf-peerset").forEach((x) => setBody.appendChild(x));
+      setBody.appendChild(bar);
+      setRow.append(lab, setBody);
+      body.appendChild(setRow);
+    }
 
     const explain = document.createElement("p");
     explain.className = "hint";
@@ -7123,7 +7080,7 @@ function buildPresentationTemplatesPage(tool, cfg, container) {
     "Audience forms",
     "Students scan the QR code and type their School ID, then score every other group on the Active Audience Rubrics. They can leave a comment for each group."
   );
-  // Instructions are set on each QR form (Control Settings → Instructions)
+  // Instructions are set on each QR form (its Instructions line)
   // Comments on/off is set on each QR form (its buttons line)
   finishSection(audience);
 
@@ -7134,7 +7091,7 @@ function buildPresentationTemplatesPage(tool, cfg, container) {
     "Students scan the QR code and type their School ID, then rate each member of their own group from 0 to the highest score below."
   );
   const peerRow = document.createElement("div");
-  peerRow.className = "mapping-row";
+  peerRow.className = "mapping-row pres-qf-peerset";
   const peerInstructions = makeTextarea(
     settings.peerInstructions,
     "Instructions (leave blank for the standard instructions, which use the highest score below)",

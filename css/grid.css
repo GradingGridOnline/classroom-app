@@ -1420,31 +1420,41 @@ html[data-textsize="large"] { font-size: 118%; }
 .ggo-qrm-countk { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--qrm); padding-top: 5px; }
 .ggo-qrm-count > .hint { margin: 4px 0 0; }
 
-/* Presentation Calc QR Form Manager: each kind of form (Teacher, Audience, Peer evaluation) is one field in its own
-   colour — its heading, Counted by, settings, forms and New QR Form all inside it */
+/* Presentation Calc 6 QR Forms: each kind of form (Teacher, Audience, Peer evaluation) is one field in its own colour —
+   its heading, Counted by, settings, every form with all its settings shown (no Control Settings button) and New QR Form */
 .pres-qf-teacher { --qf: #0f8f7a; } .pres-qf-audience { --qf: #7c4dd6; } .pres-qf-peer { --qf: #c8611a; }
 [data-theme="tron-legacy"] .pres-qf-teacher { --qf: #2ee6c4; } [data-theme="tron-legacy"] .pres-qf-audience { --qf: #b48cff; } [data-theme="tron-legacy"] .pres-qf-peer { --qf: #ff9a5c; }
-:is(html, [data-theme]) .ggo-qrm.ggo-qrm .pres-section.pres-qf.pres-qf {
-  --sc: var(--qf); --cs: var(--qf);
-  margin: 0 0 14px !important; padding: 0 12px 12px !important;
+:is(html, [data-theme]) .pcp-host .pres-section.pres-qf.pres-qf {
+  --sc: var(--qf);
+  margin: 12px 12px 14px !important; padding: 0 12px 12px !important; overflow: visible;
   border: 1.5px solid color-mix(in srgb, var(--qf) 60%, transparent) !important; border-left: 6px solid var(--qf) !important; border-radius: 6px !important;
   background: color-mix(in srgb, var(--qf) 9%, var(--paper, transparent)) !important; }
-:is(html, [data-theme]) .ggo-qrm.ggo-qrm .pres-section.pres-qf.pres-qf > .pres-section-head {
+:is(html, [data-theme]) .pcp-host .pres-section.pres-qf.pres-qf > .pres-section-head {
+  position: static !important; display: flex; align-items: center; gap: 8px;
   margin: 0 -12px 10px !important; padding: 7px 12px !important; border: 0 !important; border-bottom: 1.5px solid var(--qf) !important; border-radius: 0 !important;
-  background: color-mix(in srgb, var(--qf) 28%, transparent) !important; font-size: 0.95rem !important; }
+  background: color-mix(in srgb, var(--qf) 28%, transparent) !important; color: var(--ink) !important; font-size: 0.95rem !important; font-weight: 700 !important; letter-spacing: normal !important; text-transform: none !important; }
+[data-theme="tron-legacy"] .pcp-host .pres-section.pres-qf.pres-qf > .pres-section-head { color: #e8f4ff !important; }
+.pcp-host .pres-qf > .pres-section-body { padding: 0 !important; display: flex; flex-direction: column; gap: 8px; }
+.pres-qf p.result:empty { display: none; }
 .pres-qf .ggo-qrm-countk { color: var(--qf); }
 .pres-qf .pres-dataset-table .pres-ds-info > td:not(.pres-ds-use),
 [data-theme="tron-legacy"] .pres-qf .pres-dataset-table .pres-ds-info > td:not(.pres-ds-use) { border-bottom-color: var(--qf); }
-.pres-qf .pres-dataset-table { --cs: var(--qf); }
-.pres-qf .pres-dataset-table .btn.pres-ds-menubtn { color: #fff; }
-:is([data-theme="tron-legacy"], [data-theme="cyberpunk"], [data-theme="dark"]) .pres-qf .pres-dataset-table .btn.pres-ds-menubtn { color: #0d1b24; }
 .pres-qf .pres-dataset-table th { color: var(--qf); border-bottom-color: color-mix(in srgb, var(--qf) 55%, transparent); }
 .pres-qf .pres-dataset-inuse td, [data-theme] .pres-qf .pres-dataset-inuse td { background: color-mix(in srgb, var(--qf) 13%, transparent); }
-.pres-qf .pres-ds-chip.on, [data-theme="tron-legacy"] .pres-qf .pres-ds-chip.on { border-color: var(--qf); color: var(--qf); }
-[data-theme="tron-legacy"] .pres-qf .pres-ds-chip { border-color: color-mix(in srgb, var(--qf) 40%, transparent); }
 .pres-qf :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
 [data-theme] .pres-qf :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { border-color: color-mix(in srgb, var(--qf) 70%, transparent) !important; }
 .pres-qf .btn.pres-qf-add, [data-theme] .pres-qf .btn.pres-qf-add { border-color: var(--qf); color: var(--qf); font-weight: 700; }
 .pres-qf .btn.pres-qf-add:hover { background: color-mix(in srgb, var(--qf) 16%, transparent); }
 .pres-qf .pres-ds-addbar { margin-top: 8px; }
-.pres-qf .pres-dataset-table .pres-cs-head { background: color-mix(in srgb, var(--qf) 24%, transparent); border-bottom-color: var(--qf); }
+/* each form's settings: always shown, one labelled line each (label on the left, like Counted by) */
+:is(html, [data-theme]) .pres-dataset-table .pres-cs-flat.pres-cs-flat.open .pres-ds-trayin.pres-ds-trayin { margin: 0 0 8px; padding: 2px 0 0; border: 0; border-top: 1px dashed color-mix(in srgb, var(--qf, var(--line)) 45%, transparent); border-radius: 0; background: none; overflow: visible; }
+.pres-dataset-table .pres-cs-flat .pres-cs-sec { display: grid; grid-template-columns: 9em 1fr; gap: 4px 10px; align-items: start; padding: 6px 4px; border-bottom: 1px dashed color-mix(in srgb, var(--qf, var(--line)) 30%, transparent); }
+.pres-dataset-table .pres-cs-flat .pres-cs-sec:last-child { border-bottom: 0; }
+.pres-dataset-table .pres-cs-flat .pres-cs-secbody { padding: 0; gap: 6px; min-width: 0; }
+.pres-cs-label { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--qf, var(--green)); padding-top: 6px; }
+.pres-dataset-table .pres-ds-trayrow > td { padding: 0 8px; }
+/* Peer evaluation's own settings: a labelled line like Counted by */
+.pres-qf-set { display: grid; grid-template-columns: 96px 1fr; gap: 6px 10px; align-items: start; padding: 2px 4px 6px; }
+.pres-qf-set > .pres-cs-label { padding-top: 6px; }
+.pres-qf-setbody { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.pres-qf-setbody .mapping-row, .pres-qf-setbody .panel-toolbar-buttons { margin: 0 !important; }
