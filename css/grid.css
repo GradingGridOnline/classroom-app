@@ -1419,3 +1419,32 @@ html[data-textsize="large"] { font-size: 118%; }
 .ggo-qrm-count { display: grid; grid-template-columns: 96px 1fr; gap: 6px 10px; align-items: start; padding: 2px 4px 6px; }
 .ggo-qrm-countk { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--qrm); padding-top: 5px; }
 .ggo-qrm-count > .hint { margin: 4px 0 0; }
+
+/* Presentation Calc QR Form Manager: each kind of form (Teacher, Audience, Peer evaluation) is one field in its own
+   colour — its heading, Counted by, settings, forms and New QR Form all inside it */
+.pres-qf-teacher { --qf: #0f8f7a; } .pres-qf-audience { --qf: #7c4dd6; } .pres-qf-peer { --qf: #c8611a; }
+[data-theme="tron-legacy"] .pres-qf-teacher { --qf: #2ee6c4; } [data-theme="tron-legacy"] .pres-qf-audience { --qf: #b48cff; } [data-theme="tron-legacy"] .pres-qf-peer { --qf: #ff9a5c; }
+:is(html, [data-theme]) .ggo-qrm.ggo-qrm .pres-section.pres-qf.pres-qf {
+  --sc: var(--qf); --cs: var(--qf);
+  margin: 0 0 14px !important; padding: 0 12px 12px !important;
+  border: 1.5px solid color-mix(in srgb, var(--qf) 60%, transparent) !important; border-left: 6px solid var(--qf) !important; border-radius: 6px !important;
+  background: color-mix(in srgb, var(--qf) 9%, var(--paper, transparent)) !important; }
+:is(html, [data-theme]) .ggo-qrm.ggo-qrm .pres-section.pres-qf.pres-qf > .pres-section-head {
+  margin: 0 -12px 10px !important; padding: 7px 12px !important; border: 0 !important; border-bottom: 1.5px solid var(--qf) !important; border-radius: 0 !important;
+  background: color-mix(in srgb, var(--qf) 28%, transparent) !important; font-size: 0.95rem !important; }
+.pres-qf .ggo-qrm-countk { color: var(--qf); }
+.pres-qf .pres-dataset-table .pres-ds-info > td:not(.pres-ds-use),
+[data-theme="tron-legacy"] .pres-qf .pres-dataset-table .pres-ds-info > td:not(.pres-ds-use) { border-bottom-color: var(--qf); }
+.pres-qf .pres-dataset-table { --cs: var(--qf); }
+.pres-qf .pres-dataset-table .btn.pres-ds-menubtn { color: #fff; }
+:is([data-theme="tron-legacy"], [data-theme="cyberpunk"], [data-theme="dark"]) .pres-qf .pres-dataset-table .btn.pres-ds-menubtn { color: #0d1b24; }
+.pres-qf .pres-dataset-table th { color: var(--qf); border-bottom-color: color-mix(in srgb, var(--qf) 55%, transparent); }
+.pres-qf .pres-dataset-inuse td, [data-theme] .pres-qf .pres-dataset-inuse td { background: color-mix(in srgb, var(--qf) 13%, transparent); }
+.pres-qf .pres-ds-chip.on, [data-theme="tron-legacy"] .pres-qf .pres-ds-chip.on { border-color: var(--qf); color: var(--qf); }
+[data-theme="tron-legacy"] .pres-qf .pres-ds-chip { border-color: color-mix(in srgb, var(--qf) 40%, transparent); }
+.pres-qf :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
+[data-theme] .pres-qf :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { border-color: color-mix(in srgb, var(--qf) 70%, transparent) !important; }
+.pres-qf .btn.pres-qf-add, [data-theme] .pres-qf .btn.pres-qf-add { border-color: var(--qf); color: var(--qf); font-weight: 700; }
+.pres-qf .btn.pres-qf-add:hover { background: color-mix(in srgb, var(--qf) 16%, transparent); }
+.pres-qf .pres-ds-addbar { margin-top: 8px; }
+.pres-qf .pres-dataset-table .pres-cs-head { background: color-mix(in srgb, var(--qf) 24%, transparent); border-bottom-color: var(--qf); }

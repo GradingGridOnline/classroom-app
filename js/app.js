@@ -7021,6 +7021,7 @@ function buildPresentationTemplatesPage(tool, cfg, container) {
   // The instructions for you (how the section works) pop out from the ⓘ in its header.
   const addSection = (kind, title, hintText) => {
     const { section, body } = makePresSection(title);
+    section.classList.add("pres-qf", `pres-qf-${kind}`); // one field per kind of form, each in its own colour (grid.css)
     const head = section.querySelector(".pres-section-head");
     const info = document.createElement("div");
     info.className = "pres-info-pop";
@@ -7058,7 +7059,7 @@ function buildPresentationTemplatesPage(tool, cfg, container) {
     bar.style.marginTop = "14px";
     const add = document.createElement("button");
     add.type = "button";
-    add.className = "btn btn-ghost btn-small";
+    add.className = "btn btn-ghost btn-small pres-qf-add";
     add.textContent = "New QR Form";
     add.title = "Adds an empty data set; use its row's Launch New QR Code button to collect answers into it";
     add.addEventListener("click", () => {
@@ -7096,8 +7097,8 @@ function buildPresentationTemplatesPage(tool, cfg, container) {
     status.textContent = presFormStatus.get(key) || "";
     body.appendChild(status);
 
-    // how this kind of form is counted (its Scoring mode), above its forms
-    body.appendChild(GGOGateway.countBox(kind === "peer" ? { note: "Each group's average peer rating (every Peer evaluation form counts)." } : presModeInput(tool, cfg, container, kind, PRES_KIND_LABEL[kind])));
+    // how this kind of form is counted (its Scoring mode): first in the field, under its heading
+    info.after(GGOGateway.countBox(kind === "peer" ? { note: "Each group's average peer rating (every Peer evaluation form counts)." } : presModeInput(tool, cfg, container, kind, PRES_KIND_LABEL[kind])));
     body.appendChild(buildPresDataSetTable(tool, cfg, container, kind, status));
     const addBar = document.createElement("div");
     addBar.className = "panel-toolbar-buttons pres-ds-addbar";
