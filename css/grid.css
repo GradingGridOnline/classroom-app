@@ -1458,3 +1458,4 @@ html[data-textsize="large"] { font-size: 118%; }
 .pres-qf-set > .pres-cs-label { padding-top: 6px; }
 .pres-qf-setbody { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .pres-qf-setbody .mapping-row, .pres-qf-setbody .panel-toolbar-buttons { margin: 0 !important; }
+.cmq-host .pres-qf-quiz > .pres-section-body { padding-top: 12px !important; }
