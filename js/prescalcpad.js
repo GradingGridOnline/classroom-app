@@ -363,8 +363,6 @@
 
   const css = mk("style");
   css.textContent = `
-/* 6 QR Forms: blue (the forms' own colour everywhere) */
-.pcp-host :is(.cmq-tab, .cmq-tabpanel).pg-q-qrm { --qc:#2f6fd1; } [data-theme="tron-legacy"] .pcp-host :is(.cmq-tab, .cmq-tabpanel).pg-q-qrm { --qc:#4f8bff; }
 .pcp-host .jr-pad-screen, [data-theme] .pcp-host .jr-pad-screen { grid-template-columns:minmax(220px, 24%) 1fr !important; }
 /* the screen's sections look like the index: a thin category band (sticky while you scroll) over plain content */
 .pcp-host .pcp-body { padding:0 !important; }

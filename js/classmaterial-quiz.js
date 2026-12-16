@@ -510,7 +510,7 @@
     }), "btn btn-ghost btn-small cmq-close-qr", "Collect this form's responses, then stop its link and QR code"));
   }
   // ---------- QR forms of a quiz (in this course): the gateway table, like the Presentation Calc's ----------
-  const qgTray = new Set(), qgData = new Set(); // open Control Settings / View answers
+  const qgData = new Set(); // forms whose answers are shown (View Answers)
   /** The quiz's Gateway (the same panel as a Presentation Calc project's): QR forms in (Scoring mode) → View Scores → Main Scores out. */
   function quizGatewayBox(host, here, it, quiz, isSurvey, mode, ensure, regrade, test) {
     const roster = (window.RosterModule && RosterModule.students) || [];
@@ -524,7 +524,6 @@
       out: { links, status: links.length ? `Live: ${n} of ${roster.length} student${roster.length === 1 ? "" : "s"} have a score going through.` : "", editor: () => QuizPage.bridgeEditor(here.toolId, here.id, async () => { await saveNow(); draw(host, true); }) },
     });
   }
-  const qgShut = new Set((() => { try { return JSON.parse(localStorage.getItem("ggo-pres-cs-shut") || "[]"); } catch (e) { return []; } })());
   /** Mark sheets (print / read scans) for a quiz in this course; saved scans become a paper form. */
   function openMarkSheets(host, here, it, quiz, tab, formId) {
     if (!window.OMR) return;
@@ -577,35 +576,16 @@
       if (when && !isNaN(when)) wt.title = when.toLocaleString();
       tr.appendChild(wt);
       tr.appendChild(mk("td", "", `${n}${mine.length > n ? ` (${mine.length} tries)` : ""}`));
-      // main line: Show QR Code + indicators; Control Settings on the right
-      const actionsTd = mk("td", "pres-ds-buttons");
+      // main line: Show QR Code (Add scans); then all its settings, always shown, one labelled line each
+      const actionsTd = mk("td", "pres-ds-buttons"); actionsTd.colSpan = 4;
       if (f.open) actionsTd.appendChild(b("Show QR Code", () => QuizPage.showQr(here.toolId, here.id, f.id), "btn btn-ghost btn-small"));
       if (f.paper) actionsTd.appendChild(b("Add scans", () => openMarkSheets(host, here, it, quiz, "read", f.id), "btn btn-ghost btn-small", "Read more scanned mark sheets into this form (a student's new sheet replaces their old one)"));
-      const ind = mk("span", "pres-ds-ind");
-      const chip = (t, tip, on) => { const c = mk("span", `pres-ds-chip${on ? " on" : ""}`, t); c.title = tip; ind.appendChild(c); };
-      if (!isSurvey) chip(f.counts !== false ? "✓ counts" : "not counted", f.counts !== false ? "This form's answers can count toward scores" : "Left out of the scores", f.counts !== false);
-      chip(`👥 ${n}`, `${n} student(s) answered on this form`, n > 0);
-      actionsTd.appendChild(ind);
-      const menuTd = mk("td", "pres-ds-menucell"); menuTd.colSpan = 3;
-      const open0 = qgTray.has(f.id);
-      const menuBtn = b(open0 ? "Control Settings ▴" : "Control Settings ▾", () => {
-        const now = !tray.classList.contains("open"); tray.classList.toggle("open", now);
-        if (now) qgTray.add(f.id); else qgTray.delete(f.id);
-        menuBtn.textContent = now ? "Control Settings ▴" : "Control Settings ▾"; menuBtn.setAttribute("aria-expanded", String(now));
-      }, "btn btn-small pres-ds-menubtn", "Responses, answers, link, close / delete");
-      menuBtn.setAttribute("aria-expanded", String(open0));
-      menuTd.appendChild(menuBtn);
-      tr2.append(actionsTd, menuTd);
-      // the Control Settings panel
+      tr2.append(actionsTd);
       const trayTd = mk("td"); trayTd.colSpan = 4;
-      const tray = mk("div", `pres-ds-tray pres-cs${open0 ? " open" : ""}`), trayIn = mk("div", "pres-ds-trayin");
-      const head = mk("div", "pres-cs-head"); head.append(mk("span", "", "Control Settings"), mk("span", "pres-cs-for", f.name)); trayIn.appendChild(head);
-      const sec = (key, title) => {
-        const shutNow = qgShut.has(key), box = mk("div", `pres-cs-sec${shutNow ? " shut" : ""}`);
-        const h = mk("button", "pres-cs-sechead", `${shutNow ? "▸" : "▾"} ${title}`); h.type = "button"; h.setAttribute("aria-expanded", String(!shutNow));
-        const bd = mk("div", "pres-cs-secbody");
-        h.addEventListener("click", () => { const sh = !box.classList.contains("shut"); box.classList.toggle("shut", sh); h.textContent = `${sh ? "▸" : "▾"} ${title}`; h.setAttribute("aria-expanded", String(!sh)); if (sh) qgShut.add(key); else qgShut.delete(key); try { localStorage.setItem("ggo-pres-cs-shut", JSON.stringify([...qgShut])); } catch (e) {} });
-        box.append(h, bd); trayIn.appendChild(box); return bd;
+      const tray = mk("div", "pres-ds-tray pres-cs open pres-cs-flat"), trayIn = mk("div", "pres-ds-trayin");
+      const sec = (key, title) => { // a labelled line (the label on the left, like Counted by)
+        const box = mk("div", `pres-cs-sec pres-cs-sec-${key}`), bd = mk("div", "pres-cs-secbody");
+        box.append(mk("span", "pres-cs-label", title), bd); trayIn.appendChild(box); return bd;
       };
       const lineOf = (parent, ...els) => { const l = mk("div", "pres-cs-line"); l.append(...els.filter(Boolean)); parent.appendChild(l); return l; };
       // Responses: Get responses · View answers (opens right below)
@@ -689,9 +669,10 @@
     if (quiz) br.appendChild(quizBridge(host, here, it, quiz, isSurvey));
     const qsHost = mk("div"); grid.appendChild(qsHost); // Questions goes here (built further down)
 
-    // QR forms: in the QR Form Manager (the blue half under the quiz), not among the quiz's own sections
-    const qf = mk("div", "ggo-qrm-group");
-    qf.appendChild(mk("div", "ggo-qrm-ghead", "Quiz forms"));
+    // QR forms: section 5 (built here, placed after Sharing) — one field in its own colour holding everything for the
+    // quiz's forms: Counted by, each form with all its settings shown, New QR Form (as in the Presentation Calc's 6 QR Forms)
+    const qfField = mk("div", "pres-section pres-qf pres-qf-quiz"), qf = mk("div", "pres-section-body");
+    qfField.append(mk("div", "pres-section-head", "Quiz forms"), qf);
     if (quiz) { // how these forms are counted (the Scoring mode)
       if (isSurvey) qf.appendChild(GGOGateway.countBox({ note: "A survey isn't scored: its answers stay in Results." }));
       else { const { mode, ensure, regrade } = quizParts(host, here, quiz);
@@ -759,6 +740,8 @@
     const chips = usedChips(c, it, uses); chips.firstChild.remove(); cs.appendChild(chips);
     cs.appendChild(mk("p", "hint", "A fix to the questions updates every course; each course keeps its own QR forms and answers."));
     if (window.QuizReport && quiz) { const co = window.CoursesModule ? CoursesModule.find(RosterModule.currentCourseId) : null; cs.appendChild(QuizReport.section(quiz, { toolId: here.toolId, testId: here.id, quizName: it.name, courseName: co ? co.name : "", save: saveNow })); }
+    const qrs = psec(grid, "QR Forms", "pg-q-qrm", "qrforms", b("QR Form Details", act(host, () => openPage(it, "give")), "btn btn-ghost btn-small", "Every QR form for this quiz in this course on one page"));
+    qrs.appendChild(qfField);
 
     if (metaOpen === it.id && !isSurvey) { // Quiz game settings open in place of the four quadrants
       const ms = section("Quiz game settings", b("Done", () => { metaOpen = null; model = null; draw(host); }, "btn btn-primary btn-small"), "cmq-meta-sec");
@@ -766,9 +749,6 @@
       body.appendChild(ms);
     } else body.appendChild(grid);
 
-    { const nOpen = forms.filter((f) => f.open).length;
-      body.appendChild(GGOQRM.build({ key: `q|${it.id}`, open: qview !== "normal", facts: `${forms.length} form${forms.length === 1 ? "" : "s"}${nOpen ? ` · ● ${nOpen} open` : ""}`,
-        btns: [b("QR Form Details", act(host, () => openPage(it, "give")), "btn btn-ghost btn-small", "Every QR form for this quiz in this course on one page")], body: qf })); }
 
     // housekeeping
     const foot = mk("div", "cmq-row cmq-manage");
@@ -1494,6 +1474,8 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 /* an entry's sections: coloured tabs under it; a tab opens its section (underneath, or on the right) on a tint of its colour */
 .cmq-tab.pg-q-rub, .cmq-tabpanel.pg-q-rub { --qc:#3d6fb6; } .cmq-tab.pg-q-qr, .cmq-tabpanel.pg-q-qr { --qc:#b4443c; } .cmq-tab.pg-q-text, .cmq-tabpanel.pg-q-text { --qc:#2f8f6b; } .cmq-tab.pg-q-photo, .cmq-tabpanel.pg-q-photo { --qc:#c07a1c; } .cmq-tab.pg-q-fb, .cmq-tabpanel.pg-q-fb { --qc:#8a4fbf; }
 [data-theme="tron-legacy"] .cmq-tab.pg-q-rub, [data-theme="tron-legacy"] .cmq-tabpanel.pg-q-rub { --qc:#00d9ff; } [data-theme="tron-legacy"] .cmq-tab.pg-q-qr, [data-theme="tron-legacy"] .cmq-tabpanel.pg-q-qr { --qc:#ff6b6b; } [data-theme="tron-legacy"] .cmq-tab.pg-q-text, [data-theme="tron-legacy"] .cmq-tabpanel.pg-q-text { --qc:#3dffb0; } [data-theme="tron-legacy"] .cmq-tab.pg-q-photo, [data-theme="tron-legacy"] .cmq-tabpanel.pg-q-photo { --qc:#ffb347; } [data-theme="tron-legacy"] .cmq-tab.pg-q-fb, [data-theme="tron-legacy"] .cmq-tabpanel.pg-q-fb { --qc:#c792ff; }
+/* QR Forms: blue (the forms' colour everywhere) */
+:is(.cmq-tab, .cmq-tabpanel, .cmq-pq).pg-q-qrm { --qc:#2f6fd1; } [data-theme="tron-legacy"] :is(.cmq-tab, .cmq-tabpanel, .cmq-pq).pg-q-qrm { --qc:#4f8bff; }
 .cmq-tab.pg-q-none, .cmq-tabpanel.pg-q-none, .cmq-pq.pg-q-none, [data-theme] .cmq-pq.pg-q-none { --qc:var(--cmq-edge); } /* the Bridge: the quiz's own colour */
 .cmq-host { --cmq-edge:var(--green); } [data-theme="tron-legacy"] .cmq-host { --cmq-edge:#00d9ff; }
 /* a quiz in the list: row, buttons and tabs in one block with a solid edge on the left (the picked one's is coloured) */

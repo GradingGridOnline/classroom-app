@@ -1422,19 +1422,19 @@ html[data-textsize="large"] { font-size: 118%; }
 
 /* Presentation Calc 6 QR Forms: each kind of form (Teacher, Audience, Peer evaluation) is one field in its own colour —
    its heading, Counted by, settings, every form with all its settings shown (no Control Settings button) and New QR Form */
-.pres-qf-teacher { --qf: #0f8f7a; } .pres-qf-audience { --qf: #7c4dd6; } .pres-qf-peer { --qf: #c8611a; }
-[data-theme="tron-legacy"] .pres-qf-teacher { --qf: #2ee6c4; } [data-theme="tron-legacy"] .pres-qf-audience { --qf: #b48cff; } [data-theme="tron-legacy"] .pres-qf-peer { --qf: #ff9a5c; }
-:is(html, [data-theme]) .pcp-host .pres-section.pres-qf.pres-qf {
+.pres-qf-quiz { --qf: #1d7fb0; } .pres-qf-teacher { --qf: #0f8f7a; } .pres-qf-audience { --qf: #7c4dd6; } .pres-qf-peer { --qf: #c8611a; }
+[data-theme="tron-legacy"] .pres-qf-quiz { --qf: #5cc8ff; } [data-theme="tron-legacy"] .pres-qf-teacher { --qf: #2ee6c4; } [data-theme="tron-legacy"] .pres-qf-audience { --qf: #b48cff; } [data-theme="tron-legacy"] .pres-qf-peer { --qf: #ff9a5c; }
+:is(html, [data-theme]) .cmq-host .pres-section.pres-qf.pres-qf {
   --sc: var(--qf);
   margin: 12px 12px 14px !important; padding: 0 12px 12px !important; overflow: visible;
   border: 1.5px solid color-mix(in srgb, var(--qf) 60%, transparent) !important; border-left: 6px solid var(--qf) !important; border-radius: 6px !important;
   background: color-mix(in srgb, var(--qf) 9%, var(--paper, transparent)) !important; }
-:is(html, [data-theme]) .pcp-host .pres-section.pres-qf.pres-qf > .pres-section-head {
+:is(html, [data-theme]) .cmq-host .pres-section.pres-qf.pres-qf > .pres-section-head {
   position: static !important; display: flex; align-items: center; gap: 8px;
   margin: 0 -12px 10px !important; padding: 7px 12px !important; border: 0 !important; border-bottom: 1.5px solid var(--qf) !important; border-radius: 0 !important;
-  background: color-mix(in srgb, var(--qf) 28%, transparent) !important; color: var(--ink) !important; font-size: 0.95rem !important; font-weight: 700 !important; letter-spacing: normal !important; text-transform: none !important; }
-[data-theme="tron-legacy"] .pcp-host .pres-section.pres-qf.pres-qf > .pres-section-head { color: #e8f4ff !important; }
-.pcp-host .pres-qf > .pres-section-body { padding: 0 !important; display: flex; flex-direction: column; gap: 8px; }
+  background: color-mix(in srgb, var(--qf) 28%, transparent) !important; color: var(--ink) !important; font-family: inherit !important; font-size: 0.95rem !important; font-weight: 700 !important; letter-spacing: normal !important; text-transform: none !important; }
+[data-theme="tron-legacy"] .cmq-host .pres-section.pres-qf.pres-qf > .pres-section-head { color: #e8f4ff !important; }
+.cmq-host .pres-qf > .pres-section-body { padding: 0 !important; display: flex; flex-direction: column; gap: 8px; }
 .pres-qf p.result:empty { display: none; }
 .pres-qf .ggo-qrm-countk { color: var(--qf); }
 .pres-qf .pres-dataset-table .pres-ds-info > td:not(.pres-ds-use),
