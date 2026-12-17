@@ -1687,13 +1687,21 @@ const ScoringModule = {
     if (m.type === "average") return `Averaged · ${m.average === "zeros" ? "missed forms count 0" : "missed forms skipped"}`;
     return { standard: "Standard", manual: "Selective manual", fill: "Fill in the blank" }[m.type];
   },
+  /** True for an exempt mark that counts: "E" typed by a teacher in Enter by hand on a Teacher Scores form (anything
+   *  else — a QR form, an Audience form — can't make a group exempt). */
+  presIsTeacherExempt(set, who, value) {
+    return value === "E" && !!set && set.kind === "teacher" && String(who).startsWith("manual:");
+  },
   /** Whether a data set is ticked to count (Fill in the blank, Comparative, Averaged). */
   presSetCounts(set) { return !!set && set.counts !== false; },
   /** One data set's averages, cell by cell: { "group|entryId": avg } (a student's score for their own group left out). */
   presentationSetAverages(toolId, projectId, set) {
     const latest = new Map();
-    this.presentationCountedScores(toolId, projectId, set).counted.forEach(([who, group, entryId, value]) => latest.set(`${who}|${group}|${entryId}`, { group, entryId, value }));
-    // "E" (exempt, typed in Enter by hand): the cell is "E" — the group is exempt from that rubric, whatever else was given
+    this.presentationCountedScores(toolId, projectId, set).counted.forEach(([who, group, entryId, value]) => {
+      if (value === "E" && !this.presIsTeacherExempt(set, who, value)) return; // only a teacher's E (Enter by hand) means exempt
+      latest.set(`${who}|${group}|${entryId}`, { group, entryId, value });
+    });
+    // "E" (exempt, typed by a teacher in Enter by hand): the cell is "E" — the group is exempt from that rubric, whatever else was given
     const t = {}, ex = new Set();
     latest.forEach(({ group, entryId, value }) => {
       const k = `${group}|${entryId}`;

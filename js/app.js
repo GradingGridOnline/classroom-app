@@ -7479,9 +7479,9 @@ function buildScoreSheetDetails(tool, project, upload) {
   const columns = ScoringModule.presentationColumns(tool.id, project.id).filter((c) => c.kind === upload.kind);
   const { counted, excluded } = ScoringModule.presentationCountedScores(tool.id, project.id, upload);
   const stats = {}, exempt = new Set();
-  counted.forEach(([, group, entryId, value]) => {
+  counted.forEach(([who, group, entryId, value]) => {
     const key = `${group}|${entryId}`;
-    if (value === "E") { exempt.add(key); return; } // exempt (typed in Enter by hand)
+    if (value === "E") { if (ScoringModule.presIsTeacherExempt(upload, who, value)) exempt.add(key); return; } // exempt: only a teacher's E (Enter by hand)
     if (typeof value !== "number") return;
     if (!stats[key]) stats[key] = { sum: 0, count: 0 };
     stats[key].sum += value;
