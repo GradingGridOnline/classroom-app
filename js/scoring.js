@@ -1676,7 +1676,7 @@ const ScoringModule = {
   },
   setPresDataMode(toolId, projectId, kind, patch) {
     const project = this.getPresentationProject(toolId, projectId);
-    if (!project || (kind !== "teacher" && kind !== "audience")) return;
+    if (!project || !["teacher", "audience", "peer"].includes(kind)) return;
     if (!project.dataModes || typeof project.dataModes !== "object") project.dataModes = {};
     const m = Object.assign({ type: "standard", compare: "gain", average: "skip", manual: {} }, project.dataModes[kind] || {}, patch);
     project.dataModes[kind] = m;
@@ -1753,7 +1753,7 @@ const ScoringModule = {
     const project = this.getPresentationProject(toolId, projectId);
     if (!project) return { applied: 0, clamped: 0 };
     const set = this.presentationSelectedSet(toolId, projectId, kind);
-    if (!set && (kind === "peer" || this.presDataMode(project, kind).type === "standard")) return { applied: 0, clamped: 0 };
+    if (!set && this.presDataMode(project, kind).type === "standard") return { applied: 0, clamped: 0 };
     const groups = this.presentationGroups(toolId, projectId);
     if (kind === "peer") {
       groups.forEach((group) => delete project.values[`${group}|peer`]);
@@ -1771,7 +1771,7 @@ const ScoringModule = {
     ["teacher", "audience", "peer"].forEach((kind) => {
       const set = this.presentationSelectedSet(toolId, projectId, kind);
       const project = this.getPresentationProject(toolId, projectId);
-      const moded = kind !== "peer" && this.presDataMode(project, kind).type !== "standard";
+      const moded = this.presDataMode(project, kind).type !== "standard";
       if (!set && !moded) return;
       const r = kind === "peer" ? this.presApplyPeerAverages(toolId, projectId) : this.presApplySheetAverages(toolId, projectId, kind);
       result.filled[kind] = r.applied;
@@ -1890,10 +1890,68 @@ const ScoringModule = {
     return { applied, clamped };
   },
 
-  /** Average peer rating received by each student across every peer upload, as { studentId: { avg, count } }. */
+  /**
+   * Average peer rating each student received, as { studentId: { avg, count } }, by the Peer evaluation forms'
+   * scoring mode (as for Teacher / Audience): Standard — the form in use; Selective manual — the form chosen for the
+   * student's group (In use for the rest); Fill in the blank — the first ticked form that rated the student;
+   * Comparative — first vs last ticked form (learning gain, or shifted scale with half the highest score = no change);
+   * Averaged — the ticked forms averaged (a form that didn't rate the student skipped, or counted 0).
+   */
   presentationPeerAverages(toolId, projectId) {
+    const project = this.getPresentationProject(toolId, projectId);
+    if (!project) return {};
+    const mode = this.presDataMode(project, "peer");
+    const chosen = this.presentationSelectedSet(toolId, projectId, "peer");
+    if (mode.type === "standard") return chosen ? this.presPeerSetAverages(chosen) : {};
+    const sets = this.presentationDataSets(toolId, projectId, "peer");
+    const ticked = sets.filter((x) => this.presSetCounts(x));
+    const memo = new Map(), of = (set) => { if (!memo.has(set.id)) memo.set(set.id, this.presPeerSetAverages(set)); return memo.get(set.id); };
+    const out = {};
+    const people = (project.roster || []).filter((e) => e.group);
+    if (mode.type === "manual") {
+      const byId = new Map(sets.map((x) => [x.id, x]));
+      people.forEach((e) => {
+        const pick = (mode.manual || {})[e.group] || {};
+        const set = byId.get(pick.set) || chosen;
+        const v = set && of(set)[e.studentId];
+        if (v) out[e.studentId] = v;
+      });
+      return out;
+    }
+    if (mode.type === "fill") {
+      people.forEach((e) => { const hit = ticked.find((x) => of(x)[e.studentId]); if (hit) out[e.studentId] = of(hit)[e.studentId]; });
+      return out;
+    }
+    if (mode.type === "compare") {
+      if (ticked.length < 2) return out;
+      const highest = project.templateSettings.peerHighestScore || 10;
+      const a = of(ticked[0]), z = of(ticked[ticked.length - 1]);
+      people.forEach((e) => {
+        const v1 = a[e.studentId], v2 = z[e.studentId];
+        if (!v1 || !v2) return;
+        const pre = v1.avg / highest, post = v2.avg / highest;
+        const pct = mode.compare === "shift" ? 0.5 + (post - pre) / 2 : pre >= 1 ? (post >= 1 ? 1 : 0) : Math.max(0, (post - pre) / (1 - pre));
+        out[e.studentId] = { avg: pct * highest, count: Math.min(v1.count, v2.count) };
+      });
+      return out;
+    }
+    if (mode.type === "average") {
+      people.forEach((e) => {
+        const vals = ticked.map((x) => of(x)[e.studentId]);
+        const got = vals.filter(Boolean);
+        if (!got.length) return;
+        const use = mode.average === "zeros" ? vals.map((v) => (v ? v.avg : 0)) : got.map((v) => v.avg);
+        out[e.studentId] = { avg: use.reduce((t, v) => t + v, 0) / use.length, count: got.reduce((t, v) => t + v.count, 0) };
+      });
+      return out;
+    }
+    return out;
+  },
+
+  /** One Peer evaluation form's average rating received by each student (self-ratings left out): { studentId: { avg, count } }. */
+  presPeerSetAverages(upload) {
     const latest = new Map();
-    this.presentationUploads(toolId, projectId, "peer").forEach((upload) => {
+    [upload].forEach((upload) => {
       this.presentationCountedRatings(upload).counted.forEach(([raterKey, studentId, value]) => {
         latest.set(`${raterKey}|${studentId}`, { studentId, value });
       });

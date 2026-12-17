@@ -297,7 +297,7 @@
         const n = missingCount();
         $("missing").textContent = n > 0 ? n + " answer(s) still to choose." : "";
         $("send-btn").disabled = n > 0;
-        $("blank-btn").hidden = n === 0;
+        $("blank-btn").hidden = n === 0 || !!(form && form.config && form.config.noBlank); // the teacher can turn off sending with empty answers
       }
 
       $("id-form").addEventListener("submit", async (e) => {
@@ -356,7 +356,7 @@
 
       $("blank-btn").addEventListener("click", () => {
         const n = missingCount();
-        if (!n) return;
+        if (!n || (form && form.config && form.config.noBlank)) return;
         if (!confirm("Submit with " + n + " blank answer" + (n === 1 ? "" : "s") + "? Blank answers are saved as blank.")) return;
         sendAnswers();
       });

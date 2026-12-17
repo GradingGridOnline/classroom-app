@@ -6375,7 +6375,7 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
   const chosen = ScoringModule.presentationSelectedSet(tool.id, project.id, kind);
 
   /** Puts the data set in use for this kind into the scoring grid. Returns a sentence for the status line ("" if there is none). */
-  const moded = kind === "teacher" || kind === "audience";
+  const moded = kind === "teacher" || kind === "audience" || kind === "peer";
   const mode = moded ? ScoringModule.presDataMode(project, kind) : { type: "standard" };
   const ticks = !!moded && ["fill", "compare", "average"].includes(mode.type); // these modes use the ticked sets
   const loadIntoGrid = () => {
@@ -6720,6 +6720,26 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
     styleLab.className = "pres-cs-stylename";
     styleLab.textContent = `Style: ${styleName()}`;
     line(s1, btns.limit, btns.attempts, btns.style, styleLab);
+    // Audience: may people send the form with some answers left empty? (a change reaches an open form at once)
+    if (kind === "audience") {
+      const on = () => set.allowBlank !== false;
+      const bb = document.createElement("button");
+      bb.type = "button";
+      const paint = () => { bb.className = `btn btn-small pres-ds-blank ${on() ? "btn-primary" : "btn-ghost"}`; bb.textContent = `Submit with empty answers: ${on() ? "On" : "Off"}`; bb.setAttribute("aria-pressed", String(on())); };
+      paint();
+      bb.title = "On: people can send the form with some scores left empty (they are asked to confirm). Off: every score must be chosen before the form can be sent.";
+      bb.addEventListener("click", async () => {
+        set.allowBlank = !on();
+        paint();
+        presFormsSave();
+        const what = on() ? "people can send it with empty answers." : "every answer must be filled in before sending.";
+        if (!set.token) { say(`"${set.name}": ${what}`); if (statusEl) statusEl.textContent = presFormStatus.get(key) || ""; return; }
+        try { await PresentationFormsModule.refresh(tool.id, project.id, set.id); say(`"${set.name}": ${what} The open form has it now.`); }
+        catch (err) { say(`"${set.name}": saved, but the open form couldn't be updated (${err.message}).`); }
+        if (statusEl) statusEl.textContent = presFormStatus.get(key) || "";
+      });
+      line(s1, bb);
+    }
     // Instructions (Teacher / Audience): what the form says at the top, for this form
     if (kind === "teacher" || kind === "audience") {
       const si = sec("instructions", "Instructions");
@@ -6812,9 +6832,10 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
       const sm = document.createElement("summary");
       const nm = document.createElement("strong"); nm.textContent = `Group ${g}`;
       sm.append(nm, pickSel(pick.set, `In use${chosen ? ` (${chosen.name})` : ""}`, (v) => save(g, { set: v })));
+      row.appendChild(sm);
+      if (kind === "peer") { box.appendChild(row); return; } // Peer: one rating per student, so just a form per group
       const per = document.createElement("span"); per.className = "hint"; per.textContent = "▸ per rubric";
       sm.appendChild(per);
-      row.appendChild(sm);
       const grid = document.createElement("div");
       grid.className = "pres-ds-mgrid";
       cols.forEach((c) => {
@@ -6903,6 +6924,61 @@ function buildPresGatewayScores(tool, project, kind) {
   return box;
 }
 
+/** What comes through the Peer evaluation gateway: each student's peer rating under the scoring mode, and each
+ *  group's peer score (the average of its members' ratings — what fills the Scores grid's Peer Evaluation column). */
+function buildPresGatewayPeer(tool, project) {
+  const box = document.createElement("div");
+  box.className = "pres-gw-box";
+  const mode = ScoringModule.presDataMode(project, "peer");
+  const chosen = ScoringModule.presentationSelectedSet(tool.id, project.id, "peer");
+  const sets = ScoringModule.presentationDataSets(tool.id, project.id, "peer");
+  const ticked = sets.filter((x) => ScoringModule.presSetCounts(x));
+  const head = document.createElement("p");
+  head.className = "hint";
+  head.textContent = `${ScoringModule.presDataModeLabel(project, "peer")} — ` + ({
+    standard: chosen ? `from “${chosen.name}”.` : "no data set is in use.",
+    manual: "each group from the data set chosen for it (In use for the rest).",
+    fill: `${ticked.length} ticked data set${ticked.length === 1 ? "" : "s"}, oldest first.`,
+    compare: ticked.length >= 2 ? `“${ticked[0].name}” (before) → “${ticked[ticked.length - 1].name}” (after).` : "tick two data sets to compare.",
+    average: `average of ${ticked.length} ticked data set${ticked.length === 1 ? "" : "s"}.`,
+  }[mode.type] || "");
+  box.appendChild(head);
+  const highest = project.templateSettings.peerHighestScore;
+  const avgs = ScoringModule.presentationPeerAverages(tool.id, project.id);
+  const groups = ScoringModule.presentationGroups(tool.id, project.id);
+  const fmt = (v) => String(Math.round(v * 100) / 100);
+  const t = document.createElement("table");
+  t.className = "attendance-table pres-gw-table";
+  const thead = document.createElement("thead");
+  const hr = document.createElement("tr");
+  ["Group", "Student", `Peer rating (/${highest})`, "Group's peer score"].forEach((x) => { const c = document.createElement("th"); c.textContent = x; hr.appendChild(c); });
+  thead.appendChild(hr); t.appendChild(thead);
+  const tb = document.createElement("tbody");
+  let any = false;
+  groups.forEach((g) => {
+    const members = (project.roster || []).filter((e) => e.group === g);
+    const got = members.map((e) => avgs[e.studentId]).filter(Boolean).map((v) => v.avg);
+    const gv = got.length ? Math.min(highest, got.reduce((a, v) => a + v, 0) / got.length) : null;
+    members.forEach((e, i) => {
+      const tr = document.createElement("tr");
+      const td = (x, cls) => { const c = document.createElement("td"); c.textContent = x; if (cls) c.className = cls; tr.appendChild(c); return c; };
+      if (i === 0) { const c = td(`Group ${g}`); c.rowSpan = members.length; }
+      const v = avgs[e.studentId];
+      td(e.name || (e.classNumber ? `#${e.classNumber}` : "(unnamed)"));
+      td(v ? fmt(Math.min(highest, v.avg)) : "—");
+      if (v) any = true;
+      if (i === 0) { const c = td(gv === null ? "—" : fmt(gv), "attendance-stat-cell"); c.rowSpan = members.length; }
+      tb.appendChild(tr);
+    });
+  });
+  t.appendChild(tb);
+  const w = document.createElement("div"); w.className = "attendance-table-wrap"; w.appendChild(t);
+  box.appendChild(w);
+  if (!groups.length) { const p = document.createElement("p"); p.className = "hint"; p.textContent = "No groups yet."; box.appendChild(p); }
+  else if (!any) { const p = document.createElement("p"); p.className = "hint"; p.textContent = "Nothing comes through yet: no ratings in the data set(s) this mode uses."; box.appendChild(p); }
+  return box;
+}
+
 /**
  * The project's Gateway (the same panel as a quiz's): Teacher and Audience forms in, each with its Scoring mode, and
  * Peer evaluation → View Scores (each student's total as Main Scores receives it, and what each input brings) → the
@@ -6940,11 +7016,12 @@ function buildPresProjectGateway(tool, project, container) {
   const nIn = totals().filter((r) => r.value !== null).length;
   return GGOGateway.build({
     key: `p|${project.id}`,
-    sub: `Teacher (${ScoringModule.presDataModeLabel(project, "teacher")}), Audience (${ScoringModule.presDataModeLabel(project, "audience")}) and Peer scores → Main Scores`,
+    sub: `Teacher (${ScoringModule.presDataModeLabel(project, "teacher")}), Audience (${ScoringModule.presDataModeLabel(project, "audience")}) and Peer (${ScoringModule.presDataModeLabel(project, "peer")}) scores → Main Scores`,
     scores: () => GGOGateway.tabs([
       ["Students → Main Scores", () => GGOGateway.studentTable(totals(), { cols: ["Group"] })],
       ["Teacher forms", () => buildPresGatewayScores(tool, project, "teacher")],
       ["Audience forms", () => buildPresGatewayScores(tool, project, "audience")],
+      ["Peer evaluation forms", () => buildPresGatewayPeer(tool, project)],
     ], `p|${project.id}`),
     out: { links, status: links.length ? `Live: ${nIn} of ${roster.length} student${roster.length === 1 ? "" : "s"} have a score going through.` : "",
       editor: () => (window.QuizPage ? QuizPage.projectBridgeEditor(tool.id, project.id, () => { presFormsSave(); rerender(); }) : document.createElement("div")) },
@@ -7062,7 +7139,7 @@ function buildPresentationTemplatesPage(tool, cfg, container) {
     body.appendChild(status);
 
     // how this kind of form is counted (its Scoring mode): first in the field, under its heading
-    info.after(GGOGateway.countBox(kind === "peer" ? { note: "Each group's average peer rating (every Peer evaluation form counts)." } : presModeInput(tool, cfg, container, kind, PRES_KIND_LABEL[kind])));
+    info.after(GGOGateway.countBox(presModeInput(tool, cfg, container, kind, PRES_KIND_LABEL[kind] || "Peer evaluation forms")));
     body.appendChild(buildPresDataSetTable(tool, cfg, container, kind, status));
     const addBar = document.createElement("div");
     addBar.className = "panel-toolbar-buttons pres-ds-addbar";

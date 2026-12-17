@@ -31,11 +31,17 @@
     document.querySelectorAll('link[rel="stylesheet"]').forEach((l) => { const n = d.createElement("link"); n.rel = "stylesheet"; n.href = l.href; d.head.appendChild(n); });
     const st = d.createElement("style");
     st.textContent = `
-body { margin:0; padding:16px 20px 24px; background:var(--paper); color:var(--ink); font-family:var(--font-body); }
+/* the window: heading and name at the top, the table scrolls in the middle with its rubric row frozen, Save at the bottom */
+html, body { height:100%; }
+body { margin:0; padding:16px 20px 0; box-sizing:border-box; display:flex; flex-direction:column; overflow:hidden; background:var(--paper); color:var(--ink); font-family:var(--font-body); }
+body > * { flex:none; }
+body > .pm-scroll { flex:1 1 auto; min-height:0; overflow:auto; }
+.pm-scroll table.roster-table { display:table !important; overflow:visible !important; max-width:none; }
+.pm-scroll table.roster-table thead th { position:sticky; top:0; z-index:3; background:linear-gradient(var(--card, #fff), var(--card, #fff)), var(--paper, #fff) !important; box-shadow:0 2px 0 var(--line, #ccc); }
 body::before { display:none !important; }
 .pm-head { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; }
 .pm-head h3 { margin:0 0 6px; }
-.pm-bar { position:sticky; bottom:0; display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:12px; padding:10px 0; background:var(--paper); border-top:1px solid var(--line); }
+.pm-bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:12px; padding:10px 0; background:var(--paper); border-top:1px solid var(--line); }
 .pm-state { font-size:.85rem; color:var(--ink-soft); }
 .pm-state.bad { color:var(--marker, #c0392b); font-weight:600; }
 input.pm-bad { outline:2px solid var(--marker, #c0392b); }
@@ -71,7 +77,7 @@ table.roster-table td { vertical-align:top; }`;
       (set.comments || []).forEach(([k, g, t]) => { if (k === key) { if (g === 0) state.global = t; else state.comments[g] = t; } });
     };
 
-    const holder = el("div");
+    const holder = el("div", "pm-scroll"); // scrolls; the rubric names stay at its top
     d.body.appendChild(holder);
     const inputs = new Map(); // "g|entryId" -> its box
     const draw = () => {
