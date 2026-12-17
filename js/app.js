@@ -4972,7 +4972,14 @@ function buildTableTotalColumnBlock(tool, cfg, container, projectId) {
 // is stored inside the tool's config and saved with "Save Scoring".
 
 const presentationToolPage = new Map(); // toolId -> subtab showing: "scores" | "groups" | "rubrics" | "templates"
-const presentationToolProject = new Map(); // toolId -> id of the project tab showing
+/** A Map remembered on this computer (localStorage key k): what's set survives a reload. */
+function rememberedMap(k) {
+  let o = {}; try { o = JSON.parse(localStorage.getItem(k) || "{}") || {}; } catch (e) {}
+  const m = new Map(Object.entries(o)), set = m.set.bind(m);
+  m.set = (key, v) => { set(key, v); try { const all = JSON.parse(localStorage.getItem(k) || "{}") || {}; if (v == null) delete all[key]; else all[key] = v; localStorage.setItem(k, JSON.stringify(all)); } catch (e) {} return m; };
+  return m;
+}
+const presentationToolProject = rememberedMap("ggo-pres-project"); // toolId -> id of the project last opened (kept across visits)
 
 function renderScoringToolPresentationView(tool, container) {
   const toolCfg = ScoringModule.getPresentationConfig(tool.id);

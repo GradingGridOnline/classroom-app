@@ -18,7 +18,7 @@
   const VIEWS = [["normal", "Expanded view", "Every project listed full width; its coloured tabs open its sections underneath"], ["focused", "Focused view", "The Index beside the picked project, with all its sections"]];
   let view = "normal"; try { const v = localStorage.getItem("ggo-pcp-view2"); if (VIEWS.some((x) => x[0] === v)) view = v; } catch (e) {}
   const TAB_COL = { bridge: "pg-q-none", groups: "pg-q-grp", rubrics: "pg-q-photo", templates: "pg-q-qrm", scores: "pg-q-text", print: "pg-q-fb", shared: "pg-q-rub" };
-  const tabOpen = new Map(); // projectId (or "shared") -> its open tab ("" = closed)
+  const tabOpen = rememberedMap("ggo-pcp-tabopen"); // projectId (or "shared") -> its open tab ("" = closed); kept across visits
   // collapsed sections (remembered on this computer)
   const shut = new Set((() => { try { return JSON.parse(localStorage.getItem("ggo-pcp-shut") || "[]"); } catch (e) { return []; } })());
   const saveShut = () => { try { localStorage.setItem("ggo-pcp-shut", JSON.stringify([...shut])); } catch (e) {} };
