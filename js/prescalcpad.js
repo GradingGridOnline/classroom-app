@@ -29,8 +29,9 @@
   const scrollAt = new Map(); // "toolId|projectId|page" -> scrollTop of the big screen, kept across redraws
   const hosts = new Set();
 
-  /** A project's sections, numbered in this order: 1 Bridge … 5 Print/Email Scores, 6 QR Forms. */
-  const KEYS = (cfg) => ["bridge", ...order(cfg).filter((k) => k !== "templates"), "scores", "print", "templates"];
+  /** A project's sections, numbered in this order: 1 Bridge, 2 Student Groups, 3 Rubrics, 4 QR Forms, 5 Scores, 6 Print/Email Scores. */
+  // the order you use them in: set up the groups and rubrics, run the QR forms, then the scores and printing
+  const KEYS = (cfg) => ["bridge", ...order(cfg).filter((k) => k !== "templates"), "templates", "scores", "print"];
   function order(cfg) {
     const o = Array.isArray(cfg.padOrder) ? cfg.padOrder.filter((k) => MOVABLE.includes(k)) : [];
     MOVABLE.forEach((k) => { if (!o.includes(k)) o.push(k); });
@@ -130,7 +131,7 @@
     const expanded = view === "normal";
     // an entry: its row in a card with (picked) Rename / Delete and (Expanded view) its sections as tabs; an open tab's section below it
     const entry = (r, on, id, keys, pickIt, p) => {
-      // a card: the project's row, buttons, tabs (1 Bridge … 6 QR Forms) and its open section
+      // a card: the project's row, buttons, tabs (1 Bridge … 6 Print/Email Scores) and its open section
       const card = mk("div", `cmq-card${on ? " on" : ""}`), wrap = mk("div", `cmq-entry${on ? " on" : ""}`); wrap.appendChild(r); card.appendChild(wrap);
       if (on && p) wrap.appendChild(manage(p));
       rowsEl.appendChild(card);

@@ -670,7 +670,7 @@
     const qsHost = mk("div"); grid.appendChild(qsHost); // Questions goes here (built further down)
 
     // QR forms: section 5 (built here, placed after Sharing) — one field in its own colour holding everything for the
-    // quiz's forms: Counted by, each form with all its settings shown, New QR Form (as in the Presentation Calc's 6 QR Forms)
+    // quiz's forms: Counted by, each form with all its settings shown, New QR Form (as in the Presentation Calc's 4 QR Forms)
     const qfField = mk("div", "pres-section pres-qf pres-qf-quiz"), qf = mk("div", "pres-section-body");
     qfField.append(qf); // no heading of its own: the section's "QR Forms" says it (one kind of form)
     if (quiz) { // how these forms are counted (the Scoring mode)

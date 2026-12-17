@@ -1,5 +1,5 @@
 // ===== Presentation Calc: type Teacher scores and comments in by hand =====
-// Adds an "Enter by hand" button to every Teacher data set in 6 QR Forms. It opens its own browser window (it stays
+// Adds an "Enter by hand" button to every Teacher data set in 4 QR Forms. It opens its own browser window (it stays
 // open while the rest of the app is used) with one row per group (a box for each active Teacher rubric plus a comment)
 // and a box for a comment to everyone. It saves by itself as you type; Save saves now and keeps the window open.
 // What you type is stored in the data set under the respondent "manual:<name>", next to any QR answers;

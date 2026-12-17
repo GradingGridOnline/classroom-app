@@ -7002,7 +7002,7 @@ function buildPresGatewayPeer(tool, project) {
  * Peer evaluation → View Scores (each student's total as Main Scores receives it, and what each input brings) → the
  * Main Scores items that take this project (edited in place).
  */
-/** How one kind of a project's QR forms is counted (its Scoring mode), for 6 QR Forms. */
+/** How one kind of a project's QR forms is counted (its Scoring mode), for 4 QR Forms. */
 function presModeInput(tool, project, container, kind, label) {
   const rerender = () => renderScoringToolView(tool, container);
   return {
