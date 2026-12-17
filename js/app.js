@@ -6881,7 +6881,7 @@ function buildPresGatewayScores(tool, project, kind) {
     return box;
   }
   const vals = ScoringModule.presModeValues(tool.id, project.id, kind);
-  const fmt = (v) => String(Math.round(v * 100) / 100);
+  const fmt = (v) => (v === "E" ? "E" : String(Math.round(v * 100) / 100));
   let a = null, z = null;
   if (mode.type === "compare" && ticked.length >= 2) {
     a = ScoringModule.presentationSetAverages(tool.id, project.id, ticked[0]);
@@ -6905,6 +6905,7 @@ function buildPresGatewayScores(tool, project, kind) {
       const td = document.createElement("td");
       const k = `${g}|${c.entryId}`, v = vals[k];
       if (v === undefined) td.textContent = "—";
+      else if (v === "E") { td.textContent = "E"; td.title = "Exempt: left out of this group's total"; any = true; }
       else { td.textContent = fmt(v); sum += v; has = true; any = true; }
       if (a && z && (a[k] !== undefined || z[k] !== undefined)) {
         const d = document.createElement("div");
@@ -7477,9 +7478,11 @@ function buildScoreSheetDetails(tool, project, upload) {
   // ----- Average per group and rubric, for this upload alone -----
   const columns = ScoringModule.presentationColumns(tool.id, project.id).filter((c) => c.kind === upload.kind);
   const { counted, excluded } = ScoringModule.presentationCountedScores(tool.id, project.id, upload);
-  const stats = {};
+  const stats = {}, exempt = new Set();
   counted.forEach(([, group, entryId, value]) => {
     const key = `${group}|${entryId}`;
+    if (value === "E") { exempt.add(key); return; } // exempt (typed in Enter by hand)
+    if (typeof value !== "number") return;
     if (!stats[key]) stats[key] = { sum: 0, count: 0 };
     stats[key].sum += value;
     stats[key].count += 1;
@@ -7510,7 +7513,7 @@ function buildScoreSheetDetails(tool, project, upload) {
     columns.forEach((col) => {
       const td = document.createElement("td");
       const s = stats[`${group}|${col.entryId}`];
-      td.textContent = s ? String(Math.round((s.sum / s.count) * 100) / 100) : "—";
+      td.textContent = exempt.has(`${group}|${col.entryId}`) ? "E" : s ? String(Math.round((s.sum / s.count) * 100) / 100) : "—";
       tr.appendChild(td);
     });
     tbody.appendChild(tr);

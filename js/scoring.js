@@ -1693,10 +1693,17 @@ const ScoringModule = {
   presentationSetAverages(toolId, projectId, set) {
     const latest = new Map();
     this.presentationCountedScores(toolId, projectId, set).counted.forEach(([who, group, entryId, value]) => latest.set(`${who}|${group}|${entryId}`, { group, entryId, value }));
-    const t = {};
-    latest.forEach(({ group, entryId, value }) => { const k = `${group}|${entryId}`; if (!t[k]) t[k] = { sum: 0, n: 0 }; t[k].sum += value; t[k].n += 1; });
+    // "E" (exempt, typed in Enter by hand): the cell is "E" — the group is exempt from that rubric, whatever else was given
+    const t = {}, ex = new Set();
+    latest.forEach(({ group, entryId, value }) => {
+      const k = `${group}|${entryId}`;
+      if (value === "E") { ex.add(k); return; }
+      if (typeof value !== "number" || !Number.isFinite(value)) return;
+      if (!t[k]) t[k] = { sum: 0, n: 0 }; t[k].sum += value; t[k].n += 1;
+    });
     const out = {};
     Object.entries(t).forEach(([k, v]) => { out[k] = v.sum / v.n; });
+    ex.forEach((k) => { out[k] = "E"; });
     return out;
   },
   /** The value of every cell of one kind by its scoring mode: { "group|entryId": value }. */
@@ -1711,7 +1718,7 @@ const ScoringModule = {
     const chosen = this.presentationSelectedSet(toolId, projectId, kind);
     const ticked = sets.filter((x) => this.presSetCounts(x));
     const out = {};
-    const each = (fn) => groups.forEach((g) => columns.forEach((c) => { const v = fn(g, c, `${g}|${c.entryId}`); if (v !== null && v !== undefined && Number.isFinite(v)) out[`${g}|${c.entryId}`] = v; }));
+    const each = (fn) => groups.forEach((g) => columns.forEach((c) => { const v = fn(g, c, `${g}|${c.entryId}`); if (v === "E" || (v !== null && v !== undefined && Number.isFinite(v))) out[`${g}|${c.entryId}`] = v; })); // "E" = exempt
     if (mode.type === "standard") { if (chosen) each((g, c, k) => avg(chosen)[k]); return out; }
     if (mode.type === "manual") {
       const byId = new Map(sets.map((x) => [x.id, x]));
@@ -1728,6 +1735,7 @@ const ScoringModule = {
       const a = ticked[0], z = ticked[ticked.length - 1];
       each((g, c, k) => {
         const v1 = avg(a)[k], v2 = avg(z)[k];
+        if (v1 === "E" || v2 === "E") return "E"; // exempt in either form: exempt
         if (v1 === undefined || v2 === undefined || !(c.points > 0)) return null;
         const pre = v1 / c.points, post = v2 / c.points;
         const pct = mode.compare === "shift" ? 0.5 + (post - pre) / 2 : pre >= 1 ? (post >= 1 ? 1 : 0) : Math.max(0, (post - pre) / (1 - pre));
@@ -1737,9 +1745,10 @@ const ScoringModule = {
     }
     if (mode.type === "average") {
       each((g, c, k) => {
-        const vals = ticked.map((x) => avg(x)[k]);
+        const all = ticked.map((x) => avg(x)[k]);
+        const vals = all.filter((v) => v !== "E"); // a form where the group was exempt is left out
         const got = vals.filter((v) => v !== undefined);
-        if (!got.length) return null;
+        if (!got.length) return all.includes("E") ? "E" : null;
         const use = mode.average === "zeros" ? vals.map((v) => (v === undefined ? 0 : v)) : got;
         return use.reduce((t, v) => t + v, 0) / use.length;
       });
@@ -1823,6 +1832,7 @@ const ScoringModule = {
     const latest = new Map();
     this.presentationUploads(toolId, projectId, kind).forEach((upload) => {
       this.presentationCountedScores(toolId, projectId, upload).counted.forEach(([respondentKey, group, entryId, value]) => {
+        if (typeof value !== "number") return; // "E" (exempt) isn't a score
         latest.set(`${respondentKey}|${group}|${entryId}`, { group, entryId, value });
       });
     });
@@ -1853,6 +1863,7 @@ const ScoringModule = {
       const stat = { group: g, entryId, avg: v };
       const column = columns.find((c) => c.entryId === stat.entryId);
       if (!column || !groups.has(stat.group)) return;
+      if (v === "E") { project.values[key] = "E"; applied++; return; } // exempt: left out of this group's total
       let value = stat.avg;
       if (value < 0) value = 0;
       if (column.points > 0 && value > column.points) {

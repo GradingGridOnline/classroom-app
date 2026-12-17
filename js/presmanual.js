@@ -60,7 +60,7 @@ table.roster-table td { vertical-align:top; }`;
     d.title = `Enter by hand — ${set0.name}`;
     head.append(title, btn("✕ Close", "btn btn-ghost btn-small", () => w.close()));
     d.body.appendChild(head);
-    d.body.appendChild(el("p", "hint", "One row per group. Leave a box empty to skip it. Scores run from 0 to the rubric's points. What you type is saved by itself; this window stays open while you use the rest of the app. Typing the same name again later edits what you entered before; use a different name for another teacher."));
+    d.body.appendChild(el("p", "hint", "One row per group. Leave a box empty to skip it. Scores run from 0 to the rubric's points; type E for exempt (that rubric is left out of the group's total). What you type is saved by itself; this window stays open while you use the rest of the app. Typing the same name again later edits what you entered before; use a different name for another teacher."));
 
     const who = el("input"); who.type = "text"; who.value = "Teacher"; who.style.maxWidth = "220px";
     const whoRow = el("div", "mapping-row"); whoRow.append(el("label", "", "Entered by"), who);
@@ -95,7 +95,8 @@ table.roster-table td { vertical-align:top; }`;
         const gtd = el("td", "", `Group ${g}`); if (members) gtd.appendChild(el("div", "hint", members));
         tr.appendChild(gtd);
         columns.forEach((c) => {
-          const td = el("td"), inp = el("input"); inp.type = "text"; inp.inputMode = "decimal"; inp.className = "scoring-score-input"; inp.placeholder = `/${c.points}`;
+          const td = el("td"), inp = el("input"); inp.type = "text"; inp.className = "scoring-score-input"; inp.placeholder = `/${c.points}`;
+          inp.title = `0–${c.points}, or E for exempt (this rubric is left out of the group's total)`;
           inp.value = state.scores[`${g}|${c.entryId}`] || "";
           inp.addEventListener("input", () => { state.scores[`${g}|${c.entryId}`] = inp.value; changed(); });
           inputs.set(`${g}|${c.entryId}`, inp);
@@ -134,6 +135,7 @@ table.roster-table td { vertical-align:top; }`;
         columns.forEach((c) => {
           const raw = String(state.scores[`${g}|${c.entryId}`] ?? "").trim();
           if (raw === "") return;
+          if (raw.toUpperCase() === "E") { newScores.push([key, g, c.entryId, "E"]); return; } // exempt: left out of the group's total
           let v = Number(raw);
           if (Number.isNaN(v)) { bad.push(`Group ${g} ${c.text}`); const inp = inputs.get(`${g}|${c.entryId}`); if (inp) inp.classList.add("pm-bad"); return; }
           if (v < 0) { v = 0; clamped++; }
@@ -143,7 +145,7 @@ table.roster-table td { vertical-align:top; }`;
         const t = String(state.comments[g] || "").trim();
         if (t) newComments.push([key, g, t]);
       });
-      if (bad.length) { say(`Not saved — not a number: ${bad.slice(0, 4).join("; ")}. Fix the red box${bad.length === 1 ? "" : "es"}.`, true); return false; }
+      if (bad.length) { say(`Not saved — not a number or E: ${bad.slice(0, 4).join("; ")}. Fix the red box${bad.length === 1 ? "" : "es"}.`, true); return false; }
       if (String(state.global || "").trim()) newComments.push([key, 0, String(state.global).trim()]);
       set.scores = (set.scores || []).filter((r) => r[0] !== key).concat(newScores);
       set.comments = (set.comments || []).filter((r) => r[0] !== key).concat(newComments);
