@@ -11,7 +11,7 @@ var storage = null;
   const FILE = "math5challenge.json", LOCAL = "ggo-math5";
 
   // ---------------------------------------------------------------- data
-  const DEFAULTS = { name: "", ops: { add: true, sub: true, mul: true, div: true }, addMax: 10, mulMax: 10, goal: 100, minutes: 5, sound: true, autoCheck: false, showFix: true, warmup: false };
+  const DEFAULTS = { name: "", ops: { add: true, sub: true, mul: true, div: true }, addMax: 10, mulMax: 10, goal: 100, minutes: 5, sound: true, autoCheck: false, showFix: true, warmup: false, make10: true };
   let data = { v: 1, settings: Object.assign({}, DEFAULTS), attempts: [], rewards: {} };
   const S = () => data.settings;
   const normSettings = (s) => {
@@ -284,9 +284,10 @@ var storage = null;
     const t = $("tutor"); t.textContent = ""; t.hidden = false;
     const head = mk("div", "tut-head"), title = mk("span", "tut-title"), step = mk("span", "tut-step");
     head.append(title, step);
-    const sc = mk("div", "tut-scene"), cap = mk("div", "tut-cap"), ask = mk("div", "tut-ask"), ctl = mk("div", "tut-ctl");
-    t.append(head, sc, cap, ask, ctl);
-    return { title, step, sc, cap, ask, ctl };
+    const sc = mk("div", "tut-scene"), steps = mk("div", "tut-steps"), cap = mk("div", "tut-cap"), ask = mk("div", "tut-ask"), ctl = mk("div", "tut-ctl");
+    steps.hidden = true;
+    t.append(head, sc, steps, cap, ask, ctl);
+    return { title, step, sc, steps, cap, ask, ctl };
   }
   const D = () => (innerWidth < 600 ? 30 : 40); // a circle's size
   function dot(sc, color, x, y, label) {
@@ -473,17 +474,157 @@ var storage = null;
     if (t.drawAsk) t.drawAsk();
   }
   /** Waits for an answer typed on the keypad (or keyboard). */
-  function askFor(V, op, a, b, run) {
+  function askFor(V, op, a, b, run) { return askParts(V, [a, OPS[op][0], b, "=", "?"], run); }
+  /** Waits for an answer typed into the "?" of a line such as [9, "+", "?", "=", 10]. */
+  function askParts(V, parts, run) {
     tutor.typed = "";
     tutor.drawAsk = () => {
       V.ask.textContent = "";
-      const ans = mk("span", `answer${tutor.typed ? "" : " empty"}`, tutor.typed);
-      V.ask.append(mk("span", "", String(a)), mk("span", "op", OPS[op][0]), mk("span", "", String(b)), mk("span", "eq", "="), ans);
+      parts.forEach((p) => {
+        if (p === "?") V.ask.appendChild(mk("span", `answer${tutor.typed ? "" : " empty"}`, tutor.typed));
+        else V.ask.appendChild(mk("span", p === "=" ? "eq" : "+−×÷".includes(String(p)) ? "op" : "", String(p)));
+      });
     };
     tutor.drawAsk();
     V.ask.className = "tut-ask problem";
     $("pad").setAttribute("aria-disabled", "false");
     return new Promise((res) => { tutor.wait = res; }).then((v) => { alive(run); $("pad").setAttribute("aria-disabled", "true"); return v; });
+  }
+
+  // ---------------------------------------------------------------- "Make 10": an adding trick
+  // 9 + 4: 9 needs 1 more to make 10, so break the 4 into 1 and 3 → 9 + 1 + 3 → 10 + 3 = 13.
+  // Shown with a ten-frame (two rows of five spots): the red circles sit in it, and blue ones fill the empty spots.
+  const M10_DEMO = [9, 4];
+  function make10Nums() { const a = rnd(6, 9); return [a, rnd(11 - a, 9)]; } // always goes past 10
+  /** Draws the ten-frame with a red circles and b blue ones beside it. */
+  function tenFrame(V, a, b) {
+    const sc = V.sc; sc.textContent = ""; const W = sc.clientWidth, H = sc.clientHeight, d = D(), g = d + 10;
+    const fw = 5 * g + 14, fh = 2 * g + 14, fx = Math.max(8, Math.round(W * 0.42 - fw)), fy = Math.round((H - fh) / 2);
+    const frame = mk("div", "tframe"); Object.assign(frame.style, { left: `${fx}px`, top: `${fy}px`, width: `${fw}px`, height: `${fh}px` });
+    const flab = mk("div", "tbasklab tframelab", ""); flab.hidden = true; frame.appendChild(flab);
+    sc.appendChild(frame);
+    const slots = Array.from({ length: 10 }, (_, i) => {
+      const x = fx + 7 + (i % 5) * g + 5, y = fy + 7 + Math.floor(i / 5) * g + 5;
+      const e = mk("div", "tslot"); Object.assign(e.style, { left: `${x}px`, top: `${y}px`, width: `${d}px`, height: `${d}px` }); sc.appendChild(e);
+      return { x, y, el: e, dot: null };
+    });
+    const bx0 = fx + fw + Math.max(24, W * 0.06), per = Math.max(1, Math.min(5, Math.floor((W - bx0 - 8) / (d + 8))));
+    const homes = Array.from({ length: b }, (_, i) => [bx0 + (i % per) * (d + 8), Math.round(H / 2 - d - 4) + Math.floor(i / per) * (d + 8)]);
+    return { W, H, d, fx, fy, fw, fh, frame, flab, slots, homes, bx0 };
+  }
+  const putIn = (F, e, i) => { F.slots[i].dot = e; place(e, F.slots[i].x, F.slots[i].y); F.slots[i].el.classList.remove("need"); };
+  const tenLabel = (F) => { const n = F.slots.filter((s) => s.dot).length; F.flab.hidden = n === 0; F.flab.textContent = n === 10 ? "10!" : String(n); F.frame.classList.toggle("full", n === 10); };
+  function stepLines(V, lines) { V.steps.hidden = false; V.steps.textContent = ""; lines.forEach((l, i) => { const r = mk("div", i === lines.length - 1 && lines.length > 1 ? "tstep new" : "tstep"); if (i) r.appendChild(mk("span", "eq", "=")); l.forEach((p) => r.appendChild(typeof p === "string" ? document.createTextNode(p) : p)); V.steps.appendChild(r); }); }
+  const RED = () => COLORS[0], BLUE = () => COLORS[1];
+
+  /** The animation: a + b, making 10 first. */
+  async function demoMake10(V, a, b, run) {
+    const need = 10 - a, rest = b - need, F = tenFrame(V, a, b), d = F.d;
+    capSet(V, ["A ten-frame holds ", num(10), " circles."]); stepLines(V, [[num(a, RED()), " + ", num(b, BLUE())]]);
+    await sleep(900); alive(run);
+    const reds = [];
+    for (let i = 0; i < a; i++) { const e = dot(V.sc, RED(), F.slots[i].x, F.slots[i].y); F.slots[i].dot = e; reds.push(e); ping(i); await sleep(170); alive(run); }
+    tenLabel(F);
+    capSet(V, [num(a, RED()), " red circles. ", num(need), need === 1 ? " spot is" : " spots are", " empty."]);
+    for (let i = a; i < 10; i++) F.slots[i].el.classList.add("need");
+    await sleep(1400); alive(run);
+    capSet(V, ["Add ", num(b, BLUE()), " blue circles."]);
+    const blues = F.homes.map(([x, y]) => dot(V.sc, BLUE(), x, y));
+    await sleep(1300); alive(run);
+    // break b into need + rest
+    capSet(V, [num(a, RED()), " needs ", num(need), " more to make 10. So break ", num(b, BLUE()), " into ", num(need), " and ", num(rest), "."]);
+    blues.forEach((e, i) => { if (i < need) { e.classList.add("counted"); place(e, F.homes[i][0] - 6, F.homes[i][1] - d * 0.6); } });
+    stepLines(V, [[num(a, RED()), " + ", num(b, BLUE())], [num(a, RED()), " + ", num(need, BLUE()), " + ", num(rest, BLUE())]]);
+    tone(660, 0.12, "sine", 0.08);
+    await sleep(2600); alive(run);
+    // the need ones jump into the frame
+    capSet(V, ["Fill the ten-frame: ", num(a, RED()), " + ", num(need, BLUE()), " = ", num(10)]);
+    for (let i = 0; i < need; i++) { blues[i].classList.remove("counted"); putIn(F, blues[i], a + i); tone(560 + i * 60, 0.09, "sine", 0.08); await sleep(450); alive(run); }
+    tenLabel(F); sndRight();
+    stepLines(V, [[num(a, RED()), " + ", num(b, BLUE())], [num(a, RED()), " + ", num(need, BLUE()), " + ", num(rest, BLUE())], [num(10), " + ", num(rest, BLUE())]]);
+    await sleep(1800); alive(run);
+    // count on from 10
+    capSet(V, ["10 + ", num(rest, BLUE()), " is easy — count on from 10: "]);
+    for (let i = 0; i < rest; i++) { const e = blues[need + i]; e.textContent = String(11 + i); e.classList.add("counted"); ping(i + 4); V.cap.appendChild(document.createTextNode(i ? `, ${11 + i}` : "11")); await sleep(520); alive(run); }
+    stepLines(V, [[num(a, RED()), " + ", num(b, BLUE())], [num(a, RED()), " + ", num(need, BLUE()), " + ", num(rest, BLUE())], [num(10), " + ", num(rest, BLUE())], [num(a + b)]]);
+    capSet(V, [num(a, RED()), " + ", num(b, BLUE()), " = ", num(a + b)]);
+    await sleep(1800); alive(run);
+  }
+
+  /**
+   * Practice, in steps: the ten-frame with a reds and b blues to drag into it (mouse or finger), and three small
+   * questions — how many to make 10? b = need + ? — 10 + rest = ? A wrong answer gives a hint; a second one shows it.
+   */
+  async function practiceMake10(V, a, b, run) {
+    const need = 10 - a, rest = b - need, F = tenFrame(V, a, b), d = F.d;
+    for (let i = 0; i < a; i++) { F.slots[i].dot = dot(V.sc, RED(), F.slots[i].x, F.slots[i].y); }
+    for (let i = a; i < 10; i++) F.slots[i].el.classList.add("need");
+    tenLabel(F);
+    let canDrag = true;
+    const blues = F.homes.map(([x, y], i) => { const e = dot(V.sc, BLUE(), x, y); e.classList.add("drag"); e.dataset.i = String(i); dragM10(e); return e; });
+    function inFrame(e) { return F.slots.findIndex((s) => s.dot === e); }
+    function dragM10(e) {
+      let ox = 0, oy = 0;
+      e.addEventListener("pointerdown", (ev) => {
+        if (!canDrag) return;
+        ev.preventDefault(); e.setPointerCapture(ev.pointerId);
+        const k = inFrame(e); if (k >= 0) { F.slots[k].dot = null; F.slots[k].el.classList.add("need"); tenLabel(F); }
+        const r = V.sc.getBoundingClientRect();
+        ox = ev.clientX - r.left - parseFloat(e.style.left); oy = ev.clientY - r.top - parseFloat(e.style.top);
+        e.classList.add("dragging");
+      });
+      e.addEventListener("pointermove", (ev) => {
+        if (!e.classList.contains("dragging")) return;
+        const r = V.sc.getBoundingClientRect();
+        e.style.left = `${Math.max(-d / 2, Math.min(F.W - d / 2, ev.clientX - r.left - ox))}px`;
+        e.style.top = `${Math.max(-d / 2, Math.min(F.H - d / 2, ev.clientY - r.top - oy))}px`;
+        const cx = parseFloat(e.style.left) + d / 2, cy = parseFloat(e.style.top) + d / 2;
+        F.frame.classList.toggle("over", cx >= F.fx && cx <= F.fx + F.fw && cy >= F.fy && cy <= F.fy + F.fh);
+      });
+      const drop = () => {
+        if (!e.classList.contains("dragging")) return;
+        e.classList.remove("dragging"); F.frame.classList.remove("over");
+        const cx = parseFloat(e.style.left) + d / 2, cy = parseFloat(e.style.top) + d / 2;
+        if (cx >= F.fx - 10 && cx <= F.fx + F.fw + 10 && cy >= F.fy - 10 && cy <= F.fy + F.fh + 10) {
+          const k = F.slots.findIndex((s) => !s.dot);
+          if (k >= 0) { putIn(F, e, k); tenLabel(F); tone(560 + k * 30, 0.08, "sine", 0.08); if (k === 9) sndRight(); return; }
+          tone(200, 0.12, "triangle", 0.06); // the ten-frame is full
+        }
+        const [hx, hy] = F.homes[Number(e.dataset.i)]; place(e, hx, hy);
+      };
+      e.addEventListener("pointerup", drop); e.addEventListener("pointercancel", drop);
+    }
+    /** One step: ask until right (a hint after the first miss, the answer after the second). */
+    const step = async (parts, want, hint) => {
+      for (let tries = 0; ; tries++) {
+        const got = await askParts(V, parts, run);
+        if (got === want) { sndRight(); V.ask.classList.add("right"); await sleep(700); alive(run); V.ask.className = "tut-ask"; return true; }
+        sndWrong(); V.ask.classList.add("wrong");
+        if (tries >= 1) { capSet(V, ["It's ", num(want), ". ", hint]); await sleep(2200); alive(run); V.ask.className = "tut-ask"; return false; }
+        capSet(V, ["Not quite. ", hint]); await sleep(900); alive(run); V.ask.className = "tut-ask";
+      }
+    };
+    let clean = true;
+    // 1. how many to make 10?
+    stepLines(V, [[num(a, RED()), " + ", num(b, BLUE())]]);
+    capSet(V, ["Step 1: how many more does ", num(a, RED()), " need to make 10? (Drag blue circles into the empty spots.)"]);
+    clean = (await step([a, "+", "?", "=", 10], need, "Count the empty spots in the ten-frame.")) && clean;
+    // the frame gets exactly `need` blues
+    canDrag = false; blues.forEach((e) => e.classList.remove("drag"));
+    F.slots.forEach((s, i) => { if (i >= a && s.dot) { s.dot = null; } });
+    blues.forEach((e, i) => { if (i < need) putIn(F, e, a + i); else place(e, F.homes[i][0], F.homes[i][1]); });
+    tenLabel(F);
+    // 2. break b
+    capSet(V, ["Step 2: break ", num(b, BLUE()), " into ", num(need), " and…?"]);
+    clean = (await step([b, "=", need, "+", "?"], rest, `${b} take away ${need} leaves ${rest}.`)) && clean;
+    stepLines(V, [[num(a, RED()), " + ", num(b, BLUE())], [num(a, RED()), " + ", num(need, BLUE()), " + ", num(rest, BLUE())], [num(10), " + ", num(rest, BLUE())]]);
+    // 3. 10 + rest
+    capSet(V, ["Step 3: now it's easy! 10 + ", num(rest, BLUE()), " = ?"]);
+    clean = (await step([10, "+", rest, "=", "?"], 10 + rest, `Count on from 10: ${Array.from({ length: rest }, (_, i) => 11 + i).join(", ")}.`)) && clean;
+    blues.slice(need).forEach((e, i) => { e.textContent = String(11 + i); e.classList.add("counted"); });
+    stepLines(V, [[num(a, RED()), " + ", num(b, BLUE())], [num(a, RED()), " + ", num(need, BLUE()), " + ", num(rest, BLUE())], [num(10), " + ", num(rest, BLUE())], [num(a + b)]]);
+    capSet(V, [clean ? "Yes! " : "", "So ", num(a, RED()), " + ", num(b, BLUE()), " = ", num(a + b)]);
+    await sleep(1800); alive(run);
   }
 
   async function runTutor(thenChallenge) {
@@ -495,6 +636,7 @@ var storage = null;
     $("best").textContent = "Watch, then try it yourself!";
     const V = tutorView();
     const ops = Object.keys(S().ops).filter((k) => S().ops[k]);
+    const stages = []; ops.forEach((op) => { stages.push([op, false]); if (op === "add" && S().make10) stages.push([op, true]); });
     const again = mk("button", "btn", "↻ Show again"), skip = mk("button", "btn", thenChallenge ? "Skip to the challenge ▶▶" : "Skip ▶▶");
     again.type = skip.type = "button";
     let replay = null;
@@ -502,14 +644,14 @@ var storage = null;
     skip.addEventListener("click", () => { endTutor(); if (thenChallenge) start({ skipWarm: true }); });
     V.ctl.append(again, skip);
     try {
-      for (let k = 0; k < ops.length; k++) {
-        const op = ops[k], [sign, name, icon] = OPS[op];
-        V.title.textContent = `${icon} ${name}`; V.step.textContent = `${k + 1} of ${ops.length}`;
-        V.ask.textContent = ""; V.ask.className = "tut-ask";
+      for (let k = 0; k < stages.length; k++) {
+        const [op, m10] = stages[k], [sign, name, icon] = OPS[op];
+        V.title.textContent = m10 ? "🔟 Make 10 — an adding trick" : `${icon} ${name}`; V.step.textContent = `${k + 1} of ${stages.length}`;
+        V.ask.textContent = ""; V.ask.className = "tut-ask"; V.steps.hidden = true;
         // watch (as often as wanted), then "Your turn"
         for (;;) {
           again.hidden = false; again.disabled = true; replay = null;
-          await demo(V, op, DEMO[op][0], DEMO[op][1], run);
+          if (m10) await demoMake10(V, M10_DEMO[0], M10_DEMO[1], run); else await demo(V, op, DEMO[op][0], DEMO[op][1], run);
           again.disabled = false;
           V.ask.textContent = "";
           const go = mk("button", "btn primary", "Your turn ▶"); go.type = "button";
@@ -520,6 +662,15 @@ var storage = null;
           if (choice === "go") break;
         }
         replay = null; again.hidden = true; // (practice: the circles are there to count)
+        if (m10) {
+          for (let i = 0; i < 2; i++) {
+            const [a, b] = make10Nums();
+            V.title.textContent = `🔟 Make 10 — your turn (${i + 1} of 2)`;
+            await practiceMake10(V, a, b, run);
+          }
+          V.steps.hidden = true;
+          continue;
+        }
         // two practice problems, with the circles to help
         for (let i = 0; i < 2; i++) {
           const [a, b] = practiceNums(op), want = answerOf(op, a, b);
@@ -537,7 +688,7 @@ var storage = null;
         }
       }
       // done
-      V.sc.textContent = ""; V.ask.textContent = ""; V.ctl.textContent = "";
+      V.sc.textContent = ""; V.ask.textContent = ""; V.ctl.textContent = ""; V.steps.hidden = true;
       V.title.textContent = "🎉 Great warm-up!"; V.step.textContent = "";
       capSet(V, [thenChallenge ? "Now let's do the challenge!" : "You're ready for the challenge."]);
       sndFanfare(false);
@@ -616,7 +767,7 @@ var storage = null;
       row("How many problems", sel([10, 20, 30, 40, 50, 60, 70, 80, 90, 100], s.goal, (v) => { s.goal = v; }));
       row("Time", sel([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], s.minutes, (v) => { s.minutes = v; }, (v) => `${v} minute${v === 1 ? "" : "s"}`));
       const tg = (k, l) => { const c = mk("label", "chk"), i = mk("input"); i.type = "checkbox"; i.checked = !!s[k]; i.addEventListener("change", () => { s[k] = i.checked; }); c.append(i, l); return c; };
-      row("Before the challenge", tg("warmup", "🎓 Explanation & practice first (circles show how each kind of problem works)"));
+      row("Before the challenge", tg("warmup", "🎓 Explanation & practice first (circles show how each kind of problem works)"), tg("make10", "🔟 Include the \"Make 10\" adding trick (9 + 4 = 9 + 1 + 3 = 10 + 3)"));
       row("Extras", tg("sound", "🔊 Sounds"), tg("showFix", "Show the right answer after a mistake"), tg("autoCheck", "Check by itself when enough digits are typed"));
       body.appendChild(mk("p", "hint", "Subtraction never goes below zero, and division always comes out even. The log keeps each try with the settings it was played with."));
     }, (f, close) => { f.append(button("Cancel", close), button("Save", () => { data.settings = normSettings(s); save(); close(); drawIdle(); }, "primary")); });
