@@ -159,6 +159,23 @@
     const tail = Math.max(0, Math.floor(tableWrap.clientWidth - first - last - 2));
     tableWrap.style.setProperty("--att-tail", `${tail}px`);
   }
+  // The whole table is on the page (no scroll box), so the class header row is kept at the top of the screen as
+  // the page scrolls down (moved with a transform: the table's box only scrolls sideways, so "sticky" can't do it).
+  let headRaf = 0;
+  function pinHead() {
+    headRaf = 0;
+    if (!atTable || tableWrap.hidden || panel.hidden) return;
+    const thead = atTable.tHead;
+    if (!thead) return;
+    const r = atTable.getBoundingClientRect(), h = thead.getBoundingClientRect().height;
+    const shift = Math.max(0, Math.min(-r.top, r.height - h - 40));
+    const v = shift > 0 ? `translateY(${Math.round(shift)}px)` : "";
+    thead.querySelectorAll("th").forEach((th) => { if (th.style.transform !== v) th.style.transform = v; });
+    thead.classList.toggle("at-head-pinned", shift > 0);
+  }
+  const pinSoon = () => { if (!headRaf) headRaf = requestAnimationFrame(pinHead); };
+  document.addEventListener("scroll", pinSoon, { capture: true, passive: true });
+  window.addEventListener("resize", pinSoon);
   // Opening a course's attendance: scroll so the latest class held (its date is today or earlier) sits next to the student column
   let scrolledFor = null;
   function scrollToLatest(force) {
@@ -222,6 +239,8 @@
 #attendance-panel .at-body > #attendance-table-wrap > table { flex:none; }
 #attendance-panel .at-body > #attendance-table-wrap::after { content:""; flex:none; width:var(--att-tail, 0px); height:1px; }
 #attendance-panel .at-body #toggle-attendance-settings-btn { display:none !important; } /* Settings is its own page: always open */
+#attendance-table thead.at-head-pinned th { z-index:7; box-shadow:0 3px 6px rgba(0,0,0,.45); }
+#attendance-table thead.at-head-pinned th:first-child { z-index:8; }
 `;
   document.head.appendChild(css);
 })();

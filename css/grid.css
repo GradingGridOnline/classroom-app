@@ -460,8 +460,8 @@ table.source-grid.source-grid-over {
 /* Frozen class headers: the table scrolls inside its box, so the header row stays put and
    stops at the last student (it never sticks past the end of the table). */
 #attendance-panel .attendance-table-wrap {
-  max-height: 78vh;
-  overflow: auto;
+  overflow-x: auto; /* all the students on the page (no scroll box of its own, like the Roster); only the classes scroll sideways */
+  overflow-y: hidden;
 }
 #attendance-table thead th {
   position: sticky;
