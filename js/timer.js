@@ -41,6 +41,51 @@
   if (main) main.insertBefore(bar, main.firstChild); // top-right inside the card, below the thin line under Settings / info / Admin
   else { bar.classList.add("ggo-floating"); document.body.appendChild(bar); }
 
+  // ----- the chime -----
+  // Kept as a short sound file (three rising tones) played by <audio> elements: one in the pop-out and, as a backup, one
+  // here in the main page. Browsers only let a page make sound after a click in it, and Safari can silently suspend
+  // a Web Audio context in a window left alone for a while — an <audio> element unlocked by a click keeps working, and
+  // the main page (where the teacher keeps clicking) stays unlocked even when the pop-out isn't.
+  let wavUrl = "";
+  function chimeWav() {
+    if (wavUrl) return wavUrl;
+    const rate = 22050, n = Math.round(rate * 1.3), pcm = new Int16Array(n);
+    [0, 0.4, 0.8].forEach((o, i) => {
+      const f = 880 + i * 220, s0 = Math.round(o * rate), len = Math.round(0.4 * rate);
+      for (let k = 0; k < len && s0 + k < n; k++) {
+        const t = k / rate;
+        const env = t < 0.03 ? 0.0001 * Math.pow(3000, t / 0.03) : 0.3 * Math.pow(0.0001 / 0.3, Math.min(1, (t - 0.03) / 0.32));
+        pcm[s0 + k] += Math.round(Math.sin(2 * Math.PI * f * t) * env * 32767 * 1.6);
+      }
+    });
+    const buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf), str = (o, x) => { for (let i = 0; i < x.length; i++) v.setUint8(o + i, x.charCodeAt(i)); };
+    str(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); str(8, "WAVE"); str(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, n * 2, true);
+    new Int16Array(buf, 44).set(pcm);
+    let bin = ""; const u8 = new Uint8Array(buf);
+    for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+    wavUrl = "data:audio/wav;base64," + btoa(bin);
+    return wavUrl;
+  }
+  /** An <audio> element for the chime in document d, unlocked by the next click / key press there (a muted play). */
+  function chimeEl(d) {
+    const a = d.createElement("audio"); a.src = chimeWav(); a.preload = "auto"; a.unlocked = false;
+    const unlock = () => {
+      if (a.unlocked) return;
+      a.muted = true;
+      const p = a.play();
+      const done = () => { a.pause(); a.currentTime = 0; a.muted = false; a.unlocked = true; };
+      if (p && p.then) p.then(done, () => { a.muted = false; }); else done();
+    };
+    ["pointerdown", "keydown", "touchend"].forEach((ev) => d.addEventListener(ev, unlock, true));
+    return a;
+  }
+  const mainChime = chimeEl(document);
+  /** Play an <audio> chime; resolves true if it is playing. */
+  function playEl(a) {
+    try { a.muted = false; a.currentTime = 0; const p = a.play(); return p && p.then ? p.then(() => true, () => false) : Promise.resolve(true); } catch (e) { return Promise.resolve(false); }
+  }
+
   let win = null;
   btn.addEventListener("click", () => {
     if (win && !win.closed) { win.focus(); return; }
@@ -118,10 +163,15 @@ body.flash .stage .dg, body.flash .stage svg { color: var(--ink); animation: non
         if (ctx.state === "suspended") ctx.resume();
       } catch (e) {}
     };
-    function chime() {
+    const popChime = chimeEl(d); d.body.appendChild(popChime);
+    // the chime: the pop-out's <audio>; if refused, the main page's; if that is refused too, Web Audio
+    async function chime() {
       if (!prefs.chime) return;
+      if (await playEl(popChime)) return;
+      if (await playEl(mainChime)) return;
       audio();
       if (!ctx) return;
+      if (ctx.state !== "running") { try { await Promise.race([ctx.resume(), new Promise((r) => w.setTimeout(r, 400))]); } catch (e) {} }
       [0, 0.4, 0.8].forEach((o, i) => {
         const osc = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + o;
         osc.frequency.value = 880 + i * 220;
@@ -199,7 +249,7 @@ body.flash .stage .dg, body.flash .stage svg { color: var(--ink); animation: non
     function renderFoot() {
       foot.textContent = "";
       foot.append(
-        button(`Chime: ${prefs.chime ? "On" : "Off"}`, "btn btn-ghost btn-small", () => { prefs.chime = !prefs.chime; write(LS_F, prefs); if (prefs.chime) { audio(); } renderFoot(); }),
+        button(`Chime: ${prefs.chime ? "On" : "Off"}`, "btn btn-ghost btn-small", () => { prefs.chime = !prefs.chime; write(LS_F, prefs); if (prefs.chime) { audio(); chime(); } renderFoot(); }), // turning it on plays it once (a sound check)
         button(`Display: ${prefs.analog ? "Analogue" : "Digital"}`, "btn btn-ghost btn-small", () => { prefs.analog = !prefs.analog; write(LS_F, prefs); renderFoot(); paint(); }),
         button(editing ? "Done" : "Edit presets", "btn btn-ghost btn-small", () => { editing = !editing; renderFoot(); renderGrid(); })
       );
@@ -225,14 +275,24 @@ body.flash .stage .dg, body.flash .stage svg { color: var(--ink); animation: non
       }
     }
 
-    // ticking (runs inside the pop-out window) + theme sync
-    w.setInterval(() => {
+    // ticking (runs inside the pop-out window) + theme sync. A browser slows the timers of a window that is covered,
+    // minimised or in the background (Chrome: to once a minute after 5 minutes), which could hold the chime back;
+    // a small worker's ticks are not slowed that way, so it also checks for a finished timer.
+    const check = () => {
       const now = Date.now();
       timers.forEach((t) => {
         if (!t.running) return;
         t.remaining = t.endAt - now;
         if (t.remaining <= 0) { t.remaining = 0; t.running = false; t.done = true; flashUntil = Date.now() + 15000; chime(); }
       });
+    };
+    try {
+      const wk = new w.Worker(w.URL.createObjectURL(new w.Blob(["setInterval(function () { postMessage(0); }, 250);"], { type: "text/javascript" })));
+      wk.onmessage = check;
+      w.addEventListener("pagehide", () => wk.terminate());
+    } catch (e) {}
+    w.setInterval(() => {
+      check();
       const root = d.documentElement, src = document.documentElement;
       ["data-theme", "data-textsize"].forEach((a) => {
         const v = src.getAttribute(a);
