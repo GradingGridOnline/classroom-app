@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>The 5-Minute Math Challenge</title>
+  <style>
+    :root {
+      --sky1:#1b2a6b; --sky2:#3a2a7a; --card:#ffffff; --ink:#1d2340; --soft:#5d6488;
+      --go:#22c55e; --go2:#16a34a; --stop:#ef4444; --gold:#fbbf24; --blue:#3b82f6; --pink:#ec4899; --line:#e3e6f3;
+      --round: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif;
+    }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    html, body { margin:0; min-height:100%; }
+    body { font-family:var(--round); color:var(--ink); background:radial-gradient(1200px 700px at 20% -10%, #4f46e5 0%, transparent 60%), radial-gradient(900px 600px at 110% 10%, #db2777 0%, transparent 55%), linear-gradient(160deg, var(--sky1), var(--sky2)); background-attachment:fixed; }
+    [hidden] { display:none !important; }
+    button { font-family:inherit; cursor:pointer; }
+    .wrap { max-width:980px; margin:0 auto; padding:14px 16px 28px; display:flex; flex-direction:column; gap:14px; min-height:100vh; }
+
+    /* top bar */
+    .top { display:flex; align-items:center; gap:10px; flex-wrap:wrap; color:#fff; }
+    .top h1 { margin:0; font-size:clamp(1.2rem, 3.4vw, 1.9rem); letter-spacing:.01em; flex:1; text-shadow:0 2px 0 rgba(0,0,0,.25); }
+    .top h1 small { display:block; font-size:.55em; opacity:.85; font-weight:600; }
+    .pill { border:0; border-radius:999px; padding:10px 16px; font-size:1rem; font-weight:800; background:rgba(255,255,255,.16); color:#fff; box-shadow:inset 0 0 0 2px rgba(255,255,255,.25); }
+    .pill:hover { background:rgba(255,255,255,.26); }
+    .pill:disabled { opacity:.45; cursor:default; }
+
+    /* the playing card */
+    .stage { background:var(--card); border-radius:26px; box-shadow:0 18px 50px rgba(0,0,0,.35); padding:18px 20px 22px; display:flex; flex-direction:column; gap:14px; position:relative; overflow:hidden; }
+    .meters { display:grid; grid-template-columns:1fr auto auto; gap:12px; align-items:center; }
+    .timebar { height:22px; border-radius:999px; background:#eef0fa; overflow:hidden; position:relative; }
+    .timebar i { position:absolute; inset:0 auto 0 0; width:100%; background:linear-gradient(90deg, #22c55e, #84cc16); border-radius:999px; transition:width .2s linear; }
+    .timebar.warn i { background:linear-gradient(90deg, #f59e0b, #f97316); } .timebar.late i { background:linear-gradient(90deg, #ef4444, #f43f5e); }
+    .clock { font-size:clamp(1.6rem, 5vw, 2.4rem); font-weight:900; font-variant-numeric:tabular-nums; min-width:4.2ch; text-align:right; }
+    .tally { display:flex; gap:8px; }
+    .tag { border-radius:14px; padding:6px 12px; font-weight:900; font-size:1.15rem; background:#eef0fa; white-space:nowrap; font-variant-numeric:tabular-nums; }
+    .tag.ok { background:#dcfce7; color:#166534; }
+
+    .problem { display:flex; align-items:center; justify-content:center; gap:.35em; font-size:clamp(3rem, 12vw, 6.6rem); font-weight:900; line-height:1.05; min-height:1.5em; padding:6px 0; font-variant-numeric:tabular-nums; user-select:none; }
+    .problem .op { color:var(--pink); } .problem .eq { color:var(--soft); }
+    .answer { min-width:2.4ch; padding:0 .15em; border-radius:.18em; border:.06em solid #c9cdea; background:#f7f8ff; color:var(--blue); text-align:center; }
+    .answer.empty::after { content:"?"; color:#c3c7e2; }
+    .problem.right .answer { border-color:var(--go); background:#dcfce7; color:var(--go2); }
+    .problem.wrong .answer { border-color:var(--stop); background:#fee2e2; color:var(--stop); animation:shake .35s; }
+    @keyframes shake { 20%,60% { transform:translateX(-.08em); } 40%,80% { transform:translateX(.08em); } }
+    .fix { text-align:center; min-height:1.6em; font-size:1.25rem; font-weight:800; color:var(--stop); }
+    .ready { text-align:center; font-size:clamp(1.4rem, 4.4vw, 2.2rem); font-weight:900; color:var(--soft); padding:18px 0 6px; }
+    .ready b { color:var(--ink); }
+    .count3 { font-size:clamp(5rem, 20vw, 10rem); font-weight:900; color:var(--blue); text-align:center; animation:pop .9s ease-out; }
+    @keyframes pop { from { transform:scale(1.8); opacity:0; } 30% { opacity:1; } to { transform:scale(1); } }
+    .plus1 { position:absolute; font-weight:900; color:var(--go2); font-size:2rem; pointer-events:none; animation:float 0.8s ease-out forwards; }
+    @keyframes float { from { transform:translateY(0); opacity:1; } to { transform:translateY(-60px); opacity:0; } }
+
+    /* keypad */
+    .pad { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; max-width:420px; width:100%; margin:0 auto; }
+    .pad button { border:0; border-radius:18px; font-size:clamp(1.6rem, 5vw, 2.2rem); font-weight:900; padding:14px 0; background:#eef0fa; color:var(--ink); box-shadow:0 4px 0 #cfd4ee; }
+    .pad button:active { transform:translateY(3px); box-shadow:0 1px 0 #cfd4ee; }
+    .pad .k-ok { background:var(--go); color:#fff; box-shadow:0 4px 0 var(--go2); }
+    .pad .k-del { background:#ffe4e6; color:#be123c; box-shadow:0 4px 0 #fecdd3; }
+    .pad[aria-disabled="true"] { opacity:.4; pointer-events:none; }
+
+    .go { align-self:center; border:0; border-radius:999px; padding:16px 46px; font-size:clamp(1.4rem, 4.6vw, 2rem); font-weight:900; color:#fff; background:linear-gradient(180deg, #34d399, var(--go2)); box-shadow:0 6px 0 #11803c, 0 12px 26px rgba(22,163,74,.45); }
+    .go.stop { background:linear-gradient(180deg, #fb7185, #e11d48); box-shadow:0 6px 0 #9f1239, 0 12px 26px rgba(225,29,72,.4); }
+    .go:active { transform:translateY(4px); box-shadow:0 2px 0 #11803c; }
+    .best { text-align:center; color:var(--soft); font-weight:700; }
+
+    /* the garage (rewards) */
+    .garage { background:rgba(255,255,255,.1); border-radius:20px; padding:10px 14px; color:#fff; display:flex; align-items:center; gap:10px; flex-wrap:wrap; box-shadow:inset 0 0 0 2px rgba(255,255,255,.15); }
+    .garage .lab { font-weight:900; } .garage .icons { display:flex; flex-wrap:wrap; gap:4px; flex:1; font-size:1.8rem; line-height:1.2; min-height:1.2em; }
+    .garage .icons span { filter:drop-shadow(0 2px 2px rgba(0,0,0,.3)); }
+    .garage .none { font-size:1rem; opacity:.8; }
+
+    /* panels (settings, log, rewards, result) */
+    .ov { position:fixed; inset:0; background:rgba(10,12,40,.6); display:flex; align-items:center; justify-content:center; padding:14px; z-index:50; }
+    .panel { background:#fff; border-radius:22px; width:min(860px, 100%); max-height:92vh; display:flex; flex-direction:column; box-shadow:0 20px 60px rgba(0,0,0,.45); overflow:hidden; }
+    .panel header { display:flex; align-items:center; gap:10px; padding:14px 18px; background:linear-gradient(90deg, #4f46e5, #db2777); color:#fff; }
+    .panel header h2 { margin:0; flex:1; font-size:1.3rem; }
+    .panel header button { border:0; border-radius:999px; background:rgba(255,255,255,.22); color:#fff; font-weight:800; padding:6px 14px; font-size:1rem; }
+    .panel .body { padding:14px 18px 18px; overflow:auto; display:flex; flex-direction:column; gap:12px; }
+    .panel .foot { padding:12px 18px; border-top:1px solid var(--line); display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
+    .btn { border:0; border-radius:12px; padding:10px 16px; font-weight:800; font-size:1rem; background:#eef0fa; color:var(--ink); }
+    .btn.primary { background:var(--blue); color:#fff; } .btn.danger { background:#fee2e2; color:#b91c1c; }
+    .row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    .row > label:first-child { min-width:11em; font-weight:800; }
+    .chk { display:inline-flex; align-items:center; gap:6px; padding:8px 12px; border-radius:12px; background:#f3f4fb; font-weight:800; font-size:1.1rem; cursor:pointer; }
+    .chk input { width:20px; height:20px; }
+    select, input[type=number], input[type=text] { font:inherit; font-size:1rem; padding:7px 10px; border-radius:10px; border:2px solid var(--line); }
+    .hint { color:var(--soft); font-size:.9rem; margin:0; }
+    .msg { color:#b91c1c; font-weight:700; min-height:1.2em; margin:0; }
+
+    table.log { border-collapse:collapse; width:100%; font-size:.95rem; }
+    table.log th { text-align:left; font-size:.75rem; text-transform:uppercase; letter-spacing:.06em; color:var(--soft); padding:6px 8px; border-bottom:2px solid var(--line); position:sticky; top:0; background:#fff; }
+    table.log td { padding:7px 8px; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; vertical-align:top; }
+    table.log tr.sel td { background:#f5f3ff; }
+    table.log td.num { text-align:right; } table.log td.big { font-weight:900; }
+    .misses { font-size:.9rem; color:#b91c1c; }
+    .chart { width:100%; height:180px; background:#fafbff; border-radius:14px; }
+    .stats { display:flex; gap:10px; flex-wrap:wrap; }
+    .stat { background:#f3f4fb; border-radius:14px; padding:8px 14px; min-width:110px; } .stat b { display:block; font-size:1.5rem; } .stat span { font-size:.8rem; color:var(--soft); font-weight:700; }
+
+    .rgroup h3 { margin:6px 0; } .rgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:10px; }
+    .reward { border-radius:16px; padding:10px; background:#f3f4fb; text-align:center; }
+    .reward .ic { font-size:2.6rem; line-height:1.2; } .reward .nm { font-weight:900; } .reward .how { font-size:.8rem; color:var(--soft); }
+    .reward.locked .ic { filter:grayscale(1) brightness(.3); opacity:.35; }
+    .reward.got { background:linear-gradient(160deg, #fef3c7, #fde68a); box-shadow:inset 0 0 0 2px #f59e0b; }
+
+    .result { text-align:center; }
+    .result .big { font-size:clamp(2.4rem, 9vw, 4.4rem); font-weight:900; line-height:1.05; }
+    .result .sub { font-size:1.2rem; color:var(--soft); font-weight:700; }
+    .newrew { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+    .newrew .reward { animation:pop 1s ease-out both; min-width:150px; }
+    .banner { display:inline-block; border-radius:999px; padding:6px 16px; font-weight:900; background:#fef3c7; color:#92400e; margin:2px; }
+
+    canvas#fx { position:fixed; inset:0; width:100vw; height:100vh; pointer-events:none; z-index:60; }
+    .fxtext { position:fixed; left:50%; top:22%; transform:translate(-50%, -50%); z-index:61; pointer-events:none; font-size:clamp(2.6rem, 10vw, 6rem); font-weight:900; color:#fff; text-shadow:0 0 18px #f0abfc, 0 0 40px #f472b6, 0 4px 0 rgba(0,0,0,.35); animation:fxt 1.4s ease-in-out infinite alternate; white-space:nowrap; }
+    @keyframes fxt { from { transform:translate(-50%, -50%) scale(.94); } to { transform:translate(-50%, -50%) scale(1.06); } }
+
+    .gate { background:#fff; border-radius:22px; padding:24px; max-width:420px; margin:12vh auto 0; text-align:center; box-shadow:0 20px 60px rgba(0,0,0,.4); display:flex; flex-direction:column; gap:10px; }
+    .gate input { width:100%; }
+    @media (max-width:600px) { .meters { grid-template-columns:1fr auto; } .tally { grid-column:1 / -1; justify-content:center; } }
+  </style>
+</head>
+<body>
+  <div id="boot" class="gate">Loading…</div>
+  <form id="signin" class="gate" hidden>
+    <h2 style="margin:0">The 5-Minute Math Challenge</h2>
+    <p class="hint">Sign in with your GradingGridOnline account.</p>
+    <input id="em" type="email" placeholder="Email" autocomplete="username" required />
+    <input id="pw" type="password" placeholder="Password" autocomplete="current-password" required />
+    <button class="btn primary" type="submit">Sign in</button>
+    <p id="signin-msg" class="msg"></p>
+  </form>
+  <div id="noadmin" class="gate" hidden><h2 style="margin:0">Just for the administrator</h2><p class="hint">This page belongs to the GradingGridOnline administrator.</p></div>
+
+  <div id="app" class="wrap" hidden>
+    <div class="top">
+      <h1><span id="title">The 5-Minute Math Challenge</span><small id="hello"></small></h1>
+      <button class="pill" id="b-settings" type="button">⚙️ Settings</button>
+      <button class="pill" id="b-log" type="button">📒 Log</button>
+    </div>
+    <div class="stage" id="stage">
+      <div class="meters">
+        <div class="timebar" id="timebar"><i id="timefill"></i></div>
+        <div class="clock" id="clock">5:00</div>
+        <div class="tally"><span class="tag" id="num">0 / 100</span><span class="tag ok" id="ok">✓ 0</span></div>
+      </div>
+      <div id="ready" class="ready"></div>
+      <div id="count3" class="count3" hidden></div>
+      <div id="problem" class="problem" hidden></div>
+      <div id="fix" class="fix"></div>
+      <div class="pad" id="pad" aria-disabled="true"></div>
+      <button class="go" id="go" type="button">▶ Start</button>
+      <div class="best" id="best"></div>
+    </div>
+    <div class="garage" id="garage" role="button" tabindex="0" title="See all the rewards">
+      <span class="lab">🏁 My garage</span><span class="icons" id="garage-icons"></span><span id="garage-n"></span>
+    </div>
+  </div>
+  <canvas id="fx" hidden></canvas>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+  <script src="js/config.js?v=3b907427"></script>
+  <script src="js/storage/storage-provider.js?v=10ffb51a"></script>
+  <script src="js/storage/supabase-provider.js?v=9724a138"></script>
+  <script src="js/math5.js?v=50a36393"></script>
+</body>
+</html>

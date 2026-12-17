@@ -93,6 +93,8 @@ div.settings-wrap > #admin-btn { order:3; margin:0; }
     const box = mk("div"); box.id = "admin-box";
     const head = mk("header");
     head.appendChild(mk("h2", "", "Administrator"));
+    // just for you: the 5-Minute Math Challenge (its own page, in a new tab)
+    head.appendChild(btn("🧮 5-Minute Math Challenge", () => { window.open("math5.html", "ggo-math5"); }, "btn btn-ghost btn-small"));
     head.appendChild(btn("Close", () => { overlay.hidden = true; }, "btn btn-ghost btn-small"));
     const tabs = mk("div"); tabs.id = "admin-tabs";
     [["users", "Users"], ["groups", "Groups"]].forEach(([k, label]) => {

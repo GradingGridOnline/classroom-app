@@ -1,0 +1,530 @@
+// ===== The 5-Minute Math Challenge (math5.html) =====
+// A page just for the administrator (opened from the Admin screen): basic math problems against the clock —
+// by default 100 problems in 5 minutes. Every attempt is logged (date, time, how many tried and right, the
+// mistakes); fireworks when all of them are answered in time (bigger ones when all are right); car, airplane and
+// construction-machine rewards for milestones. Saved to the signed-in account (math5challenge.json) and, as a
+// backup, on this device.
+var storage = null;
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  const FILE = "math5challenge.json", LOCAL = "ggo-math5";
+
+  // ---------------------------------------------------------------- data
+  const DEFAULTS = { name: "", ops: { add: true, sub: true, mul: true, div: true }, addMax: 10, mulMax: 10, goal: 100, minutes: 5, sound: true, autoCheck: false, showFix: true };
+  let data = { v: 1, settings: Object.assign({}, DEFAULTS), attempts: [], rewards: {} };
+  const S = () => data.settings;
+  const normSettings = (s) => {
+    const o = Object.assign({}, DEFAULTS, s || {});
+    o.ops = Object.assign({}, DEFAULTS.ops, (s && s.ops) || {});
+    if (!Object.values(o.ops).some(Boolean)) o.ops.add = true;
+    o.addMax = [10, 20, 50, 100].includes(Number(o.addMax)) ? Number(o.addMax) : 10;
+    o.mulMax = [5, 10, 12].includes(Number(o.mulMax)) ? Number(o.mulMax) : 10;
+    o.goal = [20, 50, 100].includes(Number(o.goal)) ? Number(o.goal) : 100;
+    o.minutes = Math.max(1, Math.min(10, Math.round(Number(o.minutes) || 5)));
+    o.name = String(o.name || "").slice(0, 30);
+    return o;
+  };
+  /** Both copies together: every attempt (by its start time) and every reward, from either. */
+  function merge(a, b) {
+    const out = { v: 1, settings: normSettings((b && b.settings) || (a && a.settings)), attempts: [], rewards: {} };
+    const seen = new Map();
+    [a, b].forEach((d) => (d && Array.isArray(d.attempts) ? d.attempts : []).forEach((x) => { if (x && x.at && !seen.has(x.at)) seen.set(x.at, x); }));
+    out.attempts = [...seen.values()].sort((x, y) => (x.at < y.at ? -1 : 1));
+    const deleted = new Set([...((a && a.deleted) || []), ...((b && b.deleted) || [])]);
+    out.deleted = [...deleted];
+    out.attempts = out.attempts.filter((x) => !deleted.has(x.at));
+    [a, b].forEach((d) => Object.entries((d && d.rewards) || {}).forEach(([k, v]) => { if (!out.rewards[k] || v < out.rewards[k]) out.rewards[k] = v; }));
+    return out;
+  }
+  const saveLocal = () => { try { localStorage.setItem(LOCAL, JSON.stringify(data)); } catch (e) {} };
+  let saving = Promise.resolve();
+  function save() {
+    saveLocal();
+    saving = saving.then(async () => { try { await storage.saveFile(FILE, data); } catch (e) { console.warn(e); } });
+    return saving;
+  }
+  async function load() {
+    let local = null, cloud = null;
+    try { local = JSON.parse(localStorage.getItem(LOCAL) || "null"); } catch (e) {}
+    try { cloud = await storage.loadFile(FILE); } catch (e) { console.warn(e); }
+    data = merge(local, cloud);
+    if (!cloud || JSON.stringify(cloud.attempts || []).length !== JSON.stringify(data.attempts).length) save(); else saveLocal();
+  }
+
+  // ---------------------------------------------------------------- rewards
+  const REWARDS = [
+    ["Cars — keep on practising", [
+      ["car1", "🚗", "First drive", "Try the challenge for the first time", (st) => st.tries >= 1],
+      ["car2", "🚙", "Road trip", "5 tries", (st) => st.tries >= 5],
+      ["car3", "🚕", "Taxi!", "10 tries", (st) => st.tries >= 10],
+      ["car4", "🚓", "Police patrol", "25 tries", (st) => st.tries >= 25],
+      ["car5", "🚒", "Fire engine", "50 tries", (st) => st.tries >= 50],
+      ["car6", "🏎️", "Race car", "100 tries", (st) => st.tries >= 100],
+    ]],
+    ["Airplanes — right answers in one go", [
+      ["air1", "🛩️", "Little plane", "25 right in one go", (st) => st.bestRight >= 25],
+      ["air2", "🚁", "Helicopter", "50 right in one go", (st) => st.bestRight >= 50],
+      ["air3", "✈️", "Jet plane", "75 right in one go", (st) => st.bestRight >= 75],
+      ["air4", "🛫", "Take-off!", "90 right in one go", (st) => st.bestRight >= 90],
+      ["air5", "🚀", "Rocket", "Answer all 100 in 5 minutes", (st) => st.finishedFull >= 1],
+    ]],
+    ["Construction — big jobs", [
+      ["con1", "🚧", "Road works", "250 right answers in all", (st) => st.totalRight >= 250],
+      ["con2", "🚜", "Tractor", "1,000 right answers in all", (st) => st.totalRight >= 1000],
+      ["con3", "🚚", "Dump truck", "Practise 3 days in a row", (st) => st.streak >= 3],
+      ["con4", "🚛", "Big rig", "Practise 7 days in a row", (st) => st.streak >= 7],
+      ["con5", "🏗️", "Crane", "5,000 right answers in all", (st) => st.totalRight >= 5000],
+      ["con6", "🏆", "Champion", "Get all 100 right in 5 minutes", (st) => st.perfectFull >= 1],
+    ]],
+  ];
+  const ALL_REWARDS = REWARDS.flatMap(([, list]) => list);
+  const dayKey = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+  function stats() {
+    const A = data.attempts;
+    const days = [...new Set(A.map((x) => dayKey(x.at)))].map((k) => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d).getTime(); }).sort((a, b) => a - b);
+    let streak = 0, run = 0, prev = null;
+    days.forEach((t) => { run = prev !== null && Math.round((t - prev) / 86400000) === 1 ? run + 1 : 1; streak = Math.max(streak, run); prev = t; });
+    return {
+      tries: A.length,
+      bestRight: A.reduce((m, x) => Math.max(m, x.right || 0), 0),
+      totalRight: A.reduce((s, x) => s + (x.right || 0), 0),
+      finished: A.filter((x) => x.finished).length,
+      perfect: A.filter((x) => x.perfect).length,
+      // the real challenge: 100 problems in 5 minutes or less (an easier practice setting doesn't count for these)
+      finishedFull: A.filter((x) => x.finished && x.goal >= 100 && x.minutes <= 5).length,
+      perfectFull: A.filter((x) => x.perfect && x.goal >= 100 && x.minutes <= 5).length,
+      streak,
+    };
+  }
+  /** Gives any reward newly reached; returns them. */
+  function award() {
+    const st = stats(), now = new Date().toISOString(), got = [];
+    ALL_REWARDS.forEach(([id, , , , test]) => { if (!data.rewards[id] && test(st)) { data.rewards[id] = now; got.push(id); } });
+    return got;
+  }
+  const rewardOf = (id) => ALL_REWARDS.find((r) => r[0] === id);
+
+  // ---------------------------------------------------------------- sound
+  let actx = null;
+  function tone(freq, dur, type, vol, when) {
+    if (!S().sound) return;
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === "suspended") actx.resume();
+      const t = actx.currentTime + (when || 0), o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || "sine"; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.18, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur + 0.05);
+    } catch (e) {}
+  }
+  const sndRight = () => { tone(880, 0.12, "sine", 0.15); tone(1320, 0.16, "sine", 0.12, 0.07); };
+  const sndWrong = () => tone(190, 0.22, "square", 0.08);
+  const sndFanfare = (big) => [523, 659, 784, 1047, big ? 1319 : 0, big ? 1568 : 0].filter(Boolean).forEach((f, i) => tone(f, 0.32, "triangle", 0.16, i * 0.13));
+
+  // ---------------------------------------------------------------- problems
+  const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  let lastKey = "";
+  function makeProblem() {
+    const s = S(), ops = Object.keys(s.ops).filter((k) => s.ops[k]);
+    for (let tries = 0; tries < 20; tries++) {
+      const op = ops[rnd(0, ops.length - 1)];
+      let a, b, ans, sign;
+      if (op === "add") { a = rnd(0, s.addMax); b = rnd(0, s.addMax); ans = a + b; sign = "+"; }
+      else if (op === "sub") { a = rnd(0, s.addMax); b = rnd(0, a); ans = a - b; sign = "−"; }
+      else if (op === "mul") { a = rnd(0, s.mulMax); b = rnd(0, s.mulMax); ans = a * b; sign = "×"; }
+      else { b = rnd(1, s.mulMax); ans = rnd(0, s.mulMax); a = b * ans; sign = "÷"; }
+      const key = `${a}${sign}${b}`;
+      if (key === lastKey) continue;
+      lastKey = key;
+      return { a, b, sign, ans, key };
+    }
+    return { a: 1, b: 1, sign: "+", ans: 2, key: "1+1" };
+  }
+
+  // ---------------------------------------------------------------- the game
+  let game = null; // { start, limitMs, goal, tried, right, cur, typed, misses, timer, done }
+  let rafId = 0;
+  const fmtClock = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+  const fmtDur = (ms) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+
+  function drawIdle() {
+    const s = S(), st = stats();
+    $("problem").hidden = true; $("count3").hidden = true; $("ready").hidden = false;
+    const who = s.name ? `Ready, ${s.name}?` : "Ready?";
+    $("ready").innerHTML = "";
+    $("ready").append(mk("div", "", who), (() => { const d = mk("div", ""); d.style.fontSize = ".6em"; d.append("Answer ", mk("b", "", String(s.goal)), " problems in ", mk("b", "", `${s.minutes} minute${s.minutes === 1 ? "" : "s"}`), "!"); return d; })());
+    $("clock").textContent = `${s.minutes}:00`; $("timefill").style.width = "100%"; $("timebar").className = "timebar";
+    $("num").textContent = `0 / ${s.goal}`; $("ok").textContent = "✓ 0";
+    $("fix").textContent = "";
+    $("go").textContent = "▶ Start"; $("go").classList.remove("stop");
+    $("pad").setAttribute("aria-disabled", "true");
+    $("best").textContent = st.tries ? `Best: ${st.bestRight} right · ${st.tries} tr${st.tries === 1 ? "y" : "ies"} so far` : "Press Start when you're ready.";
+    $("b-settings").disabled = $("b-log").disabled = false;
+  }
+  function drawProblem() {
+    const p = game.cur, box = $("problem");
+    box.className = "problem"; box.hidden = false; box.textContent = "";
+    const ans = mk("span", `answer${game.typed ? "" : " empty"}`, game.typed);
+    box.append(mk("span", "", String(p.a)), mk("span", "op", p.sign), mk("span", "", String(p.b)), mk("span", "eq", "="), ans);
+    $("num").textContent = `${Math.min(game.tried + 1, game.goal)} / ${game.goal}`;
+    $("ok").textContent = `✓ ${game.right}`;
+  }
+  function tick() {
+    if (!game || game.done) return;
+    const left = game.limitMs - (performance.now() - game.start);
+    $("clock").textContent = fmtClock(left);
+    const frac = Math.max(0, left / game.limitMs);
+    $("timefill").style.width = `${frac * 100}%`;
+    $("timebar").className = `timebar${frac < 0.15 ? " late" : frac < 0.35 ? " warn" : ""}`;
+    if (left <= 0) { finish("time"); return; }
+    rafId = requestAnimationFrame(tick);
+  }
+  async function start() {
+    if (game) return;
+    tone(1, 0.01, "sine", 0.0001); // wakes the sound up (it needs a tap first)
+    $("b-settings").disabled = $("b-log").disabled = true;
+    $("go").textContent = "■ Stop"; $("go").classList.add("stop");
+    $("ready").hidden = true;
+    game = { pending: true };
+    // 3 · 2 · 1
+    for (const n of ["3", "2", "1"]) {
+      if (!game || !game.pending) return;
+      $("count3").hidden = false; $("count3").textContent = n;
+      $("count3").style.animation = "none"; void $("count3").offsetWidth; $("count3").style.animation = "";
+      tone(n === "1" ? 660 : 440, 0.15, "sine", 0.12);
+      await new Promise((r) => setTimeout(r, 750));
+    }
+    if (!game || !game.pending) return;
+    $("count3").hidden = true;
+    const s = S();
+    game = { start: performance.now(), startAt: new Date().toISOString(), limitMs: s.minutes * 60000, goal: s.goal, tried: 0, right: 0, typed: "", misses: [], cur: makeProblem(), done: false };
+    $("pad").setAttribute("aria-disabled", "false");
+    $("best").textContent = "Type the answer, then ✓ or Enter.";
+    drawProblem();
+    rafId = requestAnimationFrame(tick);
+  }
+  function stop() {
+    if (!game) return;
+    if (game.pending) { game = null; drawIdle(); return; }
+    if (!confirm("Stop now? This try is still written in the log.")) return;
+    finish("stopped");
+  }
+  function type(d) {
+    if (!game || game.done || game.pending) return;
+    if (d === "del") game.typed = game.typed.slice(0, -1);
+    else if (d === "ok") { check(); return; }
+    else if (game.typed.length < 4) game.typed += d;
+    drawProblem();
+    if (S().autoCheck && game.typed.length >= String(game.cur.ans).length) check();
+  }
+  let fixTimer = 0;
+  function check() {
+    if (!game || game.done || game.pending || game.typed === "") return;
+    const p = game.cur, val = Number(game.typed), ok = val === p.ans;
+    game.tried++;
+    const box = $("problem");
+    if (ok) {
+      game.right++; sndRight();
+      box.classList.add("right");
+      const plus = mk("div", "plus1", "+1"); const r = box.getBoundingClientRect(), sr = $("stage").getBoundingClientRect();
+      plus.style.left = `${r.left - sr.left + r.width / 2 + 40}px`; plus.style.top = `${r.top - sr.top}px`;
+      $("stage").appendChild(plus); setTimeout(() => plus.remove(), 900);
+      $("fix").textContent = "";
+    } else {
+      sndWrong();
+      box.classList.add("wrong");
+      game.misses.push(`${p.a} ${p.sign} ${p.b} = ${p.ans} (said ${val})`);
+      if (S().showFix) { clearTimeout(fixTimer); $("fix").textContent = `${p.a} ${p.sign} ${p.b} = ${p.ans}`; fixTimer = setTimeout(() => { $("fix").textContent = ""; }, 1600); }
+    }
+    $("ok").textContent = `✓ ${game.right}`;
+    if (game.tried >= game.goal) { setTimeout(() => finish("all"), 160); return; }
+    setTimeout(() => { if (!game || game.done) return; game.typed = ""; game.cur = makeProblem(); drawProblem(); }, ok ? 120 : 260);
+  }
+
+  function finish(why) {
+    if (!game || game.done) return;
+    game.done = true; cancelAnimationFrame(rafId);
+    const used = Math.min(game.limitMs, performance.now() - game.start);
+    const finished = game.tried >= game.goal && used <= game.limitMs;
+    const perfect = finished && game.right === game.goal;
+    const before = stats();
+    const s = S();
+    const att = { at: game.startAt, tried: game.tried, right: game.right, goal: game.goal, minutes: s.minutes, ms: Math.round(used),
+      ops: Object.keys(s.ops).filter((k) => s.ops[k]).map((k) => ({ add: "+", sub: "−", mul: "×", div: "÷" })[k]).join(" "),
+      range: `+− to ${s.addMax} · ×÷ to ${s.mulMax}`, stopped: why === "stopped", finished, perfect, misses: game.misses.slice(0, 100) };
+    data.attempts.push(att);
+    const got = award();
+    save();
+    const g = game; game = null;
+    $("pad").setAttribute("aria-disabled", "true");
+    drawIdle(); drawGarage();
+    showResult(att, got, before, g);
+    if (perfect) { sndFanfare(true); fireworks(true); }
+    else if (finished) { sndFanfare(false); fireworks(false); }
+  }
+
+  // ---------------------------------------------------------------- panels
+  function panel(title, build, foot) {
+    const ov = mk("div", "ov"), p = mk("div", "panel"), head = mk("header"), body = mk("div", "body");
+    const close = () => { ov.remove(); document.removeEventListener("keydown", esc, true); };
+    const esc = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+    document.addEventListener("keydown", esc, true);
+    const x = mk("button", "", "Close"); x.type = "button"; x.addEventListener("click", close);
+    head.append(mk("h2", "", title), x);
+    p.append(head, body);
+    if (foot) { const f = mk("div", "foot"); foot(f, close); p.appendChild(f); }
+    ov.appendChild(p);
+    ov.addEventListener("mousedown", (e) => { if (e.target === ov) close(); });
+    document.body.appendChild(ov);
+    build(body, close);
+    return close;
+  }
+  const button = (label, fn, cls) => { const b = mk("button", `btn ${cls || ""}`, label); b.type = "button"; b.addEventListener("click", fn); return b; };
+
+  function showResult(att, got, before, g) {
+    panel(att.perfect ? "🏆 Perfect!" : att.finished ? "🎆 You did them all!" : att.stopped ? "Stopped" : "⏰ Time's up!", (body) => {
+      const r = mk("div", "result");
+      r.append(mk("div", "big", `${att.right} right`), mk("div", "sub", `out of ${att.tried} tried · ${att.goal} to do · ${fmtDur(att.ms)}`));
+      const badges = mk("div");
+      if (att.perfect) badges.appendChild(mk("span", "banner", `Every one right in ${att.minutes} minute${att.minutes === 1 ? "" : "s"}!`));
+      else if (att.finished) badges.appendChild(mk("span", "banner", `All ${att.goal} answered in time!`));
+      if (before.tries && att.right > before.bestRight) badges.appendChild(mk("span", "banner", `New record! (before: ${before.bestRight})`));
+      if (badges.childNodes.length) r.appendChild(badges);
+      body.appendChild(r);
+      if (got.length) {
+        body.appendChild(mk("h3", "", got.length === 1 ? "New reward!" : `${got.length} new rewards!`)).style.textAlign = "center";
+        const nr = mk("div", "newrew");
+        got.forEach((id, i) => { const [, ic, nm, how] = rewardOf(id); const c = mk("div", "reward got"); c.style.animationDelay = `${0.3 + i * 0.25}s`; c.append(mk("div", "ic", ic), mk("div", "nm", nm), mk("div", "how", how)); nr.appendChild(c); });
+        body.appendChild(nr);
+      }
+      if (att.misses.length) {
+        const m = mk("p", "misses"); m.textContent = `To practise: ${att.misses.slice(0, 12).map((x) => x.replace(/ \(said .*\)/, "")).join(" · ")}${att.misses.length > 12 ? " …" : ""}`;
+        body.appendChild(m);
+      }
+    }, (f, close) => { f.append(button("📒 Log", () => { close(); showLog(); }), button("▶ Play again", () => { close(); start(); }, "primary")); });
+  }
+
+  function showSettings() {
+    const s = JSON.parse(JSON.stringify(S()));
+    panel("⚙️ Settings", (body) => {
+      const row = (label, ...els) => { const r = mk("div", "row"); r.append(mk("label", "", label), ...els); body.appendChild(r); return r; };
+      const nm = mk("input"); nm.type = "text"; nm.value = s.name; nm.placeholder = "e.g. Ken"; nm.maxLength = 30; nm.addEventListener("input", () => { s.name = nm.value.trim(); });
+      row("Player's name", nm);
+      const opsBox = [];
+      [["add", "+ Add"], ["sub", "− Take away"], ["mul", "× Times"], ["div", "÷ Divide"]].forEach(([k, l]) => {
+        const c = mk("label", "chk"), i = mk("input"); i.type = "checkbox"; i.checked = !!s.ops[k];
+        i.addEventListener("change", () => { s.ops[k] = i.checked; }); c.append(i, l); opsBox.push(c);
+      });
+      row("Problems", ...opsBox);
+      const sel = (vals, cur, fn, fmt) => { const x = mk("select"); vals.forEach((v) => { const o = mk("option", "", fmt ? fmt(v) : String(v)); o.value = String(v); x.appendChild(o); }); x.value = String(cur); x.addEventListener("change", () => fn(Number(x.value))); return x; };
+      row("Add / take away with numbers up to", sel([10, 20, 50, 100], s.addMax, (v) => { s.addMax = v; }));
+      row("Times / divide tables up to", sel([5, 10, 12], s.mulMax, (v) => { s.mulMax = v; }, (v) => `${v} × ${v}`));
+      row("How many problems", sel([20, 50, 100], s.goal, (v) => { s.goal = v; }));
+      row("Time", sel([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], s.minutes, (v) => { s.minutes = v; }, (v) => `${v} minute${v === 1 ? "" : "s"}`));
+      const tg = (k, l) => { const c = mk("label", "chk"), i = mk("input"); i.type = "checkbox"; i.checked = !!s[k]; i.addEventListener("change", () => { s[k] = i.checked; }); c.append(i, l); return c; };
+      row("Extras", tg("sound", "🔊 Sounds"), tg("showFix", "Show the right answer after a mistake"), tg("autoCheck", "Check by itself when enough digits are typed"));
+      body.appendChild(mk("p", "hint", "Subtraction never goes below zero, and division always comes out even. The log keeps each try with the settings it was played with."));
+    }, (f, close) => { f.append(button("Cancel", close), button("Save", () => { data.settings = normSettings(s); save(); close(); drawIdle(); }, "primary")); });
+  }
+
+  function chartSvg(A) {
+    const W = 800, H = 180, P = 26;
+    const pts = A.slice(-40);
+    const svgNS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(svgNS, "svg"); svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("class", "chart"); svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", "Right answers in each try");
+    const max = Math.max(10, ...pts.map((x) => x.goal || 100));
+    const X = (i) => P + (pts.length <= 1 ? (W - 2 * P) / 2 : (i * (W - 2 * P)) / (pts.length - 1)), Y = (v) => H - P - (v / max) * (H - 2 * P);
+    const el = (n, a) => { const e = document.createElementNS(svgNS, n); Object.entries(a).forEach(([k, v]) => e.setAttribute(k, v)); svg.appendChild(e); return e; };
+    [0, 0.5, 1].forEach((f) => { el("line", { x1: P, x2: W - P, y1: Y(max * f), y2: Y(max * f), stroke: "#e3e6f3" }); const t = el("text", { x: 2, y: Y(max * f) + 4, "font-size": 11, fill: "#5d6488" }); t.textContent = String(Math.round(max * f)); });
+    if (!pts.length) return svg;
+    el("polyline", { points: pts.map((x, i) => `${X(i)},${Y(x.tried)}`).join(" "), fill: "none", stroke: "#93c5fd", "stroke-width": 2, "stroke-dasharray": "5 4" });
+    el("polyline", { points: pts.map((x, i) => `${X(i)},${Y(x.right)}`).join(" "), fill: "none", stroke: "#4f46e5", "stroke-width": 3, "stroke-linejoin": "round" });
+    pts.forEach((x, i) => { const c = el("circle", { cx: X(i), cy: Y(x.right), r: x.perfect ? 7 : 4.5, fill: x.perfect ? "#f59e0b" : x.finished ? "#ec4899" : "#4f46e5" }); const t = document.createElementNS(svgNS, "title"); t.textContent = `${new Date(x.at).toLocaleString()} — ${x.right} right of ${x.tried}`; c.appendChild(t); });
+    return svg;
+  }
+
+  function showLog() {
+    panel("📒 Log", (body) => {
+      const draw = () => {
+        body.textContent = "";
+        const A = data.attempts, st = stats();
+        const stbox = mk("div", "stats");
+        [[st.tries, "tries"], [st.bestRight, "best (right)"], [st.totalRight.toLocaleString(), "right in all"], [st.finished, "all done in time"], [st.perfect, "perfect"], [st.streak, "days in a row (best)"]].forEach(([v, l]) => { const d = mk("div", "stat"); d.append(mk("b", "", String(v)), mk("span", "", l)); stbox.appendChild(d); });
+        body.appendChild(stbox);
+        body.appendChild(chartSvg(A));
+        body.appendChild(mk("p", "hint", "Blue line: right answers · dashed: tried · pink dot: all done in time · gold dot: perfect. The last 40 tries."));
+        if (!A.length) { body.appendChild(mk("p", "hint", "No tries yet.")); return; }
+        const t = mk("table", "log"), hr = mk("tr");
+        ["Date", "Time", "Tried", "Right", "%", "Took", "Problems", "", ""].forEach((h) => hr.appendChild(mk("th", "", h)));
+        const th = mk("thead"); th.appendChild(hr); t.appendChild(th);
+        const tb = mk("tbody");
+        [...A].reverse().forEach((x) => {
+          const d = new Date(x.at), tr = mk("tr");
+          tr.append(mk("td", "", d.toLocaleDateString([], { year: "numeric", month: "short", day: "numeric", weekday: "short" })), mk("td", "", d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })),
+            mk("td", "num", `${x.tried}/${x.goal}`), mk("td", "num big", String(x.right)), mk("td", "num", x.tried ? `${Math.round((x.right / x.tried) * 100)}%` : "—"),
+            mk("td", "num", fmtDur(x.ms)), mk("td", "", `${x.ops}`), mk("td", "", x.perfect ? "🏆" : x.finished ? "🎆" : x.stopped ? "■ stopped" : ""));
+          const del = mk("td"); const db = button("✕", () => {
+            if (!confirm(`Delete the try from ${d.toLocaleString()}? (Rewards already earned stay.)`)) return;
+            data.attempts = data.attempts.filter((y) => y.at !== x.at); data.deleted = [...(data.deleted || []), x.at]; save(); draw(); drawIdle();
+          }, "danger"); db.title = "Delete this try"; db.style.padding = "2px 8px"; del.appendChild(db); tr.appendChild(del);
+          tb.appendChild(tr);
+          if (x.misses && x.misses.length) {
+            const mr = mk("tr"), mc = mk("td", "misses"); mc.colSpan = 9; mc.textContent = `Mistakes: ${x.misses.join(" · ")}`; mr.appendChild(mc); tb.appendChild(mr);
+          }
+        });
+        t.appendChild(tb); body.appendChild(t);
+      };
+      draw();
+    }, (f) => {
+      f.append(button("🏁 Rewards", () => showRewards()), button("⬇ Download (CSV)", () => {
+        const rows = [["date", "time", "tried", "right", "goal", "seconds", "minutes allowed", "problems", "range", "all done in time", "perfect", "stopped", "mistakes"]];
+        data.attempts.forEach((x) => { const d = new Date(x.at); rows.push([d.toLocaleDateString("en-CA"), d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), x.tried, x.right, x.goal, Math.round(x.ms / 1000), x.minutes, x.ops, x.range, x.finished ? "yes" : "", x.perfect ? "yes" : "", x.stopped ? "yes" : "", (x.misses || []).join("; ")]); });
+        const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+        const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv" })); a.download = "5-minute-math-log.csv"; a.click();
+      }));
+    });
+  }
+
+  function showRewards() {
+    panel("🏁 Rewards", (body) => {
+      const n = Object.keys(data.rewards).length;
+      body.appendChild(mk("p", "hint", `${n} of ${ALL_REWARDS.length} collected.`));
+      REWARDS.forEach(([title, list]) => {
+        const g = mk("div", "rgroup"); g.appendChild(mk("h3", "", title));
+        const grid = mk("div", "rgrid");
+        list.forEach(([id, ic, nm, how]) => {
+          const at = data.rewards[id], c = mk("div", `reward ${at ? "got" : "locked"}`);
+          c.append(mk("div", "ic", ic), mk("div", "nm", at ? nm : "???"), mk("div", "how", at ? `Got it ${new Date(at).toLocaleDateString()}` : how));
+          grid.appendChild(c);
+        });
+        g.appendChild(grid); body.appendChild(g);
+      });
+    });
+  }
+
+  function drawGarage() {
+    const box = $("garage-icons"); box.textContent = "";
+    const got = ALL_REWARDS.filter((r) => data.rewards[r[0]]);
+    if (!got.length) box.appendChild(mk("span", "none", "Win cars, airplanes and big machines by playing!"));
+    got.forEach(([, ic, nm]) => { const s = mk("span", "", ic); s.title = nm; box.appendChild(s); });
+    $("garage-n").textContent = `${got.length} / ${ALL_REWARDS.length}`;
+  }
+
+  // ---------------------------------------------------------------- fireworks
+  let fxRun = 0;
+  function fireworks(big) {
+    const cv = $("fx"), ctx = cv.getContext("2d");
+    const run = ++fxRun;
+    cv.hidden = false;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const size = () => { cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
+    size();
+    let label = null;
+    if (big) { label = mk("div", "fxtext", "🏆 PERFECT! 🏆"); document.body.appendChild(label); }
+    const W = () => innerWidth, H = () => innerHeight;
+    const palette = big ? ["#ff3b3b", "#ffd700", "#00e5ff", "#7cff4f", "#ff4fd8", "#ffffff", "#ff9a1f", "#9d7bff"] : ["#ffd700", "#ff4fd8", "#00e5ff", "#7cff4f"];
+    const rockets = [], sparks = [];
+    const total = big ? 34 : 5, dur = big ? 9000 : 3200;
+    let launched = 0;
+    const t0 = performance.now();
+    const launch = () => {
+      const x = W() * (0.12 + Math.random() * 0.76);
+      rockets.push({ x, y: H(), vx: (Math.random() - 0.5) * 1.5, vy: -(big ? 11 + Math.random() * 4 : 9 + Math.random() * 3), top: H() * (big ? 0.12 + Math.random() * 0.35 : 0.2 + Math.random() * 0.3), color: palette[(Math.random() * palette.length) | 0] });
+      launched++;
+    };
+    const burst = (r) => {
+      const n = big ? 110 + ((Math.random() * 60) | 0) : 60, ring = big && Math.random() < 0.4;
+      const c2 = palette[(Math.random() * palette.length) | 0];
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + Math.random() * 0.2, sp = ring ? 4.6 : Math.random() * (big ? 6.5 : 4.8) + 0.8;
+        sparks.push({ x: r.x, y: r.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, decay: 0.008 + Math.random() * 0.012, color: Math.random() < 0.3 ? c2 : r.color, glitter: big && Math.random() < 0.35 });
+      }
+      tone(120 + Math.random() * 80, 0.25, "triangle", 0.05);
+    };
+    const frame = (now) => {
+      if (run !== fxRun) return;
+      const el = now - t0;
+      if (launched < total && el < dur - 1500 && Math.random() < (big ? 0.11 : 0.045)) launch();
+      if (launched === 0) launch();
+      ctx.globalCompositeOperation = "destination-out"; ctx.fillStyle = "rgba(0,0,0,0.22)"; ctx.fillRect(0, 0, W(), H());
+      ctx.globalCompositeOperation = "lighter";
+      for (let i = rockets.length - 1; i >= 0; i--) {
+        const r = rockets[i]; r.x += r.vx; r.y += r.vy; r.vy += 0.12;
+        ctx.fillStyle = r.color; ctx.beginPath(); ctx.arc(r.x, r.y, 2.4, 0, 7); ctx.fill();
+        if (r.y <= r.top || r.vy >= 0) { burst(r); rockets.splice(i, 1); }
+      }
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i]; s.x += s.vx; s.y += s.vy; s.vx *= 0.985; s.vy = s.vy * 0.985 + 0.06; s.life -= s.decay;
+        if (s.life <= 0) { sparks.splice(i, 1); continue; }
+        const a = s.glitter ? s.life * (0.4 + Math.random() * 0.6) : s.life;
+        ctx.globalAlpha = Math.max(0, a); ctx.fillStyle = s.color; ctx.beginPath(); ctx.arc(s.x, s.y, big ? 2.6 : 2.2, 0, 7); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      if (el < dur || sparks.length || rockets.length) requestAnimationFrame(frame);
+      else { ctx.clearRect(0, 0, W(), H()); cv.hidden = true; if (label) label.remove(); }
+    };
+    requestAnimationFrame(frame);
+    if (label) setTimeout(() => { if (run === fxRun && label) label.remove(); }, dur + 800);
+  }
+
+  // ---------------------------------------------------------------- set up
+  function buildPad() {
+    const pad = $("pad");
+    ["7", "8", "9", "4", "5", "6", "1", "2", "3", "del", "0", "ok"].forEach((k) => {
+      const b = mk("button", k === "ok" ? "k-ok" : k === "del" ? "k-del" : "", k === "del" ? "⌫" : k === "ok" ? "✓" : k);
+      b.type = "button"; b.setAttribute("aria-label", k === "del" ? "Delete" : k === "ok" ? "Check" : k);
+      b.addEventListener("pointerdown", (e) => { e.preventDefault(); type(k); });
+      pad.appendChild(b);
+    });
+  }
+  function wire() {
+    buildPad();
+    $("go").addEventListener("click", () => (game ? stop() : start()));
+    $("b-settings").addEventListener("click", showSettings);
+    $("b-log").addEventListener("click", showLog);
+    $("garage").addEventListener("click", showRewards);
+    $("garage").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showRewards(); } });
+    document.addEventListener("keydown", (e) => {
+      if (document.querySelector(".ov")) return;
+      if (!game) { if (e.key === "Enter" && document.activeElement === document.body) { e.preventDefault(); start(); } return; }
+      if (/^[0-9]$/.test(e.key)) { e.preventDefault(); type(e.key); }
+      else if (e.key === "Backspace") { e.preventDefault(); type("del"); }
+      else if (e.key === "Enter") { e.preventDefault(); type("ok"); }
+      else if (e.key === "Escape") { e.preventDefault(); stop(); }
+    });
+    window.addEventListener("resize", () => { const cv = $("fx"); if (!cv.hidden) { cv.width = innerWidth * Math.min(2, devicePixelRatio || 1); cv.height = innerHeight * Math.min(2, devicePixelRatio || 1); } });
+  }
+  function showApp() {
+    $("boot").hidden = true; $("signin").hidden = true; $("noadmin").hidden = true; $("app").hidden = false;
+    $("hello").textContent = S().name ? `${S().name}'s practice` : "";
+    drawIdle(); drawGarage();
+  }
+
+  (async function boot() {
+    try { storage = new SupabaseProvider(APP_CONFIG); await storage.init(); }
+    catch (e) { $("boot").textContent = e.message; return; }
+    const enter = async () => {
+      // just for the administrator
+      try {
+        const { data: p } = await storage.client.from("profiles").select("is_admin").eq("user_id", storage.session.user.id).maybeSingle();
+        if (!(p && p.is_admin)) { $("boot").hidden = true; $("signin").hidden = true; $("noadmin").hidden = false; return; }
+      } catch (e) { /* no profiles table: the setup SQL isn't run, so there's only one user */ }
+      $("boot").textContent = "Loading…";
+      await load();
+      wire();
+      showApp();
+    };
+    if (storage.session) { enter(); return; }
+    $("boot").hidden = true; $("signin").hidden = false;
+    $("signin").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      $("signin-msg").textContent = "Signing in…";
+      try { await storage.signIn($("em").value.trim(), $("pw").value); $("pw").value = ""; $("signin-msg").textContent = ""; $("signin").hidden = true; $("boot").hidden = false; enter(); }
+      catch (err) { $("signin-msg").textContent = err.message; }
+    });
+  })();
+  // for the settings' name in the heading
+  const _save = save; save = function () { const r = _save(); const h = $("hello"); if (h) h.textContent = S().name ? `${S().name}'s practice` : ""; return r; };
+})();
