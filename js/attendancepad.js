@@ -204,8 +204,9 @@
   // Every redraw of the attendance view (a mark, Mark all present, a date…): the table and the desk grid keep their
   // height while they're rebuilt, the page and the classes' sideways scroll stay where they were, and the class
   // header row is pinned again at once (Safari otherwise slides the page to a new place).
-  {
-    const orig = window.renderAttendance;
+  // (also the desk grid's own redraws: As recorded / Current, Record arrangement, the Class list)
+  ["renderAttendance", "renderAttendanceSeatingView"].forEach((fnName) => {
+    const orig = window[fnName];
     if (typeof orig === "function" && !orig._atKeep) {
       const sgridEl = $("attendance-seating-grid");
       const wrapped = function () {
@@ -222,9 +223,9 @@
         }
       };
       wrapped._atKeep = true;
-      window.renderAttendance = wrapped;
+      window[fnName] = wrapped;
     }
-  }
+  });
   // Opening a course's attendance: scroll so the latest class held (its date is today or earlier) sits next to the student column
   let scrolledFor = null;
   function scrollToLatest(force) {
