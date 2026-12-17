@@ -16,7 +16,10 @@
   // Views (as in Class Material → Quizzes): Expanded — every project listed full width as a card, its sections as coloured
   // tabs that open underneath; Focused — the Index beside the picked project with all its sections at once.
   const VIEWS = [["normal", "Expanded view", "Every project listed full width; its coloured tabs open its sections underneath"], ["focused", "Focused view", "The Index beside the picked project, with all its sections"]];
+  // Expanded view is put away until it's redesigned: always the Focused view, no view menu (set EXPANDED_OFF false to bring it back)
+  const EXPANDED_OFF = true;
   let view = "normal"; try { const v = localStorage.getItem("ggo-pcp-view2"); if (VIEWS.some((x) => x[0] === v)) view = v; } catch (e) {}
+  if (EXPANDED_OFF) view = "focused";
   const TAB_COL = { bridge: "pg-q-none", groups: "pg-q-grp", rubrics: "pg-q-photo", templates: "pg-q-qrm", scores: "pg-q-text", print: "pg-q-fb", shared: "pg-q-rub" };
   const tabOpen = rememberedMap("ggo-pcp-tabopen"); // projectId (or "shared") -> its open tab ("" = closed); kept across visits
   // collapsed sections (remembered on this computer)
@@ -183,7 +186,7 @@
     const det = mk("div", "jr-pad-detail");
     const dh = mk("div", "jr-pad-dethead");
     dh.appendChild(mk("span", "jr-pad-dlabel", page === "none" ? "Presentation Calc" : page === "shared" ? PAGES.shared : project ? project.name : PAGES[page]));
-    if (!expanded) dh.appendChild(viewMenu(container)); // (Expanded view: in the list's head)
+    if (!expanded && !EXPANDED_OFF) dh.appendChild(viewMenu(container)); // (Expanded view: in the list's head)
     const db = mk("div", "jr-pad-detbody pcp-body");
     const key = `${tool.id}|${projectId || ""}|${page}`; db.dataset.key = key;
     try {
@@ -211,6 +214,7 @@
   /** View ▾ — Normal (index + screen), Expanded (the screen covers the index), Full screen (fills the display). One choice for every project. */
   function viewMenu(container) {
     const wrapEl = mk("span", "pcp-viewwrap");
+    if (EXPANDED_OFF) { wrapEl.hidden = true; return wrapEl; } // only one view for now (also in the Quiz Bridge, which shares it)
     const cur = VIEWS.find((x) => x[0] === view);
     const btn = b(`${cur[1]} ▾`, () => { menu.hidden = !menu.hidden; if (!menu.hidden) { const f = menu.querySelector("[aria-checked=true]"); if (f) f.focus(); } }, "btn btn-ghost btn-small pcp-viewbtn", "How the project is shown");
     btn.setAttribute("aria-haspopup", "menu");
