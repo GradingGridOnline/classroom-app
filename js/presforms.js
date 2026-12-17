@@ -114,7 +114,7 @@ const PresentationFormsModule = {
     const maxA = Number(set && set.maxAttempts) || 0;
     if (maxA > 0) config.maxAttempts = maxA; // attempts per person (checked by the server: sql/pres-attempts.sql)
     if (maxA > 0 && set.showAttempts === false) config.hideAttempts = true; // don't tell people how many attempts they have left
-    if (set && set.allowBlank === false) config.noBlank = true; // Audience: every answer must be filled in (no "Submit with blank answers")
+    if (set && set.allowBlank === false) config.noBlank = true; // Teacher / Audience: every answer must be filled in (no "Submit with blank answers")
     config.closesAt = closesAt || null; // (older forms) a fixed closing time for everyone
     config.timeLimit = Number(timeLimit) > 0 ? Number(timeLimit) : null; // minutes each student gets, counted from when THEY log in
     const title = `${project.name}${kind === "peer" ? " — rate your group members" : kind === "teacher" ? " — teacher scores" : " — score the presentations"}`;

@@ -6720,8 +6720,8 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
     styleLab.className = "pres-cs-stylename";
     styleLab.textContent = `Style: ${styleName()}`;
     line(s1, btns.limit, btns.attempts, btns.style, styleLab);
-    // Audience: may people send the form with some answers left empty? (a change reaches an open form at once)
-    if (kind === "audience") {
+    // Teacher / Audience: may people send the form with some answers left empty? (a change reaches an open form at once)
+    if (kind === "audience" || kind === "teacher") {
       const on = () => set.allowBlank !== false;
       const bb = document.createElement("button");
       bb.type = "button";
