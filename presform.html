@@ -42,6 +42,8 @@
       font: inherit; font-weight: 600; cursor: pointer;
     }
     .chip.on { background: var(--green); border-color: var(--green); color: #fff; }
+    .chip.chip-e { font-style: italic; margin-left: 10px; border-style: dashed; }
+    .chip.chip-e.on { background: #6b5b2e; border-color: #6b5b2e; border-style: solid; }
     .ends { display: flex; justify-content: space-between; color: var(--ink-soft); font-size: 0.8rem; margin-top: 3px; }
     .done { text-align: center; padding: 10px 0 4px; }
     .done .tick { font-size: 3rem; color: var(--good); line-height: 1; }
@@ -132,26 +134,31 @@
         if (which === "id") $("school-id").focus();
       }
 
-      function chips(max, current, onPick) {
+      // the score buttons 0…max; withE adds E (exempt — Teacher forms only: this group is left out of this rubric)
+      function chips(max, current, onPick, withE) {
         const wrap = document.createElement("div");
         const row = document.createElement("div");
         row.className = "chips";
-        for (let n = 0; n <= max; n++) {
+        const vals = [];
+        for (let n = 0; n <= max; n++) vals.push(n);
+        if (withE) vals.push("E");
+        vals.forEach((n) => {
           const b = document.createElement("button");
           b.type = "button";
-          b.className = "chip" + (current === n ? " on" : "");
+          b.className = "chip" + (n === "E" ? " chip-e" : "") + (current === n ? " on" : "");
           b.textContent = String(n);
+          if (n === "E") b.title = "Exempt: this group isn't scored on this";
           b.addEventListener("click", () => {
             onPick(n);
             row.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c === b));
             refreshMissing();
           });
           row.appendChild(b);
-        }
+        });
         wrap.appendChild(row);
         const ends = document.createElement("div");
         ends.className = "ends";
-        const lo = document.createElement("span"); lo.textContent = "0 = lowest";
+        const lo = document.createElement("span"); lo.textContent = withE ? "0 = lowest · E = exempt" : "0 = lowest";
         const hi = document.createElement("span"); hi.textContent = max + " = highest";
         ends.append(lo, hi);
         wrap.appendChild(ends);
@@ -218,7 +225,7 @@
               qt.className = "qt";
               qt.textContent = r.text;
               q.appendChild(qt);
-              q.appendChild(chips(r.points, answers[g][r.id], (n) => { answers[g][r.id] = n; }));
+              q.appendChild(chips(r.points, answers[g][r.id], (n) => { answers[g][r.id] = n; }, kind === "teacher"));
               block.appendChild(q);
             });
             if (cfgForm.comments) {
@@ -266,7 +273,7 @@
         const cfgForm = form.config || {};
         let missing = 0;
         if (kind !== "peer") {
-          (form.groups || []).forEach((g) => (cfgForm.rubrics || []).forEach((r) => { if (!(answers[g] && typeof answers[g][r.id] === "number")) missing++; }));
+          (form.groups || []).forEach((g) => (cfgForm.rubrics || []).forEach((r) => { const v = answers[g] && answers[g][r.id]; if (!(typeof v === "number" || (kind === "teacher" && v === "E"))) missing++; }));
         } else {
           (form.members || []).forEach((m) => { if (typeof answers[m.id] !== "number") missing++; });
         }

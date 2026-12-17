@@ -970,6 +970,9 @@ const ScoringModule = {
     });
     if (typeof project.peerWeight !== "number" || !(project.peerWeight >= 0)) project.peerWeight = null;
     if (!project.values || typeof project.values !== "object") project.values = {};
+    // scores the teacher typed into the Scores grid over what the forms gave ("group|entryId" -> "E" or a number):
+    // they stay when the forms' scores are loaded again
+    if (!project.overrides || typeof project.overrides !== "object") project.overrides = {};
     if (!project.totalColumn || typeof project.totalColumn !== "object") project.totalColumn = {};
     if (project.totalColumn.mode !== "max") project.totalColumn.mode = "raw";
     if (typeof project.totalColumn.maxPoints !== "number") project.totalColumn.maxPoints = 0;
@@ -1253,24 +1256,43 @@ const ScoringModule = {
     return project ? project.values[`${group}|${entryId}`] || "" : "";
   },
 
-  /** value: "" (blank) or a number from 0 up to that rubric's points. Throws on anything else. */
+  /** True if the teacher typed this cell into the Scores grid (it stays over the forms' scores). */
+  isPresentationOverride(project, group, entryId) {
+    return !!project && !!project.overrides && Object.prototype.hasOwnProperty.call(project.overrides, `${group}|${entryId}`);
+  },
+  /** Puts the teacher's typed-in cells back over a kind's freshly loaded scores. */
+  _presApplyOverrides(toolId, projectId, kind) {
+    const project = this.getPresentationProject(toolId, projectId);
+    if (!project || !project.overrides) return;
+    const ids = new Set(this.presentationColumns(toolId, projectId).filter((c) => c.kind === kind).map((c) => c.entryId));
+    Object.entries(project.overrides).forEach(([key, v]) => { if (ids.has(key.slice(key.indexOf("|") + 1))) project.values[key] = v; });
+  },
+
+  /**
+   * value: "" (blank), "E" (exempt) or a number from 0 up to that rubric's points. Throws on anything else.
+   * Typed into the Scores grid, it overrides what the forms gave (Teacher, Audience or Peer) and stays when they're
+   * loaded again; a box emptied goes back to the forms' score.
+   */
   setPresentationValue(toolId, projectId, group, entryId, value) {
     const project = this.getPresentationProject(toolId, projectId);
     if (!project) return;
     const key = `${group}|${entryId}`;
     const trimmed = value == null ? "" : String(value).trim();
+    const column = this.presentationColumns(toolId, projectId).find((c) => c.entryId === entryId);
     if (trimmed === "") {
       delete project.values[key];
+      if (project.overrides) delete project.overrides[key];
+      if (column && (this.presentationSelectedSet(toolId, projectId, column.kind) || this.presDataMode(project, column.kind).type !== "standard")) this.presLoadDataSet(toolId, projectId, column.kind); // back to the forms' score
       return;
     }
-    if (trimmed.toUpperCase() === "E") { project.values[key] = "E"; return; } // exempt: left out of this group's total
+    if (trimmed.toUpperCase() === "E") { project.values[key] = "E"; project.overrides[key] = "E"; return; } // exempt: left out of this group's total
     const num = Number(trimmed);
-    const column = this.presentationColumns(toolId, projectId).find((c) => c.entryId === entryId);
     const max = column ? column.points : 0;
     if (Number.isNaN(num) || num < 0 || (max > 0 && num > max)) {
-      throw new Error(max > 0 ? `Enter a number from 0 to ${max}.` : "Enter a number of 0 or more.");
+      throw new Error(max > 0 ? `Enter a number from 0 to ${max}, or E for exempt.` : "Enter a number of 0 or more, or E for exempt.");
     }
     project.values[key] = String(num);
+    project.overrides[key] = String(num);
   },
 
   /**
@@ -1687,10 +1709,10 @@ const ScoringModule = {
     if (m.type === "average") return `Averaged · ${m.average === "zeros" ? "missed forms count 0" : "missed forms skipped"}`;
     return { standard: "Standard", manual: "Selective manual", fill: "Fill in the blank" }[m.type];
   },
-  /** True for an exempt mark that counts: "E" typed by a teacher in Enter by hand on a Teacher Scores form (anything
-   *  else — a QR form, an Audience form — can't make a group exempt). */
+  /** True for an exempt mark that counts: "E" on a Teacher Scores form (its QR form or Enter by hand). The audience
+   *  can't make a group exempt (the teacher can, by typing E over a score in the Scores grid). */
   presIsTeacherExempt(set, who, value) {
-    return value === "E" && !!set && set.kind === "teacher" && String(who).startsWith("manual:");
+    return value === "E" && !!set && set.kind === "teacher";
   },
   /** Whether a data set is ticked to count (Fill in the blank, Comparative, Averaged). */
   presSetCounts(set) { return !!set && set.counts !== false; },
@@ -1698,10 +1720,10 @@ const ScoringModule = {
   presentationSetAverages(toolId, projectId, set) {
     const latest = new Map();
     this.presentationCountedScores(toolId, projectId, set).counted.forEach(([who, group, entryId, value]) => {
-      if (value === "E" && !this.presIsTeacherExempt(set, who, value)) return; // only a teacher's E (Enter by hand) means exempt
+      if (value === "E" && !this.presIsTeacherExempt(set, who, value)) return; // only a teacher's E (Teacher Scores form) means exempt
       latest.set(`${who}|${group}|${entryId}`, { group, entryId, value });
     });
-    // "E" (exempt, typed by a teacher in Enter by hand): the cell is "E" — the group is exempt from that rubric, whatever else was given
+    // "E" (exempt, from a Teacher Scores form): the cell is "E" — the group is exempt from that rubric, whatever else was given
     const t = {}, ex = new Set();
     latest.forEach(({ group, entryId, value }) => {
       const k = `${group}|${entryId}`;
@@ -1881,6 +1903,7 @@ const ScoringModule = {
       project.values[key] = String(Math.round(value * 100) / 100);
       applied++;
     });
+    this._presApplyOverrides(toolId, projectId, kind); // the teacher's typed-in cells stay on top
     return { applied, clamped };
   },
 
@@ -1906,6 +1929,7 @@ const ScoringModule = {
       project.values[`${group}|peer`] = String(Math.round(value * 100) / 100);
       applied++;
     });
+    this._presApplyOverrides(toolId, projectId, "peer"); // the teacher's typed-in cells stay on top
     return { applied, clamped };
   },
 

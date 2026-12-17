@@ -5308,6 +5308,10 @@ function buildPresentationScoresPage(tool, cfg, container) {
           input.placeholder = `/${col.points}`;
           input.title = `Out of ${col.points}. Type E if exempt (it is left out of the total).`;
         }
+        if (ScoringModule.isPresentationOverride(cfg, group, col.entryId)) { // typed in over the forms' score: it stays when they're loaded again
+          input.classList.add("pres-override");
+          input.title = `Typed in by you — it stays over the QR forms' score. Empty the box to go back to the forms' score.${col.points > 0 ? ` (Out of ${col.points}; E = exempt.)` : ""}`;
+        }
         input.addEventListener("change", () => {
           try {
             ScoringModule.setPresentationValue(tool.id, cfg.id, group, col.entryId, input.value);
@@ -7481,7 +7485,7 @@ function buildScoreSheetDetails(tool, project, upload) {
   const stats = {}, exempt = new Set();
   counted.forEach(([who, group, entryId, value]) => {
     const key = `${group}|${entryId}`;
-    if (value === "E") { if (ScoringModule.presIsTeacherExempt(upload, who, value)) exempt.add(key); return; } // exempt: only a teacher's E (Enter by hand)
+    if (value === "E") { if (ScoringModule.presIsTeacherExempt(upload, who, value)) exempt.add(key); return; } // exempt: only on a Teacher Scores form
     if (typeof value !== "number") return;
     if (!stats[key]) stats[key] = { sum: 0, count: 0 };
     stats[key].sum += value;

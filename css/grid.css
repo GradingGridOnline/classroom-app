@@ -1459,3 +1459,5 @@ html[data-textsize="large"] { font-size: 118%; }
 .pres-qf-setbody { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .pres-qf-setbody .mapping-row, .pres-qf-setbody .panel-toolbar-buttons { margin: 0 !important; }
 .cmq-host .pres-qf-quiz > .pres-section-body { padding-top: 12px !important; }
+/* Presentation Calc Scores grid: a score the teacher typed over the forms' score */
+.scoring-score-input.pres-override { outline: 2px dashed var(--accent, #e8a33d); outline-offset: -2px; font-weight: 700; }

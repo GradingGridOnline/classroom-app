@@ -213,7 +213,7 @@ const PresentationFormsModule = {
       const p = row.payload || {};
       if (kind !== "peer") {
         Object.entries(p.scores || {}).forEach(([group, perRubric]) =>
-          Object.entries(perRubric || {}).forEach(([entryId, value]) => scores.push([who, Number(group), entryId, Number(value)]))
+          Object.entries(perRubric || {}).forEach(([entryId, value]) => scores.push([who, Number(group), entryId, kind === "teacher" && String(value).toUpperCase() === "E" ? "E" : Number(value)])) // Teacher forms can send E (exempt)
         );
         Object.entries(p.comments || {}).forEach(([group, text]) => text && comments.push([who, Number(group), String(text)]));
         if (p.global && kind === "teacher") comments.push([who, 0, String(p.global)]); // only teachers can leave a comment for everyone
