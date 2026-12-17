@@ -50,23 +50,51 @@
   });
   window.PaperRubricBank = PaperRubricBank;
   /** Full-screen grading: which blocks go on the left and right half. One setting per user, for every paper. */
-  const LAYOUT_BLOCKS = [["rubrics", "Rubrics & scores"], ["comment", "Comment"], ["paragraph", "Typed paragraph"], ["feedback", "Pasted AI feedback"], ["photos", "Worksheet photos"]];
-  const LAYOUT_DEFAULT = { left: ["photos", "paragraph", "feedback"], right: ["rubrics", "comment"] };
+  const LAYOUT_BLOCKS = [["rubrics", "Rubrics & scores"], ["comment", "Comment"], ["textboxes", "Textboxes"], ["photos", "Photos"]];
+  const LAYOUT_DEFAULT = { left: ["photos", "textboxes"], right: ["rubrics", "comment"] };
+  const LAYOUT_OLD = { paragraph: "textboxes", feedback: "textboxes" }; // the earlier separate blocks
+
+  // ----- what a paper's QR form asks for: up to 10 textboxes and up to 10 photo boxes, each made from a template -----
+  const MAX_BOXES = 10, MAX_PHOTOS = 10;
+  const TEXT_TEMPLATES = [
+    { title: "Typed paragraph", prompt: "Type what you wrote by hand, exactly as it is on your paper — mistakes and all.", minWords: 0, size: "normal" },
+    { title: "Pasted AI feedback", prompt: "Paste the whole answer an AI tool (for example ChatGPT or Claude) gave you about your writing.", minWords: 0, size: "large" },
+    { title: "Reflection", prompt: "What was difficult? What will you do differently next time?", minWords: 0, size: "normal" },
+    { title: "Summary", prompt: "Summarise the text in your own words.", minWords: 0, size: "normal" },
+    { title: "Corrected version", prompt: "Type your paragraph again with your corrections.", minWords: 0, size: "normal" },
+    { title: "Short answer", prompt: "Type your answer.", minWords: 0, size: "small" },
+  ];
+  const PHOTO_TEMPLATES = [
+    { title: "Worksheet", prompt: "Lay the worksheet flat in good light, with the whole page in the picture.", pages: 1 },
+    { title: "Front side", prompt: "The front of the worksheet.", pages: 1 },
+    { title: "Back side", prompt: "The back of the worksheet.", pages: 1 },
+    { title: "Notebook page", prompt: "The page of your notebook with today's work.", pages: 1 },
+    { title: "Drawing / diagram", prompt: "Your drawing or diagram.", pages: 1 },
+  ];
+  const normTextBox = (x) => ({ title: String((x && x.title) || "Textbox").slice(0, 80), prompt: String((x && x.prompt) || ""), minWords: Math.max(0, Math.min(2000, Number(x && x.minWords) || 0)), size: ["small", "normal", "large"].includes(x && x.size) ? x.size : "normal" });
+  const normPhotoBox = (x) => ({ title: String((x && x.title) || "Photo").slice(0, 80), prompt: String((x && x.prompt) || ""), pages: Math.max(1, Math.min(MAX_PHOTOS, Math.round(Number(x && x.pages) || 1))) });
   const GradePrefs = {
     layout: null, loaded: false,
+    // your textbox and photo box templates (editable; kept for every paper): { text: [...], photo: [...] }
+    templates: { text: TEXT_TEMPLATES.map(normTextBox), photo: PHOTO_TEMPLATES.map(normPhotoBox) },
+    normTemplates(t) {
+      const text = Array.isArray(t && t.text) && t.text.length ? t.text.map(normTextBox) : TEXT_TEMPLATES.map(normTextBox);
+      const photo = Array.isArray(t && t.photo) && t.photo.length ? t.photo.map(normPhotoBox) : PHOTO_TEMPLATES.map(normPhotoBox);
+      return { text, photo };
+    },
     norm(l) {
       const ids = LAYOUT_BLOCKS.map((x) => x[0]), seen = new Set();
-      const side = (a) => (Array.isArray(a) ? a : []).filter((id) => ids.includes(id) && !seen.has(id) && seen.add(id));
+      const side = (a) => (Array.isArray(a) ? a : []).map((id) => LAYOUT_OLD[id] || id).filter((id) => ids.includes(id) && !seen.has(id) && seen.add(id));
       const out = { left: side(l && l.left), right: side(l && l.right) };
       ids.forEach((id) => { if (!seen.has(id)) out[LAYOUT_DEFAULT.left.includes(id) ? "left" : "right"].push(id); });
       return out;
     },
     async ensure() {
       if (this.loaded) return;
-      try { const d = await storage.loadFile("papergrader-prefs.json"); this.layout = this.norm((d && d.layout) || LAYOUT_DEFAULT); } catch (e) { this.layout = this.norm(LAYOUT_DEFAULT); }
+      try { const d = await storage.loadFile("papergrader-prefs.json"); this.layout = this.norm((d && d.layout) || LAYOUT_DEFAULT); this.templates = this.normTemplates(d && d.templates); } catch (e) { this.layout = this.norm(LAYOUT_DEFAULT); }
       this.loaded = true;
     },
-    async save() { try { await storage.saveFile("papergrader-prefs.json", { layout: this.layout }); } catch (e) { alert(`Couldn't save the arrangement: ${e.message}`); } },
+    async save() { try { await storage.saveFile("papergrader-prefs.json", { layout: this.layout, templates: this.templates }); } catch (e) { alert(`Couldn't save your settings: ${e.message}`); } },
   };
   const saveBank = async () => { try { await PaperRubricBank.save(); } catch (e) { alert(`Couldn't save the rubric bank: ${e.message}`); } };
 
@@ -96,6 +124,20 @@
     p.extras.minWords = Math.max(0, Math.min(2000, Number(p.extras.minWords) || 0));
     p.extras.feedback = !!p.extras.feedback;
     if (typeof p.extras.feedbackPrompt !== "string") p.extras.feedbackPrompt = "";
+    // the textboxes and photo boxes the QR form asks for (made from the earlier paragraph / AI feedback / photo switches)
+    const e = p.extras;
+    if (!Array.isArray(e.boxes)) {
+      e.boxes = [];
+      if (e.text) e.boxes.push(Object.assign({ id: "paragraph" }, normTextBox({ title: "Typed paragraph", prompt: e.textPrompt, minWords: e.minWords, size: "normal" })));
+      if (e.feedback) { e.boxes.push(Object.assign({ id: "feedback" }, normTextBox({ title: "Pasted AI feedback", prompt: e.feedbackPrompt, size: "large" }))); e.legacyFeedback = true; }
+    }
+    if (!Array.isArray(e.shots)) {
+      e.shots = [];
+      if (e.photos) e.shots.push(Object.assign({ id: "worksheet" }, normPhotoBox({ title: "Worksheet", prompt: e.photoPrompt, pages: e.maxPhotos })));
+    }
+    e.boxes = e.boxes.slice(0, MAX_BOXES).map((x) => Object.assign({ id: x.id || uid("tb") }, normTextBox(x)));
+    e.shots = e.shots.map((x) => Object.assign({ id: x.id || uid("ph") }, normPhotoBox(x)));
+    while (e.shots.length && e.shots.reduce((a, x) => a + x.pages, 0) > MAX_PHOTOS) { const last = e.shots[e.shots.length - 1]; if (last.pages > 1) last.pages--; else e.shots.pop(); }
     return p;
   }
   Object.assign(S, {
@@ -193,7 +235,7 @@
     db() { if (typeof storage === "undefined" || !storage || !storage.client) throw new Error("Not signed in."); return storage.client; },
     explain(e) {
       const t = `${(e && e.code) || ""} ${(e && e.message) || ""}`;
-      if (/feedback|paper_send/i.test(t) && /42703|PGRST202|does not exist|Could not find/i.test(t)) return new Error("The AI feedback box needs one more step in Supabase: run sql/paper-uploads-feedback.sql (SQL Editor), then try again.");
+      if (/feedback|paper_send/i.test(t) && /42703|PGRST202|does not exist|Could not find/i.test(t)) return new Error("Answers from the earlier AI feedback box need one more step in Supabase: run sql/paper-uploads-feedback.sql (SQL Editor), then try again.");
       if (/PGRST20[25]|42P01|42883|schema cache|does not exist|Could not find|Bucket not found/i.test(t)) return new Error("Supabase needs the student-upload setup: run sql/paper-uploads.sql in Supabase (SQL Editor), then try again.");
       return new Error((e && e.message) || "Something went wrong.");
     },
@@ -202,9 +244,32 @@
     people() {
       return ((window.RosterModule && RosterModule.students) || []).filter((x) => String(x.schoolId || "").trim()).map((x) => ({ sid: String(x.schoolId).trim(), name: x.name || "" }));
     },
-    settingsOf(paper) { const e = paper.extras; return { text: e.text, photos: e.photos, maxPhotos: e.maxPhotos, textPrompt: e.textPrompt, photoPrompt: e.photoPrompt, minWords: e.minWords, feedback: e.feedback, feedbackPrompt: e.feedbackPrompt, prompt: "" }; },
+    /** What the QR form asks for: v2 = its textboxes and photo boxes (maxPhotos: every photo box's pages together). */
+    settingsOf(paper) {
+      const e = paper.extras;
+      return { v: 2, boxes: e.boxes.map((x) => ({ id: x.id, title: x.title, prompt: x.prompt, minWords: x.minWords, size: x.size })),
+        shots: e.shots.map((x) => ({ id: x.id, title: x.title, prompt: x.prompt, pages: x.pages })),
+        maxPhotos: Math.max(1, Math.min(MAX_PHOTOS, e.shots.reduce((a, x) => a + x.pages, 0))), text: e.boxes.length > 0, photos: e.shots.length > 0, prompt: "" };
+    },
     /** Does this paper ask students for anything through the QR form? */
-    asks(paper) { const e = paper.extras; return e.text || e.photos || e.feedback; },
+    asks(paper) { const e = paper.extras; return e.boxes.length > 0 || e.shots.length > 0; },
+    /** What a student typed, box by box: { boxId: text }. The form sends every box together as JSON in the text
+     *  column ({ ggo: 2, b: { id: text } }); an earlier form sent one paragraph (text) and the AI feedback (feedback). */
+    texts(row) {
+      const raw = String((row && row.text) || "");
+      if (raw.startsWith('{"ggo"')) { try { const o = JSON.parse(raw); if (o && o.b && typeof o.b === "object") return o.b; } catch (e) {} }
+      const out = {};
+      if (raw.trim()) out.paragraph = raw;
+      if (row && row.feedback) out.feedback = row.feedback;
+      return out;
+    },
+    /** Which photo box a photo belongs to: its box, else the box named in its file name (<box>__<random>.jpg), else the first. */
+    photoBox(paper, ph) {
+      if (ph && ph.box) return ph.box;
+      const m = ph && ph.path && /\/([A-Za-z0-9-]+)__[A-Za-z0-9]+\.\w+$/.exec(ph.path);
+      if (m) return m[1];
+      return paper.extras.shots[0] ? paper.extras.shots[0].id : "";
+    },
     title(paper) { const c = CoursesModule.find(RosterModule.currentCourseId); return `${c ? `${c.name} — ` : ""}${paper.name}`; },
     async open(paper, settings) {
       const people = this.people();
@@ -235,7 +300,7 @@
         const col = await db.from("paper_collections").select("id, open").eq("token", tk).maybeSingle();
         if (col.error) throw this.explain(col.error);
         if (!col.data) throw new Error("This upload link no longer exists in Supabase.");
-        const r = await db.from("paper_submissions").select(`id, school_id, name, text, ${paper.extras.feedback ? "feedback, " : ""}photos, full_request, submitted_at, updated_at`).eq("collection_id", col.data.id);
+        const r = await db.from("paper_submissions").select(`id, school_id, name, text, ${paper.extras.legacyFeedback ? "feedback, " : ""}photos, full_request, submitted_at, updated_at`).eq("collection_id", col.data.id);
         if (r.error) throw this.explain(r.error);
         const rows = (r.data || []).filter((x) => x.submitted_at || x.full_request);
         this.cache.set(tk, { rows, at: Date.now() });
@@ -243,6 +308,13 @@
       } catch (e) { this.cache.set(tk, { rows: [], at: Date.now(), err: e }); throw e; }
     },
     cached(paper) { const c = paper.collect && this.cache.get(paper.collect.token); return c && !c.err ? c.rows : null; },
+    /** Whether Supabase has the boxes upgrade (sql/paper-uploads-boxes.sql): 2, 1 (not yet) or null (not known yet). */
+    serverV: null,
+    async checkServer(token) {
+      if (this.serverV !== null) return this.serverV;
+      try { const r = await this.db().rpc("paper_info", { p_token: token }); this.serverV = r && !r.error && r.data && r.data.v === 2 ? 2 : r && !r.error && r.data ? 1 : null; } catch (e) {}
+      return this.serverV;
+    },
     rowsFor(paper, target) {
       const rows = this.cached(paper) || [];
       const studs = new Map(((window.RosterModule && RosterModule.students) || []).map((x) => [x.id, x]));
@@ -296,14 +368,16 @@
           if (onStep) onStep(`Saving ${r.name || r.school_id}'s photo ${i + 1}…`);
           const dl = await this.db().storage.from("paper-uploads").download(ph.path);
           if (dl.error) throw this.explain(dl.error);
-          const name = `${base} p${i + 1}${ph.full ? " (full)" : ""}.jpg`;
+          const box = this.photoBox(paper, ph), sb = paper.extras.shots.find((x) => x.id === box);
+          const k = r.photos.slice(0, i + 1).filter((x) => this.photoBox(paper, x) === box).length;
+          const name = `${base}${sb ? ` ${clean(sb.title)}` : ""} p${k}${ph.full ? " (full)" : ""}.jpg`;
           const form = new FormData();
           form.append("metadata", new Blob([JSON.stringify({ name, parents: [pf] })], { type: "application/json" }));
           form.append("file", dl.data, name);
           const res = await G.authed("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name", { method: "POST", body: form });
           if (!res.ok) throw new Error(`Google Drive refused the upload (${res.status}).`);
           const f = await res.json();
-          photos.push({ drive: f.id, name: f.name, full: !!ph.full, at: ph.at });
+          photos.push({ drive: f.id, name: f.name, full: !!ph.full, at: ph.at, box });
           done.push(ph.path); moved++;
         }
         const u = await this.db().from("paper_submissions").update({ photos }).eq("id", r.id);
@@ -739,7 +813,7 @@
       b("✕ Exit full screen", () => { s.full = false; leaveFullscreen(box.parentElement); rerender(); }, "btn btn-primary btn-small"));
     bar.append(left, ctl);
     // the blocks this paper uses
-    const used = { rubrics: true, comment: true, paragraph: paper.extras.text, feedback: paper.extras.feedback, photos: paper.extras.photos };
+    const used = { rubrics: true, comment: true, textboxes: paper.extras.boxes.length > 0, photos: paper.extras.shots.length > 0 };
     const make = (id) => {
       if (!used[id]) return null;
       const name = (LAYOUT_BLOCKS.find((x) => x[0] === id) || [id, id])[1];
@@ -803,7 +877,7 @@
   }
 
   /** The highlighted paper's information: a header (stats, name, rate by), then a list of sections —
-   *  Rubrics · Paragraph textbox · Worksheet photo · AI feedback · QR form manager (opens once any of the middle three is on). */
+   *  Rubrics · Textboxes · Photo uploads · QR form manager (opens once the paper has a textbox or a photo box). */
   function paperInfo(tool, paper, k, rerender, s) {
     const box = mk("div", "pg-info-page");
     // ----- header: stats + name + rate by -----
@@ -839,7 +913,7 @@
     const grid = mk("div", "pg-quads");
     let qn = 0;
     const quad = (title, cls) => {
-      const key = (cls || "").split(" ").filter((c) => /^pg-q-(rub|text|photo|fb|qr)$/.test(c))[0] || title;
+      const key = (cls || "").split(" ").filter((c) => /^pg-q-(rub|text|photo|qr)$/.test(c))[0] || title;
       const q = mk("section", `pg-quad ${cls || ""}${shutSecs.has(key) ? " shut" : ""}`); const h = mk("div", "pg-quadhead");
       const tg = mk("button", "pg-quadtoggle"); tg.type = "button";
       const setT = () => { const shut = q.classList.contains("shut"); tg.title = shut ? "Expand" : "Collapse"; tg.setAttribute("aria-expanded", String(!shut)); tg.firstChild.textContent = shut ? "▸" : "▾"; };
@@ -886,56 +960,137 @@
       } else R.body.appendChild(mk("p", "hint", "No weights: the points are simply added up. Give weights (%) to make some rubrics count more."));
     }
 
-    // a quadrant with an on/off switch that opens its settings
-    const switchQuad = (title, key, offText, cls) => {
-      const Q = quad(title, `pg-q-sw ${cls}${paper.extras[key] ? " on" : ""}`);
-      const sw = mk("label", "pg-switch"); sw.title = paper.extras[key] ? "Turn off" : "Turn on";
-      const x = mk("input"); x.type = "checkbox"; x.checked = paper.extras[key];
-      x.addEventListener("change", () => { paper.extras[key] = x.checked; flushNow(); syncLink(); rerender(); });
-      sw.append(x, mk("span", "pg-track"), mk("span", "pg-swlabel", paper.extras[key] ? "On ▾" : "Off ▸"));
-      Q.h.appendChild(sw);
-      if (!paper.extras[key]) Q.body.appendChild(mk("p", "hint", offText));
-      else Q.body.appendChild(mk("p", "pg-onnote", "✓ Activated"));
+    const field = (label, el) => { const l = mk("label", "pg-field"); l.append(mk("span", "", label), el); return l; };
+    const changed = () => { flushNow(); syncLink(); };
+
+    // 2. Textboxes and 3. Photo uploads: each a list of boxes made from your templates (up to 10 each); every box
+    // can be renamed and its instructions changed here; "Save as template" keeps one for later papers.
+    const boxList = (kind) => {
+      const isText = kind === "text";
+      const list = isText ? paper.extras.boxes : paper.extras.shots;
+      const Q = quad(isText ? "Textboxes" : "Photo uploads", `${isText ? "pg-q-text" : "pg-q-photo"}${list.length ? " on" : ""}`);
+      const usedPhotos = () => paper.extras.shots.reduce((a, x) => a + x.pages, 0);
+      const count = mk("span", "pg-boxcount", isText ? `${list.length} of ${MAX_BOXES}` : `${list.length} box${list.length === 1 ? "" : "es"} · ${usedPhotos()} of ${MAX_PHOTOS} photos`);
+      Q.h.appendChild(count);
+      Q.body.appendChild(mk("p", "hint", isText
+        ? "Boxes students type into on their phone (through the QR form), in this order. You see what they typed on the rating screen."
+        : "Photos students take on their phone (through the QR form), one box at a time. Photos are shrunk on the phone (still readable); you can ask one student for a full-quality photo. They go to your Google Drive: GradingGrid Student Uploads / course / paper."));
+      list.forEach((x, k) => {
+        const row = mk("div", "pg-box");
+        const top = mk("div", "pg-boxtop");
+        const ti = mk("input"); ti.type = "text"; ti.className = "pg-boxtitle"; ti.value = x.title; ti.maxLength = 80; ti.title = "The box's title (students see it)";
+        ti.addEventListener("change", () => { x.title = ti.value.trim() || x.title; ti.value = x.title; changed(); });
+        top.append(mk("span", "pg-boxn", String(k + 1)), ti);
+        if (isText) {
+          const sz = mk("select"); sz.title = "Size of the box on the phone";
+          [["small", "Small"], ["normal", "Normal"], ["large", "Large"]].forEach(([v, l]) => { const o = mk("option", "", l); o.value = v; sz.appendChild(o); });
+          sz.value = x.size; sz.addEventListener("change", () => { x.size = sz.value; changed(); });
+          const mw = mk("input"); mw.type = "number"; mw.min = "0"; mw.max = "2000"; mw.placeholder = "—"; mw.value = x.minWords ? String(x.minWords) : ""; mw.className = "pg-boxnum"; mw.title = "Minimum words (the phone reminds them; optional)";
+          mw.addEventListener("change", () => { x.minWords = Math.max(0, Math.min(2000, Number(mw.value) || 0)); mw.value = x.minWords ? String(x.minWords) : ""; changed(); });
+          top.append(sz, field("min. words", mw));
+        } else {
+          const pg = mk("select"); pg.title = "How many photos (pages) this box takes";
+          for (let n = 1; n <= MAX_PHOTOS; n++) { const o = mk("option", "", `${n} photo${n === 1 ? "" : "s"}`); o.value = String(n); o.disabled = usedPhotos() - x.pages + n > MAX_PHOTOS; pg.appendChild(o); }
+          pg.value = String(x.pages); pg.addEventListener("change", () => { x.pages = Number(pg.value); changed(); rerender(); });
+          top.appendChild(pg);
+        }
+        top.append(
+          b("↑", () => { if (k > 0) { [list[k - 1], list[k]] = [list[k], list[k - 1]]; changed(); rerender(); } }, "btn btn-ghost btn-small pg-mini", "Move up"),
+          b("Save as template", async () => {
+            const t = GradePrefs.templates[kind];
+            const same = t.findIndex((y) => y.title === x.title);
+            const copy = isText ? normTextBox(x) : normPhotoBox(x);
+            if (same >= 0) { if (!confirm(`Replace your template "${x.title}" with this box?`)) return; t[same] = copy; } else t.push(copy);
+            await GradePrefs.save(); rerender();
+          }, "btn btn-ghost btn-small", "Keep this box (title, instructions and settings) as a template for later papers"),
+          b("✕", () => { if (!confirm(`Remove "${x.title}" from this paper's QR form? What students already sent in it stays in Supabase but isn't shown.`)) return; list.splice(k, 1); changed(); rerender(); }, "btn btn-ghost btn-small pg-mini cmq-danger", "Remove this box"));
+        const pr = mk("textarea"); pr.rows = 2; pr.placeholder = "Instructions above the box (optional)"; pr.value = x.prompt;
+        pr.addEventListener("change", () => { x.prompt = pr.value; changed(); });
+        row.append(top, pr);
+        Q.body.appendChild(row);
+      });
+      // add: from a template, or a blank box
+      const add = mk("div", "pg-boxadd");
+      const full = isText ? list.length >= MAX_BOXES : usedPhotos() >= MAX_PHOTOS;
+      const sel = mk("select"); sel.title = "Template";
+      GradePrefs.templates[kind].forEach((t, n) => { const o = mk("option", "", t.title); o.value = String(n); sel.appendChild(o); });
+      const blank = mk("option", "", isText ? "Blank textbox" : "Blank photo box"); blank.value = "blank"; sel.appendChild(blank);
+      const addBtn = b(isText ? "+ Add textbox" : "+ Add photo box", () => {
+        const t = sel.value === "blank" ? null : GradePrefs.templates[kind][Number(sel.value)];
+        const x = isText ? normTextBox(t || { title: "Textbox" }) : normPhotoBox(t || { title: "Photo" });
+        if (!isText) x.pages = Math.min(x.pages, MAX_PHOTOS - usedPhotos());
+        list.push(Object.assign({ id: uid(isText ? "tb" : "ph") }, x)); changed(); rerender();
+      }, "btn btn-primary btn-small");
+      sel.disabled = addBtn.disabled = full;
+      add.append(sel, addBtn, b("Edit templates…", () => box.appendChild(templateEditor(kind, rerender)), "btn btn-ghost btn-small", "Change, add or remove your templates (kept for every paper)"));
+      if (full) add.appendChild(mk("span", "hint", isText ? `${MAX_BOXES} textboxes is the most.` : `${MAX_PHOTOS} photos is the most.`));
+      Q.body.appendChild(add);
       return Q;
     };
-    const field = (label, el) => { const l = mk("label", "pg-field"); l.append(mk("span", "", label), el); return l; };
-
-    // 2. Paragraph textbox
-    const T = switchQuad("Paragraph textbox", "text", "Off. Turn on to have students type their handwritten paragraph on their phone (through the QR form); you see it on the rating screen under the rubrics and comment.", "pg-q-text");
-    if (paper.extras.text) {
-      const tp = mk("textarea"); tp.rows = 3; tp.placeholder = "Instructions above the textbox, e.g. “Type your paragraph exactly as you wrote it, mistakes and all.”"; tp.value = paper.extras.textPrompt;
-      tp.addEventListener("change", () => { paper.extras.textPrompt = tp.value; flushNow(); syncLink(); });
-      const mw = mk("input"); mw.type = "number"; mw.min = "0"; mw.max = "2000"; mw.placeholder = "none"; mw.value = paper.extras.minWords ? String(paper.extras.minWords) : "";
-      mw.addEventListener("change", () => { paper.extras.minWords = Math.max(0, Math.min(2000, Number(mw.value) || 0)); flushNow(); syncLink(); });
-      T.body.append(field("Instructions for students", tp), field("Minimum words (the phone reminds them; optional)", mw));
-    }
-    // 3. Worksheet photo
-    const P = switchQuad("Worksheet photo", "photos", "Off. Turn on to have students photograph their worksheet on their phone (through the QR form). Photos are shrunk on the phone (still readable); you can ask one student for a full-quality photo.", "pg-q-photo");
-    if (paper.extras.photos) {
-      const mp = mk("select"); for (let n = 1; n <= 10; n++) { const o = mk("option", "", `up to ${n} photo${n === 1 ? "" : "s"} (pages)`); o.value = String(n); mp.appendChild(o); } mp.value = String(paper.extras.maxPhotos);
-      mp.addEventListener("change", () => { paper.extras.maxPhotos = Number(mp.value); flushNow(); syncLink(); });
-      const pp = mk("textarea"); pp.rows = 3; pp.placeholder = "Instructions above the camera, e.g. “Photograph both sides of the worksheet.”"; pp.value = paper.extras.photoPrompt;
-      pp.addEventListener("change", () => { paper.extras.photoPrompt = pp.value; flushNow(); syncLink(); });
-      P.body.append(field("Photos", mp), field("Instructions for students", pp), mk("p", "hint", "Photos go to your Google Drive: GradingGrid Student Uploads / course / paper."));
-    }
-    // 4. AI feedback: a large box on the student's form for pasting the feedback an AI tool gave on their writing
-    const F = switchQuad("Pasted AI feedback box", "feedback", "Off. Turn on to give the student's form a large box where they paste the feedback an AI tool (ChatGPT, Claude…) gave on their writing; you see it on the rating screen under their paragraph.", "pg-q-fb");
-    if (paper.extras.feedback) {
-      const fp = mk("textarea"); fp.rows = 3; fp.placeholder = "Instructions above the box, e.g. “Ask the AI: ‘Give feedback on my grammar and organisation, but don't rewrite my paragraph.’ Paste its whole answer.”"; fp.value = paper.extras.feedbackPrompt;
-      fp.addEventListener("change", () => { paper.extras.feedbackPrompt = fp.value; flushNow(); syncLink(); });
-      F.body.append(field("Instructions for students", fp), mk("p", "hint", "Needs sql/paper-uploads-feedback.sql run once in Supabase."));
-    }
-    // 5. QR form manager (opens once the textbox, photo or AI feedback is on)
+    boxList("text");
+    boxList("photo");
+    // 4. QR form manager (opens once there's a textbox or a photo box)
     if (UP.asks(paper) || (paper.collect && paper.collect.token)) {
       const Qr = quad("QR form manager", "pg-q-qr");
       Qr.body.appendChild(uploadsBlock(tool, paper, rerender));
     } else {
       const ph = mk("section", "pg-quad pg-q-empty");
-      ph.appendChild(mk("p", "hint", "5 · The QR form manager opens here when the paragraph textbox, worksheet photo or AI feedback is on."));
+      ph.appendChild(mk("p", "hint", "4 · The QR form manager opens here once the paper has a textbox or a photo box."));
       grid.appendChild(ph);
     }
     box.appendChild(grid);
     return box;
+  }
+  /** Your textbox (kind "text") or photo box ("photo") templates: change, add, remove, reorder; kept for every paper. */
+  function templateEditor(kind, rerender) {
+    const isText = kind === "text";
+    const T = GradePrefs.templates[kind].map((x) => Object.assign({}, x));
+    const ov = mk("div", "pg-arrange");
+    const card = mk("div", "pg-arrcard pg-tplcard");
+    const body = mk("div", "pg-tpllist");
+    const draw = () => {
+      body.textContent = "";
+      T.forEach((x, k) => {
+        const row = mk("div", "pg-box");
+        const top = mk("div", "pg-boxtop");
+        const ti = mk("input"); ti.type = "text"; ti.className = "pg-boxtitle"; ti.value = x.title; ti.maxLength = 80;
+        ti.addEventListener("input", () => { x.title = ti.value; });
+        top.append(mk("span", "pg-boxn", String(k + 1)), ti);
+        if (isText) {
+          const sz = mk("select"); [["small", "Small"], ["normal", "Normal"], ["large", "Large"]].forEach(([v, l]) => { const o = mk("option", "", l); o.value = v; sz.appendChild(o); });
+          sz.value = x.size; sz.addEventListener("change", () => { x.size = sz.value; });
+          const mw = mk("input"); mw.type = "number"; mw.min = "0"; mw.max = "2000"; mw.placeholder = "—"; mw.className = "pg-boxnum"; mw.value = x.minWords ? String(x.minWords) : ""; mw.title = "Minimum words";
+          mw.addEventListener("change", () => { x.minWords = Math.max(0, Math.min(2000, Number(mw.value) || 0)); });
+          const l = mk("label", "pg-field"); l.append(mk("span", "", "min. words"), mw);
+          top.append(sz, l);
+        } else {
+          const pg = mk("select"); for (let n = 1; n <= MAX_PHOTOS; n++) { const o = mk("option", "", `${n} photo${n === 1 ? "" : "s"}`); o.value = String(n); pg.appendChild(o); }
+          pg.value = String(x.pages); pg.addEventListener("change", () => { x.pages = Number(pg.value); });
+          top.appendChild(pg);
+        }
+        top.append(b("↑", () => { if (k > 0) { [T[k - 1], T[k]] = [T[k], T[k - 1]]; draw(); } }, "btn btn-ghost btn-small pg-mini", "Move up"),
+          b("✕", () => { T.splice(k, 1); draw(); }, "btn btn-ghost btn-small pg-mini cmq-danger", "Remove this template"));
+        const pr = mk("textarea"); pr.rows = 2; pr.placeholder = "Instructions above the box (optional)"; pr.value = x.prompt;
+        pr.addEventListener("input", () => { x.prompt = pr.value; });
+        row.append(top, pr);
+        body.appendChild(row);
+      });
+    };
+    draw();
+    const close = () => ov.remove();
+    const foot = mk("div", "pg-arrfoot");
+    foot.append(
+      b(isText ? "+ New template" : "+ New template", () => { T.push(isText ? normTextBox({ title: "New textbox" }) : normPhotoBox({ title: "New photo box" })); draw(); }, "btn btn-ghost btn-small"),
+      b("Reset to the built-in ones", () => { if (!confirm("Replace your templates with the built-in ones?")) return; T.splice(0, T.length, ...(isText ? TEXT_TEMPLATES.map(normTextBox) : PHOTO_TEMPLATES.map(normPhotoBox))); draw(); }, "btn btn-ghost btn-small"),
+      b("Cancel", close, "btn btn-ghost btn-small"),
+      b("Save templates", async () => { GradePrefs.templates[kind] = T.filter((x) => String(x.title).trim()).map(isText ? normTextBox : normPhotoBox); if (!GradePrefs.templates[kind].length) GradePrefs.templates[kind] = (isText ? TEXT_TEMPLATES.map(normTextBox) : PHOTO_TEMPLATES.map(normPhotoBox)); close(); await GradePrefs.save(); rerender(); }, "btn btn-primary btn-small"));
+    card.append(mk("h3", "", isText ? "Textbox templates" : "Photo box templates"),
+      mk("p", "hint", "Your templates, kept for every paper. Changing one doesn't change boxes already on a paper."), body, foot);
+    ov.appendChild(card);
+    ov.addEventListener("mousedown", (e) => { if (e.target === ov) close(); });
+    ov.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } });
+    requestAnimationFrame(() => { const x = card.querySelector("input"); if (x) x.focus(); });
+    return ov;
   }
   const listAnd = (a) => a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}`;
   /** Which sections of the paper information are collapsed (remembered on this computer). */
@@ -954,8 +1109,9 @@
     return `From: ${[...by.entries()].map(([id, n]) => `${name(id)} ${n}/${PaperRubricBank.inSection(id).length}`).join(" · ")}`;
   }
 
-  /** On the rating screen, under the comment: what the student (or each group member) sent — typed text, then photos. */
-  function workBlock(paper, target, rerender, only) { // only: "paragraph" | "feedback" | "photos" (full screen: one block)
+  /** On the rating screen, under the comment: what the student (or each group member) sent — every textbox, then
+   *  every photo box. only: "textboxes" | "photos" (full screen: one block). */
+  function workBlock(paper, target, rerender, only) {
     const want = (part) => !only || only === part;
     const box = mk("div", only ? "pg-work pg-workpart" : "pg-work");
     if (!only) {
@@ -966,60 +1122,68 @@
     const c = paper.collect && UP.cache.get(paper.collect.token);
     if (!c) { box.appendChild(mk("p", "hint", "Loading what students sent…")); return box; }
     if (c.err) { box.appendChild(mk("p", "pg-warn", c.err.message)); return box; }
+    const X = paper.extras;
     UP.rowsFor(paper, target).forEach(({ student, row }) => {
       const one = mk("div", "pg-one");
       if (paper.by === "groups") one.appendChild(mk("div", "pg-onename", student ? student.name : ""));
       if (!student || !String(student.schoolId || "").trim()) { one.appendChild(mk("p", "hint", "No School ID on the Roster, so this student can't use the upload link.")); box.appendChild(one); return; }
       if (!row) { one.appendChild(mk("p", "hint", "Nothing sent yet.")); box.appendChild(one); return; }
-      one.appendChild(mk("p", "hint pg-sentat", row.submitted_at ? `Sent ${ago(row.submitted_at)}` : "Not sent yet"));
-      if (only && only !== "photos") one.lastChild.remove();
-      // typed paragraph
-      const tx = (row.text || "").trim();
-      if (want("paragraph") && paper.extras.text && !tx) one.appendChild(mk("p", "hint", "No paragraph typed."));
-      if (want("paragraph") && paper.extras.text && tx) {
-        const n = tx.split(/\s+/).length;
-        one.appendChild(mk("div", "pg-label", only ? `${n} word${n === 1 ? "" : "s"}` : `Typed paragraph · ${n} word${n === 1 ? "" : "s"}`));
-        one.appendChild(mk("div", "pg-typed", row.text));
+      if (!only || only === "photos") one.appendChild(mk("p", "hint pg-sentat", row.submitted_at ? `Sent ${ago(row.submitted_at)}` : "Not sent yet"));
+      // the textboxes, in the paper's order
+      if (want("textboxes") && X.boxes.length) {
+        const texts = UP.texts(row);
+        X.boxes.forEach((bx) => {
+          const tx = String(texts[bx.id] || "").trim();
+          const n = tx ? tx.split(/\s+/).length : 0;
+          const lab = mk("div", "pg-label", `${bx.title}${tx ? ` · ${n} word${n === 1 ? "" : "s"}` : ""}`);
+          if (bx.minWords && tx && n < bx.minWords) lab.appendChild(mk("span", "pg-short", ` (asked for at least ${bx.minWords})`));
+          one.appendChild(lab);
+          if (!tx) one.appendChild(mk("p", "hint", row.feedback === undefined && bx.id === "feedback" && X.legacyFeedback ? "Run sql/paper-uploads-feedback.sql in Supabase to see it." : "Nothing typed."));
+          else one.appendChild(mk("div", `pg-typed${bx.size === "large" ? " pg-aifb" : ""}`, texts[bx.id]));
+        });
       }
-      // AI feedback the student pasted
-      if (want("feedback") && paper.extras.feedback) {
-        const fb = (row.feedback || "").trim();
-        if (!fb) one.appendChild(mk("p", "hint", row.feedback === undefined ? "AI feedback: run sql/paper-uploads-feedback.sql in Supabase to see it." : "No AI feedback pasted."));
-        else { if (!only) one.appendChild(mk("div", "pg-label", "AI feedback the student pasted")); one.appendChild(mk("div", "pg-typed pg-aifb", row.feedback)); }
-      }
-      // photos
+      // the photo boxes, in the paper's order
+      if (!want("photos") || !X.shots.length) { box.appendChild(one); return; }
       const photos = row.photos || [];
-      if (!paper.extras.photos || !want("photos")) { box.appendChild(one); return; }
       const pl = mk("div", "pg-photohead");
-      pl.appendChild(mk("div", "pg-label", photos.length ? `Photo${photos.length === 1 ? "" : "s"} of the worksheet` : "No photo sent"));
+      pl.appendChild(mk("div", "pg-label", photos.length ? `${photos.length} photo${photos.length === 1 ? "" : "s"}` : "No photo sent"));
       const rq = b(row.full_request ? "Full-quality photo requested ✕" : "Request full-quality photo", async () => {
         try { await UP.requestFull(row, !row.full_request); } catch (e) { alert(e.message); return; }
         rerender();
-      }, row.full_request ? "btn btn-small pg-reqon" : "btn btn-ghost btn-small", row.full_request ? "Cancel the request" : "The student's page asks them to take the photo again; the next photo they send isn't shrunk");
+      }, row.full_request ? "btn btn-small pg-reqon" : "btn btn-ghost btn-small", row.full_request ? "Cancel the request" : "The student's page asks them to take the photos again; the next photos they send aren't shrunk");
       pl.appendChild(rq);
       one.appendChild(pl);
-      if (row.full_request) one.appendChild(mk("p", "hint", "Waiting for the student to take the photo again (their page shows the request)."));
-      const grid = mk("div", "pg-photos");
-      photos.forEach((ph, i) => {
-        const fig = mk("figure", "pg-photo");
-        const cap = mk("figcaption", "", `Page ${i + 1}${ph.full ? " · full quality" : ""}${ph.drive ? " · in your Google Drive" : ""}`);
-        const G = window.ClassMaterial && ClassMaterial.G;
-        const show = async (holder) => {
-          holder.textContent = ""; holder.appendChild(mk("span", "hint", "Loading…"));
-          try {
-            const u = await UP.photoUrl(ph);
-            const im = mk("img"); im.src = u; im.alt = `Page ${i + 1}`; im.title = "Click to view full size";
-            im.addEventListener("click", () => lightbox(u));
-            holder.textContent = ""; holder.appendChild(im);
-          } catch (e) { holder.textContent = ""; holder.appendChild(mk("span", "pg-warn", e.message)); }
-        };
-        const holder = mk("div", "pg-photobox");
-        if (ph.drive && !(G && G.connected()) && !UP.urls.has(`d:${ph.drive}`)) holder.appendChild(b("Show photo (Google Drive)", () => show(holder), "btn btn-ghost btn-small"));
-        else show(holder);
-        fig.append(holder, cap);
-        grid.appendChild(fig);
-      });
-      one.appendChild(grid);
+      if (row.full_request) one.appendChild(mk("p", "hint", "Waiting for the student to take the photos again (their page shows the request)."));
+      const G = window.ClassMaterial && ClassMaterial.G;
+      const byBox = new Map(X.shots.map((sb) => [sb.id, []]));
+      const other = [];
+      photos.forEach((ph) => { const k = UP.photoBox(paper, ph); (byBox.get(k) || other).push(ph); });
+      const drawBox = (title, list) => {
+        one.appendChild(mk("div", "pg-label pg-shotlabel", `${title}${list.length ? "" : " — nothing sent"}`));
+        if (!list.length) return;
+        const grid = mk("div", "pg-photos");
+        list.forEach((ph, i) => {
+          const fig = mk("figure", "pg-photo");
+          const cap = mk("figcaption", "", `${list.length > 1 ? `Page ${i + 1}` : title}${ph.full ? " · full quality" : ""}${ph.drive ? " · in your Google Drive" : ""}`);
+          const show = async (holder) => {
+            holder.textContent = ""; holder.appendChild(mk("span", "hint", "Loading…"));
+            try {
+              const u = await UP.photoUrl(ph);
+              const im = mk("img"); im.src = u; im.alt = cap.textContent; im.title = "Click to view full size";
+              im.addEventListener("click", () => lightbox(u));
+              holder.textContent = ""; holder.appendChild(im);
+            } catch (e) { holder.textContent = ""; holder.appendChild(mk("span", "pg-warn", e.message)); }
+          };
+          const holder = mk("div", "pg-photobox");
+          if (ph.drive && !(G && G.connected()) && !UP.urls.has(`d:${ph.drive}`)) holder.appendChild(b("Show photo (Google Drive)", () => show(holder), "btn btn-ghost btn-small"));
+          else show(holder);
+          fig.append(holder, cap);
+          grid.appendChild(fig);
+        });
+        one.appendChild(grid);
+      };
+      X.shots.forEach((sb) => drawBox(sb.title, byBox.get(sb.id)));
+      if (other.length) drawBox("Other photos", other);
       box.appendChild(one);
     });
     return box;
@@ -1042,10 +1206,10 @@
     const busy = async (label, fn) => { status.textContent = `${label}…`; try { await fn(); status.textContent = ""; flushNow(); rerender(); } catch (e) { status.textContent = e.message; } };
     const c = paper.collect;
     if (!c || !c.token) {
-      box.appendChild(mk("p", "hint", `Students scan the QR code, enter their School ID, then ${listAnd([paper.extras.text ? "type their paragraph" : "", paper.extras.photos ? "photograph their worksheet" : "", paper.extras.feedback ? "paste the AI feedback they got on their writing" : ""].filter(Boolean))}.`));
+      box.appendChild(mk("p", "hint", `Students scan the QR code, enter their School ID, then ${listAnd([paper.extras.boxes.length ? `fill in ${paper.extras.boxes.length === 1 ? `the “${paper.extras.boxes[0].title}” box` : `${paper.extras.boxes.length} textboxes`}` : "", paper.extras.shots.length ? `take ${paper.extras.shots.length === 1 ? `the “${paper.extras.shots[0].title}” photo` : `photos for ${paper.extras.shots.length} photo boxes`}` : ""].filter(Boolean))}.`));
       box.append(b("Open QR form", () => {
         const st = UP.settingsOf(paper);
-        if (!st.text && !st.photos && !st.feedback) { status.textContent = "Turn on the paragraph textbox, worksheet photo or AI feedback first."; return; }
+        if (!st.boxes.length && !st.shots.length) { status.textContent = "Add a textbox or a photo box first."; return; }
         busy("Opening", async () => { await UP.open(paper, st); window.open(`presqr.html?k=quiz&u=${encodeURIComponent(UP.url(paper.collect.token))}${window.qrCourseQuery ? window.qrCourseQuery() : ""}`, "ggo-paper-qr", "width=480,height=620"); });
       }, "btn btn-primary btn-small"), status);
       return box;
@@ -1053,8 +1217,12 @@
     const rows = UP.cached(paper), cErr = UP.cache.get(c.token) && UP.cache.get(c.token).err;
     if (cErr) box.appendChild(mk("p", "pg-warn", cErr.message));
     const sent = rows ? rows.filter((r) => r.submitted_at).length : null, waiting = rows ? UP.waiting(paper) : 0;
-    if (!UP.asks(paper)) box.appendChild(mk("p", "pg-warn", "The textbox, photo and AI feedback are all off: the form asks students for nothing. Close or delete it, or turn one back on."));
+    if (!UP.asks(paper)) box.appendChild(mk("p", "pg-warn", "This paper has no textboxes or photo boxes: the form asks students for nothing. Close or delete it, or add a box."));
     box.appendChild(mk("p", "", `${c.open ? "🟢 Open" : "⚪ Closed"} · ${sent === null ? "…" : `${sent} of ${UP.people().length} sent`}${waiting ? ` · ${waiting} photo${waiting === 1 ? "" : "s"} waiting to go to your Google Drive` : ""}`));
+    // Supabase needs one more step for the textboxes and photo boxes to work fully
+    const upNote = mk("p", "pg-warn"); upNote.hidden = true; box.appendChild(upNote);
+    const showUp = (v) => { if (v === 1) { upNote.hidden = false; upNote.textContent = "One more step in Supabase: run sql/paper-uploads-boxes.sql (SQL Editor). Until then, new photos for one box replace all of a student's photos, and all the textboxes together hold about 19,000 characters."; } };
+    if (c.open) { if (UP.serverV !== null) showUp(UP.serverV); else UP.checkServer(c.token).then(showUp); }
     const acts = mk("div", "pg-actrow");
     acts.append(
       b("Show QR", () => window.open(`presqr.html?k=quiz&u=${encodeURIComponent(UP.url(c.token))}${window.qrCourseQuery ? window.qrCourseQuery() : ""}`, "ggo-paper-qr", "width=480,height=620")),
@@ -1396,6 +1564,19 @@
 .pg-quadbody .pg-field textarea, .pg-quadbody .pg-field input { font:inherit; font-size:.9rem; width:100%; }
 .pg-quadbody .pg-field input[type=number] { width:7em; }
 .pg-upblock { gap:6px !important; }
+/* Textboxes / Photo uploads: a list of boxes */
+.pg-boxcount { font-size:.78rem; font-weight:700; opacity:.75; white-space:nowrap; }
+.pg-box { border:1px solid var(--line); border-radius:8px; padding:8px 10px; display:flex; flex-direction:column; gap:6px; background:rgba(0,0,0,.02); }
+.pg-q-text .pg-box { border-left:3px solid #2f8f6b; } .pg-q-photo .pg-box { border-left:3px solid #c07a1c; }
+.pg-boxtop { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.pg-boxn { width:22px; height:22px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:.75rem; font-weight:800; background:var(--line); flex:none; }
+.pg-boxtitle { flex:1 1 12em; min-width:8em; font:inherit; font-weight:700; font-size:.92rem; }
+.pg-box .pg-field { display:inline-flex !important; flex-direction:row !important; align-items:center; gap:4px; font-size:.75rem; white-space:nowrap; } .pg-box .pg-field input { width:4.5em !important; }
+.pg-box textarea { font:inherit; font-size:.88rem; width:100%; box-sizing:border-box; }
+.pg-box select { font-size:.82rem; }
+.pg-boxadd { display:flex; align-items:center; gap:6px; flex-wrap:wrap; padding-top:2px; } .pg-boxadd select { font-size:.85rem; max-width:16em; }
+.pg-tplcard { max-width:760px; width:94vw; } .pg-tpllist { display:flex; flex-direction:column; gap:8px; max-height:60vh; overflow:auto; padding:2px; }
+.pg-shotlabel { margin-top:6px; } .pg-short { color:#b4443c; font-weight:600; }
 /* the bank */
 .pg-banktop { display:flex; align-items:center; gap:6px; flex-wrap:wrap; } .pg-backbtn { margin-left:auto; }
 .pg-set { border:1px solid var(--line); border-radius:10px; }
