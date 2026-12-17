@@ -201,6 +201,30 @@
   const pinSoon = () => { if (!headRaf) headRaf = requestAnimationFrame(pinHead); };
   document.addEventListener("scroll", pinSoon, { capture: true, passive: true });
   window.addEventListener("resize", pinSoon);
+  // Every redraw of the attendance view (a mark, Mark all present, a date…): the table and the desk grid keep their
+  // height while they're rebuilt, the page and the classes' sideways scroll stay where they were, and the class
+  // header row is pinned again at once (Safari otherwise slides the page to a new place).
+  {
+    const orig = window.renderAttendance;
+    if (typeof orig === "function" && !orig._atKeep) {
+      const sgridEl = $("attendance-seating-grid");
+      const wrapped = function () {
+        const pageEl = document.body.scrollHeight > document.body.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(document.body).overflowY) ? document.body : null;
+        const y = pageEl ? pageEl.scrollTop : window.scrollY, x = tableWrap.scrollLeft;
+        const keep = [[tableWrap, tableWrap.offsetHeight], [sgridEl, sgridEl ? sgridEl.offsetHeight : 0]].filter(([n, h]) => n && h > 0);
+        keep.forEach(([n, h]) => { n.style.minHeight = `${h}px`; });
+        try { return orig.apply(this, arguments); } finally {
+          if (Math.abs(tableWrap.scrollLeft - x) > 1) tableWrap.scrollLeft = x;
+          const put = () => { if (pageEl) { if (Math.abs(pageEl.scrollTop - y) > 1) pageEl.scrollTop = y; } else if (Math.abs(window.scrollY - y) > 1) window.scrollTo(window.scrollX, y); };
+          put();
+          pinHead();
+          requestAnimationFrame(() => { keep.forEach(([n]) => { n.style.minHeight = ""; }); put(); pinHead(); });
+        }
+      };
+      wrapped._atKeep = true;
+      window.renderAttendance = wrapped;
+    }
+  }
   // Opening a course's attendance: scroll so the latest class held (its date is today or earlier) sits next to the student column
   let scrolledFor = null;
   function scrollToLatest(force) {
