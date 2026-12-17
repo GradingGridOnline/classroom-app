@@ -433,10 +433,10 @@
 .pcp-host .pcp-prow { cursor:pointer; }
 /* Tron: the picked project is a block of Tron orange (75% solid) with dark lettering, so it stands out */
 [data-theme="tron-legacy"] .pcp-host .cmq-card > .cmq-entry.on { --pk-ink:#0a1a2b;
-  background:linear-gradient(180deg, rgba(255,190,80,.92), rgba(255,150,30,.86)) !important; border-left-color:#fff2d0 !important;
-  box-shadow:0 0 0 1px #ffc266, 0 0 14px 2px rgba(255,160,40,.9), 0 0 38px 8px rgba(255,140,26,.55), inset 0 0 18px rgba(255,240,200,.45);
+  background:linear-gradient(180deg, rgba(255,140,20,.94), rgba(240,100,0,.9)) !important; border-left-color:#fff2d0 !important;
+  box-shadow:0 0 0 1px #ffc266, 0 0 14px 2px rgba(255,160,40,.9), 0 0 38px 8px rgba(255,140,26,.55), inset 0 0 18px rgba(255,200,120,.35);
   animation:pk-glow 2.4s ease-in-out infinite; position:relative; z-index:1; }
-@keyframes pk-glow { 50% { box-shadow:0 0 0 1px #ffd28a, 0 0 20px 4px rgba(255,170,50,1), 0 0 52px 12px rgba(255,140,26,.7), inset 0 0 22px rgba(255,245,215,.55); } }
+@keyframes pk-glow { 50% { box-shadow:0 0 0 1px #ffd28a, 0 0 20px 4px rgba(255,170,50,1), 0 0 52px 12px rgba(255,140,26,.7), inset 0 0 22px rgba(255,210,140,.45); } }
 @media (prefers-reduced-motion: reduce) { [data-theme="tron-legacy"] .pcp-host .cmq-card > .cmq-entry.on { animation:none; } }
 [data-theme="tron-legacy"] .pcp-host .cmq-card:has(> .cmq-entry.on) { overflow:visible !important; }
 [data-theme="tron-legacy"] .pcp-host .cmq-entry.on .pcp-prow.on { background:transparent !important; box-shadow:none !important; border-color:transparent !important; }
