@@ -11,7 +11,7 @@ var storage = null;
   const FILE = "math5challenge.json", LOCAL = "ggo-math5";
 
   // ---------------------------------------------------------------- data
-  const DEFAULTS = { name: "", ops: { add: true, sub: true, mul: true, div: true }, addMax: 10, mulMax: 10, goal: 100, minutes: 5, sound: true, autoCheck: false, showFix: true };
+  const DEFAULTS = { name: "", ops: { add: true, sub: true, mul: true, div: true }, addMax: 10, mulMax: 10, goal: 100, minutes: 5, sound: true, autoCheck: false, showFix: true, warmup: false };
   let data = { v: 1, settings: Object.assign({}, DEFAULTS), attempts: [], rewards: {} };
   const S = () => data.settings;
   const normSettings = (s) => {
@@ -20,7 +20,8 @@ var storage = null;
     if (!Object.values(o.ops).some(Boolean)) o.ops.add = true;
     o.addMax = [10, 20, 50, 100].includes(Number(o.addMax)) ? Number(o.addMax) : 10;
     o.mulMax = [5, 10, 12].includes(Number(o.mulMax)) ? Number(o.mulMax) : 10;
-    o.goal = [20, 50, 100].includes(Number(o.goal)) ? Number(o.goal) : 100;
+    o.goal = Math.max(10, Math.min(100, Math.round((Number(o.goal) || 100) / 10) * 10)); // 10, 20, … 100
+    o.warmup = !!o.warmup;
     o.minutes = Math.max(1, Math.min(10, Math.round(Number(o.minutes) || 5)));
     o.name = String(o.name || "").slice(0, 30);
     return o;
@@ -161,6 +162,7 @@ var storage = null;
     $("pad").setAttribute("aria-disabled", "true");
     $("best").textContent = st.tries ? `Best: ${st.bestRight} right · ${st.tries} tr${st.tries === 1 ? "y" : "ies"} so far` : "Press Start when you're ready.";
     $("b-settings").disabled = $("b-log").disabled = false;
+    $("learn").hidden = false; $("tutor").hidden = true;
   }
   function drawProblem() {
     const p = game.cur, box = $("problem");
@@ -180,9 +182,10 @@ var storage = null;
     if (left <= 0) { finish("time"); return; }
     rafId = requestAnimationFrame(tick);
   }
-  async function start() {
-    if (game) return;
+  async function start(opts) {
+    if (game || tutor) return;
     tone(1, 0.01, "sine", 0.0001); // wakes the sound up (it needs a tap first)
+    if (S().warmup && !(opts && opts.skipWarm)) { runTutor(true); return; }
     $("b-settings").disabled = $("b-log").disabled = true;
     $("go").textContent = "■ Stop"; $("go").classList.add("stop");
     $("ready").hidden = true;
@@ -205,12 +208,14 @@ var storage = null;
     rafId = requestAnimationFrame(tick);
   }
   function stop() {
+    if (tutor) { endTutor(); return; }
     if (!game) return;
     if (game.pending) { game = null; drawIdle(); return; }
     if (!confirm("Stop now? This try is still written in the log.")) return;
     finish("stopped");
   }
   function type(d) {
+    if (tutor) { tutorType(d); return; }
     if (!game || game.done || game.pending) return;
     if (d === "del") game.typed = game.typed.slice(0, -1);
     else if (d === "ok") { check(); return; }
@@ -262,6 +267,224 @@ var storage = null;
     showResult(att, got, before, g);
     if (perfect) { sndFanfare(true); fireworks(true); }
     else if (finished) { sndFanfare(false); fireworks(false); }
+  }
+
+  // ---------------------------------------------------------------- the warm-up: explanation & practice
+  // For each kind of problem chosen in Settings: a short animation with coloured circles (adding = putting groups
+  // together, taking away = some fly off, times = rows of the same size, dividing = sharing into baskets), then two
+  // practice problems with the circles to help. A wrong answer plays the animation with those numbers. Not logged.
+  let tutor = null; // { run, wait: resolve fn for the answer, typed, ans }
+  const COLORS = ["#ef4444", "#3b82f6", "#22c55e", "#f59e0b", "#a855f7", "#ec4899", "#14b8a6"];
+  const OPS = { add: ["+", "Adding", "➕"], sub: ["−", "Taking away", "➖"], mul: ["×", "Times", "✖️"], div: ["÷", "Dividing", "➗"] };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, tutor && tutor.fast ? Math.min(ms, 60) : ms));
+  class Aborted extends Error {}
+  const alive = (run) => { if (!tutor || tutor.run !== run) throw new Aborted(); };
+
+  function tutorView() {
+    const t = $("tutor"); t.textContent = ""; t.hidden = false;
+    const head = mk("div", "tut-head"), title = mk("span", "tut-title"), step = mk("span", "tut-step");
+    head.append(title, step);
+    const sc = mk("div", "tut-scene"), cap = mk("div", "tut-cap"), ask = mk("div", "tut-ask"), ctl = mk("div", "tut-ctl");
+    t.append(head, sc, cap, ask, ctl);
+    return { title, step, sc, cap, ask, ctl };
+  }
+  const D = () => (innerWidth < 600 ? 30 : 40); // a circle's size
+  function dot(sc, color, x, y, label) {
+    const d = mk("div", "tdot"); d.style.background = color; d.style.width = d.style.height = `${D()}px`;
+    d.style.left = `${x}px`; d.style.top = `${y}px`; if (label) d.textContent = label;
+    sc.appendChild(d); requestAnimationFrame(() => d.classList.add("in"));
+    return d;
+  }
+  const place = (d, x, y) => { d.style.left = `${x}px`; d.style.top = `${y}px`; };
+  /** x positions for n circles in a row, centred in a width w (gap g). */
+  const rowXs = (n, w, g) => { g = g || D() + 10; const start = (w - (n * g - 10)) / 2; return Array.from({ length: n }, (_, i) => start + i * g); };
+  const capSet = (V, parts) => { V.cap.textContent = ""; parts.forEach((p) => V.cap.appendChild(typeof p === "string" ? document.createTextNode(p) : p)); };
+  const num = (n, color) => { const e = mk("b", "n", String(n)); if (color) e.style.color = color; return e; };
+  const ping = (i) => tone(520 + i * 40, 0.09, "sine", 0.09);
+
+  /** The animated explanation of one problem: a sign b. */
+  async function demo(V, op, a, b, run) {
+    const sc = V.sc; sc.textContent = ""; const W = sc.clientWidth, H = sc.clientHeight, d = D();
+    const c1 = COLORS[0], c2 = COLORS[1];
+    if (op === "add") {
+      capSet(V, [num(a, c1), " red circles…"]);
+      const reds = rowXs(a, W / 2).map((x, i) => dot(sc, c1, x, H / 2 - d - 10));
+      await sleep(900); alive(run);
+      capSet(V, [num(a, c1), " red circles and ", num(b, c2), " blue circles."]);
+      const blues = rowXs(b, W / 2).map((x) => dot(sc, c2, W / 2 + x, H / 2 - d - 10));
+      await sleep(1200); alive(run);
+      capSet(V, ["Put them together…"]);
+      const all = reds.concat(blues), xs = rowXs(all.length, W, all.length > 10 ? d + 4 : d + 10);
+      all.forEach((e, i) => place(e, xs[i], H / 2 - d / 2 + 10));
+      await sleep(1000); alive(run);
+      capSet(V, ["…and count them all: "]);
+      for (let i = 0; i < all.length; i++) { all[i].textContent = String(i + 1); all[i].classList.add("counted"); ping(i); V.cap.appendChild(document.createTextNode(i ? `, ${i + 1}` : "1")); await sleep(420); alive(run); }
+      capSet(V, [num(a, c1), " + ", num(b, c2), " = ", num(a + b)]);
+    } else if (op === "sub") {
+      capSet(V, ["Start with ", num(a, COLORS[2]), " green circles."]);
+      const xs = rowXs(a, W, a > 10 ? d + 4 : d + 10);
+      const all = xs.map((x) => dot(sc, COLORS[2], x, H / 2 - d / 2));
+      await sleep(1200); alive(run);
+      capSet(V, ["Take away ", num(b, c1), "…"]);
+      for (let i = 0; i < b; i++) { const e = all[a - 1 - i]; e.style.background = c1; await sleep(250); e.classList.add("gone"); tone(300 - i * 15, 0.1, "triangle", 0.06); await sleep(350); alive(run); }
+      await sleep(400); alive(run);
+      capSet(V, ["Count what's left: "]);
+      for (let i = 0; i < a - b; i++) { all[i].textContent = String(i + 1); all[i].classList.add("counted"); ping(i); V.cap.appendChild(document.createTextNode(i ? `, ${i + 1}` : "1")); await sleep(420); alive(run); }
+      if (a - b === 0) V.cap.appendChild(document.createTextNode("nothing! (0)"));
+      capSet(V, [num(a), " − ", num(b, c1), " = ", num(a - b, COLORS[2])]);
+    } else if (op === "mul") {
+      capSet(V, [num(a), " rows, with ", num(b), " circles in each row."]);
+      const rows = [], gy = Math.min(d + 10, (H - 20) / a), xs = rowXs(b, W, d + 10);
+      for (let r = 0; r < a; r++) {
+        const y = (H - a * gy) / 2 + r * gy;
+        rows.push(xs.map((x) => dot(sc, COLORS[r % COLORS.length], x, y)));
+        tone(400 + r * 60, 0.12, "sine", 0.08);
+        await sleep(650); alive(run);
+      }
+      capSet(V, ["Count by ", num(b), "s: "]);
+      for (let r = 0; r < a; r++) {
+        rows[r].forEach((e) => e.classList.add("counted")); rows[r][b - 1].textContent = String((r + 1) * b);
+        V.cap.appendChild(document.createTextNode(r ? `, ${(r + 1) * b}` : String(b))); ping(r * 2); await sleep(650); alive(run);
+      }
+      capSet(V, [num(a), " × ", num(b), " = ", num(a * b)]);
+    } else {
+      const q = a / b;
+      capSet(V, ["Share ", num(a), " circles into ", num(b), " baskets."]);
+      const cols = Math.min(a, 8), xs = rowXs(cols, W, d + 6);
+      const all = Array.from({ length: a }, (_, i) => dot(sc, COLORS[3], xs[i % cols], 8 + Math.floor(i / cols) * (d + 6)));
+      const bw = Math.min(150, (W - 20) / b - 10), bx = rowXs(b, W, bw + 10), by = H - Math.min(H * 0.48, d * 2 + 30);
+      const baskets = bx.map((x) => { const k = mk("div", "tbasket"); k.style.left = `${x}px`; k.style.top = `${by}px`; k.style.width = `${bw}px`; k.style.height = `${H - by - 6}px`; sc.appendChild(k); return k; });
+      await sleep(1100); alive(run);
+      capSet(V, ["One for each basket, again and again…"]);
+      const per = Math.max(1, Math.floor((bw - 6) / (d * 0.62)));
+      for (let i = 0; i < a; i++) {
+        const k = i % b, n = Math.floor(i / b), e = all[a - 1 - i];
+        e.style.width = e.style.height = `${d * 0.6}px`;
+        place(e, bx[k] + 4 + (n % per) * d * 0.62, by + 6 + Math.floor(n / per) * d * 0.62);
+        e.style.background = COLORS[k % COLORS.length]; tone(500 + k * 80, 0.06, "sine", 0.06);
+        await sleep(a > 20 ? 160 : 260); alive(run);
+      }
+      await sleep(500); alive(run);
+      capSet(V, ["Each basket has ", num(q), "."]);
+      baskets.forEach((k) => { k.classList.add("counted"); const l = mk("div", "tbasklab", String(q)); k.appendChild(l); });
+      await sleep(1000); alive(run);
+      capSet(V, [num(a), " ÷ ", num(b), " = ", num(q)]);
+    }
+    await sleep(1300); alive(run);
+  }
+
+  /** The circles for a practice problem, standing still (help for counting). */
+  function picture(V, op, a, b) {
+    const sc = V.sc; sc.textContent = ""; const W = sc.clientWidth, H = sc.clientHeight, d = D();
+    if (op === "add") { rowXs(a, W / 2).forEach((x) => dot(sc, COLORS[0], x, H / 2 - d / 2)); rowXs(b, W / 2).forEach((x) => dot(sc, COLORS[1], W / 2 + x, H / 2 - d / 2)); }
+    else if (op === "sub") { rowXs(a, W, a > 10 ? d + 4 : d + 10).forEach((x, i) => { const e = dot(sc, i >= a - b ? COLORS[0] : COLORS[2], x, H / 2 - d / 2); if (i >= a - b) e.classList.add("crossed"); }); }
+    else if (op === "mul") { const gy = Math.min(d + 10, (H - 20) / a), xs = rowXs(b, W); for (let r = 0; r < a; r++) xs.forEach((x) => dot(sc, COLORS[r % COLORS.length], x, (H - a * gy) / 2 + r * gy)); }
+    else {
+      const cols = Math.min(a, 8), xs = rowXs(cols, W, d + 6);
+      for (let i = 0; i < a; i++) dot(sc, COLORS[3], xs[i % cols], 8 + Math.floor(i / cols) * (d + 6));
+      const bw = Math.min(150, (W - 20) / b - 10), by = H - Math.min(H * 0.48, d * 2 + 30);
+      rowXs(b, W, bw + 10).forEach((x) => { const k = mk("div", "tbasket"); k.style.left = `${x}px`; k.style.top = `${by}px`; k.style.width = `${bw}px`; k.style.height = `${H - by - 6}px`; sc.appendChild(k); });
+    }
+  }
+  const DEMO = { add: [3, 2], sub: [6, 2], mul: [3, 4], div: [12, 3] };
+  function practiceNums(op) {
+    if (op === "add") return [rnd(1, 5), rnd(1, 5)];
+    if (op === "sub") { const a = rnd(3, 9); return [a, rnd(1, a - 1)]; }
+    if (op === "mul") return [rnd(2, 4), rnd(2, 5)];
+    const b = rnd(2, 4), q = rnd(2, 4); return [b * q, b];
+  }
+  const answerOf = (op, a, b) => (op === "add" ? a + b : op === "sub" ? a - b : op === "mul" ? a * b : a / b);
+
+  function tutorType(d) {
+    const t = tutor; if (!t || !t.wait) return;
+    if (d === "del") t.typed = t.typed.slice(0, -1);
+    else if (d === "ok") { if (t.typed !== "") { const w = t.wait; t.wait = null; w(Number(t.typed)); } return; }
+    else if (t.typed.length < 3) t.typed += d;
+    if (t.drawAsk) t.drawAsk();
+  }
+  /** Waits for an answer typed on the keypad (or keyboard). */
+  function askFor(V, op, a, b, run) {
+    tutor.typed = "";
+    tutor.drawAsk = () => {
+      V.ask.textContent = "";
+      const ans = mk("span", `answer${tutor.typed ? "" : " empty"}`, tutor.typed);
+      V.ask.append(mk("span", "", String(a)), mk("span", "op", OPS[op][0]), mk("span", "", String(b)), mk("span", "eq", "="), ans);
+    };
+    tutor.drawAsk();
+    V.ask.className = "tut-ask problem";
+    $("pad").setAttribute("aria-disabled", "false");
+    return new Promise((res) => { tutor.wait = res; }).then((v) => { alive(run); $("pad").setAttribute("aria-disabled", "true"); return v; });
+  }
+
+  async function runTutor(thenChallenge) {
+    const run = Date.now();
+    tutor = { run, typed: "", wait: null, fast: false };
+    $("ready").hidden = true; $("problem").hidden = true; $("learn").hidden = true; $("fix").textContent = "";
+    $("go").textContent = "■ Stop"; $("go").classList.add("stop");
+    $("b-settings").disabled = $("b-log").disabled = true;
+    $("best").textContent = "Watch, then try it yourself!";
+    const V = tutorView();
+    const ops = Object.keys(S().ops).filter((k) => S().ops[k]);
+    const again = mk("button", "btn", "↻ Show again"), skip = mk("button", "btn", thenChallenge ? "Skip to the challenge ▶▶" : "Skip ▶▶");
+    again.type = skip.type = "button";
+    let replay = null;
+    again.addEventListener("click", () => { if (replay) replay(); });
+    skip.addEventListener("click", () => { endTutor(); if (thenChallenge) start({ skipWarm: true }); });
+    V.ctl.append(again, skip);
+    try {
+      for (let k = 0; k < ops.length; k++) {
+        const op = ops[k], [sign, name, icon] = OPS[op];
+        V.title.textContent = `${icon} ${name}`; V.step.textContent = `${k + 1} of ${ops.length}`;
+        V.ask.textContent = ""; V.ask.className = "tut-ask";
+        // watch (as often as wanted), then "Your turn"
+        for (;;) {
+          again.hidden = false; again.disabled = true; replay = null;
+          await demo(V, op, DEMO[op][0], DEMO[op][1], run);
+          again.disabled = false;
+          V.ask.textContent = "";
+          const go = mk("button", "btn primary", "Your turn ▶"); go.type = "button";
+          V.ask.appendChild(go);
+          const choice = await new Promise((r) => { replay = () => r("again"); go.addEventListener("click", () => r("go")); tutor.cancel = () => r("stop"); });
+          alive(run);
+          V.ask.textContent = "";
+          if (choice === "go") break;
+        }
+        replay = null; again.hidden = true; // (practice: the circles are there to count)
+        // two practice problems, with the circles to help
+        for (let i = 0; i < 2; i++) {
+          const [a, b] = practiceNums(op), want = answerOf(op, a, b);
+          V.title.textContent = `${icon} ${name} — your turn (${i + 1} of 2)`;
+          picture(V, op, a, b);
+          capSet(V, op === "sub" ? ["The red ones are taken away. How many are left?"] : op === "div" ? [`Share them into the ${b} baskets. How many in each?`] : op === "mul" ? [`${a} rows of ${b}. How many in all?`] : ["How many circles in all?"]);
+          const got = await askFor(V, op, a, b, run);
+          if (got === want) { sndRight(); V.ask.classList.add("right"); capSet(V, ["Yes! ", num(a), ` ${sign} `, num(b), " = ", num(want)]); await sleep(1300); alive(run); }
+          else {
+            sndWrong(); V.ask.classList.add("wrong"); capSet(V, ["Not quite — let's count it together."]); await sleep(1300); alive(run);
+            V.ask.textContent = ""; V.ask.className = "tut-ask";
+            await demo(V, op, a, b, run);
+          }
+          V.ask.className = "tut-ask";
+        }
+      }
+      // done
+      V.sc.textContent = ""; V.ask.textContent = ""; V.ctl.textContent = "";
+      V.title.textContent = "🎉 Great warm-up!"; V.step.textContent = "";
+      capSet(V, [thenChallenge ? "Now let's do the challenge!" : "You're ready for the challenge."]);
+      sndFanfare(false);
+      const go = mk("button", "go", "▶ Start the challenge"); go.type = "button";
+      const back = mk("button", "btn", "Not now"); back.type = "button";
+      V.ask.append(go, back);
+      go.addEventListener("click", () => { endTutor(); start({ skipWarm: true }); });
+      back.addEventListener("click", () => endTutor());
+      $("go").hidden = true;
+    } catch (e) { if (!(e instanceof Aborted)) console.error(e); }
+  }
+  function endTutor() {
+    if (!tutor) return;
+    tutor.run = -1; if (tutor.wait) { const w = tutor.wait; tutor.wait = null; w(NaN); } if (tutor.cancel) tutor.cancel();
+    tutor = null;
+    $("tutor").hidden = true; $("tutor").textContent = ""; $("go").hidden = false;
+    drawIdle();
   }
 
   // ---------------------------------------------------------------- panels
@@ -320,9 +543,10 @@ var storage = null;
       const sel = (vals, cur, fn, fmt) => { const x = mk("select"); vals.forEach((v) => { const o = mk("option", "", fmt ? fmt(v) : String(v)); o.value = String(v); x.appendChild(o); }); x.value = String(cur); x.addEventListener("change", () => fn(Number(x.value))); return x; };
       row("Add / take away with numbers up to", sel([10, 20, 50, 100], s.addMax, (v) => { s.addMax = v; }));
       row("Times / divide tables up to", sel([5, 10, 12], s.mulMax, (v) => { s.mulMax = v; }, (v) => `${v} × ${v}`));
-      row("How many problems", sel([20, 50, 100], s.goal, (v) => { s.goal = v; }));
+      row("How many problems", sel([10, 20, 30, 40, 50, 60, 70, 80, 90, 100], s.goal, (v) => { s.goal = v; }));
       row("Time", sel([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], s.minutes, (v) => { s.minutes = v; }, (v) => `${v} minute${v === 1 ? "" : "s"}`));
       const tg = (k, l) => { const c = mk("label", "chk"), i = mk("input"); i.type = "checkbox"; i.checked = !!s[k]; i.addEventListener("change", () => { s[k] = i.checked; }); c.append(i, l); return c; };
+      row("Before the challenge", tg("warmup", "🎓 Explanation & practice first (circles show how each kind of problem works)"));
       row("Extras", tg("sound", "🔊 Sounds"), tg("showFix", "Show the right answer after a mistake"), tg("autoCheck", "Check by itself when enough digits are typed"));
       body.appendChild(mk("p", "hint", "Subtraction never goes below zero, and division always comes out even. The log keeps each try with the settings it was played with."));
     }, (f, close) => { f.append(button("Cancel", close), button("Save", () => { data.settings = normSettings(s); save(); close(); drawIdle(); }, "primary")); });
@@ -481,14 +705,15 @@ var storage = null;
   }
   function wire() {
     buildPad();
-    $("go").addEventListener("click", () => (game ? stop() : start()));
+    $("go").addEventListener("click", () => (game || tutor ? stop() : start()));
+    $("learn").addEventListener("click", () => { if (!game && !tutor) { tone(1, 0.01, "sine", 0.0001); runTutor(false); } });
     $("b-settings").addEventListener("click", showSettings);
     $("b-log").addEventListener("click", showLog);
     $("garage").addEventListener("click", showRewards);
     $("garage").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showRewards(); } });
     document.addEventListener("keydown", (e) => {
       if (document.querySelector(".ov")) return;
-      if (!game) { if (e.key === "Enter" && document.activeElement === document.body) { e.preventDefault(); start(); } return; }
+      if (!game && !tutor) { if (e.key === "Enter" && document.activeElement === document.body) { e.preventDefault(); start(); } return; }
       if (/^[0-9]$/.test(e.key)) { e.preventDefault(); type(e.key); }
       else if (e.key === "Backspace") { e.preventDefault(); type("del"); }
       else if (e.key === "Enter") { e.preventDefault(); type("ok"); }
