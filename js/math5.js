@@ -373,17 +373,87 @@ var storage = null;
     await sleep(1300); alive(run);
   }
 
-  /** The circles for a practice problem, standing still (help for counting). */
+  /**
+   * The circles for a practice problem, to drag (mouse, or a finger on an iPad) into baskets:
+   *  adding — both groups into one "All together" basket; taking away — b of them into the "Take away" box;
+   *  times — b into each of the a baskets; dividing — share them fairly between the b baskets.
+   * Each basket shows how many it holds. The answer is still typed on the keypad.
+   */
   function picture(V, op, a, b) {
-    const sc = V.sc; sc.textContent = ""; const W = sc.clientWidth, H = sc.clientHeight, d = D();
-    if (op === "add") { rowXs(a, W / 2).forEach((x) => dot(sc, COLORS[0], x, H / 2 - d / 2)); rowXs(b, W / 2).forEach((x) => dot(sc, COLORS[1], W / 2 + x, H / 2 - d / 2)); }
-    else if (op === "sub") { rowXs(a, W, a > 10 ? d + 4 : d + 10).forEach((x, i) => { const e = dot(sc, i >= a - b ? COLORS[0] : COLORS[2], x, H / 2 - d / 2); if (i >= a - b) e.classList.add("crossed"); }); }
-    else if (op === "mul") { const gy = Math.min(d + 10, (H - 20) / a), xs = rowXs(b, W); for (let r = 0; r < a; r++) xs.forEach((x) => dot(sc, COLORS[r % COLORS.length], x, (H - a * gy) / 2 + r * gy)); }
-    else {
-      const cols = Math.min(a, 8), xs = rowXs(cols, W, d + 6);
-      for (let i = 0; i < a; i++) dot(sc, COLORS[3], xs[i % cols], 8 + Math.floor(i / cols) * (d + 6));
-      const bw = Math.min(150, (W - 20) / b - 10), by = H - Math.min(H * 0.48, d * 2 + 30);
-      rowXs(b, W, bw + 10).forEach((x) => { const k = mk("div", "tbasket"); k.style.left = `${x}px`; k.style.top = `${by}px`; k.style.width = `${bw}px`; k.style.height = `${H - by - 6}px`; sc.appendChild(k); });
+    const sc = V.sc; sc.textContent = ""; const W = sc.clientWidth, H = sc.clientHeight, d = D(), sm = Math.round(d * 0.62);
+    const bh = Math.max(d * 2 + 14, Math.round(H * 0.4)), by = H - bh - 6;
+    const baskets = [];
+    const basket = (x, w, label, opts) => {
+      const k = mk("div", `tbasket${opts && opts.take ? " take" : ""}`);
+      Object.assign(k.style, { left: `${x}px`, top: `${by}px`, width: `${w}px`, height: `${bh}px` });
+      const lab = mk("div", "tbasklab", "0"), name = mk("div", "tbaskname", label);
+      k.append(lab, name); sc.appendChild(k);
+      const B = { el: k, lab, x, y: by, w, h: bh, dots: [], cap: (opts && opts.cap) || 0, want: (opts && opts.want) || 0 };
+      baskets.push(B); return B;
+    };
+    // the baskets
+    if (op === "add") basket(Math.max(8, W * 0.15), Math.min(W - 16, W * 0.7), "All together");
+    else if (op === "sub") basket(W - Math.min(240, W * 0.42) - 8, Math.min(240, W * 0.42), `Take away ${b}`, { take: true, cap: b });
+    else if (op === "mul") { const bw = Math.min(170, (W - 20) / a - 10); rowXs(a, W, bw + 10).forEach((x) => basket(x, bw, `${b} here`, { cap: b })); }
+    else { const bw = Math.min(170, (W - 20) / b - 10); rowXs(b, W, bw + 10).forEach((x) => basket(x, bw, "")); }
+    // the circles, in a pile above the baskets
+    const colors = op === "add" ? [...Array(a).fill(COLORS[0]), ...Array(b).fill(COLORS[1])] : Array(op === "mul" ? a * b : a).fill(op === "sub" ? COLORS[2] : COLORS[3]);
+    const room = op === "sub" ? W - Math.min(240, W * 0.42) - 24 : W, perRow = Math.max(1, Math.min(colors.length, Math.floor((room - 10) / (d + 6)), 12));
+    const homes = [];
+    colors.forEach((c, i) => {
+      let x, y;
+      if (op === "add") { // the two groups side by side
+        const isRed = i < a, n = isRed ? i : i - a, cnt = isRed ? a : b, per = Math.min(cnt, 5);
+        const gx = rowXs(per, W / 2, d + 6);
+        x = (isRed ? 0 : W / 2) + gx[n % per]; y = 8 + Math.floor(n / per) * (d + 6);
+      } else { const xs = rowXs(perRow, room, d + 6); x = xs[i % perRow]; y = 8 + Math.floor(i / perRow) * (d + 6); }
+      homes.push([x, y]);
+      const e = dot(sc, c, x, y); e.classList.add("drag"); e.dataset.i = String(i);
+      grab(e);
+    });
+    function layout(B) {
+      const per = Math.max(1, Math.floor((B.w - 8) / (sm + 3)));
+      B.dots.forEach((e, n) => { e.style.width = e.style.height = `${sm}px`; place(e, B.x + 5 + (n % per) * (sm + 3), B.y + 22 + Math.floor(n / per) * (sm + 3)); });
+      B.lab.textContent = B.cap ? `${B.dots.length} / ${B.cap}` : String(B.dots.length);
+      B.el.classList.toggle("full", !!B.cap && B.dots.length >= B.cap);
+      B.el.classList.toggle("counted", B.dots.length > 0);
+    }
+    function grab(e) {
+      let ox = 0, oy = 0, from = null, moved = false;
+      e.addEventListener("pointerdown", (ev) => {
+        ev.preventDefault();
+        e.setPointerCapture(ev.pointerId);
+        from = baskets.find((B) => B.dots.includes(e)) || null;
+        if (from) { from.dots.splice(from.dots.indexOf(e), 1); layout(from); }
+        e.style.width = e.style.height = `${d}px`;
+        const r = sc.getBoundingClientRect();
+        ox = ev.clientX - r.left - parseFloat(e.style.left); oy = ev.clientY - r.top - parseFloat(e.style.top);
+        if (from) { ox = d / 2; oy = d / 2; }
+        e.classList.add("dragging"); moved = false;
+        e.style.left = `${ev.clientX - r.left - ox}px`; e.style.top = `${ev.clientY - r.top - oy}px`;
+      });
+      e.addEventListener("pointermove", (ev) => {
+        if (!e.classList.contains("dragging")) return;
+        const r = sc.getBoundingClientRect();
+        e.style.left = `${Math.max(-d / 2, Math.min(W - d / 2, ev.clientX - r.left - ox))}px`;
+        e.style.top = `${Math.max(-d / 2, Math.min(H - d / 2, ev.clientY - r.top - oy))}px`;
+        moved = true;
+        const cx = parseFloat(e.style.left) + d / 2, cy = parseFloat(e.style.top) + d / 2;
+        baskets.forEach((B) => B.el.classList.toggle("over", cx >= B.x && cx <= B.x + B.w && cy >= B.y && cy <= B.y + B.h));
+      });
+      const drop = () => {
+        if (!e.classList.contains("dragging")) return;
+        e.classList.remove("dragging");
+        baskets.forEach((B) => B.el.classList.remove("over"));
+        const cx = parseFloat(e.style.left) + d / 2, cy = parseFloat(e.style.top) + d / 2;
+        const B = baskets.find((k) => cx >= k.x && cx <= k.x + k.w && cy >= k.y && cy <= k.y + k.h);
+        if (B && !(B.cap && B.dots.length >= B.cap)) { B.dots.push(e); layout(B); tone(560 + B.dots.length * 30, 0.08, "sine", 0.08); return; }
+        if (B) tone(200, 0.12, "triangle", 0.06); // that basket is full
+        // not in a basket: back to its place in the pile (a tap does the same)
+        const [hx, hy] = homes[Number(e.dataset.i)]; place(e, hx, hy);
+      };
+      e.addEventListener("pointerup", drop);
+      e.addEventListener("pointercancel", drop);
     }
   }
   const DEMO = { add: [3, 2], sub: [6, 2], mul: [3, 4], div: [12, 3] };
@@ -455,7 +525,7 @@ var storage = null;
           const [a, b] = practiceNums(op), want = answerOf(op, a, b);
           V.title.textContent = `${icon} ${name} — your turn (${i + 1} of 2)`;
           picture(V, op, a, b);
-          capSet(V, op === "sub" ? ["The red ones are taken away. How many are left?"] : op === "div" ? [`Share them into the ${b} baskets. How many in each?`] : op === "mul" ? [`${a} rows of ${b}. How many in all?`] : ["How many circles in all?"]);
+          capSet(V, op === "sub" ? [`Drag ${b} circle${b === 1 ? "" : "s"} into the take-away box. How many are left?`] : op === "div" ? [`Share the circles fairly: drag them into the ${b} baskets. How many in each?`] : op === "mul" ? [`Put ${b} circles in each basket. How many circles in all?`] : ["Drag all the circles into the basket. How many in all?"]);
           const got = await askFor(V, op, a, b, run);
           if (got === want) { sndRight(); V.ask.classList.add("right"); capSet(V, ["Yes! ", num(a), ` ${sign} `, num(b), " = ", num(want)]); await sleep(1300); alive(run); }
           else {
