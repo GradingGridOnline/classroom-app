@@ -2214,8 +2214,8 @@ function buildAttendanceStudentRow(student) {
     "exclude-toggle-btn" + (student.excludeFromScoring ? " exclude-toggle-btn-active" : "");
   excludeScoringBtn.textContent = "Scoring";
   excludeScoringBtn.title = student.excludeFromScoring
-    ? "Excluded from scoring (once built) — click to include again"
-    : "Click to exclude this student from the scoring system (once built)";
+    ? "Excluded from scoring: Main Scores shows - for their Total Score and Raw Points — click to include again"
+    : "Click to exclude this student from scoring (Main Scores then shows - for their Total Score and Raw Points)";
   excludeScoringBtn.addEventListener("click", () => {
     RosterModule.toggleExcludeFromScoring(student.id);
     renderAttendance();
@@ -3806,9 +3806,7 @@ function buildScoringStudentRow(student) {
   // ----- Total score: points primary, percent secondary -----
   const totalTd = document.createElement("td");
   totalTd.className = "attendance-stat-cell attendance-score-cell";
-  totalTd.appendChild(
-    buildPointsWithPercentCell(ScoringModule.totalPoints(student.id), ScoringModule.weightedPercent(student.id))
-  );
+  totalTd.appendChild(scoringTotalFor(student.id));
   tr.appendChild(totalTd);
 
   // ----- Attendance (read-only, computed from the Attendance tab): points primary, percent secondary -----
@@ -3964,10 +3962,27 @@ function buildScoringItemCell(student, item, tr) {
       return td;
 }
 
+/** A student excluded from scoring (the "Scoring" button on Attendance): their Total Score and Raw Points show "-". */
+function scoringExcluded(studentId) {
+  const st = (RosterModule.students || []).find((x) => x.id === studentId);
+  return !!(st && st.excludeFromScoring);
+}
+function scoringExcludedMark() {
+  const w = buildPointsWithPercentCell("-");
+  w.title = "Excluded from scoring (the Scoring button on Attendance)";
+  return w;
+}
+/** The Total Score cell's content: the student's total, or "-" when they're excluded from scoring. */
+function scoringTotalFor(studentId) {
+  if (scoringExcluded(studentId)) return scoringExcludedMark();
+  return buildPointsWithPercentCell(ScoringModule.totalPoints(studentId), ScoringModule.weightedPercent(studentId));
+}
+
 /** Raw Points cell: "earned / possible" with the percent underneath. Hover for the items / Attendance split. */
 function fillRawPointsCell(td, studentId) {
-  const sum = ScoringModule.rawPointsSummary(studentId);
   td.innerHTML = "";
+  if (scoringExcluded(studentId)) { td.removeAttribute("title"); td.appendChild(scoringExcludedMark()); return; }
+  const sum = ScoringModule.rawPointsSummary(studentId);
   td.appendChild(buildPointsWithPercentCell(`${sum.earned} / ${sum.possible}`, sum.percent));
   td.title = `Scoring items: ${sum.items.earned} / ${sum.items.possible}\nAttendance: ${sum.attendance.earned} / ${sum.attendance.possible}`;
 }
@@ -4045,9 +4060,7 @@ function refreshScoringTotalCell(studentId) {
   const cell = row.querySelector(".attendance-score-cell");
   if (cell) {
     cell.innerHTML = "";
-    cell.appendChild(
-      buildPointsWithPercentCell(ScoringModule.totalPoints(studentId), ScoringModule.weightedPercent(studentId))
-    );
+    cell.appendChild(scoringTotalFor(studentId));
   }
   const rawCell = row.querySelector(".scoring-rawpoints-cell");
   if (rawCell) fillRawPointsCell(rawCell, studentId);
