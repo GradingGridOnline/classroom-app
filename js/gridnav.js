@@ -108,13 +108,49 @@
     return cell ? controlsIn(cell)[desc.controlIndex] || null : null;
   }
 
+  // Focusing a box must not move the page. A plain focus() / select() lets the browser scroll to the box — Safari
+  // does it even when the box is already in sight, and does it a moment later, sending the window to the bottom of
+  // the screen. So: note where the window and every scrolling box around it are, focus without scrolling, put them
+  // back (and keep them there for a moment), and only if the box is out of sight bring it in by the least amount.
+  function scrollers(el) {
+    const list = [];
+    for (let n = el.parentElement; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+      if (n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1) {
+        const cs = getComputedStyle(n);
+        if (/(auto|scroll|hidden)/.test(cs.overflow + cs.overflowY + cs.overflowX)) list.push(n);
+      }
+    }
+    return list;
+  }
+  function inSight(el, list) {
+    const r = el.getBoundingClientRect();
+    const boxes = list.map((n) => n.getBoundingClientRect()).concat([{ top: 0, left: 0, bottom: window.innerHeight, right: window.innerWidth }]);
+    return boxes.every((b) => r.top >= b.top - 1 && r.bottom <= b.bottom + 1 && r.left >= b.left - 1 && r.right <= b.right + 1);
+  }
+  let holdUntil = 0, holdFrame = 0, holdPut = null;
   function focusBox(el) {
-    el.focus();
+    if (holdPut && performance.now() < holdUntil) holdPut(); // a hold still on (the box was just rebuilt): back to its place first
+    const list = scrollers(el);
+    const put = () => { list.forEach((n, i) => { n.scrollTop = saved[i][0]; n.scrollLeft = saved[i][1]; }); if (window.scrollX !== wx || window.scrollY !== wy) window.scrollTo(wx, wy); };
+    let saved = list.map((n) => [n.scrollTop, n.scrollLeft]), wx = window.scrollX, wy = window.scrollY;
+    try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
     if (typeof el.select === "function" && el.tagName === "INPUT") {
       try {
         el.select();
       } catch (e) {}
     }
+    put();
+    if (!inSight(el, list)) { // out of sight: the smallest move that shows it, and keep that
+      try { el.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (e) { el.scrollIntoView(false); }
+      saved = list.map((n) => [n.scrollTop, n.scrollLeft]); wx = window.scrollX; wy = window.scrollY;
+    }
+    // hold it there briefly (Safari's own scroll comes a moment later); a wheel / touch / key lets go at once
+    holdUntil = performance.now() + 600; holdPut = put;
+    cancelAnimationFrame(holdFrame);
+    const stop = () => { holdUntil = 0; };
+    ["wheel", "touchstart", "mousedown"].forEach((ev) => window.addEventListener(ev, stop, { once: true, passive: true, capture: true }));
+    const hold = () => { if (performance.now() > holdUntil || (document.activeElement !== el && el.isConnected)) return; put(); holdFrame = requestAnimationFrame(hold); };
+    holdFrame = requestAnimationFrame(hold);
   }
 
   function goTo(target) {
