@@ -57,6 +57,28 @@
 
   // ----- Seating Grid controls live in Command: Class, Date, Mark all (▾ other codes), Export to LMS -----
   const seatSel = $("att-seating-session"), seatDate = $("att-seating-date"), presentBtn = $("att-seating-present-btn"), exportBtn = $("att-seating-export-btn");
+  /**
+   * Keeps the screen still while the attendance view is redrawn: the anchor (a control near what was clicked) stays
+   * at the same height on the screen. Whichever box scrolls the page (the window, or <body> in Safari) is moved back
+   * if the redraw shifted it, and held for a moment, since Safari can move it again a little later.
+   */
+  function holdPlace(anchor) {
+    const pageScroller = () => (document.body.scrollHeight > document.body.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(document.body).overflowY) ? document.body : null);
+    const top0 = anchor.getBoundingClientRect().top;
+    const until = performance.now() + 700;
+    let stop = false;
+    const off = () => { stop = true; };
+    ["wheel", "touchstart", "keydown"].forEach((ev) => window.addEventListener(ev, off, { once: true, passive: true, capture: true }));
+    const fix = () => {
+      if (stop || !anchor.isConnected) return;
+      const d = anchor.getBoundingClientRect().top - top0;
+      if (Math.abs(d) >= 1) { const b = pageScroller(); if (b) b.scrollTop += d; else window.scrollBy(0, d); }
+      if (performance.now() < until) requestAnimationFrame(fix);
+    };
+    setTimeout(fix, 0);
+    requestAnimationFrame(fix);
+  }
+
   const seatGroups = [];
   if (seatSel && presentBtn) {
     const grp = (label) => { const g = mk("div", "pad-group at-seatgrp"); g.dataset.label = label; seatGroups.push(g); return g; };
@@ -73,10 +95,13 @@
     const markAll = (code) => {
       const sid = typeof attendanceSeatingSessionId !== "undefined" ? attendanceSeatingSessionId : null;
       if (!sid) return;
+      holdPlace(split);
       if (code === "P") AttendanceModule.markAllPresent(sid, RosterModule.students.map((x) => x.id));
       else RosterModule.students.forEach((x) => AttendanceModule.setRecord(x.id, sid, { code }));
       renderAttendance();
     };
+    // Mark all present redraws every desk card: keep the page where it was (Safari otherwise jumps)
+    presentBtn.addEventListener("click", () => holdPlace(split), true);
     caret.addEventListener("click", (e) => {
       e.stopPropagation();
       if (menu) { closeMenu(); return; }
