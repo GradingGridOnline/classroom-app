@@ -1382,6 +1382,20 @@ const ScoringModule = {
     return max > 0 ? { mode: "max", maxPoints: Math.round(max * 100) / 100 } : { mode: "raw", maxPoints: 0 };
   },
 
+  /** True when a student's group is exempt (E) from every rubric that counts in the project: the project then
+   *  exempts the student from the Main Scores item it feeds (not a 0). */
+  presentationStudentExempt(toolId, projectId, studentId) {
+    const project = this.getPresentationProject(toolId, projectId);
+    const entry = project && project.roster.find((e) => e.studentId === studentId);
+    if (!entry || !entry.group) return false;
+    let columns = this.presentationColumns(toolId, projectId);
+    const keys = Object.keys(project.values || {});
+    const used = columns.filter((c) => keys.some((k) => k.endsWith(`|${c.entryId}`) && String(project.values[k]).trim() !== ""));
+    if (used.length) columns = used;
+    if (!columns.length) return false;
+    return columns.every((c) => this.isPresentationExempt(project, entry.group, c.entryId));
+  },
+
   /** The class dates that carry a penalty for this project, in attendance-sheet order: [{ id, label, mode, amounts }]. */
   presentationPenaltyDates(project) {
     const A = window.AttendanceModule;
@@ -2380,6 +2394,7 @@ const ScoringModule = {
   itemSourceBreakdown(studentId, item) {
     const sourcesCfg = this.getItemScoreSources(item.id);
     const sources = []; // { weight, points } — points are on the item's own 0-maxPoints scale
+    const exemptBy = []; // sources that exempt this student (a Presentation Calc project whose group is exempt from every rubric)
     let configuredWeight = 0; // every source with a weight above 0, whether or not it has a score yet
 
     if (sourcesCfg.manualWeight > 0) {
@@ -2413,6 +2428,7 @@ const ScoringModule = {
         const project = projectId ? this.getPresentationProject(toolId, projectId) : null;
         const entry = project && project.roster.find((e) => e.studentId === studentId);
         if (!entry || !entry.group) return;
+        if (this.presentationStudentExempt(toolId, projectId, studentId)) { exemptBy.push(label); return; } // exempt, not 0
         const sum = this.computePresentationStudentSum(toolId, projectId, studentId);
         if (sum === null) return;
         const pPoints = this._scaleToItem(sum, this.presentationTotalColumn(toolId, projectId, entry.group), item);
@@ -2433,7 +2449,16 @@ const ScoringModule = {
     sources.forEach((src) => {
       src.contribution = (src.points * src.weight) / 100; // points × its percentage
     });
-    return { sources, configuredWeight };
+    return { sources, configuredWeight, exemptBy };
+  },
+
+  /** True if the student is exempt from this item: "E" typed in Main Scores, or a source that exempts them (e.g. their
+   *  presentation group exempt from every rubric) while no other source has a score. Exempt items are left out of
+   *  the Total Score, the category scores and Raw Points (score and maximum). */
+  isItemExempt(studentId, item) {
+    if (this.getRecord(studentId, item.id) === "E") return true;
+    const b = this.itemSourceBreakdown(studentId, item);
+    return b.exemptBy.length > 0 && b.sources.length === 0;
   },
 
   /** The composite score for one student on one item: every source's points × its percentage, added together. Percentages are NOT capped — two sources at 100% give 200% of the score. Null when no source has a score yet. */
@@ -2482,8 +2507,7 @@ const ScoringModule = {
     let earned = 0;
     let possible = 0;
     category.items.forEach((item) => {
-      const rec = this.getRecord(studentId, item.id);
-      if (rec === "E") return;
+      if (this.isItemExempt(studentId, item)) return;
       const effective = this.computeItemEffectiveScore(studentId, item);
       if (effective === null) return;
       earned += effective;
@@ -2500,7 +2524,7 @@ const ScoringModule = {
     let itemsPossible = 0;
     this.categories.forEach((category) => {
       category.items.forEach((item) => {
-        if (this.getRecord(studentId, item.id) === "E") return;
+        if (this.isItemExempt(studentId, item)) return;
         itemsPossible += Number(item.maxPoints) || 0;
         const effective = this.computeItemEffectiveScore(studentId, item);
         if (effective !== null) itemsEarned += effective;
@@ -2532,7 +2556,7 @@ const ScoringModule = {
       category.items.forEach((item) => {
         const weight = Number(item.weight) || 0;
         if (weight <= 0 || !(item.maxPoints > 0)) return;
-        if (this.getRecord(studentId, item.id) === "E") return;
+        if (this.isItemExempt(studentId, item)) return;
         const effective = this.computeItemEffectiveScore(studentId, item);
         if (effective === null) return; // nothing recorded yet — excluded, not zeroed
         weightedSum += (effective / item.maxPoints) * 100 * weight;
@@ -2573,7 +2597,7 @@ const ScoringModule = {
       category.items.forEach((item) => {
         const weight = Number(item.weight) || 0;
         if (weight <= 0 || !(item.maxPoints > 0)) return;
-        if (this.getRecord(studentId, item.id) === "E") return;
+        if (this.isItemExempt(studentId, item)) return;
         const effective = this.computeItemEffectiveScore(studentId, item);
         if (effective === null) return;
         total += (effective / item.maxPoints) * weight; // item score as a fraction × the item's weight

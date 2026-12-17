@@ -79,7 +79,7 @@ const ReportCardModule = {
         id: item.id,
         name: item.name,
         maxPoints: item.maxPoints,
-        record: ScoringModule.getRecord(studentId, item.id), // "" | "E" | numeric string (typed-in score only)
+        record: ScoringModule.isItemExempt(studentId, item) ? "E" : ScoringModule.getRecord(studentId, item.id), // "" | "E" (typed, or exempted by a source) | numeric string
         // The score the gradebook actually uses: typed-in scores AND scores pulled from tests, quizzes and
         // scoring tools (an item's Sources). The report card shows this, so test scores appear on it too.
         score: ScoringModule.computeItemEffectiveScore(studentId, item), // number | null

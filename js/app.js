@@ -3995,7 +3995,7 @@ function fillItemCompositeCell(td, studentId, item) {
   const detail = td.querySelector(".score-source-detail");
   const input = td._manualInput;
   const effective = ScoringModule.computeItemEffectiveScore(studentId, item);
-  const exempt = ScoringModule.getRecord(studentId, item.id) === "E";
+  const exempt = ScoringModule.isItemExempt(studentId, item); // typed E, or exempted by a source (e.g. a presentation)
   composite.textContent = exempt ? "E" : effective === null ? "—" : String(round(effective));
   composite.title = `Combined score from all sources (item is out of ${item.maxPoints}). Open "Sources" to see each one.`;
 
