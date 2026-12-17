@@ -7447,16 +7447,30 @@ function buildScoreSheetDetails(tool, project, upload) {
     heading.innerHTML = "<strong>Average rating received</strong>";
     wrap.appendChild(heading);
     wrap.appendChild(noteLine(`${excluded} self-rating(s) were not counted.`));
-    const list = document.createElement("ul");
-    list.className = "consultation-item-list";
-    project.roster.forEach((entry) => {
-      const t = totals[entry.studentId];
-      if (!t) return;
-      const li = document.createElement("li");
-      li.textContent = `Group ${entry.group || "—"} · ${entry.name || "(unnamed)"}: ${Math.round((t.sum / t.count) * 100) / 100} (${t.count} rating(s))`;
-      list.appendChild(li);
+    // one row per student in the project's groups: group, class number, name, pronunciation, School ID, average, ratings
+    const byId = new Map(((window.RosterModule && RosterModule.students) || []).map((st) => [st.id, st]));
+    const rows = project.roster.filter((e) => e.group).map((e) => ({ e, st: byId.get(e.studentId) || {} }))
+      .sort((x, y) => (x.e.group - y.e.group) || ((Number(x.st.classNumber || x.e.classNumber) || 1e9) - (Number(y.st.classNumber || y.e.classNumber) || 1e9)));
+    const table = document.createElement("table");
+    table.className = "roster-table pres-peer-avg";
+    const hr = document.createElement("tr");
+    ["Group", "No.", "Name", "Pronunciation", "School ID", "Average", "Ratings"].forEach((x) => { const th = document.createElement("th"); th.textContent = x; hr.appendChild(th); });
+    const thead = document.createElement("thead"); thead.appendChild(hr); table.appendChild(thead);
+    const tbody = document.createElement("tbody");
+    rows.forEach(({ e, st }) => {
+      const t = totals[e.studentId];
+      const tr = document.createElement("tr");
+      [`Group ${e.group}`, st.classNumber || e.classNumber || "", st.name || e.name || "(unnamed)", st.pronunciation || "", st.schoolId || "",
+        t ? String(Math.round((t.sum / t.count) * 100) / 100) : "—", t ? String(t.count) : "0"].forEach((x, i) => {
+        const td = document.createElement("td"); td.textContent = x;
+        if (i >= 5) td.className = "attendance-stat-cell";
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
     });
-    wrap.appendChild(list);
+    table.appendChild(tbody);
+    const tw = document.createElement("div"); tw.className = "attendance-table-wrap"; tw.appendChild(table);
+    wrap.appendChild(rows.length ? tw : noteLine("No students in groups yet."));
     return wrap;
   }
 
