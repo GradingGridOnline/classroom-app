@@ -1,93 +1,135 @@
 // ===== Presentation Calc: type Teacher scores and comments in by hand =====
-// Adds an "Enter by hand" button to every Teacher data set on the QR Forms tab. It opens a window with one
-// row per group (a box for each active Teacher rubric plus a comment) and a box for a comment to everyone.
+// Adds an "Enter by hand" button to every Teacher data set in 6 QR Forms. It opens its own browser window (it stays
+// open while the rest of the app is used) with one row per group (a box for each active Teacher rubric plus a comment)
+// and a box for a comment to everyone. It saves by itself as you type; Save saves now and keeps the window open.
 // What you type is stored in the data set under the respondent "manual:<name>", next to any QR answers;
 // Get Responses keeps it. Load AFTER app.js.
 (function () {
   const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
   const PREFIX = "manual:";
 
-  function openWindow(tool, project, set, onSaved) {
+  const wins = new Map(); // data set id -> its pop-out window
+
+  /**
+   * Its own browser window (one per data set): it stays open while you use the rest of the app. What you type is
+   * saved by itself a moment after you stop typing; Save saves now and keeps the window open.
+   */
+  function openWindow(tool, project, set0, onSaved) {
     const columns = ScoringModule.presentationColumns(tool.id, project.id).filter((c) => c.kind === "teacher");
     const groups = ScoringModule.presentationGroups(tool.id, project.id);
     if (!columns.length) { alert('There are no Active Teacher Rubrics yet. Open "Rubrics" and activate at least one.'); return; }
     if (!groups.length) { alert("There are no groups yet."); return; }
+    const old = wins.get(set0.id);
+    if (old && !old.closed) { old.focus(); return; }
+    const w = window.open("", `ggo-pres-manual-${set0.id}`, `width=${Math.min(1000, screen.availWidth - 40)},height=${Math.min(760, screen.availHeight - 60)},resizable=yes,scrollbars=yes`);
+    if (!w) { alert("The window was blocked. Allow pop-ups for this site and try again."); return; }
+    wins.set(set0.id, w);
+    const d = w.document;
+    d.open();
+    d.write('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Enter by hand</title></head><body></body></html>');
+    d.close();
+    document.querySelectorAll('link[rel="stylesheet"]').forEach((l) => { const n = d.createElement("link"); n.rel = "stylesheet"; n.href = l.href; d.head.appendChild(n); });
+    const st = d.createElement("style");
+    st.textContent = `
+body { margin:0; padding:16px 20px 24px; background:var(--paper); color:var(--ink); font-family:var(--font-body); }
+body::before { display:none !important; }
+.pm-head { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; }
+.pm-head h3 { margin:0 0 6px; }
+.pm-bar { position:sticky; bottom:0; display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:12px; padding:10px 0; background:var(--paper); border-top:1px solid var(--line); }
+.pm-state { font-size:.85rem; color:var(--ink-soft); }
+.pm-state.bad { color:var(--marker, #c0392b); font-weight:600; }
+input.pm-bad { outline:2px solid var(--marker, #c0392b); }
+table.roster-table td { vertical-align:top; }`;
+    d.head.appendChild(st);
+    const syncTheme = () => ["data-theme", "data-textsize"].forEach((a) => { const v = document.documentElement.getAttribute(a); if (v) d.documentElement.setAttribute(a, v); else d.documentElement.removeAttribute(a); });
+    syncTheme();
+    const themeTimer = setInterval(() => { if (w.closed) { clearInterval(themeTimer); return; } syncTheme(); }, 1000);
+    const el = (tag, cls, text) => { const n = d.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+    const btn = (label, cls, fn) => { const b = el("button", cls, label); b.type = "button"; b.addEventListener("click", fn); return b; };
+    // the data set as it is now (the app may have reloaded it since the window opened)
+    const liveSet = () => ScoringModule.presentationDataSets(tool.id, project.id, "teacher").find((x) => x.id === set0.id) || null;
 
-    const root = mk("div"); root.id = "pres-manual-modal";
-    root.style.cssText = "position:fixed;inset:0;z-index:20050;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px;";
-    const box = mk("div");
-    box.style.cssText = "background:var(--card,#fff);color:var(--ink,#222);border:1px solid var(--line,#ccc);border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,.45);width:min(960px,96vw);max-height:90vh;overflow:auto;padding:18px 20px;";
-    root.appendChild(box);
-    const close = () => { root.remove(); document.removeEventListener("keydown", onKey); };
-    const onKey = (e) => { if (e.key === "Escape") close(); };
-    document.addEventListener("keydown", onKey);
+    const head = el("div", "pm-head");
+    const title = el("h3", "", `Enter Teacher scores by hand — ${set0.name}`);
+    d.title = `Enter by hand — ${set0.name}`;
+    head.append(title, btn("✕ Close", "btn btn-ghost btn-small", () => w.close()));
+    d.body.appendChild(head);
+    d.body.appendChild(el("p", "hint", "One row per group. Leave a box empty to skip it. Scores run from 0 to the rubric's points. What you type is saved by itself; this window stays open while you use the rest of the app. Typing the same name again later edits what you entered before; use a different name for another teacher."));
 
-    const head = mk("div"); head.style.cssText = "display:flex;justify-content:space-between;gap:12px;align-items:flex-start;";
-    const title = mk("h3", "", `Enter Teacher scores by hand — ${set.name}`); title.style.margin = "0 0 6px";
-    head.append(title, Object.assign(mk("button", "btn btn-ghost btn-small", "✕ Close"), { type: "button", onclick: close }));
-    box.appendChild(head);
-    box.appendChild(mk("p", "hint", "One row per group. Leave a box empty to skip it. Scores run from 0 to the rubric's points. Typing the same name again later edits what you entered before; use a different name for another teacher."));
-
-    // who
-    const who = mk("input"); who.type = "text"; who.value = "Teacher"; who.style.maxWidth = "220px";
-    const whoRow = mk("div", "mapping-row"); whoRow.append(mk("label", "", "Entered by"), who);
-    box.appendChild(whoRow);
+    const who = el("input"); who.type = "text"; who.value = "Teacher"; who.style.maxWidth = "220px";
+    const whoRow = el("div", "mapping-row"); whoRow.append(el("label", "", "Entered by"), who);
+    d.body.appendChild(whoRow);
 
     const state = { scores: {}, comments: {}, global: "" };
+    let curKey = "";
+    const keyOf = () => PREFIX + (who.value.trim() || "Teacher");
     const load = () => {
-      const key = PREFIX + (who.value.trim() || "Teacher");
+      const set = liveSet() || set0, key = keyOf();
+      curKey = key;
       state.scores = {}; state.comments = {}; state.global = "";
       (set.scores || []).forEach(([k, g, e, v]) => { if (k === key) state.scores[`${g}|${e}`] = String(v); });
       (set.comments || []).forEach(([k, g, t]) => { if (k === key) { if (g === 0) state.global = t; else state.comments[g] = t; } });
     };
 
-    const holder = mk("div");
-    box.appendChild(holder);
+    const holder = el("div");
+    d.body.appendChild(holder);
+    const inputs = new Map(); // "g|entryId" -> its box
     const draw = () => {
       load();
-      holder.innerHTML = "";
-      const table = mk("table", "roster-table"); table.style.width = "100%";
-      const hr = mk("tr"); hr.appendChild(mk("th", "", "Group"));
-      columns.forEach((c) => hr.appendChild(mk("th", "", `${c.text} (/${c.points})`)));
-      hr.appendChild(mk("th", "", "Comment"));
-      const th = mk("thead"); th.appendChild(hr); table.appendChild(th);
-      const tb = mk("tbody"); table.appendChild(tb);
+      holder.innerHTML = ""; inputs.clear();
+      const table = el("table", "roster-table"); table.style.width = "100%";
+      const hr = el("tr"); hr.appendChild(el("th", "", "Group"));
+      columns.forEach((c) => hr.appendChild(el("th", "", `${c.text} (/${c.points})`)));
+      hr.appendChild(el("th", "", "Comment"));
+      const th = el("thead"); th.appendChild(hr); table.appendChild(th);
+      const tb = el("tbody"); table.appendChild(tb);
       groups.forEach((g) => {
-        const tr = mk("tr");
+        const tr = el("tr");
         const members = project.roster.filter((e) => e.group === g).map((e) => e.name || "(unnamed)").join(", ");
-        const gtd = mk("td", "", `Group ${g}`); if (members) gtd.appendChild(Object.assign(mk("div", "hint"), { textContent: members }));
+        const gtd = el("td", "", `Group ${g}`); if (members) gtd.appendChild(el("div", "hint", members));
         tr.appendChild(gtd);
         columns.forEach((c) => {
-          const td = mk("td"); const inp = mk("input"); inp.type = "text"; inp.inputMode = "decimal"; inp.className = "scoring-score-input"; inp.placeholder = `/${c.points}`;
+          const td = el("td"), inp = el("input"); inp.type = "text"; inp.inputMode = "decimal"; inp.className = "scoring-score-input"; inp.placeholder = `/${c.points}`;
           inp.value = state.scores[`${g}|${c.entryId}`] || "";
-          inp.addEventListener("input", () => { state.scores[`${g}|${c.entryId}`] = inp.value; });
+          inp.addEventListener("input", () => { state.scores[`${g}|${c.entryId}`] = inp.value; changed(); });
+          inputs.set(`${g}|${c.entryId}`, inp);
           td.appendChild(inp); tr.appendChild(td);
         });
-        const ctd = mk("td"); const ta = mk("textarea"); ta.rows = 2; ta.style.cssText = "width:100%;min-width:180px;font:inherit;";
-        ta.value = state.comments[g] || ""; ta.addEventListener("input", () => { state.comments[g] = ta.value; });
+        const ctd = el("td"), ta = el("textarea"); ta.rows = 2; ta.style.cssText = "width:100%;min-width:180px;font:inherit;";
+        ta.value = state.comments[g] || ""; ta.addEventListener("input", () => { state.comments[g] = ta.value; changed(); });
         ctd.appendChild(ta); tr.appendChild(ctd);
         tb.appendChild(tr);
       });
       holder.appendChild(table);
-      const gl = mk("div", "mapping-row"); gl.appendChild(mk("label", "", "Comment to everyone"));
-      const gta = mk("textarea"); gta.rows = 2; gta.style.cssText = "width:100%;font:inherit;"; gta.value = state.global;
-      gta.addEventListener("input", () => { state.global = gta.value; });
+      const gl = el("div", "mapping-row"); gl.appendChild(el("label", "", "Comment to everyone"));
+      const gta = el("textarea"); gta.rows = 2; gta.style.cssText = "width:100%;font:inherit;"; gta.value = state.global;
+      gta.addEventListener("input", () => { state.global = gta.value; changed(); });
       gl.appendChild(gta); holder.appendChild(gl);
     };
-    who.addEventListener("change", draw);
-    draw();
 
-    const msg = mk("p", "result");
-    const bar = mk("div", "panel-toolbar-buttons"); bar.style.marginTop = "10px";
-    bar.appendChild(Object.assign(mk("button", "btn btn-primary", "Save"), { type: "button", onclick: () => {
-      const key = PREFIX + (who.value.trim() || "Teacher");
-      const newScores = []; const newComments = []; let clamped = 0, bad = [];
+    const bar = el("div", "pm-bar");
+    const stateEl = el("span", "pm-state", "");
+    const say = (t, bad) => { stateEl.textContent = t; stateEl.classList.toggle("bad", !!bad); };
+    bar.append(btn("Save", "btn btn-primary", () => save(true)), btn("Close", "btn btn-ghost", () => w.close()), stateEl);
+    d.body.appendChild(bar);
+
+    let timer = 0, dirty = false;
+    function changed() { dirty = true; say("Not saved yet…"); clearTimeout(timer); timer = setTimeout(() => save(false), 800); }
+
+    /** Save what's typed into the data set (the window stays open). Returns false if nothing could be saved. */
+    function save(now) {
+      clearTimeout(timer);
+      const set = liveSet();
+      if (!set) { say("This data set no longer exists (it was deleted). Nothing was saved.", true); return false; }
+      const key = curKey || keyOf();
+      const newScores = [], newComments = [], bad = []; let clamped = 0;
+      inputs.forEach((inp) => inp.classList.remove("pm-bad"));
       groups.forEach((g) => {
         columns.forEach((c) => {
           const raw = String(state.scores[`${g}|${c.entryId}`] ?? "").trim();
           if (raw === "") return;
           let v = Number(raw);
-          if (Number.isNaN(v)) { bad.push(`Group ${g} ${c.text}`); return; }
+          if (Number.isNaN(v)) { bad.push(`Group ${g} ${c.text}`); const inp = inputs.get(`${g}|${c.entryId}`); if (inp) inp.classList.add("pm-bad"); return; }
           if (v < 0) { v = 0; clamped++; }
           if (c.points > 0 && v > c.points) { v = c.points; clamped++; }
           newScores.push([key, g, c.entryId, v]);
@@ -95,7 +137,7 @@
         const t = String(state.comments[g] || "").trim();
         if (t) newComments.push([key, g, t]);
       });
-      if (bad.length) { msg.textContent = `Not a number: ${bad.slice(0, 4).join("; ")}. Fix those boxes and save again.`; return; }
+      if (bad.length) { say(`Not saved — not a number: ${bad.slice(0, 4).join("; ")}. Fix the red box${bad.length === 1 ? "" : "es"}.`, true); return false; }
       if (String(state.global || "").trim()) newComments.push([key, 0, String(state.global).trim()]);
       set.scores = (set.scores || []).filter((r) => r[0] !== key).concat(newScores);
       set.comments = (set.comments || []).filter((r) => r[0] !== key).concat(newComments);
@@ -104,12 +146,38 @@
       set._manualCount = names.size;
       set.respondentCount = qrCount + names.size;
       set.syncedAt = new Date().toISOString();
-      close();
-      onSaved(clamped);
-    } }));
-    bar.appendChild(Object.assign(mk("button", "btn btn-ghost", "Cancel"), { type: "button", onclick: close }));
-    box.appendChild(bar); box.appendChild(msg);
-    document.body.appendChild(root);
+      dirty = false;
+      const tm = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      say(`Saved ${tm}${clamped ? ` — ${clamped} score(s) were limited to the rubric's range` : ""}.`);
+      onSaved(set, clamped, now);
+      return true;
+    }
+
+    who.addEventListener("change", () => { if (dirty) save(false); draw(); say(""); }); // switching name: save the old name's entries, then load the new name's
+    draw();
+    // closing the window (✕, Close, or the window's own close button): save what's left first
+    w.addEventListener("pagehide", () => { if (dirty) save(false); clearInterval(themeTimer); wins.delete(set0.id); });
+    w.focus();
+  }
+
+  // after a save: reload the grid if this set is the one in use, save the app, and redraw the Presentation Calc —
+  // unless you're typing somewhere in it right now (then it redraws when you leave that box)
+  const redrawLater = new WeakMap();
+  function afterSave(tool, project, container, set, clamped) {
+    let extra = "";
+    const inUse = ScoringModule.presentationSelectedSet(tool.id, project.id, "teacher");
+    if (inUse && inUse.id === set.id) { const r = ScoringModule.presLoadDataSet(tool.id, project.id, "teacher"); extra = ` Loaded into the scoring grid (${r.applied} cell(s)).`; }
+    if (typeof presFormStatus !== "undefined") presFormStatus.set(`${tool.id}|${project.id}|teacher`, `Saved your typed-in scores and comments in "${set.name}".${clamped ? ` ${clamped} score(s) were limited to the rubric's range.` : ""}${extra}`);
+    if (typeof presFormsSave === "function") presFormsSave();
+    if (!container || !container.isConnected) return;
+    const a = document.activeElement;
+    const typing = a && container.contains(a) && (a.matches("input, textarea, select") || a.isContentEditable);
+    if (!typing) { renderScoringToolView(tool, container); return; }
+    if (redrawLater.has(container)) return;
+    const go = () => { container.removeEventListener("focusout", wait); redrawLater.delete(container); if (container.isConnected) renderScoringToolView(tool, container); };
+    const wait = () => setTimeout(() => { const b = document.activeElement; if (!(b && container.contains(b) && b.matches("input, textarea, select"))) go(); }, 0);
+    redrawLater.set(container, wait);
+    container.addEventListener("focusout", wait);
   }
 
   const orig = window.buildPresDataSetTable;
@@ -124,15 +192,8 @@
       const set = sets[i]; const cell = tr.querySelector(".pres-ds-buttons");
       if (!set || !cell) return;
       const b = mk("button", "btn btn-ghost btn-small", "Enter by hand"); b.type = "button";
-      b.title = "Type Teacher scores and comments in yourself, group by group";
-      b.addEventListener("click", () => openWindow(tool, project, set, (clamped) => {
-        let extra = "";
-        const inUse = ScoringModule.presentationSelectedSet(tool.id, project.id, "teacher");
-        if (inUse && inUse.id === set.id) { const r = ScoringModule.presLoadDataSet(tool.id, project.id, "teacher"); extra = ` Loaded into the scoring grid (${r.applied} cell(s)).`; }
-        if (typeof presFormStatus !== "undefined") presFormStatus.set(`${tool.id}|${project.id}|teacher`, `Saved your typed-in scores and comments in "${set.name}".${clamped ? ` ${clamped} score(s) were limited to the rubric's range.` : ""}${extra}`);
-        if (typeof presFormsSave === "function") presFormsSave();
-        renderScoringToolView(tool, container);
-      }));
+      b.title = "Type Teacher scores and comments in yourself, group by group — in its own window, saved as you type";
+      b.addEventListener("click", () => openWindow(tool, project, set, (saved, clamped) => afterSave(tool, project, container, saved, clamped)));
       cell.insertBefore(b, cell.firstChild);
     });
     return table;
