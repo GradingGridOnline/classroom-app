@@ -21,7 +21,7 @@
   const btn = (label, fn, cls, title) => { const x = mk("button", cls || "btn btn-ghost btn-small", label); x.type = "button"; if (title) x.title = title; x.addEventListener("click", fn); return x; };
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
-  const typingIn = (box) => { const a = box && box.ownerDocument ? box.ownerDocument.activeElement : document.activeElement; return !!(a && box && box.contains(a) && a.matches("input, textarea, select")); };
+  const typingIn = (box) => { const d = box && box.ownerDocument ? box.ownerDocument : document, a = d.activeElement; return !!(a && box && d.hasFocus() && box.contains(a) && a.matches("input, textarea, select")); }; // (only in the window that has the focus)
 
   // fit: the windows fill the screen and each scrolls on its own; otherwise the page scrolls.
   // cells: each window's place as [column, row, column span, row span] in a grid of cols × rows; w / h: the movable divider(s).
@@ -174,40 +174,30 @@
   }
   const popOf = (key) => { const pp = C && C.pops[key]; return pp && !pp.win.closed ? pp : null; };
   const allKeys = () => [...new Set([...Object.keys(C.boxes), ...Object.keys(C.pops)])];
-  /** Draws a panel where it is shown: its own window when popped out (the Console then holds a note), else the Console. */
+  /** Draws a panel in the Console and, when popped out, in its own window too (both kept up to date). */
+  const targets = (key) => [C.boxes[key], popOf(key)].filter(Boolean);
+  function fillOne(key, t) {
+    t.box.textContent = "";
+    try { C.spec.fill(key, t.box, t.sec); } catch (err) { t.box.appendChild(mk("p", "hint", `Couldn't show this: ${err.message}`)); }
+  }
   function fill(key) {
     if (!C) return;
     const p = C.boxes[key], pp = popOf(key);
-    if (p) {
-      p.pop.classList.toggle("btn-primary", !!pp); p.pop.classList.toggle("btn-ghost", !pp);
-      p.pop.textContent = pp ? "⧉ In its own window" : "⧉";
-    }
-    let target = p;
-    if (pp) {
-      if (p) { // a note in the Console where the section was
-        p.box.textContent = ""; p.sec.setExtra(""); p.sec.setLive(false);
-        const n = mk("div", "pcc-popnote");
-        n.append(mk("span", "", "This section is in its own window."), btn("Show it", () => { try { pp.win.focus(); } catch (e) {} }, "btn btn-primary btn-small"), btn("Bring it back", () => { try { pp.win.close(); } catch (e) {} }, "btn btn-ghost btn-small"));
-        p.box.appendChild(n);
-      }
-      target = pp;
-    }
-    if (!target) return;
-    target.box.textContent = "";
-    try { C.spec.fill(key, target.box, target.sec); } catch (err) { target.box.appendChild(mk("p", "hint", `Couldn't show this: ${err.message}`)); }
+    if (p) { p.pop.classList.toggle("btn-primary", !!pp); p.pop.classList.toggle("btn-ghost", !pp); p.pop.title = pp ? "This section is also open in its own window (click to show it)" : "Pop out: this section in its own window"; }
+    targets(key).forEach((t) => fillOne(key, t));
   }
-  /** One window again (not while one of its boxes is being typed in). */
-  function redraw(key) { if (!C) return; const pp = popOf(key), p = C.boxes[key]; const live = pp || p; if (!live || typingIn(live.box)) return; fill(key); }
+  /** One panel again, wherever it is shown (not a copy that is being typed in). */
+  function redraw(key, skip) { if (!C) return; targets(key).forEach((t) => { if (skip ? !skip(t.box) : !typingIn(t.box)) fillOne(key, t); }); } // skip(box): leave that copy as it is
   /** Every window again, except the "stable" ones. */
   function redrawAll() { if (!C) return; allKeys().forEach((k) => { if (!(C.spec.stable || []).includes(k)) redraw(k); }); }
   /** Brings a section into view: its own window if it's popped out, else scrolls the Console to it. */
   function focusPanel(key) {
-    const pp = popOf(key); if (pp) { try { pp.win.focus(); } catch (e) {} return; }
-    const p = C && C.boxes[key]; if (p) { p.sec.classList.remove("shut"); p.sec.scrollIntoView({ behavior: "smooth", block: "start" }); }
+    const p = C && C.boxes[key]; if (p) { p.sec.classList.remove("shut"); p.sec.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    const pp = popOf(key); if (pp) { try { pp.win.focus(); } catch (e) {} }
   }
 
   // ---------------------------------------------------------------- ⧉ pop-out windows
-  /** One section in its own browser window, drawn by the same code and kept up to date; closing it brings it back. */
+  /** A copy of one section in its own browser window, drawn by the same code and kept up to date (the Console keeps it too). */
   function popOut(key) {
     if (!C) return;
     const open0 = popOf(key); if (open0) { try { open0.win.focus(); } catch (e) {} return; }
@@ -222,7 +212,7 @@
     ["data-theme", "data-textsize"].forEach((a) => { const v = document.documentElement.getAttribute(a); if (v) d.documentElement.setAttribute(a, v); });
     const dm = (t, c, x) => { const e = d.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
     const shell = dm("div", "pcc pcc-popwin"), bar = dm("div", "pcc-bar");
-    const back = dm("button", "btn btn-ghost btn-small pcc-close", "⤺ Back to the Console"); back.type = "button"; back.title = "Close this window: the section goes back into the Console";
+    const back = dm("button", "btn btn-ghost btn-small pcc-close", "✕ Close"); back.type = "button"; back.title = "Close this window (the section stays in the Console)";
     back.addEventListener("click", () => w.close());
     bar.append(dm("span", "pcc-title", `🖥 ${pnl[1]}`), dm("span", "pcc-status", C.spec.label || "Console"), back);
     const body = dm("div", `pcc-body pcc-l-stack${C.spec.bodyClass ? " " + C.spec.bodyClass : ""}`);
@@ -238,9 +228,9 @@
     w.addEventListener("pagehide", () => {
       clearInterval(sync);
       if (!C || !C.pops[key] || C.pops[key].win !== w) return;
-      try { if (C.spec.beforeDraw) C.spec.beforeDraw(); } catch (e) {} // (save what was typed there)
+      try { if (C.spec.saveTyping) C.spec.saveTyping(); } catch (e) {} // (save what was typed there)
       delete C.pops[key];
-      fill(key); // back into the Console
+      fill(key);
     });
     fill(key);
     w.focus();

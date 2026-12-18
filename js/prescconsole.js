@@ -12,7 +12,7 @@
   const KINDS = [["teacher", "Teacher Scores"], ["audience", "Audience Scores"], ["peer", "Peer Evaluation"]];
   const tm = (iso) => (iso ? new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "");
 
-  let S = null; // { tool, projectId, container, editor, shown: {kind: setId}, manualSet, msgs }
+  let S = null; // { tool, projectId, container, editors: Map(box -> editor), shown: {kind: setId}, manualSet, msgs }
   const project = () => S && ScoringModule.getPresentationProject(S.tool.id, S.projectId);
   const setsOf = (kind) => ScoringModule.presentationDataSets(S.tool.id, S.projectId, kind);
   /** The data set a field shows: the one picked here, else one with its QR code open, else the one in use, else the newest. */
@@ -30,10 +30,13 @@
   }
   const redrawMain = () => { if (S && S.container && S.container.isConnected) renderScoringToolView(S.tool, S.container); };
   const onManualSaved = () => { if (S) GGOConsole.redraw("teacher"); };
+  const onCopySaved = (e) => { if (S && e.detail && e.detail.root) GGOConsole.redraw("manual", (box) => box.contains(e.detail.root)); }; // the grid's other copy (popped out) shows what was saved
+  const flushEditors = () => { if (!S) return; S.editors.forEach((ed) => { try { ed.flush(); } catch (e) {} }); };
 
   function open(tool, projectId, container) {
-    S = { tool, projectId, container, editor: null, shown: {}, msgs: {} };
+    S = { tool, projectId, container, editors: new Map(), shown: {}, msgs: {} };
     document.addEventListener("ggo-pres-manual-saved", onManualSaved);
+    document.addEventListener("ggo-pres-manual-inline-saved", onCopySaved);
     GGOConsole.open({
       id: "pcc", label: "Presentation Console",
       panels: [["manual", "Enter by hand", "pcc-sec-manual"], ["teacher", "Teacher Scores", "pcc-field pres-qf pres-qf-teacher"], ["audience", "Audience Scores", "pcc-field pres-qf pres-qf-audience"], ["peer", "Peer Evaluation", "pcc-field pres-qf pres-qf-peer"], ["scores", "Scores", "pcc-sec-scores"]],
@@ -55,9 +58,10 @@
         else if (key === "scores") buildScores(box);
         else buildField(key, box, sec);
       },
-      beforeDraw: () => { if (S && S.editor) { try { S.editor.flush(); } catch (e) {} S.editor = null; } },
+      beforeDraw: () => { flushEditors(); if (S) S.editors.clear(); },
+      saveTyping: flushEditors,
       getAll, getAllTitle: "Copies the answers from every open QR code of this project",
-      onClose: () => { document.removeEventListener("ggo-pres-manual-saved", onManualSaved); const was = S; S = null; if (was.container && was.container.isConnected) renderScoringToolView(was.tool, was.container); },
+      onClose: () => { document.removeEventListener("ggo-pres-manual-saved", onManualSaved); document.removeEventListener("ggo-pres-manual-inline-saved", onCopySaved); const was = S; S = null; if (was.container && was.container.isConnected) renderScoringToolView(was.tool, was.container); },
     });
   }
 
@@ -79,14 +83,16 @@
       const sel = mk("select"); sel.setAttribute("aria-label", "Teacher data set");
       sets.forEach((s) => { const o = mk("option", "", s.name); o.value = s.id; sel.appendChild(o); });
       sel.value = cur.id;
-      sel.addEventListener("change", () => { if (S.editor) S.editor.flush(); S.manualSet = sel.value; GGOConsole.draw(); });
+      sel.addEventListener("change", () => { flushEditors(); S.manualSet = sel.value; GGOConsole.draw(); });
       top.append(mk("span", "pcc-lab", "Data set"), sel);
       box.appendChild(top);
     }
     const host = mk("div", "pcc-manual");
     box.appendChild(host);
-    S.editor = window.PresManual ? PresManual.inline(host, S.tool, p, cur, S.container) : null;
-    if (!S.editor) host.appendChild(mk("p", "hint", "Teacher scores need at least one Active Teacher Rubric (3 Rubrics) and groups (2 Student Groups)."));
+    const old = S.editors.get(box); if (old) { try { old.flush(); } catch (e) {} } // (this place's grid, drawn again)
+    const ed = window.PresManual ? PresManual.inline(host, S.tool, p, cur, S.container) : null;
+    if (ed) S.editors.set(box, ed); else S.editors.delete(box);
+    if (!ed) host.appendChild(mk("p", "hint", "Teacher scores need at least one Active Teacher Rubric (3 Rubrics) and groups (2 Student Groups)."));
   }
 
   // ---------------------------------------------------------------- Teacher / Audience / Peer

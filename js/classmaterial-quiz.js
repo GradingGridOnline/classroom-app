@@ -1118,9 +1118,11 @@
           onChange: (v) => { QC.libId = v; sel = v; selCourse = live(); QC.cache = null; GGOConsole.draw(); draw(host, true); } };
       },
       fill: (key, box, sec) => {
-        const P = qcParts();
+        let P = qcParts();
         if (!P) { box.appendChild(mk("p", "hint", "That quiz isn't in this course any more.")); return; }
-        const t = P.tabs.find((x) => x.key === key);
+        let t = P.tabs.find((x) => x.key === key);
+        if (t && t.used) { QC.cache = null; P = qcParts(); t = P && P.tabs.find((x) => x.key === key); } // (a second copy — its own window: built again)
+        if (t) t.used = true;
         if (!t) { box.appendChild(mk("p", "hint", "Nothing to show here for this quiz.")); return; }
         if (t.btns.length) { const r = mk("div", "pcc-row pcc-acts"); t.btns.forEach((x) => r.appendChild(x)); box.appendChild(r); }
         while (t.body.firstChild) box.appendChild(t.body.firstChild);

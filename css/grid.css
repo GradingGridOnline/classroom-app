@@ -1565,6 +1565,5 @@ html.pcc-open, html.pcc-open body { overflow: hidden; }
 .pcc-headrow { display: flex; align-items: center; gap: 6px; padding-right: 10px; }
 .pcc-headrow > .pcc-sechead { flex: 1; min-width: 0; }
 .pcc .btn.pcc-popbtn { flex: none; padding: 2px 8px; font-size: .8rem; line-height: 1.2; }
-.pcc-popnote { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 4px; color: var(--ink-soft); font-style: italic; }
 .pcc-popwin .pcc-body { padding-top: 12px; }
 .pcc-popwin .pcc-sec { min-height: 0; }

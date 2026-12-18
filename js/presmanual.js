@@ -246,7 +246,10 @@ select.pm-phrase { display:block; width:100%; min-width:180px; margin-top:4px; f
       const columns = ScoringModule.presentationColumns(tool.id, project.id).filter((c) => c.kind === "teacher");
       if (!columns.length || !ScoringModule.presentationGroups(tool.id, project.id).length) return null;
       root.classList.add("pm-inline");
-      return buildEditor(document, root, tool, project, set, (saved, clamped) => afterSave(tool, project, container, saved, clamped), {});
+      return buildEditor(document, root, tool, project, set, (saved, clamped) => {
+        afterSave(tool, project, container, saved, clamped);
+        document.dispatchEvent(new CustomEvent("ggo-pres-manual-inline-saved", { detail: { root } })); // (the Console's other copy of this grid shows it)
+      }, {});
     },
     open: (tool, project, set, container) => openWindow(tool, project, set, (saved, clamped) => afterSave(tool, project, container, saved, clamped)),
   };
