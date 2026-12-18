@@ -265,7 +265,7 @@ ${o.pageBorder ? ".pg{border:1.5px solid #000;padding:6mm}" : ""}
     var people=[];try{people=JSON.parse(all.getAttribute("data-people")||"[]");}catch(e){}
     var h=function(t){return String(t==null?"":t).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});};
     var fill=function(root,p){
-      [].slice.call(root.querySelectorAll(".idline")).forEach(function(e){e.classList.add("named");e.innerHTML=(p.c?"<span>Class #: <b>"+h(p.c)+"</b></span>":"")+"<span>Name: <b>"+h(p.n)+"</b></span>"+(p.p?"<span>Pronunciation: <b>"+h(p.p)+"</b></span>":"")+(p.s?"<span>School ID: <b>"+h(p.s)+"</b></span>":"");});
+      [].slice.call(root.querySelectorAll(".idline")).forEach(function(e){e.classList.add("named");e.innerHTML=(p.c?"<span>Class #: <b>"+h(p.c)+"</b></span>":"")+"<span>Name: <b>"+h(p.n)+"</b>"+(p.p?"&ensp;"+h(p.p):"")+"</span>"+(p.s?"<span>School ID: <b>"+h(p.s)+"</b></span>":"");});
       [].slice.call(root.querySelectorAll(".cvn")).forEach(function(e){e.innerHTML="<div>Name: <b>"+h(p.n)+"</b></div><div>Student ID: <b>"+h(p.s)+"</b></div>";});
     };
     var ps=[].slice.call(all.querySelectorAll(".page"));

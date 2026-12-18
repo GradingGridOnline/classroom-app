@@ -67,7 +67,7 @@
     g.fid.forEach(([x, y]) => { h += `<i class="fid" style="left:${mm(x - g.fs / 2)};top:${mm(y - g.fs / 2)}"></i>`; });
     bitsOf(rec.key, slot, page).forEach((bit, i) => { const [x, y] = g.strip[i]; h += `<i class="cell${bit ? " on" : ""}" style="left:${mm(x - 1.75)};top:${mm(y - 1.75)}"></i>`; });
     h += `<div class="ttl" style="left:22mm;top:15mm;width:${mm(g.W - 44)}"><b>${esc(o.title)}</b>${o.course ? ` · ${esc(o.course)}` : ""}${g.pages > 1 ? ` · page ${page + 1} of ${g.pages}` : ""}</div>`;
-    if (st) h += `<div class="who named" style="left:22mm;top:25mm;width:${mm(g.W - 44)}">${st.classNumber ? `<span>Class # <b>${esc(st.classNumber)}</b></span>` : ""}<span>Name <b>${esc(st.name || "")}</b></span>${st.pronunciation ? `<span>Pronunciation <b>${esc(st.pronunciation)}</b></span>` : ""}<span>School ID <b>${esc(st.schoolId || "")}</b></span></div>`;
+    if (st) h += `<div class="who named" style="left:22mm;top:25mm;width:${mm(g.W - 44)}">${st.classNumber ? `<span>Class # <b>${esc(st.classNumber)}</b></span>` : ""}<span>Name <b>${esc(st.name || "")}</b>${st.pronunciation ? `&ensp;<b class="pr">${esc(st.pronunciation)}</b>` : ""}</span><span>School ID <b>${esc(st.schoolId || "")}</b></span></div>`;
     else h += `<div class="who" style="left:22mm;top:25mm">Name <span class="ul" style="width:70mm"></span> Class # <span class="ul" style="width:14mm"></span></div>`;
     const sid = st ? String(st.schoolId || "") : "", pre = !!slot && /^\d+$/.test(sid) && sid.length <= rec.idDigits; // a named sheet: its ID bubbles come filled in
     const grid = !slot || pre;
@@ -100,7 +100,7 @@
 .sheet{position:relative;width:${g.W}mm;height:${g.H}mm;overflow:hidden;background:#fff;break-after:page;page-break-after:always}
 .sheet>*{position:absolute}.fid{width:${g.fs}mm;height:${g.fs}mm;background:#000}.cell{width:3.5mm;height:3.5mm;border:.2mm solid #bbb}.cell.on{background:#000;border-color:#000}
 .ttl{font-size:13pt;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.who{font-size:12pt}.ul{display:inline-block;border-bottom:.3mm solid #000;height:1em;margin:0 3mm 0 1mm}
-.who.named{display:flex;gap:6mm;font-size:10.5pt;white-space:nowrap;overflow:hidden}.who.named span{color:#555}.who.named b{color:#000;font-size:11.5pt}
+.who.named{display:flex;gap:6mm;font-size:10.5pt;white-space:nowrap;overflow:hidden}.who.named span{color:#555}.who.named b{color:#000;font-size:11.5pt}.who.named b.pr{font-weight:400}
 .ins{font-size:8.5pt;line-height:1.45;color:#222}.ex{display:inline-block;width:3.6mm;height:3.6mm;border-radius:50%;background:#000;vertical-align:-.6mm}.ex2{color:#c00;font-weight:700}
 .lbl{font-size:9pt;font-weight:700}.box{width:5mm;height:6mm;border:.3mm solid #000;display:flex;align-items:center;justify-content:center;font:bold 3.6mm/1 Arial,sans-serif;font-style:normal}
 .b.on{background:#000;color:#fff;border-color:#000}
@@ -325,7 +325,7 @@
     let loaded = Promise.resolve();
     const refresh = () => { rec = newRecord(quiz, o); loaded = new Promise((r) => frame.addEventListener("load", r, { once: true })); frame.srcdoc = printHtml(quiz, rec, o); info.textContent = `${qs.length} question${qs.length === 1 ? "" : "s"} · ${geo(rec).pages} page${geo(rec).pages === 1 ? "" : "s"} per student · ${o.blank ? o.count : o.list.length} student${(o.blank ? o.count : o.list.length) === 1 ? "" : "s"}`; };
     side.appendChild(mk("h4", "", "Sheets"));
-    if (fixed && !o.blank) side.appendChild(mk("p", "hint", `One sheet per student (${roster.length}), with their class number, name, pronunciation and School ID printed and the ID bubbles filled in.`));
+    if (fixed && !o.blank) side.appendChild(mk("p", "hint", `One sheet per student (${roster.length}), with their class number, name (with its pronunciation) and School ID printed and the ID bubbles filled in.`));
     if (fixed && opts.named && !roster.length) side.appendChild(mk("p", "hint", "There are no students on the roster yet, so these are standard sheets."));
     const radio = (txt, val, dis) => { const l = mk("label"), r = mk("input"); r.type = "radio"; r.name = "omr-kind"; r.checked = o.blank === val; r.disabled = !!dis; r.addEventListener("change", () => { o.blank = val; cnt.disabled = !val; refresh(); }); l.append(r, document.createTextNode(txt)); side.appendChild(l); return l; };
     if (!fixed) { radio(`One per student, name printed (${roster.length})`, false, !roster.length); radio("Blank — students fill in their School ID", true); }
