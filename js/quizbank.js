@@ -966,7 +966,8 @@
     if (current === "give") return page;
     const bar = h("div", "panel-toolbar qz-header");
     const left = h("div", "panel-toolbar-buttons");
-    left.appendChild(h("label", "", "Type:"));
+    const inPad = hosted(container); // in Class Material, Type · Print · Download as sheet are on the quiz's Questions section
+    if (!inPad) left.appendChild(h("label", "", "Type:"));
     const typeSel = h("select");
     [["standard", "Quiz"], ["answers", "Answer Collection"], ["survey", "Research Survey"], ["formative", "Formative Survey"], ["game", "Quiz Game"]].forEach(([id, text]) => {
       const o = h("option", "", text); o.value = id; if (id === quiz.kind) o.selected = true; typeSel.appendChild(o);
@@ -981,13 +982,13 @@
       if (quiz.token) alert("This item's QR code is open: use QR Form Details → Get responses to publish the new type to students.");
       rerender();
     });
-    left.appendChild(typeSel);
-    if (current === "build" && !hosted(container)) { // (in Class Material: Rename, on the quiz in the index)
+    if (!inPad) left.appendChild(typeSel);
+    if (current === "build" && !inPad) { // (in Class Material: Rename, on the quiz in the index)
       left.appendChild(h("label", "", `${kindName(quiz)} name:`));
       left.appendChild(textInput(test.name, "", (v) => { ScoringModule.renameTest(tool.id, test.id, v); rerender(); }));
     }
-    left.appendChild(button("Print", "btn btn-ghost btn-small", () => window.QuizPrint && QuizPrint.open(quiz, test.name)));
-    left.appendChild(button("Download as sheet", "btn btn-ghost btn-small", () => exportTemplate(test, quiz))).title = "A CSV of this quiz laid out for Excel (an empty quiz gives an example sheet showing what to type where). Fill it in and use “Upload quiz contents” to make a new quiz from it.";
+    if (!inPad) left.appendChild(button("Print", "btn btn-ghost btn-small", () => window.QuizPrint && QuizPrint.open(quiz, test.name)));
+    if (!inPad) left.appendChild(button("Download as sheet", "btn btn-ghost btn-small", () => exportTemplate(test, quiz))).title = "A CSV of this quiz laid out for Excel (an empty quiz gives an example sheet showing what to type where). Fill it in and use “Upload quiz contents” to make a new quiz from it.";
     if (current === "results" && quiz.forms.length) { // which form's answers to show (and send to Main Scores)
       left.appendChild(h("label", "", "Showing:"));
       const vs = h("select");
@@ -997,7 +998,7 @@
       left.appendChild(vs);
     }
     bar.appendChild(left);
-    page.appendChild(bar);
+    if (left.children.length) page.appendChild(bar); // (nothing left on it: no empty Controls box)
     return page;
   }
 
@@ -2151,6 +2152,8 @@
 
   /** Used by the QTS Bank: CSV / Excel menu entries for one item. isLib = a list item (no students' answers). */
   window.QuizExport = {
+    /** "Download as sheet": the quiz laid out for Excel (a template to fill in and upload). */
+    template(test) { const copy = JSON.parse(JSON.stringify(test)); const quiz = ScoringModule.normalizeQuiz(copy); if (quiz) exportTemplate(copy, quiz); },
     download(name, rows, fmt) {
       const base = String(name || "export").replace(/[\\/:*?"<>|]+/g, "_").trim() || "export";
       if (fmt === "xlsx" && window.XLSX) {

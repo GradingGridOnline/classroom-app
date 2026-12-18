@@ -733,6 +733,37 @@
         await c.libSave(); await c.syncPass(x.id); model = null; draw(host);
       }, say, "btn btn-ghost btn-small cmq-stylebtn", { showName: true })));
     }
+    // Type · Print · Download as sheet (here rather than on the Questions page)
+    {
+      const typeSel = mk("select", "cmq-typesel");
+      [["standard", "Quiz"], ["answers", "Answer Collection"], ["survey", "Research Survey"], ["formative", "Formative Survey"], ["game", "Quiz Game"]].forEach(([v, l]) => { const o = mk("option", "", l); o.value = v; typeSel.appendChild(o); });
+      typeSel.value = it.kind || "standard";
+      typeSel.title = "Change this item between a Quiz, an Answer Collection and a Survey. Questions are kept; points are set aside for surveys and restored when you switch back. Every course using it changes too.";
+      typeSel.addEventListener("change", act(host, async () => {
+        const to = typeSel.value, from = it.kind || "standard";
+        if (to === from) return "";
+        if (isSurveyKind2(to) && !isSurveyKind2(from) && (sm.students || 0) > 0 && !confirm("Switching to a survey stops scoring: the answer key and points are kept but ignored, and students' scores are hidden until you switch back. Continue?")) { typeSel.value = from; return ""; }
+        await c.libLoad(true); const x = c.itemById(it.id); if (!x) return "";
+        const was = isSurveyKind2(x.kind), will = isSurveyKind2(to);
+        (x.sections || []).forEach((sec) => (sec.questions || []).forEach((q) => {
+          if (!was && will) q.keptPoints = q.points;
+          if (was && !will) q.points = Number.isFinite(Number(q.keptPoints)) ? Number(q.keptPoints) : 1;
+        }));
+        x.kind = to;
+        const cont = c.contentOf(c.itemTest(x)); x.settings = cont.settings; x.sections = cont.sections; x.max = cont.max;
+        x.hash = c.hashOf(c.itemTest(x)); x.rev += 1; x.updatedAt = new Date().toISOString();
+        await c.libSave();
+        const r = await c.syncPass(x.id); model = null;
+        const names = { standard: "a Quiz", answers: "an Answer Collection", survey: "a Research Survey", formative: "a Formative Survey", game: "a Quiz Game" };
+        return `“${x.name}” is now ${names[to]}.${r.waiting ? ` ${r.waiting} course(s) with an open QR code get it when the QR code closes.` : ""}`;
+      }));
+      qs.appendChild(line("Type", typeSel));
+      const full = () => { const t = c.itemTest(it); ScoringModule.normalizeQuiz(t); return t; };
+      const pr = b("Print", () => { const t = full(); if (window.QuizPrint) QuizPrint.open(t.quiz, t.name); }, "btn btn-ghost btn-small");
+      const dl = b("Download as sheet", () => { if (window.QuizExport && QuizExport.template) QuizExport.template(full()); }, "btn btn-ghost btn-small", "A CSV of this quiz laid out for Excel (an empty quiz gives an example sheet showing what to type where). Fill it in and use “Upload quiz contents” to make a new quiz from it.");
+      const both = mk("span", "cmq-btnpair"); both.append(pr, dl);
+      qs.appendChild(line("Print / sheet", both));
+    }
 
     // Courses (the quiz is shared)
     qsHost.replaceWith(qs.sec); qs.sec.querySelector(".pg-quadnum").textContent = "2"; // second, after the Bridge
@@ -1481,6 +1512,7 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 /* a quiz in the list: row, buttons and tabs in one block with a solid edge on the left (the picked one's is coloured) */
 .cmq-host .jr-pad-rows > .cmq-card { border-bottom:1px solid var(--line); }
 .cmq-card > .cmq-entry { border-left:4px solid transparent; }
+.cmq-btnpair { display:inline-flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
 /* Expanded view: each quiz (with its open section) is its own card, with a gap between quizzes */
 .cmq-host.cmq-v-normal .jr-pad-rows > .cmq-card { margin:10px 10px 0; border:1px solid var(--line); border-radius:5px; box-shadow:0 2px 6px rgba(0,0,0,.12); overflow:hidden; }
 .cmq-host.cmq-v-normal .jr-pad-rows > :is(.jr-pad-cat, .jr-blank) + .cmq-card { margin-top:10px; }
