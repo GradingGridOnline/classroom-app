@@ -1356,6 +1356,7 @@ function renderGroupList() {
     const groupTd = document.createElement("td");
     groupTd.textContent = group ? String(group) : "—";
     tr.appendChild(groupTd);
+    if (group) tr.dataset.group = String(group); // (Group highlight)
 
     el.groupListTbody.appendChild(tr);
   });

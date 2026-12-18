@@ -91,6 +91,28 @@
   GVIEWS.forEach(([k, t, tip]) => { const x = mk("button", "", t); x.type = "button"; x.dataset.v = k; x.title = tip;
     x.addEventListener("click", () => { gview = k; try { localStorage.setItem("ggo-group-view", gview); } catch (e) {} glabel(); show(); }); gvb.appendChild(x); });
   glabel();
+  // Group highlight: the mouse (or the keyboard) on a student lights up everyone in that student's group
+  let ghl = false; try { ghl = localStorage.getItem("ggo-group-hl") === "1"; } catch (e) {}
+  const ghb = mk("button", "", ""); ghb.type = "button";
+  const ghPaint = () => { ghb.className = `btn btn-small ${ghl ? "btn-primary" : "btn-ghost"} sc-ghbtn`; ghb.textContent = `◎ Group highlight: ${ghl ? "On" : "Off"}`; ghb.setAttribute("aria-pressed", String(ghl)); document.querySelectorAll(".group-list-table").forEach((t) => { t.classList.toggle("gh-on", ghl); if (!ghl) t.querySelectorAll("tr.gh-hit").forEach((r) => r.classList.remove("gh-hit")); }); };
+  ghb.title = "When on, pointing at a student (or clicking their row) highlights every member of their group";
+  ghb.addEventListener("click", () => { ghl = !ghl; try { localStorage.setItem("ggo-group-hl", ghl ? "1" : "0"); } catch (e) {} ghPaint(); });
+  gvb.prepend(ghb);
+  const ghShow = (tr) => {
+    if (!ghl) return;
+    const table = tr && tr.closest(".group-list-table"); if (!table) return;
+    const g = tr.dataset.group;
+    table.querySelectorAll("tbody tr").forEach((r) => r.classList.toggle("gh-hit", !!g && r.dataset.group === g));
+    table.dataset.ghGroup = g || "";
+  };
+  document.addEventListener("mouseover", (e) => { const tr = e.target.closest && e.target.closest(".group-list-table tbody tr"); if (tr) ghShow(tr); });
+  document.addEventListener("focusin", (e) => { const tr = e.target.closest && e.target.closest(".group-list-table tbody tr"); if (tr) ghShow(tr); });
+  document.addEventListener("click", (e) => { const tr = e.target.closest && e.target.closest(".group-list-table tbody tr"); if (tr) ghShow(tr); }); // (a tap on a tablet)
+  document.addEventListener("mouseout", (e) => { const t = e.target.closest && e.target.closest(".group-list-table"); if (t && !t.contains(e.relatedTarget)) t.querySelectorAll("tr.gh-hit").forEach((r) => r.classList.remove("gh-hit")); });
+  // the list is redrawn as the chart changes: keep the switch's class on it
+  const ghObs = new MutationObserver(() => document.querySelectorAll(".group-list-table").forEach((t) => t.classList.toggle("gh-on", ghl)));
+  document.querySelectorAll(".group-list-table").forEach((t) => ghObs.observe(t, { childList: true, subtree: true }));
+  ghPaint();
   ah.append(atitle, asub, gvb);
   const abody = mk("div", "jr-pad-detbody sc-altbody");
   alt.append(ah, abody);
@@ -289,6 +311,12 @@
 .sc-host #seating-grid.sc-fit .desk { min-height:0; aspect-ratio:auto; } /* Fit: desks only as tall as what's on them, then the room is scaled to the screen */
 .sc-host #seating-grid.sc-fit .desk:not(.desk-occupied) { min-height:4.5rem; }
 .sc-host .sc-viewbtn.sc-gviewbtn { margin-left:auto; }
+.sc-host .sc-viewbtn .btn.sc-ghbtn { margin-right:8px; }
+.group-list-table.gh-on tbody tr { transition: background .12s, box-shadow .12s; }
+.group-list-table.gh-on tbody tr.gh-hit > td { background: rgba(255,170,40,.22) !important; }
+.group-list-table.gh-on tbody tr.gh-hit > td:first-child { box-shadow: inset 4px 0 0 #f39c12; }
+[data-theme="tron-legacy"] .group-list-table.gh-on tbody tr.gh-hit > td { background: rgba(255,140,26,.18) !important; color: #ffe2c4; text-shadow: 0 0 6px rgba(255,140,26,.55); }
+[data-theme="tron-legacy"] .group-list-table.gh-on tbody tr.gh-hit > td:first-child { box-shadow: inset 4px 0 0 #ff8c1a, -2px 0 10px rgba(255,140,26,.6); }
 .sc-host .sc-viewbtn { margin-left:10px; flex:none !important; display:inline-flex; gap:4px; }
 .sc-host .sc-viewbtn .btn { text-transform:none; letter-spacing:normal; padding:3px 9px; font-size:.75rem; }
 .sc-host .sc-expanded .sc-body { overflow:visible; }
