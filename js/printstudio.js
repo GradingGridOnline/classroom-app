@@ -1,56 +1,118 @@
 // ===== Printing editor: one place to print a quiz on paper =====
-// window.PrintStudio.open(quiz, ctx) — ctx: { name, courseName, save(): Promise (keeps OMR printings), what? }
-// On the left, in order: 1 what to print — Quiz + marksheet, Quiz only or Marksheet only; 2 (with a marksheet) which —
-// Standard (students write or circle) or OMR (read by scanning); 3 names — none (a blank name line / School ID bubbles to
-// fill in; the preview shows one) or each student's printed (one per student, all shown; OMR ID bubbles filled in).
+// window.PrintStudio.open(quiz, ctx) — ctx: { name, courseName, save(): Promise (keeps OMR printings) }
+// Opens in its own browser window (or over the page if pop-ups are blocked). On the left, in order:
+//   1 what to print — Quiz + marksheet, Quiz only or Marksheet only;
+//   2 (with a marksheet) which — Standard (students write or circle) or OMR (read by scanning);
+//   3 names — on the quiz pages, and on the marksheet, each: No names printed or Student names printed
+//     (names on either part make one set per student; no names: the preview shows one, print as many as you need);
+// then every option of the printout in sections that fold (fonts, questions, page, header / footer, cover page in four
+// styles that can be edited and saved, instructions and cover messages from a bank of saved texts).
+// On the right: the Preview, or the Layout editor — every page in miniature, laid out from the real preview: click a
+// block to set its width (full line, 1/2, 1/3, 1/4), start a new page there or keep it with the one before.
 // Quiz + OMR marksheet is two printouts (the OMR sheets print at exact size), each with its own tab and Print button.
-// Below that, every option of the chosen printout (fonts, spacing, columns, page breaks, cover page…), with the preview on the right.
-// Uses QuizPrint.mount (quiz and mark sheet) and OMR.mountPrint (OMR mark sheets). The last choices are remembered.
+// Uses QuizPrint.mount (quiz pages and standard marksheets) and OMR.mountPrint (OMR marksheets).
 (function () {
-  const mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined && x !== null) e.textContent = x; return e; };
   const KEY = "ggo-printstudio";
-  const load = () => { try { return Object.assign({ what: "quizms", ms: "standard", names: "none" }, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { return { what: "quizms", ms: "standard", names: "none" }; } };
+  const load = () => { try { return Object.assign({ what: "quizms", ms: "standard", namesQ: "none", namesM: "none", view: "preview" }, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { return { what: "quizms", ms: "standard", namesQ: "none", namesM: "none", view: "preview" }; } };
   const store = (o) => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {} };
   const students = () => ((window.RosterModule && RosterModule.students) || []).slice().sort((a, b) => (Number(a.classNumber) || 1e9) - (Number(b.classNumber) || 1e9) || String(a.name).localeCompare(String(b.name)));
-  const CSS = `.pst-ov{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center}
-.pst-box{background:var(--card,#fff);color:var(--ink,#111);width:min(1280px,97vw);height:94vh;border-radius:10px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 8px 40px rgba(0,0,0,.5)}
+
+  // ---------- the bank: saved instructions, cover messages and covers (printbank.json in the account; this computer if offline)
+  const Bank = {
+    data: { instructions: [], messages: [], covers: [] }, ready: null,
+    load() {
+      if (this.ready) return this.ready;
+      try { const l = JSON.parse(localStorage.getItem("ggo-printbank") || "null"); if (l) this.data = Object.assign(this.data, l); } catch (e) {}
+      this.ready = (async () => {
+        try { if (typeof storage !== "undefined" && storage && storage.loadFile) { const d = await storage.loadFile("printbank.json"); if (d && typeof d === "object") ["instructions", "messages", "covers"].forEach((k) => { if (Array.isArray(d[k])) this.data[k] = d[k]; }); } } catch (e) {}
+      })();
+      return this.ready;
+    },
+    list(kind) { return (this.data[kind] || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name))); },
+    async persist() {
+      try { localStorage.setItem("ggo-printbank", JSON.stringify(this.data)); } catch (e) {}
+      try { if (typeof storage !== "undefined" && storage && storage.saveFile) await storage.saveFile("printbank.json", this.data); } catch (e) {}
+    },
+    async add(kind, name, text, s) { (this.data[kind] = this.data[kind] || []).push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: String(name || "Untitled").trim() || "Untitled", text: text || "", s: s || null }); await this.persist(); },
+    async remove(kind, id) { this.data[kind] = (this.data[kind] || []).filter((x) => x.id !== id); await this.persist(); },
+  };
+
+  const CSS = `
+body.pst-win{margin:0;height:100vh;display:flex;flex-direction:column;background:var(--paper,#f4f4f4);color:var(--ink,#111);font-family:var(--font-body,system-ui,sans-serif);overflow:hidden}
+body.pst-win::before{display:none!important}
+.pst-ov{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center}
+.pst-box{background:var(--card,#fff);color:var(--ink,#111);display:flex;flex-direction:column;overflow:hidden}
+.pst-ov .pst-box{width:min(1340px,97vw);height:94vh;border-radius:10px;box-shadow:0 8px 40px rgba(0,0,0,.5)}
+body.pst-win .pst-box{flex:1;min-height:0}
 .pst-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line,#ccc)}
-.pst-bar b{font-size:1.05rem}.pst-bar .pst-btns{display:flex;gap:8px}
-.pst-main{flex:1;display:flex;min-height:0}.pst-left{width:340px;display:flex;flex-direction:column;border-right:1px solid var(--line,#ccc);min-height:0}
+.pst-bar b{font-size:1.05rem}.pst-btns{display:flex;gap:8px;flex-wrap:wrap}
+.pst-main{flex:1;display:flex;min-height:0}.pst-left{width:370px;display:flex;flex-direction:column;border-right:1px solid var(--line,#ccc);min-height:0;overflow:auto}
 .pst-choose{padding:10px 14px;border-bottom:1px solid var(--line,#ccc);font-size:13px}
-.pst-lab{font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft,#666);margin:6px 0 5px}
+.pst-lab{font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft,#666);margin:10px 0 5px}
+.pst-sub{font-size:12px;font-weight:700;margin:6px 0 3px}
 .pst-seg{display:grid;gap:6px}.pst-seg.three{grid-template-columns:repeat(3,1fr)}.pst-seg.two{grid-template-columns:repeat(2,1fr)}
 .pst-opt{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 6px;border:1.5px solid var(--line,#ccc);border-radius:8px;background:none;color:inherit;font:inherit;font-size:12px;font-weight:700;cursor:pointer;text-align:center;line-height:1.2}
-.pst-opt .ic{font-size:18px}.pst-opt small{font-weight:400;color:var(--ink-soft,#666);font-size:10.5px}
+.pst-opt .ic{font-size:17px}.pst-opt small{font-weight:400;color:var(--ink-soft,#666);font-size:10.5px}
 .pst-opt.on{border-color:var(--accent,#2b7de9);background:color-mix(in srgb,var(--accent,#2b7de9) 12%,transparent);box-shadow:0 0 0 1px var(--accent,#2b7de9)}
 .pst-opt:disabled{opacity:.45;cursor:default}
 .pst-note{font-size:12px;color:var(--ink-soft,#666);margin:8px 0 0}
-.pst-side{flex:1;overflow:auto;padding:6px 14px 14px;font-size:13px}
-.pst-side label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:5px 0}.pst-side h4{margin:12px 0 4px;border-bottom:1px solid var(--line,#ccc)}
-.pst-right{flex:1;display:flex;flex-direction:column;min-width:0;background:#cfcfcf}.pst-frame{flex:1;border:0;background:#cfcfcf}.pst-frame[hidden]{display:none}
-.pst-tabs{display:flex;gap:6px;padding:8px 10px;background:var(--card,#fff);border-bottom:1px solid var(--line,#ccc)}
-.pst-parthead{margin:14px 0 2px;font-size:1rem;padding:4px 8px;border-radius:6px;background:color-mix(in srgb,var(--accent,#2b7de9) 12%,transparent)}
-[data-theme="tron-legacy"] .pst-box{background:#061520;border:1px solid rgba(0,217,255,.35)}
-[data-theme="tron-legacy"] .pst-opt.on{border-color:#00d9ff;background:rgba(0,217,255,.14);box-shadow:0 0 10px rgba(0,217,255,.4)}`;
-  const addCss = () => { if (document.getElementById("pst-css")) return; const s = mk("style"); s.id = "pst-css"; s.textContent = CSS; document.head.appendChild(s); };
+.pst-side{padding:4px 12px 16px;font-size:13px}
+.pst-side>label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:5px 0}.pst-side>h4{margin:12px 0 4px;border-bottom:1px solid var(--line,#ccc)}
+.pst-parthead{margin:14px 0 2px;font-size:1rem;padding:5px 9px;border-radius:6px;background:color-mix(in srgb,var(--accent,#2b7de9) 14%,transparent)}
+.pst-right{flex:1;display:flex;flex-direction:column;min-width:0;background:#cfcfcf}
+.pst-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 10px;background:var(--card,#fff);border-bottom:1px solid var(--line,#ccc)}
+.pst-tools .grp{display:flex;gap:4px}.pst-frame{flex:1;border:0;background:#cfcfcf;min-height:0}.pst-frame[hidden],.pst-lay[hidden]{display:none}
+.pst-lay{flex:1;overflow:auto;padding:14px;background:#d9dde3;color:#111}
+.pst-laytop{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px;font-size:13px}
+.pst-pages{display:flex;flex-wrap:wrap;gap:26px 16px;align-items:flex-start;padding-top:18px}
+.pst-lay .btn,[data-theme] .pst-lay .btn{background:#fff!important;color:#1f2937!important;border:1px solid #9aa5b1!important;box-shadow:none!important;text-shadow:none!important;font-family:Arial,sans-serif!important;letter-spacing:0!important;text-transform:none!important}
+.pst-lay .btn.btn-primary,[data-theme] .pst-lay .btn.btn-primary{background:#2563eb!important;color:#fff!important;border-color:#2563eb!important}
+.pst-page{position:relative;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.3);flex:none}
+.pst-page .pn{position:absolute;top:-17px;left:0;font:600 11px Arial,sans-serif;color:#333}
+.pst-tile{position:absolute;box-sizing:border-box;border:1px solid #8aa;border-radius:3px;background:#eef4fb;font:600 10px/1.15 Arial,sans-serif;color:#234;overflow:hidden;padding:2px 3px;cursor:pointer}
+.pst-tile.t-h2{background:#fff1dc;border-color:#d9a253}.pst-tile.t-note{background:#f1e9fb;border-color:#a98bd3}.pst-tile.t-head{background:#eceff3;border-color:#9aa3ad}
+.pst-tile.sel{outline:2.5px solid #ff7a00;z-index:2}.pst-tile .mk{position:absolute;right:2px;top:1px;font-size:9px}
+.pst-tile.brk{border-top:3px solid #2563eb}
+.pst-selbar{position:sticky;bottom:-14px;margin:14px -14px -14px;padding:10px 14px;background:#fff;border-top:1px solid #bbb;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
+.pst-selbar .on{outline:2px solid #2563eb}
+[data-theme="tron-legacy"] .pst-box{background:#061520}
+[data-theme="tron-legacy"] .pst-opt.on{border-color:#00d9ff;background:rgba(0,217,255,.14);box-shadow:0 0 10px rgba(0,217,255,.4)}
+[data-theme="tron-legacy"] .pst-tools{background:#071b2a}`;
 
   function open(quiz, ctx) {
-    addCss();
+    Bank.load();
+    // its own window (the browser may block it: then over this page)
+    let win = null;
+    try { win = window.open("", "ggo-print-studio", `width=${Math.min(1500, screen.availWidth - 40)},height=${Math.min(980, screen.availHeight - 40)},resizable=yes,scrollbars=yes`); } catch (e) { win = null; }
+    let doc, root, closeWin;
+    if (win && win.document) {
+      doc = win.document;
+      doc.open(); doc.write('<!doctype html><html><head><meta charset="utf-8"><title>Printing</title></head><body class="pst-win"></body></html>'); doc.close();
+      document.querySelectorAll('link[rel="stylesheet"]').forEach((l) => { const n = doc.createElement("link"); n.rel = "stylesheet"; n.href = l.href; doc.head.appendChild(n); });
+      ["data-theme", "data-textsize"].forEach((a) => { const v = document.documentElement.getAttribute(a); if (v) doc.documentElement.setAttribute(a, v); });
+      root = doc.body; closeWin = () => win.close();
+    } else {
+      win = window; doc = document;
+      const ov = doc.createElement("div"); ov.className = "pst-ov"; doc.body.appendChild(ov);
+      root = ov; closeWin = () => ov.remove();
+    }
+    if (!doc.getElementById("pst-css")) { const s = doc.createElement("style"); s.id = "pst-css"; s.textContent = CSS; doc.head.appendChild(s); }
+    doc.title = `Printing — ${ctx.name || "quiz"}`;
+    const mk = (t, c, x) => { const e = doc.createElement(t); if (c) e.className = c; if (x !== undefined && x !== null) e.textContent = x; return e; };
     const st = load();
-    // (older choices: quiz / marksheet / omr + named / standard)
-    if (!["quizms", "quiz", "ms"].includes(st.what)) { st.ms = st.what === "omr" ? "omr" : "standard"; st.what = st.what === "quiz" ? "quizms" : st.what === "omr" || st.what === "marksheet" ? "ms" : "quizms"; }
+    if (!["quizms", "quiz", "ms"].includes(st.what)) st.what = "quizms";
     if (!["standard", "omr"].includes(st.ms)) st.ms = "standard";
-    if (!["none", "named"].includes(st.names)) st.names = st.names === "named" ? "named" : "none";
+    ["namesQ", "namesM"].forEach((k) => { if (!["none", "named"].includes(st[k])) st[k] = "none"; });
     const roster = students();
     const hasOmr = !!window.OMR && !!OMR.mountPrint, hasQP = !!window.QuizPrint && !!QuizPrint.mount;
     const mcCount = (quiz.sections || []).reduce((a, sec) => a + (sec.questions || []).filter((q) => (q.type === "mc" || q.type === "multi") && (q.choices || []).length >= 2).length, 0);
-    const ov = mk("div", "pst-ov"), box = mk("div", "pst-box"), bar = mk("div", "pst-bar");
+
+    const box = mk("div", "pst-box"), bar = mk("div", "pst-bar");
     bar.appendChild(mk("b", "", `🖨 Printing — ${ctx.name || "quiz"}`));
-    const btns = mk("div", "pst-btns"), closeB = mk("button", "btn btn-ghost", "Close"); closeB.type = "button";
-    bar.appendChild(btns);
+    const btns = mk("div", "pst-btns"); bar.appendChild(btns);
     const main = mk("div", "pst-main"), left = mk("div", "pst-left"), choose = mk("div", "pst-choose"), side = mk("div", "pst-side"), right = mk("div", "pst-right");
-    left.append(choose, side); main.append(left, right); box.append(bar, main); ov.appendChild(box); document.body.appendChild(ov);
-    let parts = []; // what is printed: [{ label, frame, m: { print, destroy } }]
+    left.append(choose, side); main.append(left, right); box.append(bar, main); root.appendChild(box);
+    let parts = [], shown = 0, selK = null;
 
     const seg = (cls, items, value, onPick) => {
       const g = mk("div", `pst-seg ${cls}`);
@@ -62,10 +124,15 @@
       });
       return g;
     };
+    const names2 = (key, sub, omrNote) => seg("two", [
+      ["none", "📄", "No names printed", omrNote || "a blank name line"],
+      ["named", "👤", "Student names printed", roster.length ? `one per student (${roster.length})` : "no students yet", !roster.length],
+    ], roster.length && st[key] === "named" ? "named" : "none", (v) => { st[key] = v; draw(); });
+
     function draw() {
       store(st);
       parts.forEach((p) => { if (p.m && p.m.destroy) p.m.destroy(); });
-      parts = [];
+      parts = []; shown = 0;
       choose.textContent = ""; side.textContent = ""; right.textContent = ""; btns.textContent = "";
       // 1 · what to print
       choose.appendChild(mk("div", "pst-lab", "1 · What to print"));
@@ -74,9 +141,8 @@
         ["quiz", "📄", "Quiz only", "the questions", !hasQP],
         ["ms", "✏️", "Marksheet only", "an answer sheet", !hasQP],
       ], st.what, (v) => { st.what = v; draw(); }));
-      const withMs = st.what !== "quiz";
+      const withQ = st.what !== "ms", withMs = st.what !== "quiz";
       const omr = withMs && st.ms === "omr" && hasOmr && mcCount > 0;
-      const named = withMs && st.names === "named" && roster.length > 0;
       // 2 · which marksheet
       if (withMs) {
         choose.appendChild(mk("div", "pst-lab", "2 · Marksheet"));
@@ -84,62 +150,119 @@
           ["standard", "✏️", "Standard", "students write or circle"],
           ["omr", "◉", "OMR marksheet", mcCount ? "read by scanning" : "needs multiple-choice questions", !hasOmr || !mcCount],
         ], omr ? "omr" : "standard", (v) => { st.ms = v; draw(); }));
-        // 3 · names
-        choose.appendChild(mk("div", "pst-lab", "3 · Names"));
-        choose.appendChild(seg("two", [
-          ["none", "📄", "No names printed", omr ? "students fill in their ID" : "a blank name line"],
-          ["named", "👤", "Student names printed", roster.length ? `one per student (${roster.length})` : "no students yet", !roster.length],
-        ], named ? "named" : "none", (v) => { st.names = v; draw(); }));
       }
-      const note = st.what === "quiz" ? "The questions, with their answer spaces."
-        : (st.what === "quizms" ? (omr ? "The questions (no answer spaces), then the OMR marksheets — two printouts: print each with its own button." : "The questions (no answer spaces), followed by the marksheet.") : "")
-          + (st.what === "ms" ? "The marksheet alone." : "")
-          + (named ? ` One ${omr ? "OMR " : ""}marksheet per student, with their class number, name (its pronunciation beside it) and School ID printed${omr ? " and the ID bubbles filled in" : ""}${st.what === "quizms" && !omr ? "; each student's questions come with their own marksheet" : ""}. The preview shows every sheet that prints.`
-            : ` ${omr ? "Students fill in their School ID in the bubbles." : "A blank Name / Class / Date line."} The preview shows one; print as many as you need.`);
-      choose.appendChild(mk("p", "pst-note", note));
+      // 3 · names: on the quiz pages, on the marksheet
+      choose.appendChild(mk("div", "pst-lab", `${withMs ? "3" : "2"} · Names`));
+      if (withQ) { choose.appendChild(mk("div", "pst-sub", "On the quiz pages")); choose.appendChild(names2("namesQ")); }
+      if (withMs) { choose.appendChild(mk("div", "pst-sub", "On the marksheet")); choose.appendChild(names2("namesM", "", omr ? "students fill in their ID" : "")); }
+      const nQ = withQ && st.namesQ === "named" && roster.length > 0, nM = withMs && st.namesM === "named" && roster.length > 0;
+      const bits = [];
+      if (st.what === "quiz") bits.push("The questions, with their answer spaces.");
+      if (st.what === "quizms") bits.push(omr ? "The questions (no answer spaces), and OMR marksheets — two printouts, each with its own Print button." : "The questions (no answer spaces), then the marksheet.");
+      if (st.what === "ms") bits.push("The marksheet alone.");
+      if (nQ || nM) bits.push(`Names (class number, name with its pronunciation, School ID) on ${nQ && nM ? "the quiz pages and the marksheet" : nQ ? "the quiz pages" : "the marksheet"}${omr && nM ? ", with the OMR ID bubbles filled in" : ""}: one ${!omr && withQ && withMs ? "set" : "copy"} per student — the preview shows every page that prints.`);
+      else bits.push("No names: the preview shows one; print as many as you need.");
+      choose.appendChild(mk("p", "pst-note", bits.join(" ")));
       // the printouts
-      const people = named ? roster.map((s) => ({ n: s.name || "", c: s.classNumber || "", p: s.pronunciation || "", s: s.schoolId || "" })) : [];
+      const people = roster.map((s) => ({ n: s.name || "", c: s.classNumber || "", p: s.pronunciation || "", s: s.schoolId || "" }));
       const want = [];
-      if (st.what === "quiz") want.push(["Quiz", "qp", { what: "quiz", ms: false, people: [] }]);
-      else if (st.what === "quizms" && !omr) want.push(["Quiz + marksheet", "qp", { what: "quiz", ms: true, people }]);
-      else if (st.what === "quizms") { want.push(["Quiz", "qp", { what: "quiz", ms: false, booklet: true, people: [] }]); want.push(["OMR marksheets", "omr", { named }]); }
-      else if (omr) want.push(["OMR marksheets", "omr", { named }]);
-      else want.push(["Marksheet", "qp", { what: "marksheet", people }]);
-      const tabs = mk("div", "pst-tabs");
-      if (want.length > 1) right.appendChild(tabs);
+      const common = { win, bank: Bank };
+      if (st.what === "quiz") want.push(["Quiz", "qp", { what: "quiz", ms: false, people: nQ ? people : [], namesQ: true }]);
+      else if (st.what === "quizms" && !omr) want.push(["Quiz + marksheet", "qp", { what: "quiz", ms: true, people: nQ || nM ? people : [], namesQ: nQ, namesM: nM }]);
+      else if (st.what === "quizms") { want.push(["Quiz", "qp", { what: "quiz", ms: false, booklet: true, people: nQ ? people : [], namesQ: true }]); want.push(["OMR marksheets", "omr", { named: nM }]); }
+      else if (omr) want.push(["OMR marksheets", "omr", { named: nM }]);
+      else want.push(["Marksheet", "qp", { what: "marksheet", people: nM ? people : [], namesM: true }]);
+      // the right side: which printout, Preview or Layout editor
+      const tools = mk("div", "pst-tools"); right.appendChild(tools);
+      const tabs = mk("div", "grp"), views = mk("div", "grp");
+      if (want.length > 1) tools.appendChild(tabs);
+      tools.appendChild(views);
+      const lay = mk("div", "pst-lay");
       want.forEach(([label, kind, extra], i) => {
         let holder = side;
-        if (want.length > 1) { side.appendChild(mk("h3", "pst-parthead", label)); holder = mk("div"); side.appendChild(holder); }
+        if (want.length > 1) { side.appendChild(mk("h3", "pst-parthead", `${i + 1} · ${label}`)); holder = mk("div"); side.appendChild(holder); }
         const frame = mk("iframe", "pst-frame"); frame.hidden = i > 0; right.appendChild(frame);
-        let m = null;
+        const part = { label, kind, frame, m: null, pages: null, cols: 1, layout: kind === "qp" && extra.what === "quiz" };
+        const ex = Object.assign({}, common, extra, { onLayout: (pages, cols) => { part.pages = pages; part.cols = cols; if (st.view === "layout" && parts[shown] === part) drawLayout(); } });
         try {
-          m = kind === "omr" ? OMR.mountPrint(holder, frame, quiz, { quizName: ctx.name, courseName: ctx.courseName, save: ctx.save || (async () => {}) }, extra)
-            : QuizPrint.mount(holder, frame, quiz, ctx.name, extra);
+          part.m = kind === "omr" ? OMR.mountPrint(holder, frame, quiz, { quizName: ctx.name, courseName: ctx.courseName, save: ctx.save || (async () => {}) }, extra)
+            : QuizPrint.mount(holder, frame, quiz, ctx.name, ex);
         } catch (err) { holder.appendChild(mk("p", "hint", `Couldn't show this: ${err.message}`)); }
-        const part = { label, frame, m };
         parts.push(part);
         if (want.length > 1) {
           const t = mk("button", `btn btn-small ${i === 0 ? "btn-primary" : "btn-ghost"}`, `${i + 1} · ${label}`); t.type = "button";
-          t.addEventListener("click", () => { parts.forEach((p) => { p.frame.hidden = p !== part; }); [...tabs.children].forEach((x) => { x.className = `btn btn-small ${x === t ? "btn-primary" : "btn-ghost"}`; }); });
+          t.addEventListener("click", () => { shown = i; [...tabs.children].forEach((x, j) => { x.className = `btn btn-small ${j === i ? "btn-primary" : "btn-ghost"}`; }); showView(); });
           tabs.appendChild(t);
         }
         const pb = mk("button", "btn btn-primary", want.length > 1 ? `Print ${i + 1} · ${label}` : "Print"); pb.type = "button";
         pb.addEventListener("click", async () => {
           if (!part.m || !part.m.print) return;
           pb.disabled = true;
-          parts.forEach((p) => { p.frame.hidden = p !== part; });
-          try { await part.m.print(); } finally { pb.disabled = false; }
+          const was = st.view; st.view = "preview"; shown = i; showView();
+          try { await part.m.print(); } finally { pb.disabled = false; st.view = was; showView(); }
         });
         btns.appendChild(pb);
       });
-      btns.appendChild(closeB);
+      right.appendChild(lay);
+      const close = mk("button", "btn btn-ghost", "Close"); close.type = "button"; close.addEventListener("click", closeAll); btns.appendChild(close);
+      const vb = (v, label) => { const b = mk("button", `btn btn-small ${st.view === v ? "btn-primary" : "btn-ghost"}`, label); b.type = "button"; b.addEventListener("click", () => { st.view = v; store(st); [...views.children].forEach((x) => { x.className = `btn btn-small ${x === b ? "btn-primary" : "btn-ghost"}`; }); showView(); }); return b; };
+      views.append(vb("preview", "👁 Preview"), vb("layout", "▦ Layout editor"));
+      function showView() {
+        const p = parts[shown], L = st.view === "layout" && p && p.layout;
+        parts.forEach((x, j) => { x.frame.hidden = j !== shown || !!L; });
+        lay.hidden = !L;
+        if (st.view === "layout" && p && !p.layout) { lay.hidden = false; lay.textContent = ""; lay.appendChild(mk("p", "", p.kind === "omr" ? "OMR marksheets have a fixed layout (it is how they are read)." : "The layout editor arranges the quiz pages; this printout is a marksheet — set its columns on the left.")); return; }
+        if (L) drawLayout();
+      }
+      // ----- the layout editor: every page in miniature, from the real preview
+      function drawLayout() {
+        const p = parts[shown]; if (!p) return;
+        lay.textContent = "";
+        const top = mk("div", "pst-laytop");
+        top.appendChild(mk("b", "", "Question width:"));
+        [[1, "Full line"], [2, "1/2"], [3, "1/3"], [4, "1/4"]].forEach(([n, t]) => { const b = mk("button", `btn btn-small ${p.cols === n ? "btn-primary" : "btn-ghost"}`, t); b.type = "button"; b.addEventListener("click", () => p.m.setDefaultWidth(n)); top.appendChild(b); });
+        top.appendChild(mk("span", "", "  ·  Click a block to change it. Pages follow the spacing and sizes chosen on the left."));
+        lay.appendChild(top);
+        if (!p.pages) { lay.appendChild(mk("p", "", "Laying out the pages…")); return; }
+        const o = p.m.opts || {}, PS = { A4: [210, 297], Letter: [215.9, 279.4], B5: [176, 250] }[o.pageSize] || [210, 297];
+        const land = o.orientation === "landscape", W = (land ? PS[1] : PS[0]) - 2 * (o.margin || 18), H = (land ? PS[0] : PS[1]) - 2 * (o.margin || 18);
+        const pw = 190, ph = Math.round(pw * H / W);
+        const wrap = mk("div", "pst-pages");
+        let selInfo = null;
+        p.pages.forEach((blocks, pi) => {
+          const pg = mk("div", "pst-page"); pg.style.width = `${pw}px`; pg.style.height = `${ph}px`;
+          pg.appendChild(mk("span", "pn", `Page ${pi + 1}`));
+          blocks.forEach((b) => {
+            const t = mk("div", `pst-tile t-${b.t}${b.k === selK ? " sel" : ""}${b.brk ? " brk" : ""}`, b.l || b.t);
+            Object.assign(t.style, { left: `${b.x * pw}px`, top: `${b.y * ph}px`, width: `${Math.max(6, b.ww * pw - 1)}px`, height: `${Math.max(6, b.hh * ph - 1)}px` });
+            if (b.glue) t.appendChild(mk("span", "mk", "🔗"));
+            t.title = `${b.l || b.t} — width: ${b.w === 1 ? "full line" : `1/${b.w}`}${b.brk ? " · starts a new page" : ""}${b.glue ? " · kept with the one before" : ""}`;
+            t.addEventListener("click", () => { selK = b.k; drawLayout(); });
+            if (b.k === selK) selInfo = { b, page: pi + 1 };
+            pg.appendChild(t);
+          });
+          wrap.appendChild(pg);
+        });
+        lay.appendChild(wrap);
+        if (selInfo) {
+          const { b, page } = selInfo, sb = mk("div", "pst-selbar");
+          sb.appendChild(mk("b", "", `${b.l || b.t} · page ${page}`));
+          sb.appendChild(mk("span", "", "Width:"));
+          const own = ((p.m.opts || {}).wid || {})[b.k];
+          [["auto", "As the rest"], [1, "Full"], [2, "1/2"], [3, "1/3"], [4, "1/4"]].forEach(([w, t]) => { const on = own ? Number(own) === w : w === "auto"; const x = mk("button", `btn btn-small ${on ? "btn-primary" : "btn-ghost"}`, t); x.type = "button"; x.addEventListener("click", () => p.m.apply({ k: b.k, a: "wid", w })); sb.appendChild(x); });
+          const br = mk("button", `btn btn-small ${b.brk ? "btn-primary" : "btn-ghost"}`, "⤓ New page here"); br.type = "button"; br.addEventListener("click", () => p.m.apply({ k: b.k, a: "brk" }));
+          const gl = mk("button", `btn btn-small ${b.glue ? "btn-primary" : "btn-ghost"}`, "🔗 Keep with the one before"); gl.type = "button"; gl.addEventListener("click", () => p.m.apply({ k: b.k, a: "glue" }));
+          const rs = mk("button", "btn btn-small btn-ghost", "Reset"); rs.type = "button"; rs.addEventListener("click", () => p.m.apply({ k: b.k, a: "reset" }));
+          sb.append(br, gl, rs);
+          lay.appendChild(sb);
+        }
+      }
+      showView();
     }
-    const close = () => { parts.forEach((p) => { if (p.m && p.m.destroy) p.m.destroy(); }); ov.remove(); document.removeEventListener("keydown", esc, true); };
-    const esc = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
-    document.addEventListener("keydown", esc, true);
-    closeB.addEventListener("click", close);
-    ov.addEventListener("mousedown", (e) => { if (e.target === ov) close(); });
+    function closeAll() { parts.forEach((p) => { if (p.m && p.m.destroy) p.m.destroy(); }); parts = []; closeWin(); }
+    if (win !== window) { win.addEventListener("pagehide", () => { parts.forEach((p) => { if (p.m && p.m.destroy) p.m.destroy(); }); }); win.focus(); }
+    else { const esc = (e) => { if (e.key === "Escape" && root.isConnected) { e.stopPropagation(); closeAll(); document.removeEventListener("keydown", esc, true); } }; document.addEventListener("keydown", esc, true); }
     draw();
   }
-  window.PrintStudio = { open };
+  window.PrintStudio = { open, Bank };
 })();
