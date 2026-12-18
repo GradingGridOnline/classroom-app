@@ -6276,7 +6276,6 @@ const PRES_KIND_LABEL = { teacher: "Teacher Scores", audience: "Audience Scores"
 
 // Which data sets have their comment-phrases editor open (under the set).
 const presPhraseOpen = new Set();
-const presLoginsOpen = new Set(); // Audience data sets whose "Who's Logged In" list is open
 
 /**
  * The "Who's Logged In" list of an Audience QR form: every student in the course (class number, name, pronunciation,
@@ -6285,6 +6284,10 @@ const presLoginsOpen = new Set(); // Audience data sets whose "Who's Logged In" 
 function buildPresLoginsPanel(tool, project, set) {
   const wrap = document.createElement("div");
   wrap.className = "pres-logins";
+  const h = document.createElement("h4");
+  h.className = "pres-logins-h";
+  h.textContent = "Who's logged in";
+  wrap.appendChild(h);
   const bar = document.createElement("div");
   bar.className = "pres-logins-bar";
   const sum = document.createElement("span");
@@ -6857,34 +6860,22 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
     dataBox.className = "pres-cs-data";
     const showData = (on) => {
       dataBox.textContent = "";
+      dataRow.hidden = !on;
+      if (on && kind === "audience" && set.token) dataBox.appendChild(buildPresLoginsPanel(tool, project, set)); // who's logged in, first
       if (on) dataBox.appendChild(buildScoreSheetDetails(tool, project, set));
       btns.view.textContent = on ? "Hide Data" : "View Data";
       btns.view.disabled = false;
     };
-    // Audience: who has logged in (class number, name, pronunciation, School ID, status) — opens right below
-    const loginBox = document.createElement("div");
-    loginBox.className = "pres-cs-data";
-    if (kind === "audience" && set.token) {
-      btns.logins = document.createElement("button");
-      btns.logins.type = "button";
-      btns.logins.className = "btn btn-primary btn-small";
-      const openNow = () => presLoginsOpen.has(set.id);
-      const paintL = () => { btns.logins.textContent = openNow() ? "Hide Logins" : "Who's Logged In"; };
-      paintL();
-      btns.logins.title = "Which students have logged in on this QR form (and sent answers)";
-      btns.logins.addEventListener("click", () => {
-        if (openNow()) presLoginsOpen.delete(set.id); else presLoginsOpen.add(set.id);
-        paintL();
-        loginBox.textContent = "";
-        if (openNow()) loginBox.appendChild(buildPresLoginsPanel(tool, project, set));
-      });
-      if (openNow()) loginBox.appendChild(buildPresLoginsPanel(tool, project, set));
-    }
-    line(s2, btns.get, btns.view, btns.logins);
+    line(s2, btns.get, btns.view);
     btns.view.className = "btn btn-primary btn-small"; // blue, like Comments On
     if (!btns.get) { const n = document.createElement("span"); n.className = "hint"; n.textContent = "Get Responses works while the QR code is open."; s2.firstChild.appendChild(n); } // after the buttons
-    s2.appendChild(loginBox);
-    s2.appendChild(dataBox);
+    // the data opens in its own row below, across the whole field (all the columns)
+    const dataRow = document.createElement("tr");
+    dataRow.className = "pres-ds-datarow";
+    const dataTd = document.createElement("td");
+    dataTd.colSpan = 5;
+    dataTd.appendChild(dataBox);
+    dataRow.appendChild(dataTd);
     showData(expanded.has(set.id));
     btns.viewShow = showData;
     // 3 · Comments (Teacher / Audience): On/Off, with the phrases this form offers right below
@@ -6904,7 +6895,7 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
     actionsTd.append(...[btns.launch, btns.show].filter(Boolean));
     trayTd.appendChild(tray);
     tr2.append(actionsTd);
-    tbody.append(tr, tr2, tr3);
+    tbody.append(tr, tr2, tr3, dataRow);
     table.appendChild(tbody);
   });
   // Selective manual: which data set each group's scores come from (and, opened, each rubric's)

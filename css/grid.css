@@ -1473,3 +1473,10 @@ html[data-textsize="large"] { font-size: 118%; }
 .pres-login-st.none { color: var(--ink-soft, #64748b); font-weight: 400; font-style: italic; }
 [data-theme="tron-legacy"] .pres-login-st.in { background: rgba(92, 200, 255, 0.16); color: #7dd3fc; }
 [data-theme="tron-legacy"] .pres-login-st.sent { background: rgba(74, 222, 128, 0.15); color: #86efac; }
+.pres-dataset-table .pres-ds-datarow > td { padding: 4px 14px 14px; }
+.pres-dataset-table .pres-ds-datarow .pres-cs-data { width: 100%; }
+.pres-logins { margin: 4px 0 18px; }
+.pres-logins-h { margin: 6px 0 6px; }
+/* tables inside the data row size by their own content (not the form list's column widths) */
+.pres-dataset-table .pres-ds-datarow table th:nth-child(n), .pres-dataset-table .pres-ds-datarow table td:nth-child(n) { width: auto; overflow-wrap: normal; word-break: normal; }
+.pres-dataset-table .pres-ds-datarow table th:nth-child(n) { white-space: normal; min-width: 5em; }
