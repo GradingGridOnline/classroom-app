@@ -6791,7 +6791,8 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
       btns.view.disabled = false;
     };
     line(s2, btns.get, btns.view);
-    if (!btns.get) { const n = document.createElement("span"); n.className = "hint"; n.textContent = "Get Responses works while the QR code is open."; s2.firstChild.prepend(n); }
+    btns.view.className = "btn btn-primary btn-small"; // blue, like Comments On
+    if (!btns.get) { const n = document.createElement("span"); n.className = "hint"; n.textContent = "Get Responses works while the QR code is open."; s2.firstChild.appendChild(n); } // after the buttons
     s2.appendChild(dataBox);
     showData(expanded.has(set.id));
     btns.viewShow = showData;
