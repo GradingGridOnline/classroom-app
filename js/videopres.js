@@ -279,7 +279,9 @@
     const say = (t) => { MSG.set(project.id, t || ""); msg.textContent = t || ""; };
     const redraw0 = onRedraw || (() => { const fresh = board(tool, project); box.replaceWith(fresh); });
     const redraw = () => { redraw0(); factsNow(tool, project); };
-    box.append(formLine(tool, project, say, redraw), msg, playerBar(tool, project), table(tool, project, say));
+    // the player's controls above the groups and again below the last one (long lists: no scrolling back up)
+    const low = playerBar(tool, project); low.classList.add("vp-bar-low");
+    box.append(formLine(tool, project, say, redraw), msg, playerBar(tool, project), table(tool, project, say), low);
     // links sent since the last look come in by themselves (at most every 20 s)
     const f = project.videoForm;
     if (f && (!f.syncedAt || Date.now() - new Date(f.syncedAt) > 20000)) getLinks(project).then((n) => { if (n && box.isConnected) redraw(); }).catch(() => {});
