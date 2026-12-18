@@ -161,8 +161,9 @@
     const what = o.what || "quiz";
     if (what === "marksheet") body = "<i id=\"slot\"></i>" + marksheetHtml(quiz, o, title); // the answer sheet alone
     else {
-      const ms = answers && o.doMarksheet ? marksheetHtml(quiz, o, title) : "";
-      if (!answers || o.doBooklet || o.what) body += pagesHtml(quiz, o, answers, title); else body += "<i id=\"slot\"></i>";
+      const withMs = (answers || o.what === "quiz") && o.doMarksheet; // the Printing editor's "Quiz + marksheet"
+      const ms = withMs ? marksheetHtml(quiz, o, title) : "";
+      if (!answers || o.doBooklet || o.what) body += pagesHtml(quiz, o, answers || withMs, title); else body += "<i id=\"slot\"></i>";
       if (o.cover && (!answers || o.doBooklet || o.what)) body = coverHtml(quiz, o, title) + body; // the cover comes first
       body += ms; // an Answer Collection's marksheet follows the booklet
     }
@@ -264,7 +265,7 @@ ${o.pageBorder ? ".pg{border:1.5px solid #000;padding:6mm}" : ""}
     var people=[];try{people=JSON.parse(all.getAttribute("data-people")||"[]");}catch(e){}
     var h=function(t){return String(t==null?"":t).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});};
     var fill=function(root,p){
-      [].slice.call(root.querySelectorAll(".idline")).forEach(function(e){e.classList.add("named");e.innerHTML="<span>Name: <b>"+h(p.n)+"</b></span>"+(p.c?"<span>Class #: <b>"+h(p.c)+"</b></span>":"")+(p.s?"<span>ID: <b>"+h(p.s)+"</b></span>":"");});
+      [].slice.call(root.querySelectorAll(".idline")).forEach(function(e){e.classList.add("named");e.innerHTML=(p.c?"<span>Class #: <b>"+h(p.c)+"</b></span>":"")+"<span>Name: <b>"+h(p.n)+"</b></span>"+(p.p?"<span>Pronunciation: <b>"+h(p.p)+"</b></span>":"")+(p.s?"<span>School ID: <b>"+h(p.s)+"</b></span>":"");});
       [].slice.call(root.querySelectorAll(".cvn")).forEach(function(e){e.innerHTML="<div>Name: <b>"+h(p.n)+"</b></div><div>Student ID: <b>"+h(p.s)+"</b></div>";});
     };
     var ps=[].slice.call(all.querySelectorAll(".page"));
@@ -317,7 +318,7 @@ ${o.pageBorder ? ".pg{border:1.5px solid #000;padding:6mm}" : ""}
     const ms = o.what === "marksheet";
     group("Contents");
     if (answers && !o.what) { row("Test booklet", chk("doBooklet")); row("Marksheet", chk("doMarksheet")); }
-    else if (answers && o.what === "quiz") row("Add the mark sheet after the booklet", chk("doMarksheet"));
+    else if (o.what === "quiz") row("Mark sheet after the questions", chk("doMarksheet"));
     row("Title", txt("title")); if (!ms) row("Instructions", txt("instructions", true));
     if (o.courseText) row("Course & day/period line", chk("courseLine"));
     row(o.people.length ? "Name line (names printed)" : "Name / class / date line", chk("nameLine"));
@@ -355,10 +356,12 @@ ${o.pageBorder ? ".pg{border:1.5px solid #000;padding:6mm}" : ""}
     row("Option layout", sel("optLayout", [["vertical", "One per line"], ["inline", "Across the line"], ["cols", "Two columns"]]));
     row("Option labels", sel("marker", [["plain", "A."], ["paren", "(A)"], ["box", "☐ A"], ["bubble", "Ⓐ circled"]]));
     if (!answers) {
+      if (o.what === "quiz") group("Without the mark sheet");
       row("Answer space", sel("answerSpace", [["line", "Answer line / writing lines"], ["none", "None (circle the option)"]]));
       row("Writing lines (blanks)", numSel("blankLines", [1, 2, 3, 4, 6]));
-    } else if (o.doMarksheet || !o.what) {
-      group("Marksheet");
+    }
+    if (answers || o.what === "quiz") {
+      group("Mark sheet");
       row("Columns", numSel("msColumns", [1, 2, 3, 4]));
       row("Row spacing", sel("msRowGap", [[4, "Tight"], [9, "Normal"], [16, "Loose"]], true));
       row("Blank width (mm)", numSel("msBlank", [25, 40, 60, 80]));

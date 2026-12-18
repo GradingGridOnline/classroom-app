@@ -64,8 +64,8 @@
       const fresh = mk("iframe", "pst-frame"); frame.replaceWith(fresh); frame = fresh; // (a new preview each time)
       choose.appendChild(mk("div", "pst-lab", "What to print"));
       choose.appendChild(seg("three", [
-        ["quiz", "📝", "Quiz", "the questions", !hasQP],
-        ["marksheet", "✏️", "Mark sheet", "students write", !hasQP],
+        ["quiz", "📝", "Quiz + marksheet", "questions + answer sheet", !hasQP],
+        ["marksheet", "✏️", "Marksheet only", "an answer sheet", !hasQP],
         ["omr", "◉", "OMR mark sheet", "read by scanning", !hasOmr],
       ], st.what, (v) => { st.what = v; draw(); }));
       choose.appendChild(mk("div", "pst-lab", "Sheets"));
@@ -75,12 +75,12 @@
       ], roster.length ? st.names : "standard", (v) => { st.names = v; draw(); }));
       const named = st.names === "named" && roster.length > 0;
       const note = {
-        quiz: named ? "One copy of the quiz for each student, with their name, class number and School ID at the top." : "The quiz with a Name / Class / Date line to fill in.",
-        marksheet: named ? "One answer sheet per student, their name printed. Multiple-choice questions get bubbles to circle; others a line or a box to write in." : "An answer sheet to write on: bubbles to circle for multiple-choice questions, a line or a box for the others.",
-        omr: named ? "One sheet per student: name and School ID printed and the ID bubbles already filled in, so only the answers are marked. Read them with “Add OMR Marksheet” in QR Forms / Student Answers." : "Standard sheets: each student fills in their School ID in the bubbles, then the answers. Read them with “Add OMR Marksheet” in QR Forms / Student Answers.",
+        quiz: named ? "For each student: the questions and a mark sheet, with their class number, name, pronunciation and School ID printed on them. (Untick “Mark sheet after the questions” for the questions alone, with answer spaces.)" : "The questions, then a mark sheet to answer on, each with a Name / Class / Date line. (Untick “Mark sheet after the questions” for the questions alone, with answer spaces.)",
+        marksheet: named ? "One answer sheet per student with their class number, name, pronunciation and School ID printed. Multiple-choice questions get bubbles to circle; others a line or a box to write in." : "An answer sheet to write on: bubbles to circle for multiple-choice questions, a line or a box for the others.",
+        omr: named ? "One sheet per student: class number, name, pronunciation and School ID printed and the ID bubbles already filled in, so only the answers are marked. Read them with “Add OMR Marksheet” in QR Forms / Student Answers." : "Standard sheets: each student fills in their School ID in the bubbles, then the answers. Read them with “Add OMR Marksheet” in QR Forms / Student Answers.",
       }[st.what];
       choose.appendChild(mk("p", "pst-note", note));
-      const people = named ? roster.map((s) => ({ n: s.name || "", c: s.classNumber || "", s: s.schoolId || "" })) : [];
+      const people = named ? roster.map((s) => ({ n: s.name || "", c: s.classNumber || "", p: s.pronunciation || "", s: s.schoolId || "" })) : [];
       try {
         if (st.what === "omr") cur = OMR.mountPrint(side, frame, quiz, { quizName: ctx.name, courseName: ctx.courseName, save: ctx.save || (async () => {}) }, { named });
         else cur = QuizPrint.mount(side, frame, quiz, ctx.name, { what: st.what, people });
