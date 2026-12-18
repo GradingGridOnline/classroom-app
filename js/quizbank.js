@@ -76,6 +76,27 @@
       .qz-quiz-table td.qz-open-name { cursor: pointer; }
       .qz-counts.qz-counts-small { margin: 4px 0 0; font-size: .8rem; }
       .qz-steps .tab-btn { display: inline-flex; align-items: center; gap: 8px; }
+      /* 1 Questions · 2 Results: two coloured tiles */
+      .qz-steps2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 4px 0 18px; }
+      .qz-step-q { --qs: #c07a1c; } .qz-step-r { --qs: #2f8f6b; }
+      [data-theme="tron-legacy"] .qz-step-q { --qs: #ffb347; } [data-theme="tron-legacy"] .qz-step-r { --qs: #3dffb0; }
+      button.qz-step2, [data-theme] button.qz-step2 { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0; padding: 10px 16px; text-align: left; cursor: pointer; font: inherit; color: var(--ink);
+        border: 1.5px solid color-mix(in srgb, var(--qs) 40%, transparent); border-left: 5px solid color-mix(in srgb, var(--qs) 55%, transparent); border-radius: 10px;
+        background: color-mix(in srgb, var(--qs) 6%, var(--card, transparent)); box-shadow: none; text-transform: none; letter-spacing: 0; transition: background .15s, border-color .15s, box-shadow .15s; }
+      button.qz-step2:hover, [data-theme] button.qz-step2:hover { background: color-mix(in srgb, var(--qs) 14%, var(--card, transparent)); border-color: color-mix(in srgb, var(--qs) 70%, transparent); }
+      button.qz-step2.on, [data-theme] button.qz-step2.on { border-color: var(--qs); border-left-color: var(--qs); background: color-mix(in srgb, var(--qs) 18%, var(--card, transparent)); box-shadow: 0 0 0 1px var(--qs), 0 4px 14px color-mix(in srgb, var(--qs) 25%, transparent); }
+      .qz-step2-n { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 2em; height: 2em; border-radius: 50%; font-weight: 800; background: color-mix(in srgb, var(--qs) 25%, transparent); color: var(--qs); }
+      .qz-step2.on .qz-step2-n { background: var(--qs); color: #fff; }
+      .qz-step2-txt { display: flex; flex-direction: column; min-width: 0; }
+      .qz-step2-label { font-weight: 800; font-size: 1.05rem; color: var(--qs); }
+      .qz-step2-facts { font-size: .85rem; color: var(--ink-soft); }
+      [data-theme="tron-legacy"] button.qz-step2 { border-radius: 0; background: rgba(3, 12, 18, .65); }
+      [data-theme="tron-legacy"] button.qz-step2.on { background: linear-gradient(90deg, color-mix(in srgb, var(--qs) 24%, transparent), color-mix(in srgb, var(--qs) 6%, transparent)); box-shadow: 0 0 0 1px var(--qs), 0 0 18px color-mix(in srgb, var(--qs) 40%, transparent); }
+      [data-theme="tron-legacy"] .qz-step2-n { border-radius: 0; font-family: "Share Tech Mono", ui-monospace, monospace; }
+      [data-theme="tron-legacy"] .qz-step2.on .qz-step2-n { color: #041018; box-shadow: 0 0 10px var(--qs); }
+      [data-theme="tron-legacy"] .qz-step2-label { font-family: var(--font-heading); letter-spacing: .14em; text-transform: uppercase; font-size: .9rem; font-weight: 400; }
+      [data-theme="tron-legacy"] .qz-step2.on .qz-step2-label { text-shadow: 0 0 8px var(--qs); }
+      [data-theme="tron-legacy"] .qz-step2-facts { font-family: "Share Tech Mono", ui-monospace, monospace; color: #9fd8e3; }
       .qz-step-n { display: inline-flex; align-items: center; justify-content: center; width: 1.45em; height: 1.45em; border-radius: 50%; border: 1.5px solid currentColor; font-size: .8em; font-weight: 700; }
       .qz-form-line { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 8px 10px; margin: 0 0 6px; border: 1px solid var(--line); border-radius: var(--radius-small, 6px); background: color-mix(in srgb, var(--green) 5%, var(--card)); }
       .qz-form-name { min-width: 9rem; }
@@ -790,17 +811,24 @@
     if (ex.length) { const sp = h("span"); sp.style.flex = "1"; row.append(sp, menuButton("Export", "#4a5568", ex)); }
     top.appendChild(row);
     if (noStudents(tool)) return top; // editing with no students: questions only
-    if (!isSurveyKind(quiz.kind)) top.appendChild(countsToward(tool, container, test));
+    if (!isSurveyKind(quiz.kind) && !hosted(container)) top.appendChild(countsToward(tool, container, test)); // (in Class Material: the quiz's own Bridge section)
     if (current === "give") { top.appendChild(h("h4", "qz-screen-title", "QR Form Details")); return top; }
-    const steps = h("div", "level-tab-row qz-steps");
+    // the two steps as coloured tiles (the same colours as the quiz's Questions and Results sections in Class Material)
+    const steps = h("div", "qz-steps2");
+    steps.setAttribute("role", "tablist");
     const students = new Set(quiz.submissions.map((x) => x.sid)).size;
-    [["build", "1", "Questions"], ["results", "2", `Results${students ? ` (${students})` : ""}`]].forEach(([v, num, label]) => {
+    const qFacts = isSurveyKind(quiz.kind) ? "Write and edit the questions" : "Write the questions and the answer key";
+    const rFacts = students ? `${students} student${students === 1 ? "" : "s"} answered` : "No answers yet";
+    [["build", "1", "Questions", qFacts, "qz-step-q"], ["results", "2", "Results", rFacts, "qz-step-r"]].forEach(([v, num, label, facts, cls]) => {
       const active = current === v;
-      const b = button("", `tab-btn${active ? " tab-btn-active" : ""}`, () => {
+      const b = button("", `qz-step2 ${cls}${active ? " on" : ""}`, () => {
         if (v === "results") resultMode.set(test.id, "view");
         viewOf.set(tool.id, v); rerender();
       });
-      b.append(h("span", "qz-step-n", num), document.createTextNode(label));
+      b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(active));
+      const txt = h("span", "qz-step2-txt");
+      txt.append(h("span", "qz-step2-label", label), h("span", "qz-step2-facts", facts));
+      b.append(h("span", "qz-step2-n", num), txt);
       steps.appendChild(b);
     });
     top.appendChild(steps);
