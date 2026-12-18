@@ -91,27 +91,85 @@
   GVIEWS.forEach(([k, t, tip]) => { const x = mk("button", "", t); x.type = "button"; x.dataset.v = k; x.title = tip;
     x.addEventListener("click", () => { gview = k; try { localStorage.setItem("ggo-group-view", gview); } catch (e) {} glabel(); show(); }); gvb.appendChild(x); });
   glabel();
-  // Group highlight: the mouse (or the keyboard) on a student lights up everyone in that student's group
+  // Group highlight: a slim stepper bar to the right of the list moves a highlight from group to group —
+  // with the keyboard's arrow keys, its ▲ / ▼ buttons, dragging (or clicking) along its track, or the mouse wheel over it
   let ghl = false; try { ghl = localStorage.getItem("ggo-group-hl") === "1"; } catch (e) {}
+  let ghCur = null; // the group shown
   const ghb = mk("button", "", ""); ghb.type = "button";
-  const ghPaint = () => { ghb.className = `btn btn-small ${ghl ? "btn-primary" : "btn-ghost"} sc-ghbtn`; ghb.textContent = `◎ Group highlight: ${ghl ? "On" : "Off"}`; ghb.setAttribute("aria-pressed", String(ghl)); document.querySelectorAll(".group-list-table").forEach((t) => { t.classList.toggle("gh-on", ghl); if (!ghl) t.querySelectorAll("tr.gh-hit").forEach((r) => r.classList.remove("gh-hit")); }); };
-  ghb.title = "When on, pointing at a student (or clicking their row) highlights every member of their group";
-  ghb.addEventListener("click", () => { ghl = !ghl; try { localStorage.setItem("ggo-group-hl", ghl ? "1" : "0"); } catch (e) {} ghPaint(); });
+  ghb.title = "When on, a bar beside the list moves a highlight from group to group (arrow keys, ▲ / ▼, drag, or the mouse wheel)";
   gvb.prepend(ghb);
-  const ghShow = (tr) => {
-    if (!ghl) return;
-    const table = tr && tr.closest(".group-list-table"); if (!table) return;
-    const g = tr.dataset.group;
-    table.querySelectorAll("tbody tr").forEach((r) => r.classList.toggle("gh-hit", !!g && r.dataset.group === g));
-    table.dataset.ghGroup = g || "";
+  const ghTable = () => document.querySelector(".group-list-table");
+  const ghGroups = () => { const t = ghTable(); if (!t) return []; return [...new Set([...t.querySelectorAll("tbody tr[data-group]")].map((r) => r.dataset.group))].sort((a, b) => Number(a) - Number(b) || String(a).localeCompare(String(b))); };
+  // the bar: ▲ · a track with one segment per group · ▼
+  const ghBar = mk("div", "gh-bar"); ghBar.tabIndex = 0; ghBar.setAttribute("role", "slider"); ghBar.setAttribute("aria-label", "Highlighted group");
+  const ghUp = mk("button", "gh-arrow", "▲"), ghDown = mk("button", "gh-arrow", "▼"), ghTrack = mk("div", "gh-track");
+  ghUp.type = ghDown.type = "button"; ghUp.title = "Previous group (↑)"; ghDown.title = "Next group (↓)";
+  ghBar.append(ghUp, ghTrack, ghDown);
+  const ghSet = (g, scroll) => {
+    const t = ghTable(), list = ghGroups();
+    if (!t) return;
+    if (!list.length) { ghCur = null; } else if (!list.includes(g)) ghCur = list[0]; else ghCur = g;
+    t.querySelectorAll("tbody tr").forEach((r) => r.classList.toggle("gh-hit", ghl && ghCur !== null && r.dataset.group === ghCur));
+    ghTrack.querySelectorAll(".gh-seg").forEach((x) => x.classList.toggle("on", x.dataset.g === ghCur));
+    ghBar.setAttribute("aria-valuetext", ghCur ? `Group ${ghCur}` : "No groups");
+    if (scroll && ghCur) { const first = t.querySelector(`tbody tr[data-group="${CSS.escape(ghCur)}"]`); if (first) first.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
   };
-  document.addEventListener("mouseover", (e) => { const tr = e.target.closest && e.target.closest(".group-list-table tbody tr"); if (tr) ghShow(tr); });
-  document.addEventListener("focusin", (e) => { const tr = e.target.closest && e.target.closest(".group-list-table tbody tr"); if (tr) ghShow(tr); });
-  document.addEventListener("click", (e) => { const tr = e.target.closest && e.target.closest(".group-list-table tbody tr"); if (tr) ghShow(tr); }); // (a tap on a tablet)
-  document.addEventListener("mouseout", (e) => { const t = e.target.closest && e.target.closest(".group-list-table"); if (t && !t.contains(e.relatedTarget)) t.querySelectorAll("tr.gh-hit").forEach((r) => r.classList.remove("gh-hit")); });
-  // the list is redrawn as the chart changes: keep the switch's class on it
-  const ghObs = new MutationObserver(() => document.querySelectorAll(".group-list-table").forEach((t) => t.classList.toggle("gh-on", ghl)));
-  document.querySelectorAll(".group-list-table").forEach((t) => ghObs.observe(t, { childList: true, subtree: true }));
+  const ghStep = (d) => { const list = ghGroups(); if (!list.length) return; const i = Math.max(0, list.indexOf(ghCur)); ghSet(list[Math.min(list.length - 1, Math.max(0, i + d))], true); };
+  const ghBuild = () => { // the track's segments, one per group
+    const list = ghGroups();
+    ghTrack.textContent = "";
+    const t = ghTable(), rows = t ? [...t.querySelectorAll("tbody tr")] : [];
+    list.forEach((g) => { const x = mk("div", "gh-seg", g); x.dataset.g = g; x.title = `Group ${g}`; x.style.flexGrow = String(rows.filter((r) => r.dataset.group === g).length || 1); ghTrack.appendChild(x); });
+    if (!list.length) ghTrack.appendChild(mk("div", "gh-empty", "—"));
+    ghFit();
+    ghSet(ghCur, false);
+  };
+  // like a scrollbar beside the table: ▲ by the headings, each group's segment beside its rows, ▼ by the Copy-all row
+  const ghFit = () => {
+    const t = ghTable(); if (!t || ghBar.hidden) return;
+    const th = t.tHead ? t.tHead.offsetHeight : 0, tb = t.tBodies[0] ? t.tBodies[0].offsetHeight : 0, tf = t.tFoot ? t.tFoot.offsetHeight : 0;
+    ghUp.style.height = `${Math.max(26, th)}px`; ghDown.style.height = `${Math.max(26, tf)}px`;
+    ghTrack.style.height = `${Math.max(60, tb)}px`;
+    ghBar.style.marginTop = th < 26 ? `${th - 26}px` : "0";
+  };
+  window.addEventListener("resize", () => { if (ghl) ghFit(); });
+  ghUp.addEventListener("click", () => ghStep(-1)); ghDown.addEventListener("click", () => ghStep(1));
+  ghBar.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowUp" || e.key === "ArrowLeft") { e.preventDefault(); ghStep(-1); }
+    else if (e.key === "ArrowDown" || e.key === "ArrowRight") { e.preventDefault(); ghStep(1); }
+    else if (e.key === "Home") { e.preventDefault(); const l = ghGroups(); ghSet(l[0], true); }
+    else if (e.key === "End") { e.preventDefault(); const l = ghGroups(); ghSet(l[l.length - 1], true); }
+  });
+  ghBar.addEventListener("wheel", (e) => { e.preventDefault(); ghStep(e.deltaY > 0 ? 1 : -1); }, { passive: false });
+  // drag (or click) along the track: the group under the pointer
+  const ghAt = (y) => { const segs = [...ghTrack.querySelectorAll(".gh-seg")]; if (!segs.length) return; let best = segs[0], bd = 1e9; segs.forEach((x) => { const r = x.getBoundingClientRect(), d = Math.abs(y - (r.top + r.height / 2)); if (d < bd) { bd = d; best = x; } }); if (best.dataset.g !== ghCur) ghSet(best.dataset.g, true); };
+  ghTrack.addEventListener("pointerdown", (e) => { e.preventDefault(); ghBar.focus(); ghTrack.setPointerCapture(e.pointerId); ghTrack.classList.add("drag"); ghAt(e.clientY); });
+  ghTrack.addEventListener("pointermove", (e) => { if (ghTrack.classList.contains("drag")) ghAt(e.clientY); });
+  const ghEnd = () => ghTrack.classList.remove("drag");
+  ghTrack.addEventListener("pointerup", ghEnd); ghTrack.addEventListener("pointercancel", ghEnd);
+  // the arrow keys work anywhere on the Group Assignments page (not while typing in a box)
+  document.addEventListener("keydown", (e) => {
+    if (!ghl || ghBar.hidden || !ghBar.isConnected || ghBar.offsetParent === null || e.target === ghBar) return;
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const a = document.activeElement; if (a && a.matches("input, textarea, select, [contenteditable=true]")) return;
+    if (e.key === "ArrowUp") { e.preventDefault(); ghStep(-1); } else if (e.key === "ArrowDown") { e.preventDefault(); ghStep(1); }
+  });
+  // the bar sits to the right of the table (both in one row)
+  const ghPlace = () => {
+    const t = ghTable(); if (!t) return;
+    if (!t.parentElement.classList.contains("gh-wrap")) { const w = mk("div", "gh-wrap"); t.before(w); w.append(t, ghBar); }
+    const eb = document.getElementById("group-email-bar"); if (eb && eb.parentElement && eb.parentElement.classList.contains("gh-wrap")) eb.parentElement.before(eb);
+  };
+  const ghPaint = () => {
+    ghb.className = `btn btn-small ${ghl ? "btn-primary" : "btn-ghost"} sc-ghbtn`; ghb.textContent = `◎ Group highlight: ${ghl ? "On" : "Off"}`; ghb.setAttribute("aria-pressed", String(ghl));
+    ghPlace(); ghBar.hidden = !ghl;
+    const t = ghTable(); if (t) t.classList.toggle("gh-on", ghl);
+    ghBuild();
+  };
+  ghb.addEventListener("click", () => { ghl = !ghl; try { localStorage.setItem("ggo-group-hl", ghl ? "1" : "0"); } catch (e) {} ghPaint(); if (ghl) ghBar.focus({ preventScroll: true }); });
+  // the list is redrawn as the chart changes: the bar follows
+  const ghObs = new MutationObserver(() => { if (ghl) ghBuild(); });
+  const ghTb = document.getElementById("group-list-tbody"); if (ghTb) ghObs.observe(ghTb, { childList: true });
   ghPaint();
   ah.append(atitle, asub, gvb);
   const abody = mk("div", "jr-pad-detbody sc-altbody");
@@ -312,11 +370,28 @@
 .sc-host #seating-grid.sc-fit .desk:not(.desk-occupied) { min-height:4.5rem; }
 .sc-host .sc-viewbtn.sc-gviewbtn { margin-left:auto; }
 .sc-host .sc-viewbtn .btn.sc-ghbtn { margin-right:8px; }
+.gh-wrap { display:flex; align-items:flex-start; gap:10px; }
+.gh-wrap > .group-list-table { flex:1; min-width:0; }
+.gh-bar { flex:none; width:34px; display:flex; flex-direction:column; align-items:stretch; gap:0; border-radius:17px; padding:0; background:color-mix(in srgb, var(--ink, #000) 6%, transparent); border:1px solid var(--line, #ccc); outline:none; }
+.gh-bar[hidden] { display:none; }
+.gh-bar:focus-visible { box-shadow:0 0 0 2px var(--accent, #2b7de9); }
+.gh-arrow { flex:none; height:26px; margin:3px; border:0; border-radius:13px; box-sizing:border-box; max-height:calc(100% - 6px); background:color-mix(in srgb, var(--ink, #000) 10%, transparent); color:inherit; font-size:11px; cursor:pointer; }
+.gh-arrow:hover { background:color-mix(in srgb, #f39c12 30%, transparent); }
+.gh-track { flex:none; min-height:60px; display:flex; flex-direction:column; gap:0; overflow:hidden; cursor:grab; touch-action:none; user-select:none; padding:0 3px; box-sizing:border-box; }
+.gh-track.drag { cursor:grabbing; }
+.gh-seg { flex:1 1 0; min-height:10px; margin:1px 0; display:flex; align-items:center; justify-content:center; border-radius:8px; font:700 10px/1 system-ui, sans-serif; color:var(--ink-soft, #666); background:color-mix(in srgb, var(--ink, #000) 7%, transparent); transition:background .12s, color .12s, box-shadow .12s; }
+.gh-seg.on { background:#f39c12; color:#fff; box-shadow:0 0 0 1px #f39c12; }
+.gh-empty { text-align:center; color:var(--ink-soft, #888); }
 .group-list-table.gh-on tbody tr { transition: background .12s, box-shadow .12s; }
 .group-list-table.gh-on tbody tr.gh-hit > td { background: rgba(255,170,40,.22) !important; }
 .group-list-table.gh-on tbody tr.gh-hit > td:first-child { box-shadow: inset 4px 0 0 #f39c12; }
+[data-theme="tron-legacy"] .gh-bar { background:rgba(0,217,255,.05); border-color:rgba(0,217,255,.45); box-shadow:0 0 10px rgba(0,217,255,.2); }
+[data-theme="tron-legacy"] .gh-arrow { background:rgba(0,217,255,.12); color:#9fe9ff; }
+[data-theme="tron-legacy"] .gh-arrow:hover { background:rgba(255,140,26,.3); color:#fff; }
+[data-theme="tron-legacy"] .gh-seg { background:rgba(0,217,255,.08); color:#7fcfe0; font-family:"Share Tech Mono", ui-monospace, monospace; }
+[data-theme="tron-legacy"] .gh-seg.on { background:#ff8c1a; color:#1a0a00; box-shadow:0 0 12px #ff8c1a; }
 [data-theme="tron-legacy"] .group-list-table.gh-on tbody tr.gh-hit > td { background: rgba(255,140,26,.18) !important; color: #ffe2c4; text-shadow: 0 0 6px rgba(255,140,26,.55); }
-[data-theme="tron-legacy"] .group-list-table.gh-on tbody tr.gh-hit > td:first-child { box-shadow: inset 4px 0 0 #ff8c1a, -2px 0 10px rgba(255,140,26,.6); }
+[data-theme="tron-legacy"] .group-list-table.gh-on tbody tr.gh-hit > td:first-child { box-shadow: inset 4px 0 0 #ff8c1a; }
 .sc-host .sc-viewbtn { margin-left:10px; flex:none !important; display:inline-flex; gap:4px; }
 .sc-host .sc-viewbtn .btn { text-transform:none; letter-spacing:normal; padding:3px 9px; font-size:.75rem; }
 .sc-host .sc-expanded .sc-body { overflow:visible; }
@@ -346,7 +421,8 @@
 .sc-host .sc-altbody .group-list-section > h3, .sc-host .sc-altbody .group-list-section > .hint, .sc-host .sc-altbody .attendance-settings-header > h3 { display:none; }
 /* the old collapsible "Group Assignments" section may be saved as collapsed: in the pad it's a page of its own, always open */
 .sc-host .sc-altbody .group-list-section.ggo-collapsed > :not(.ggo-sec-head):not(h3):not(.hint) { display:revert !important; }
-.sc-host .sc-altbody .group-list-section.ggo-collapsed > .group-list-table { display:table !important; }
+.sc-host .sc-altbody .group-list-section.ggo-collapsed > .group-list-table, .sc-host .sc-altbody .group-list-section.ggo-collapsed > .gh-wrap > .group-list-table { display:table !important; }
+.sc-host .sc-altbody .group-list-section.ggo-collapsed > .gh-wrap { display:flex !important; }
 .sc-host .sc-altbody .attendance-settings-header { display:flex; justify-content:flex-end; gap:6px; margin:0 0 6px; padding:0 !important; background:none !important; border:0 !important; box-shadow:none !important; }
 .sc-host .sc-ctlbody { flex:1; min-height:0; overflow:auto; }
 .sc-host .sc-ctlsub { font-size:.78rem; }

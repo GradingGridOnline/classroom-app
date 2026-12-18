@@ -556,7 +556,8 @@
       });
       tfoot.appendChild(fr);
     }
-    if (!bar.isConnected) table.parentNode.insertBefore(bar, table);
+    const anchor = table.parentElement && table.parentElement.classList.contains("gh-wrap") ? table.parentElement : table; // (the Group highlight bar shares a row with the table)
+    if (!bar.isConnected) anchor.parentNode.insertBefore(bar, anchor);
     bar.textContent = "";
     const groups = new Map();
     computeGroupListEntries().forEach(({ student, group }) => {
