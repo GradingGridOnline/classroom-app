@@ -25,7 +25,7 @@
   };
   const KEY = "ggo-quizprint";
   const load = () => { try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { return Object.assign({}, DEFAULTS); } };
-  const save = (o) => { try { const c = Object.assign({}, o); delete c.breaks; delete c.glue; delete c.courseText; delete c.what; delete c.people; localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {} };
+  const save = (o) => { try { const c = Object.assign({}, o); delete c.breaks; delete c.glue; delete c.courseText; delete c.what; delete c.people; delete c.booklet; localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {} };
   const pbKey = (name) => "ggo-qpb:" + (name || "");
   const loadPb = (name) => { try { const v = JSON.parse(localStorage.getItem(pbKey(name)) || "{}"); return { brk: v.brk || [], glue: v.glue || [] }; } catch (e) { return { brk: [], glue: [] }; } };
   const savePb = (name, o) => { try { localStorage.setItem(pbKey(name), JSON.stringify({ brk: o.breaks, glue: o.glue })); } catch (e) {} };
@@ -163,7 +163,7 @@
     else {
       const withMs = (answers || o.what === "quiz") && o.doMarksheet; // the Printing editor's "Quiz + marksheet"
       const ms = withMs ? marksheetHtml(quiz, o, title) : "";
-      if (!answers || o.doBooklet || o.what) body += pagesHtml(quiz, o, answers || withMs, title); else body += "<i id=\"slot\"></i>";
+      if (!answers || o.doBooklet || o.what) body += pagesHtml(quiz, o, answers || withMs || !!o.booklet, title); else body += "<i id=\"slot\"></i>";
       if (o.cover && (!answers || o.doBooklet || o.what)) body = coverHtml(quiz, o, title) + body; // the cover comes first
       body += ms; // an Answer Collection's marksheet follows the booklet
     }
@@ -293,6 +293,8 @@ ${o.pageBorder ? ".pg{border:1.5px solid #000;padding:6mm}" : ""}
     extra = extra || {};
     const o = load();
     o.what = extra.what || null; o.people = extra.people || [];
+    if (extra.ms !== undefined) o.doMarksheet = !!extra.ms; // the Printing editor decides
+    o.booklet = !!extra.booklet; // no answer spaces (the answers go on a separate mark sheet)
     // The current course and its day / period, for the optional heading line.
     const course = window.CoursesModule && window.RosterModule ? CoursesModule.find(RosterModule.currentCourseId) : null;
     o.courseText = course ? [course.name, CoursesModule.scheduleLine(course)].filter(Boolean).join(" — ") : "";
@@ -318,7 +320,7 @@ ${o.pageBorder ? ".pg{border:1.5px solid #000;padding:6mm}" : ""}
     const ms = o.what === "marksheet";
     group("Contents");
     if (answers && !o.what) { row("Test booklet", chk("doBooklet")); row("Marksheet", chk("doMarksheet")); }
-    else if (o.what === "quiz") row("Mark sheet after the questions", chk("doMarksheet"));
+    else if (o.what === "quiz" && extra.ms === undefined) row("Mark sheet after the questions", chk("doMarksheet"));
     row("Title", txt("title")); if (!ms) row("Instructions", txt("instructions", true));
     if (o.courseText) row("Course & day/period line", chk("courseLine"));
     row(o.people.length ? "Name line (names printed)" : "Name / class / date line", chk("nameLine"));
@@ -355,12 +357,11 @@ ${o.pageBorder ? ".pg{border:1.5px solid #000;padding:6mm}" : ""}
     row("Between options", sel("optGap", [[1, "Tight"], [3, "Normal"], [8, "Loose"]], true));
     row("Option layout", sel("optLayout", [["vertical", "One per line"], ["inline", "Across the line"], ["cols", "Two columns"]]));
     row("Option labels", sel("marker", [["plain", "A."], ["paren", "(A)"], ["box", "☐ A"], ["bubble", "Ⓐ circled"]]));
-    if (!answers) {
-      if (o.what === "quiz") group("Without the mark sheet");
+    if (!answers && !o.booklet && !(o.what === "quiz" && o.doMarksheet)) {
       row("Answer space", sel("answerSpace", [["line", "Answer line / writing lines"], ["none", "None (circle the option)"]]));
       row("Writing lines (blanks)", numSel("blankLines", [1, 2, 3, 4, 6]));
     }
-    if (answers || o.what === "quiz") {
+    if ((answers && !o.what) || (o.what === "quiz" && o.doMarksheet)) {
       group("Mark sheet");
       row("Columns", numSel("msColumns", [1, 2, 3, 4]));
       row("Row spacing", sel("msRowGap", [[4, "Tight"], [9, "Normal"], [16, "Loose"]], true));

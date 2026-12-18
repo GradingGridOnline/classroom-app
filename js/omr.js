@@ -323,14 +323,14 @@
     let rec = newRecord(quiz, o);
     const ids = roster.map((s) => String(s.schoolId || "")), idsOk = ids.length && ids.every((x) => /^\d+$/.test(x));
     let loaded = Promise.resolve();
-    const refresh = () => { rec = newRecord(quiz, o); loaded = new Promise((r) => frame.addEventListener("load", r, { once: true })); frame.srcdoc = printHtml(quiz, rec, o); info.textContent = `${qs.length} question${qs.length === 1 ? "" : "s"} · ${geo(rec).pages} page${geo(rec).pages === 1 ? "" : "s"} per student · ${o.blank ? o.count : o.list.length} student${(o.blank ? o.count : o.list.length) === 1 ? "" : "s"}`; };
+    const refresh = () => { rec = newRecord(quiz, o); loaded = new Promise((r) => frame.addEventListener("load", r, { once: true })); frame.srcdoc = printHtml(quiz, rec, o.blank ? Object.assign({}, o, { count: 1 }) : o); info.textContent = `${qs.length} question${qs.length === 1 ? "" : "s"} · ${geo(rec).pages} page${geo(rec).pages === 1 ? "" : "s"} per sheet · ${o.blank ? `${o.count} sheet${o.count === 1 ? "" : "s"} to print (the preview shows one)` : `${o.list.length} student${o.list.length === 1 ? "" : "s"}`}`; }; // standard sheets: one in the preview, all of them printed
     side.appendChild(mk("h4", "", "Sheets"));
     if (fixed && !o.blank) side.appendChild(mk("p", "hint", `One sheet per student (${roster.length}), with their class number, name (with its pronunciation) and School ID printed and the ID bubbles filled in.`));
     if (fixed && opts.named && !roster.length) side.appendChild(mk("p", "hint", "There are no students on the roster yet, so these are standard sheets."));
     const radio = (txt, val, dis) => { const l = mk("label"), r = mk("input"); r.type = "radio"; r.name = "omr-kind"; r.checked = o.blank === val; r.disabled = !!dis; r.addEventListener("change", () => { o.blank = val; cnt.disabled = !val; refresh(); }); l.append(r, document.createTextNode(txt)); side.appendChild(l); return l; };
     if (!fixed) { radio(`One per student, name printed (${roster.length})`, false, !roster.length); radio("Blank — students fill in their School ID", true); }
     const cl = mk("label"), cnt = mk("input"); cnt.type = "number"; cnt.min = 1; cnt.max = 300; cnt.value = o.count; cnt.style.width = "70px"; cnt.disabled = !o.blank;
-    cnt.addEventListener("change", () => { o.count = Math.max(1, Math.min(300, Number(cnt.value) || 1)); refresh(); }); cl.append(document.createTextNode("Blank sheets"), cnt); if (!fixed || o.blank) side.appendChild(cl);
+    cnt.addEventListener("change", () => { o.count = Math.max(1, Math.min(300, Number(cnt.value) || 1)); refresh(); }); cl.append(document.createTextNode(fixed ? "How many to print" : "Blank sheets"), cnt); if (!fixed || o.blank) side.appendChild(cl);
     if (roster.length && !idsOk) side.appendChild(mk("p", "hint", "Some School IDs in the roster aren't all digits: blank sheets can only read digit IDs, so give out the named sheets."));
     side.appendChild(mk("h4", "", "Page"));
     const pl = mk("label"), ps = mk("select"); Object.keys(PAPER).forEach((k) => { const op = mk("option", "", k); op.value = k; ps.appendChild(op); });
@@ -341,6 +341,13 @@
     const doPrint = async () => {
       await loaded; // (a setting changed as the button was pressed: print the page that is showing now)
       quiz.omr.prints = quiz.omr.prints.filter((p) => p.key !== rec.key).concat([rec]).slice(-30); try { await ctx.save(); } catch (e) {}
+      if (o.blank && o.count > 1) { // the preview shows one standard sheet: print them all
+        const all = new Promise((r) => frame.addEventListener("load", r, { once: true }));
+        frame.srcdoc = printHtml(quiz, rec, o); await all;
+        frame.contentWindow.focus(); frame.contentWindow.print();
+        loaded = new Promise((r) => frame.addEventListener("load", r, { once: true })); frame.srcdoc = printHtml(quiz, rec, Object.assign({}, o, { count: 1 }));
+        return;
+      }
       frame.contentWindow.focus(); frame.contentWindow.print();
     };
     if (!fixed) { const pb = mk("button", "btn btn-primary", "Print"); pb.addEventListener("click", doPrint); side.appendChild(pb); }
