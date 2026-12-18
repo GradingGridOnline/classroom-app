@@ -74,7 +74,7 @@ body.pst-win .pst-box{flex:1;min-height:0}
 .pst-tile.sel{outline:2.5px solid #ff7a00;z-index:2}.pst-tile .mk{position:absolute;right:2px;top:1px;font-size:9px}
 .pst-tile.brk{border-top:3px solid #2563eb}
 .pst-selbar{position:sticky;bottom:-14px;margin:14px -14px -14px;padding:10px 14px;background:#fff;border-top:1px solid #bbb;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
-.pst-selbar .on{outline:2px solid #2563eb}
+.pst-selbar .on{outline:2px solid #2563eb}.pst-selnames{font-family:"Share Tech Mono",ui-monospace,monospace;font-size:12px;opacity:.85;max-width:40ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* ===== the datapad (as the app's pads, in Tron: Legacy colours) ===== */
 body.pst-win{background:radial-gradient(ellipse at top,#0b2233,#02080d 70%);}
 body.pst-win .pst-box{margin:10px}
@@ -170,7 +170,8 @@ body.pst-win .pst-box{margin:10px}
       footM.textContent = [what, st.what !== "quiz" ? (st.ms === "omr" ? "OMR marksheet" : "Standard marksheet") : "", p && parts.length > 1 ? p.label : ""].filter(Boolean).join(" · ");
       footR.textContent = p && p.pages ? `${p.pages.length} page${p.pages.length === 1 ? "" : "s"}${parts.length > 1 ? ` · printout ${shown + 1} of ${parts.length}` : ""}` : parts.length > 1 ? `printout ${shown + 1} of ${parts.length}` : "";
     };
-    let parts = [], shown = 0, selK = null;
+    let parts = [], shown = 0;
+    const sel = new Set(); // the blocks picked in the layout editor (Shift- or ⌘/Ctrl-click adds or removes one)
 
     const seg = (cls, items, value, onPick) => {
       const g = mk("div", `pst-seg ${cls}`);
@@ -280,38 +281,52 @@ body.pst-win .pst-box{margin:10px}
         const top = mk("div", "pst-laytop");
         top.appendChild(mk("b", "", "Question width:"));
         [[1, "Full line"], [2, "1/2"], [3, "1/3"], [4, "1/4"]].forEach(([n, t]) => { const b = mk("button", `btn btn-small ${p.cols === n ? "btn-primary" : "btn-ghost"}`, t); b.type = "button"; b.addEventListener("click", () => p.m.setDefaultWidth(n)); top.appendChild(b); });
-        top.appendChild(mk("span", "", "  ·  Click a block to change it. Pages follow the spacing and sizes chosen on the left."));
+        const allQ = mk("button", "btn btn-small btn-ghost", "Select all questions"); allQ.type = "button";
+        allQ.addEventListener("click", () => { sel.clear(); (p.pages || []).forEach((bl) => bl.forEach((b) => { if (b.t === "q") sel.add(b.k); })); drawLayout(); });
+        const none = mk("button", "btn btn-small btn-ghost", "Clear selection"); none.type = "button"; none.addEventListener("click", () => { sel.clear(); drawLayout(); });
+        top.append(allQ, none);
+        top.appendChild(mk("span", "", "  ·  Click a block to change it; hold Shift or ⌘ / Ctrl to pick several and change them together."));
         lay.appendChild(top);
         if (!p.pages) { lay.appendChild(mk("p", "", "Laying out the pages…")); return; }
         const o = p.m.opts || {}, PS = { A4: [210, 297], Letter: [215.9, 279.4], B5: [176, 250] }[o.pageSize] || [210, 297];
         const land = o.orientation === "landscape", W = (land ? PS[1] : PS[0]) - 2 * (o.margin || 18), H = (land ? PS[0] : PS[1]) - 2 * (o.margin || 18);
         const pw = 190, ph = Math.round(pw * H / W);
         const wrap = mk("div", "pst-pages");
-        let selInfo = null;
+        const picked = [];
         p.pages.forEach((blocks, pi) => {
           const pg = mk("div", "pst-page"); pg.style.width = `${pw}px`; pg.style.height = `${ph}px`;
           pg.appendChild(mk("span", "pn", `Page ${pi + 1}`));
           blocks.forEach((b) => {
-            const t = mk("div", `pst-tile t-${b.t}${b.k === selK ? " sel" : ""}${b.brk ? " brk" : ""}`, b.l || b.t);
+            const t = mk("div", `pst-tile t-${b.t}${sel.has(b.k) ? " sel" : ""}${b.brk ? " brk" : ""}`, b.l || b.t);
             Object.assign(t.style, { left: `${b.x * pw}px`, top: `${b.y * ph}px`, width: `${Math.max(6, b.ww * pw - 1)}px`, height: `${Math.max(6, b.hh * ph - 1)}px` });
             if (b.glue) t.appendChild(mk("span", "mk", "🔗"));
             t.title = `${b.l || b.t} — width: ${b.w === 1 ? "full line" : `1/${b.w}`}${b.brk ? " · starts a new page" : ""}${b.glue ? " · kept with the one before" : ""}`;
-            t.addEventListener("click", () => { selK = b.k; drawLayout(); });
-            if (b.k === selK) selInfo = { b, page: pi + 1 };
+            t.addEventListener("click", (e) => {
+              if (e.shiftKey || e.metaKey || e.ctrlKey) { if (sel.has(b.k)) sel.delete(b.k); else sel.add(b.k); } // add / remove one
+              else if (sel.size === 1 && sel.has(b.k)) sel.clear(); else { sel.clear(); sel.add(b.k); }
+              drawLayout();
+            });
+            if (sel.has(b.k)) picked.push({ b, page: pi + 1 });
             pg.appendChild(t);
           });
           wrap.appendChild(pg);
         });
         lay.appendChild(wrap);
-        if (selInfo) {
-          const { b, page } = selInfo, sb = mk("div", "pst-selbar");
-          sb.appendChild(mk("b", "", `${b.l || b.t} · page ${page}`));
+        if (picked.length) {
+          const sb = mk("div", "pst-selbar"), keys = picked.map((x) => x.b.k), one = picked.length === 1 ? picked[0] : null;
+          sb.appendChild(mk("b", "", one ? `${one.b.l || one.b.t} · page ${one.page}` : `${picked.length} selected`));
+          if (!one) sb.appendChild(mk("span", "pst-selnames", picked.map((x) => x.b.l || x.b.t).join(", ")));
           sb.appendChild(mk("span", "", "Width:"));
-          const own = ((p.m.opts || {}).wid || {})[b.k];
-          [["auto", "As the rest"], [1, "Full"], [2, "1/2"], [3, "1/3"], [4, "1/4"]].forEach(([w, t]) => { const on = own ? Number(own) === w : w === "auto"; const x = mk("button", `btn btn-small ${on ? "btn-primary" : "btn-ghost"}`, t); x.type = "button"; x.addEventListener("click", () => p.m.apply({ k: b.k, a: "wid", w })); sb.appendChild(x); });
-          const br = mk("button", `btn btn-small ${b.brk ? "btn-primary" : "btn-ghost"}`, "⤓ New page here"); br.type = "button"; br.addEventListener("click", () => p.m.apply({ k: b.k, a: "brk" }));
-          const gl = mk("button", `btn btn-small ${b.glue ? "btn-primary" : "btn-ghost"}`, "🔗 Keep with the one before"); gl.type = "button"; gl.addEventListener("click", () => p.m.apply({ k: b.k, a: "glue" }));
-          const rs = mk("button", "btn btn-small btn-ghost", "Reset"); rs.type = "button"; rs.addEventListener("click", () => p.m.apply({ k: b.k, a: "reset" }));
+          const wids = ((p.m.opts || {}).wid || {}), ownOf = (k) => wids[k];
+          [["auto", "As the rest"], [1, "Full"], [2, "1/2"], [3, "1/3"], [4, "1/4"]].forEach(([w, t]) => {
+            const on = keys.every((k) => (ownOf(k) ? Number(ownOf(k)) === w : w === "auto")); // all the picked ones have it
+            const x = mk("button", `btn btn-small ${on ? "btn-primary" : "btn-ghost"}`, t); x.type = "button";
+            x.addEventListener("click", () => p.m.apply({ k: keys, a: "wid", w })); sb.appendChild(x);
+          });
+          const allBrk = picked.every((x) => x.b.brk), allGlue = picked.every((x) => x.b.glue);
+          const br = mk("button", `btn btn-small ${allBrk ? "btn-primary" : "btn-ghost"}`, one ? "⤓ New page here" : "⤓ New page before each"); br.type = "button"; br.addEventListener("click", () => p.m.apply({ k: keys, a: "brk", on: !allBrk }));
+          const gl = mk("button", `btn btn-small ${allGlue ? "btn-primary" : "btn-ghost"}`, "🔗 Keep with the one before"); gl.type = "button"; gl.addEventListener("click", () => p.m.apply({ k: keys, a: "glue", on: !allGlue }));
+          const rs = mk("button", "btn btn-small btn-ghost", "Reset"); rs.type = "button"; rs.addEventListener("click", () => p.m.apply({ k: keys, a: "reset" }));
           sb.append(br, gl, rs);
           lay.appendChild(sb);
         }

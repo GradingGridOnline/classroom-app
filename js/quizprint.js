@@ -351,10 +351,14 @@ ${o.qBold ? ".qt{font-weight:700}" : ""}
     const refresh = () => { save(o); try { keepY = frame.contentWindow.scrollY || keepY; } catch (e) {} frame.srcdoc = build(quiz, name, o); };
     frame.addEventListener("load", () => { try { frame.contentWindow.scrollTo(0, keepY); } catch (e) {} });
     const toggle = (list, k) => { const i = list.indexOf(k); if (i >= 0) list.splice(i, 1); else list.push(k); };
+    /** A change from the layout editor (or the preview's buttons). d.k: one item or a list; d.on: set brk / glue on or off (else toggle). */
     const apply = (d) => {
-      if (d.a === "wid") { if (!d.w || d.w === "auto") delete o.wid[d.k]; else o.wid[d.k] = Number(d.w); }
-      else if (d.a === "reset") { delete o.wid[d.k]; o.breaks = o.breaks.filter((x) => x !== d.k); o.glue = o.glue.filter((x) => x !== d.k); }
-      else toggle(d.a === "glue" ? o.glue : o.breaks, d.k);
+      (Array.isArray(d.k) ? d.k : [d.k]).forEach((k) => {
+        if (d.a === "wid") { if (!d.w || d.w === "auto") delete o.wid[k]; else o.wid[k] = Number(d.w); }
+        else if (d.a === "reset") { delete o.wid[k]; o.breaks = o.breaks.filter((x) => x !== k); o.glue = o.glue.filter((x) => x !== k); }
+        else if (d.on === undefined) toggle(d.a === "glue" ? o.glue : o.breaks, k);
+        else { const list = d.a === "glue" ? o.glue : o.breaks, i = list.indexOf(k); if (d.on && i < 0) list.push(k); if (!d.on && i >= 0) list.splice(i, 1); }
+      });
       savePb(name, o); refresh();
     };
     const onMsg = (e) => {
