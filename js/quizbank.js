@@ -2632,7 +2632,7 @@
     qs.forEach((q, i) => ftr.appendChild(h("td", "", `${Math.round((100 * correctCount[i]) / count)}%`)));
     tfoot.appendChild(ftr);
     table.appendChild(tfoot);
-    container.appendChild(sendScoresBox(tool, test, quiz));
+    if (!hosted(container)) container.appendChild(sendScoresBox(tool, test, quiz)); // (in Class Material: Print / email scores is in the quiz's Results section)
     const stats = statsBox(quiz);
     container.appendChild(stats.section);
     stats.draw();

@@ -668,6 +668,7 @@
     const br = psec(grid, "Bridge", "pg-q-none", "bridge");
     if (quiz) br.appendChild(quizBridge(host, here, it, quiz, isSurvey));
     const qsHost = mk("div"); grid.appendChild(qsHost); // Questions goes here (built further down)
+    const fmHost = mk("div"); grid.appendChild(fmHost); // then Quiz Formatting (built further down)
 
     // QR forms: section 5 (built here, placed after Sharing) — one field in its own colour holding everything for the
     // quiz's forms: Counted by, each form with all its settings shown, New QR Form (as in the Presentation Calc's 4 QR Forms)
@@ -719,14 +720,16 @@
     if (!isSurvey) {
       qs.appendChild(line("Points", String(sm.total == null ? "—" : sm.total)));
     }
+    // Quiz Formatting: the student form's style, the type (how answers are collected), printing, the sheet, mark sheets, export
+    const fm = psec(fmHost, "Quiz Formatting", "pg-q-qr", "format");
     if (window.QRStyles && QRStyles.menuButton) {
-      qs.appendChild(line("Student form style", QRStyles.menuButton(() => it.style || null, async (st) => {
+      fm.appendChild(line("Student form style", QRStyles.menuButton(() => it.style || null, async (st) => {
         await c.libLoad(true); const x = c.itemById(it.id); if (!x) return;
         x.style = st || undefined; x.hash = c.hashOf(c.itemTest(x)); x.rev += 1; x.updatedAt = new Date().toISOString();
         await c.libSave(); await c.syncPass(x.id); model = null; draw(host);
       }, say, "btn btn-ghost btn-small cmq-stylebtn", { showName: true })));
     }
-    // Type · Print · Download as sheet (here rather than on the Questions page)
+    // how answers are collected (Type) · Print · Download as sheet · Mark sheets · Export
     {
       const typeSel = mk("select", "cmq-typesel");
       [["standard", "Quiz"], ["answers", "Answer Collection"], ["survey", "Research Survey"], ["formative", "Formative Survey"], ["game", "Quiz Game"]].forEach(([v, l]) => { const o = mk("option", "", l); o.value = v; typeSel.appendChild(o); });
@@ -750,21 +753,27 @@
         const names = { standard: "a Quiz", answers: "an Answer Collection", survey: "a Research Survey", formative: "a Formative Survey", game: "a Quiz Game" };
         return `“${x.name}” is now ${names[to]}.${r.waiting ? ` ${r.waiting} course(s) with an open QR code get it when the QR code closes.` : ""}`;
       }));
-      qs.appendChild(line("Type", typeSel));
+      fm.appendChild(line("Type", typeSel));
       const full = () => { const t = c.itemTest(it); ScoringModule.normalizeQuiz(t); return t; };
       const pr = b("Print", () => { const t = full(); if (window.QuizPrint) QuizPrint.open(t.quiz, t.name); }, "btn btn-ghost btn-small");
       const dl = b("Download as sheet", () => { if (window.QuizExport && QuizExport.template) QuizExport.template(full()); }, "btn btn-ghost btn-small", "A CSV of this quiz laid out for Excel (an empty quiz gives an example sheet showing what to type where). Fill it in and use “Upload quiz contents” to make a new quiz from it.");
       const both = mk("span", "cmq-btnpair"); both.append(pr, dl);
-      qs.appendChild(line("Print / sheet", both));
-      if (window.OMR) qs.appendChild(line("Paper answer sheets", b("Mark sheets", () => openMarkSheets(host, here, it, quiz, "print"), "btn btn-ghost btn-small", "Print answer sheets students fill in with a pencil, then read the scans (multiple-choice and multiple-select questions)")));
+      fm.appendChild(line("Print / sheet", both));
+      const ex = c.exportMenuItems({ courseId: c.LIB, toolId: "", id: it.id, d: { kind: c.kindKey(it.kind) } }, say);
+      if (ex.length) fm.appendChild(line("Export", c.menuButton("Export", () => ex)));
+      if (window.OMR) fm.appendChild(line("Paper answer sheets", b("Mark sheets", () => openMarkSheets(host, here, it, quiz, "print"), "btn btn-ghost btn-small", "Print answer sheets students fill in with a pencil, then read the scans (multiple-choice and multiple-select questions)")));
     }
+
+    { const order = ["Type", "Student form style", "Print / sheet", "Paper answer sheets", "Export"]; // how answers are collected first
+      [...fm.children].sort((x, y) => order.indexOf(x.firstChild && x.firstChild.textContent) - order.indexOf(y.firstChild && y.firstChild.textContent)).forEach((x) => fm.appendChild(x)); }
+    fmHost.replaceWith(fm.sec); fm.sec.querySelector(".pg-quadnum").textContent = "3"; // third, after Questions
 
     // Courses (the quiz is shared)
     qsHost.replaceWith(qs.sec); qs.sec.querySelector(".pg-quadnum").textContent = "2"; // second, after the Bridge
     const cs = psec(grid, "Sharing", "pg-q-fb", "courses", b("Use in…", act(host, () => useInCourses(it, uses, model)), "btn btn-ghost btn-small"));
     const chips = usedChips(c, it, uses); chips.firstChild.remove(); cs.appendChild(chips);
     cs.appendChild(mk("p", "hint", "A fix to the questions updates every course; each course keeps its own QR forms and answers."));
-    if (window.QuizReport && quiz) { const co = window.CoursesModule ? CoursesModule.find(RosterModule.currentCourseId) : null; cs.appendChild(QuizReport.section(quiz, { toolId: here.toolId, testId: here.id, quizName: it.name, courseName: co ? co.name : "", save: saveNow })); }
+    if (window.QuizReport && quiz) { const co = window.CoursesModule ? CoursesModule.find(RosterModule.currentCourseId) : null; rs.appendChild(QuizReport.section(quiz, { toolId: here.toolId, testId: here.id, quizName: it.name, courseName: co ? co.name : "", save: saveNow })); }
     const qrs = psec(grid, "QR Forms", "pg-q-qrm", "qrforms", b("QR Form Details", act(host, () => openPage(it, "give")), "btn btn-ghost btn-small", "Every QR form for this quiz in this course on one page"));
     qrs.appendChild(qfField);
 
@@ -788,9 +797,7 @@
     }
     foot.appendChild(b("Duplicate", act(host, () => duplicate(it)), "btn btn-ghost btn-small", "A separate quiz with the same questions (for a variation)"));
     foot.appendChild(b("Rename", act(host, () => rename(it, uses)), "btn btn-ghost btn-small"));
-    const ex = c.exportMenuItems({ courseId: c.LIB, toolId: "", id: it.id, d: { kind: c.kindKey(it.kind) } }, say);
-    if (ex.length) foot.appendChild(c.menuButton("Export", () => ex));
-    foot.appendChild(b("Delete", act(host, () => remove(it, uses, model)), "btn btn-ghost btn-small cmq-danger"));
+    foot.appendChild(b("Delete", act(host, () => remove(it, uses, model)), "btn btn-ghost btn-small cmq-danger")); // (Export: in Quiz Formatting)
     body.appendChild(foot);
     return body;
   }
