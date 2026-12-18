@@ -11,7 +11,7 @@ var storage = null;
   const FILE = "math5challenge.json", LOCAL = "ggo-math5";
 
   // ---------------------------------------------------------------- data
-  const DEFAULTS = { name: "", ops: { add: true, sub: true, mul: true, div: true }, addMax: 10, mulMax: 10, goal: 100, minutes: 5, sound: true, autoCheck: false, showFix: true, warmup: false, make10: true };
+  const DEFAULTS = { name: "", ops: { add: true, sub: true, mul: true, div: true }, addMax: 10, mulMax: 10, goal: 100, minutes: 5, sound: true, autoCheck: false, showFix: true, warmup: false, make10: true, mode: "answer", chant: null };
   let data = { v: 1, settings: Object.assign({}, DEFAULTS), attempts: [], rewards: {} };
   const S = () => data.settings;
   const normSettings = (s) => {
@@ -24,6 +24,8 @@ var storage = null;
     o.warmup = !!o.warmup;
     o.minutes = Math.max(1, Math.min(10, Math.round(Number(o.minutes) || 5)));
     o.name = String(o.name || "").slice(0, 30);
+    o.mode = o.mode === "chant" ? "chant" : "answer";
+    o.chant = normChant(s && s.chant);
     return o;
   };
   /** Both copies together: every attempt (by its start time) and every reward, from either. */
@@ -35,6 +37,9 @@ var storage = null;
     const deleted = new Set([...((a && a.deleted) || []), ...((b && b.deleted) || [])]);
     out.deleted = [...deleted];
     out.attempts = out.attempts.filter((x) => !deleted.has(x.at));
+    const seenC = new Map();
+    [a, b].forEach((d) => (d && Array.isArray(d.chants) ? d.chants : []).forEach((x) => { if (x && x.at && !seenC.has(x.at)) seenC.set(x.at, x); }));
+    out.chants = [...seenC.values()].filter((x) => !deleted.has(x.at)).sort((x, y) => (x.at < y.at ? -1 : 1));
     [a, b].forEach((d) => Object.entries((d && d.rewards) || {}).forEach(([k, v]) => { if (!out.rewards[k] || v < out.rewards[k]) out.rewards[k] = v; }));
     return out;
   }
@@ -50,7 +55,7 @@ var storage = null;
     try { local = JSON.parse(localStorage.getItem(LOCAL) || "null"); } catch (e) {}
     try { cloud = await storage.loadFile(FILE); } catch (e) { console.warn(e); }
     data = merge(local, cloud);
-    if (!cloud || JSON.stringify(cloud.attempts || []).length !== JSON.stringify(data.attempts).length) save(); else saveLocal();
+    if (!cloud || JSON.stringify(cloud.attempts || []).length !== JSON.stringify(data.attempts).length || JSON.stringify(cloud.chants || []).length !== JSON.stringify(data.chants || []).length) save(); else saveLocal();
   }
 
   // ---------------------------------------------------------------- rewards
@@ -163,6 +168,12 @@ var storage = null;
     $("best").textContent = st.tries ? `Best: ${st.bestRight} right · ${st.tries} tr${st.tries === 1 ? "y" : "ies"} so far` : "Press Start when you're ready.";
     $("b-settings").disabled = $("b-log").disabled = false;
     $("learn").hidden = false; $("tutor").hidden = true;
+    // the mode switch: 🔢 Answer the problems / 📣 Chant flashcards
+    const ch = isChant();
+    document.querySelectorAll("#modes button").forEach((b) => { b.classList.toggle("on", b.dataset.mode === (ch ? "chant" : "answer")); b.disabled = false; });
+    $("pad").hidden = ch; $("ok").hidden = ch; $("learn").hidden = ch; $("chantnext").hidden = true; $("words").hidden = true;
+    $("title").textContent = ch ? "Chanting Flashcards" : "The 5-Minute Math Challenge";
+    if (ch) drawChantIdle();
   }
   function drawProblem() {
     const p = game.cur, box = $("problem");
@@ -183,8 +194,10 @@ var storage = null;
     rafId = requestAnimationFrame(tick);
   }
   async function start(opts) {
-    if (game || tutor) return;
+    if (game || tutor || chant) return;
     tone(1, 0.01, "sine", 0.0001); // wakes the sound up (it needs a tap first)
+    if (isChant()) { startChant(); return; }
+    modesOff(true);
     if (S().warmup && !(opts && opts.skipWarm)) { runTutor(true); return; }
     $("b-settings").disabled = $("b-log").disabled = true;
     $("go").textContent = "■ Stop"; $("go").classList.add("stop");
@@ -209,6 +222,11 @@ var storage = null;
   }
   function stop() {
     if (tutor) { endTutor(); return; }
+    if (chant) {
+      if (chant.pending) { chant = null; drawIdle(); return; }
+      if (!confirm("Stop now? This try is still written in the log.")) return;
+      finishChant("stopped"); return;
+    }
     if (!game) return;
     if (game.pending) { game = null; drawIdle(); return; }
     if (!confirm("Stop now? This try is still written in the log.")) return;
@@ -267,6 +285,160 @@ var storage = null;
     showResult(att, got, before, g);
     if (perfect) { sndFanfare(true); fireworks(true); }
     else if (finished) { sndFanfare(false); fireworks(false); }
+  }
+
+  // ---------------------------------------------------------------- 📣 chanting flashcards
+  // The other mode (the switch above the problem): a card shows a whole fact with its answer ("5 − 3 = 2", and the
+  // words "five minus three equals two"); the player says it out loud, then presses Next (or Space / Enter / →).
+  // Two challenges: "As many as you can" in a set time, or "Race": a number of cards before the time runs out.
+  // Its own math (Settings → Chanting flashcards), logged in data.chants (not counted for the answer rewards).
+  const CHANT_DEF = { ops: { add: true, sub: true, mul: false, div: false }, addMax: 10, mulMax: 10, focus: 0, order: "mixed", type: "most", seconds: 60, cards: 30, raceSeconds: 120, words: true };
+  const normChant = (c) => {
+    const o = Object.assign({}, CHANT_DEF, c || {});
+    o.ops = Object.assign({}, CHANT_DEF.ops, (c && c.ops) || {});
+    if (!Object.values(o.ops).some(Boolean)) o.ops.add = true;
+    o.addMax = [10, 20, 50, 100].includes(Number(o.addMax)) ? Number(o.addMax) : 10;
+    o.mulMax = [5, 10, 12].includes(Number(o.mulMax)) ? Number(o.mulMax) : 10;
+    o.focus = Math.max(0, Math.min(12, Math.round(Number(o.focus) || 0)));
+    o.order = o.order === "order" ? "order" : "mixed";
+    o.type = o.type === "race" ? "race" : "most";
+    o.seconds = [30, 60, 120, 180, 300].includes(Number(o.seconds)) ? Number(o.seconds) : 60;
+    o.cards = Math.max(10, Math.min(100, Math.round((Number(o.cards) || 30) / 10) * 10));
+    o.raceSeconds = [30, 60, 90, 120, 180, 300, 600].includes(Number(o.raceSeconds)) ? Number(o.raceSeconds) : 120;
+    o.words = o.words !== false;
+    return o;
+  };
+  const C = () => S().chant;
+  const isChant = () => S().mode === "chant";
+  const fmtSecs = (s) => (s < 60 ? `${s} seconds` : s % 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} minutes` : `${s / 60} minute${s === 60 ? "" : "s"}`);
+  const ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+  const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+  function words(n) {
+    if (n < 20) return ONES[n];
+    if (n < 100) return TENS[Math.floor(n / 10)] + (n % 10 ? "-" + ONES[n % 10] : "");
+    return ONES[Math.floor(n / 100)] + " hundred" + (n % 100 ? " " + words(n % 100) : "");
+  }
+  const OPWORD = { "+": "plus", "−": "minus", "×": "times", "÷": "divided by" };
+  /** Every fact the chosen math gives, in order (a times table goes 7 × 1, 7 × 2, …). */
+  function chantDeck() {
+    const c = C(), f = c.focus, out = [];
+    const add = (a, sign, b, ans) => out.push({ a, b, sign, ans });
+    if (c.ops.add) { if (f && f <= c.addMax) for (let b = 0; b <= c.addMax; b++) add(f, "+", b, f + b); else if (!f) for (let a = 0; a <= c.addMax; a++) for (let b = 0; b <= c.addMax; b++) add(a, "+", b, a + b); }
+    if (c.ops.sub) { if (f && f <= c.addMax) for (let a = f; a <= c.addMax; a++) add(a, "−", f, a - f); else if (!f) for (let a = 0; a <= c.addMax; a++) for (let b = 0; b <= a; b++) add(a, "−", b, a - b); }
+    if (c.ops.mul) { const as = f ? [f] : Array.from({ length: c.mulMax }, (_, i) => i + 1); as.forEach((a) => { for (let b = 1; b <= c.mulMax; b++) add(a, "×", b, a * b); }); }
+    if (c.ops.div) { const bs = f ? [f] : Array.from({ length: c.mulMax }, (_, i) => i + 1); bs.forEach((b) => { for (let q = 1; q <= c.mulMax; q++) add(b * q, "÷", b, q); }); }
+    return out.length ? out : [{ a: 1, b: 1, sign: "+", ans: 2 }];
+  }
+  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const chantMath = () => {
+    const c = C(), ops = Object.keys(c.ops).filter((k) => c.ops[k]).map((k) => ({ add: "+", sub: "−", mul: "×", div: "÷" })[k]).join(" ");
+    return `${ops}${c.focus ? ` · only the ${c.focus}s` : ""}${c.order === "order" ? " · in order" : ""}`;
+  };
+  const chantRange = () => { const c = C(), r = []; if (c.ops.add || c.ops.sub) r.push(`+− to ${c.addMax}`); if (c.ops.mul || c.ops.div) r.push(`×÷ to ${c.mulMax}`); return r.join(" · "); };
+  /** The same challenge as now (type, time, cards, math): for "best". */
+  const sameChant = (x) => { const c = C(); return x.type === c.type && x.math === chantMath() && x.range === chantRange() && (c.type === "most" ? x.limit === c.seconds : x.goal === c.cards && x.limit === c.raceSeconds); };
+
+  let chant = null; // { pending } or { start, startAt, limitMs, goal, n, deck, i, cur, done, last }
+  function drawChantIdle() {
+    const c = C(), who = S().name ? `Ready, ${S().name}?` : "Ready?";
+    $("ready").innerHTML = "";
+    const d = mk("div", ""); d.style.fontSize = ".6em";
+    if (c.type === "most") d.append("Chant ", mk("b", "", "as many cards"), " as you can in ", mk("b", "", fmtSecs(c.seconds)), "!");
+    else d.append("Chant ", mk("b", "", `${c.cards} cards`), " in ", mk("b", "", fmtSecs(c.raceSeconds)), "!");
+    const how = mk("div", "chant-how", "Say each card out loud, then press Next (or the space bar).");
+    $("ready").append(mk("div", "", `📣 ${who}`), d, how);
+    const lim = c.type === "most" ? c.seconds : c.raceSeconds;
+    $("clock").textContent = fmtClock(lim * 1000);
+    $("num").textContent = c.type === "race" ? `0 / ${c.cards}` : "0 cards";
+    const mine = (data.chants || []).filter(sameChant);
+    if (!mine.length) $("best").textContent = "Press Start when you're ready.";
+    else if (c.type === "most") $("best").textContent = `Best: ${Math.max(...mine.map((x) => x.n))} cards · ${mine.length} tr${mine.length === 1 ? "y" : "ies"} so far`;
+    else { const done = mine.filter((x) => x.finished); $("best").textContent = done.length ? `Best time: ${fmtDur(Math.min(...done.map((x) => x.ms)))} · ${mine.length} tr${mine.length === 1 ? "y" : "ies"} so far` : `Best: ${Math.max(...mine.map((x) => x.n))} of ${c.cards} · ${mine.length} tr${mine.length === 1 ? "y" : "ies"} so far`; }
+  }
+  function drawCard() {
+    const p = chant.cur, box = $("problem");
+    box.className = "problem chantcard"; box.hidden = false; box.textContent = "";
+    box.append(mk("span", "", String(p.a)), mk("span", "op", p.sign), mk("span", "", String(p.b)), mk("span", "eq", "="), mk("span", "ans", String(p.ans)));
+    box.style.animation = "none"; void box.offsetWidth; box.style.animation = "";
+    $("words").hidden = !C().words;
+    $("words").textContent = `${words(p.a)} ${OPWORD[p.sign]} ${words(p.b)} equals ${words(p.ans)}`;
+    $("num").textContent = chant.goal ? `${chant.n} / ${chant.goal}` : `${chant.n} card${chant.n === 1 ? "" : "s"}`;
+  }
+  async function startChant() {
+    $("b-settings").disabled = $("b-log").disabled = true; modesOff(true);
+    $("go").textContent = "■ Stop"; $("go").classList.add("stop");
+    $("ready").hidden = true;
+    chant = { pending: true };
+    for (const n of ["3", "2", "1"]) {
+      if (!chant || !chant.pending) return;
+      $("count3").hidden = false; $("count3").textContent = n;
+      $("count3").style.animation = "none"; void $("count3").offsetWidth; $("count3").style.animation = "";
+      tone(n === "1" ? 660 : 440, 0.15, "sine", 0.12);
+      await new Promise((r) => setTimeout(r, 750));
+    }
+    if (!chant || !chant.pending) return;
+    $("count3").hidden = true;
+    const c = C(), base = chantDeck();
+    const deck = c.order === "order" ? base : shuffle(base.slice());
+    chant = { start: performance.now(), startAt: new Date().toISOString(), limitMs: (c.type === "most" ? c.seconds : c.raceSeconds) * 1000, goal: c.type === "race" ? c.cards : 0, n: 0, base, deck, i: 0, cur: deck[0], done: false, last: 0 };
+    $("chantnext").hidden = false; $("chantnext").disabled = false;
+    $("best").textContent = "Say it out loud, then Next ▶ (space bar).";
+    drawCard();
+    rafId = requestAnimationFrame(chantTick);
+  }
+  function chantTick() {
+    if (!chant || chant.done || chant.pending) return;
+    const left = chant.limitMs - (performance.now() - chant.start);
+    $("clock").textContent = fmtClock(left);
+    const frac = Math.max(0, left / chant.limitMs);
+    $("timefill").style.width = `${frac * 100}%`;
+    $("timebar").className = `timebar${frac < 0.15 ? " late" : frac < 0.35 ? " warn" : ""}`;
+    if (left <= 0) { finishChant("time"); return; }
+    rafId = requestAnimationFrame(chantTick);
+  }
+  function chantNext() {
+    if (!chant || chant.done || chant.pending) return;
+    const now = performance.now();
+    if (now - chant.last < 250) return; // a double tap counts once
+    chant.last = now;
+    chant.n++;
+    tone(660 + (chant.n % 5) * 60, 0.07, "sine", 0.08);
+    if (chant.goal && chant.n >= chant.goal) { finishChant("all"); return; }
+    chant.i++;
+    if (chant.i >= chant.deck.length) { chant.deck = C().order === "order" ? chant.base : shuffle(chant.base.slice()); chant.i = 0; }
+    chant.cur = chant.deck[chant.i];
+    drawCard();
+  }
+  function finishChant(why) {
+    if (!chant || chant.done) return;
+    chant.done = true; cancelAnimationFrame(rafId);
+    const c = C(), used = Math.min(chant.limitMs, performance.now() - chant.start);
+    const finished = c.type === "race" ? chant.n >= chant.goal : why === "time";
+    const mine = (data.chants || []).filter(sameChant);
+    const att = { at: chant.startAt, type: c.type, n: chant.n, goal: chant.goal || null, limit: c.type === "most" ? c.seconds : c.raceSeconds, ms: Math.round(used),
+      math: chantMath(), range: chantRange(), finished, stopped: why === "stopped" };
+    data.chants = [...(data.chants || []), att];
+    save();
+    chant = null;
+    $("chantnext").hidden = true; $("words").hidden = true;
+    drawIdle();
+    const record = c.type === "most" ? !att.stopped && mine.length && att.n > Math.max(...mine.map((x) => x.n))
+      : att.finished && mine.some((x) => x.finished) && att.ms < Math.min(...mine.filter((x) => x.finished).map((x) => x.ms));
+    const title = att.stopped ? "Stopped" : c.type === "race" ? (att.finished ? "🎆 You did them all!" : "⏰ Time's up!") : "⏰ Time's up!";
+    panel(title, (body) => {
+      const r = mk("div", "result");
+      r.append(mk("div", "big", `${att.n} card${att.n === 1 ? "" : "s"}`),
+        mk("div", "sub", c.type === "race" ? (att.finished ? `all ${att.goal} in ${fmtDur(att.ms)} (time allowed ${fmtDur(att.limit * 1000)})` : `of ${att.goal} · ${fmtDur(att.ms)}`) : `in ${fmtDur(att.ms)}`));
+      if (record) r.appendChild(mk("span", "banner", c.type === "race" ? "New best time!" : "New record!"));
+      body.appendChild(r);
+      body.appendChild(mk("p", "hint", `Math: ${att.math} (${att.range})`)).style.textAlign = "center";
+    }, (f, close) => { f.append(button("📒 Log", () => { close(); showLog(); }), button("▶ Play again", () => { close(); start(); }, "primary")); });
+    if (!att.stopped && ((c.type === "race" && att.finished) || record)) { sndFanfare(record); fireworks(record); }
+  }
+  function modesOff(off) { document.querySelectorAll("#modes button").forEach((b) => { b.disabled = off; }); }
+  function setMode(m) {
+    if (game || tutor || chant) return;
+    S().mode = m === "chant" ? "chant" : "answer"; save(); drawIdle();
   }
 
   // ---------------------------------------------------------------- the warm-up: explanation & practice
@@ -761,7 +933,7 @@ var storage = null;
         i.addEventListener("change", () => { s.ops[k] = i.checked; }); c.append(i, l); opsBox.push(c);
       });
       row("Problems", ...opsBox);
-      const sel = (vals, cur, fn, fmt) => { const x = mk("select"); vals.forEach((v) => { const o = mk("option", "", fmt ? fmt(v) : String(v)); o.value = String(v); x.appendChild(o); }); x.value = String(cur); x.addEventListener("change", () => fn(Number(x.value))); return x; };
+      const sel = (vals, cur, fn, fmt) => { const x = mk("select"); vals.forEach((v) => { const o = mk("option", "", fmt ? fmt(v) : String(v)); o.value = String(v); x.appendChild(o); }); x.value = String(cur); x.addEventListener("change", () => fn(/^\d+$/.test(x.value) ? Number(x.value) : x.value)); return x; };
       row("Add / take away with numbers up to", sel([10, 20, 50, 100], s.addMax, (v) => { s.addMax = v; }));
       row("Times / divide tables up to", sel([5, 10, 12], s.mulMax, (v) => { s.mulMax = v; }, (v) => `${v} × ${v}`));
       row("How many problems", sel([10, 20, 30, 40, 50, 60, 70, 80, 90, 100], s.goal, (v) => { s.goal = v; }));
@@ -769,7 +941,29 @@ var storage = null;
       const tg = (k, l) => { const c = mk("label", "chk"), i = mk("input"); i.type = "checkbox"; i.checked = !!s[k]; i.addEventListener("change", () => { s[k] = i.checked; }); c.append(i, l); return c; };
       row("Before the challenge", tg("warmup", "🎓 Explanation & practice first (circles show how each kind of problem works)"), tg("make10", "🔟 Include the \"Make 10\" adding trick (9 + 4 = 9 + 1 + 3 = 10 + 3)"));
       row("Extras", tg("sound", "🔊 Sounds"), tg("showFix", "Show the right answer after a mistake"), tg("autoCheck", "Check by itself when enough digits are typed"));
-      body.appendChild(mk("p", "hint", "Subtraction never goes below zero, and division always comes out even. The log keeps each try with the settings it was played with."));
+      // 📣 Chanting flashcards: its own math and challenge
+      const c = s.chant;
+      body.appendChild(mk("h3", "set-h", "📣 Chanting flashcards"));
+      const cops = [];
+      [["add", "+ Add"], ["sub", "− Take away"], ["mul", "× Times"], ["div", "÷ Divide"]].forEach(([k, l]) => {
+        const lb = mk("label", "chk"), i = mk("input"); i.type = "checkbox"; i.checked = !!c.ops[k];
+        i.addEventListener("change", () => { c.ops[k] = i.checked; }); lb.append(i, l); cops.push(lb);
+      });
+      row("Math to chant", ...cops);
+      row("Add / take away with numbers up to", sel([10, 20, 50, 100], c.addMax, (v) => { c.addMax = v; }));
+      row("Times / divide tables up to", sel([5, 10, 12], c.mulMax, (v) => { c.mulMax = v; }, (v) => `${v} × ${v}`));
+      row("Only one number", sel([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], c.focus, (v) => { c.focus = v; }, (v) => (v ? `only the ${v}s (${v} × 1, ${v} × 2, … · ${v} + 0, ${v} + 1, …)` : "any numbers")));
+      row("Order", sel(["mixed", "order"], c.order, (v) => { c.order = v; }, (v) => (v === "order" ? "In order (like a times table)" : "Mixed up")));
+      const typ = sel(["most", "race"], c.type, (v) => { c.type = v; showT(); }, (v) => (v === "race" ? "Race: a number of cards before the time runs out" : "As many as you can in the time"));
+      row("Challenge", typ);
+      const rMost = row("Time", sel([30, 60, 120, 180, 300], c.seconds, (v) => { c.seconds = v; }, fmtSecs));
+      const rCards = row("How many cards", sel([10, 20, 30, 40, 50, 60, 70, 80, 90, 100], c.cards, (v) => { c.cards = v; }));
+      const rRace = row("Time allowed", sel([30, 60, 90, 120, 180, 300, 600], c.raceSeconds, (v) => { c.raceSeconds = v; }, fmtSecs));
+      const showT = () => { rMost.hidden = c.type !== "most"; rCards.hidden = rRace.hidden = c.type !== "race"; };
+      showT();
+      const wl = mk("label", "chk"), wi = mk("input"); wi.type = "checkbox"; wi.checked = c.words !== false; wi.addEventListener("change", () => { c.words = wi.checked; }); wl.append(wi, "Show the words under each card (five minus three equals two)");
+      row("Extras", wl);
+      body.appendChild(mk("p", "hint", "Subtraction never goes below zero, and division always comes out even. The log keeps each try with the settings it was played with. Switch between the challenge and chanting with the buttons above the problem."));
     }, (f, close) => { f.append(button("Cancel", close), button("Save", () => { data.settings = normSettings(s); save(); close(); drawIdle(); }, "primary")); });
   }
 
@@ -800,6 +994,28 @@ var storage = null;
         body.appendChild(stbox);
         body.appendChild(chartSvg(A));
         body.appendChild(mk("p", "hint", "Blue line: right answers · dashed: tried · pink dot: all done in time · gold dot: perfect. The last 40 tries."));
+        const CH = data.chants || [];
+        if (CH.length) {
+          body.appendChild(mk("h3", "set-h", "📣 Chanting flashcards"));
+          const ct = mk("table", "log"), chr = mk("tr");
+          ["Date", "Time", "Challenge", "Cards", "Took", "Math", "", ""].forEach((h) => chr.appendChild(mk("th", "", h)));
+          const cth = mk("thead"); cth.appendChild(chr); ct.appendChild(cth);
+          const ctb = mk("tbody");
+          [...CH].reverse().forEach((x) => {
+            const d = new Date(x.at), tr = mk("tr");
+            tr.append(mk("td", "", d.toLocaleDateString([], { year: "numeric", month: "short", day: "numeric", weekday: "short" })), mk("td", "", d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })),
+              mk("td", "", x.type === "race" ? `${x.goal} in ${fmtDur(x.limit * 1000)}` : `most in ${fmtDur(x.limit * 1000)}`),
+              mk("td", "num big", x.type === "race" ? `${x.n}/${x.goal}` : String(x.n)), mk("td", "num", fmtDur(x.ms)), mk("td", "", `${x.math} (${x.range})`),
+              mk("td", "", x.stopped ? "■ stopped" : x.type === "race" && x.finished ? "🎆" : ""));
+            const del = mk("td"); const db = button("✕", () => {
+              if (!confirm(`Delete the chanting try from ${d.toLocaleString()}?`)) return;
+              data.chants = data.chants.filter((y) => y.at !== x.at); data.deleted = [...(data.deleted || []), x.at]; save(); draw(); drawIdle();
+            }, "danger"); db.title = "Delete this try"; db.style.padding = "2px 8px"; del.appendChild(db); tr.appendChild(del);
+            ctb.appendChild(tr);
+          });
+          ct.appendChild(ctb); body.appendChild(ct);
+          body.appendChild(mk("h3", "set-h", "🔢 The challenge"));
+        }
         if (!A.length) { body.appendChild(mk("p", "hint", "No tries yet.")); return; }
         const t = mk("table", "log"), hr = mk("tr");
         ["Date", "Time", "Tried", "Right", "%", "Took", "Problems", "", ""].forEach((h) => hr.appendChild(mk("th", "", h)));
@@ -926,14 +1142,21 @@ var storage = null;
   }
   function wire() {
     buildPad();
-    $("go").addEventListener("click", () => (game || tutor ? stop() : start()));
-    $("learn").addEventListener("click", () => { if (!game && !tutor) { tone(1, 0.01, "sine", 0.0001); runTutor(false); } });
+    $("go").addEventListener("click", () => (game || tutor || chant ? stop() : start()));
+    document.querySelectorAll("#modes button").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
+    $("chantnext").addEventListener("pointerdown", (e) => { e.preventDefault(); chantNext(); });
+    $("learn").addEventListener("click", () => { if (!game && !tutor && !chant) { tone(1, 0.01, "sine", 0.0001); runTutor(false); } });
     $("b-settings").addEventListener("click", showSettings);
     $("b-log").addEventListener("click", showLog);
     $("garage").addEventListener("click", showRewards);
     $("garage").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showRewards(); } });
     document.addEventListener("keydown", (e) => {
       if (document.querySelector(".ov")) return;
+      if (chant) {
+        if ([" ", "Enter", "ArrowRight"].includes(e.key)) { e.preventDefault(); if (!e.repeat) chantNext(); }
+        else if (e.key === "Escape") { e.preventDefault(); stop(); }
+        return;
+      }
       if (!game && !tutor) { if (e.key === "Enter" && document.activeElement === document.body) { e.preventDefault(); start(); } return; }
       if (/^[0-9]$/.test(e.key)) { e.preventDefault(); type(e.key); }
       else if (e.key === "Backspace") { e.preventDefault(); type("del"); }

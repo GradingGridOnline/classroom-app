@@ -159,6 +159,19 @@
 
     .gate { background:#fff; border-radius:22px; padding:24px; max-width:420px; margin:12vh auto 0; text-align:center; box-shadow:0 20px 60px rgba(0,0,0,.4); display:flex; flex-direction:column; gap:10px; }
     .gate input { width:100%; }
+    /* 📣 chanting flashcards */
+    .modes { display:flex; justify-content:center; gap:6px; flex-wrap:wrap; }
+    .modes button { border:0; border-radius:999px; padding:8px 16px; font-weight:900; font-size:1rem; background:#eef0fa; color:var(--soft); box-shadow:inset 0 0 0 2px #e0e3f5; }
+    .modes button.on { background:linear-gradient(90deg, #4f46e5, #db2777); color:#fff; box-shadow:none; }
+    .modes button:disabled { opacity:.5; cursor:default; }
+    .chant-how { font-size:.5em; color:var(--soft); margin-top:6px; }
+    .problem.chantcard { background:linear-gradient(160deg, #fffbeb, #fef3c7); border-radius:24px; box-shadow:inset 0 0 0 3px #fcd34d, 0 8px 20px rgba(245,158,11,.25); padding:18px 10px; animation:cardin .28s cubic-bezier(.3,1.4,.5,1); }
+    .problem.chantcard .ans { color:var(--go2); }
+    @keyframes cardin { from { transform:translateX(40px) rotate(2deg); opacity:0; } }
+    .words { text-align:center; font-size:clamp(1.2rem, 4vw, 2rem); font-weight:800; color:var(--soft); margin-top:-4px; }
+    .chantnext { align-self:center; border:0; border-radius:22px; padding:18px 60px; font-size:clamp(1.8rem, 6vw, 2.6rem); font-weight:900; color:#fff; background:linear-gradient(180deg, #60a5fa, #2563eb); box-shadow:0 6px 0 #1e40af, 0 12px 26px rgba(37,99,235,.4); touch-action:manipulation; }
+    .chantnext:active { transform:translateY(4px); box-shadow:0 2px 0 #1e40af; }
+    .panel h3.set-h { margin:8px 0 0; padding-top:10px; border-top:2px solid var(--line); }
     @media (max-width:600px) { .meters { grid-template-columns:1fr auto; } .tally { grid-column:1 / -1; justify-content:center; } }
   </style>
 </head>
@@ -186,11 +199,14 @@
         <div class="clock" id="clock">5:00</div>
         <div class="tally"><span class="tag" id="num">0 / 100</span><span class="tag ok" id="ok">✓ 0</span></div>
       </div>
+      <div class="modes" id="modes" role="group" aria-label="Game"><button type="button" data-mode="answer">🔢 Challenge</button><button type="button" data-mode="chant">📣 Chanting flashcards</button></div>
       <div id="ready" class="ready"></div>
       <div id="count3" class="count3" hidden></div>
       <div id="problem" class="problem" hidden></div>
       <div id="tutor" class="tutor" hidden></div>
+      <div id="words" class="words" hidden></div>
       <div id="fix" class="fix"></div>
+      <button class="chantnext" id="chantnext" type="button" hidden>Next ▶</button>
       <div class="pad" id="pad" aria-disabled="true"></div>
       <div class="gorow"><button class="go" id="go" type="button">▶ Start</button><button class="pill learn" id="learn" type="button" title="Circles show how adding, taking away, times and dividing work — then a little practice">🎓 Explanation</button></div>
       <div class="best" id="best"></div>
@@ -205,6 +221,6 @@
   <script src="js/config.js?v=3b907427"></script>
   <script src="js/storage/storage-provider.js?v=10ffb51a"></script>
   <script src="js/storage/supabase-provider.js?v=9724a138"></script>
-  <script src="js/math5.js?v=8a4261df"></script>
+  <script src="js/math5.js?v=bf397ab1"></script>
 </body>
 </html>
