@@ -143,7 +143,7 @@
         openQr(kind, set); GGOConsole.redraw(kind); redrawMain();
       }), "btn btn-primary btn-small"));
     }
-    if (kind === "teacher") acts.appendChild(btn("Enter by hand ↑", () => { const m = document.querySelector(".pcc .pcc-p-manual"); if (m) { m.classList.remove("shut"); m.scrollIntoView({ behavior: "smooth", block: "start" }); } }, "btn btn-ghost btn-small", "The Enter-by-hand grid in the Console"));
+    if (kind === "teacher") acts.appendChild(btn("Enter by hand ↑", () => GGOConsole.focusPanel("manual"), "btn btn-ghost btn-small", "The Enter-by-hand grid (in the Console, or its own window if popped out)"));
     box.append(acts, msg);
     if (set.token && kind !== "teacher" && typeof buildPresLoginsPanel === "function") box.appendChild(buildPresLoginsPanel(S.tool, p, set));
     try { const d = buildScoreSheetDetails(S.tool, p, set); d.classList.add("pcc-data"); box.appendChild(d); }

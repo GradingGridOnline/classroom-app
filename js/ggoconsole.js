@@ -21,7 +21,7 @@
   const btn = (label, fn, cls, title) => { const x = mk("button", cls || "btn btn-ghost btn-small", label); x.type = "button"; if (title) x.title = title; x.addEventListener("click", fn); return x; };
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
-  const typingIn = (box) => { const a = document.activeElement; return !!(a && box && box.contains(a) && a.matches("input, textarea, select")); };
+  const typingIn = (box) => { const a = box && box.ownerDocument ? box.ownerDocument.activeElement : document.activeElement; return !!(a && box && box.contains(a) && a.matches("input, textarea, select")); };
 
   // fit: the windows fill the screen and each scrolls on its own; otherwise the page scrolls.
   // cells: each window's place as [column, row, column span, row span] in a grid of cols × rows; w / h: the movable divider(s).
@@ -45,7 +45,7 @@
     if (!LAYOUTS[LS.layout]) LS.layout = "standard";
     LS.slots = LS.slots && typeof LS.slots === "object" ? LS.slots : {};
     LS.w = Math.min(75, Math.max(25, Number(LS.w) || 50)); LS.h = Math.min(75, Math.max(25, Number(LS.h) || 50));
-    C = { spec, LS, shut: new Set(load(`ggo-${id}-shut`, [])), auto: Number(load(`ggo-${id}-auto`, 0)) || 0, el: null, boxes: {}, timer: 0, busy: false };
+    C = { spec, LS, shut: new Set(load(`ggo-${id}-shut`, [])), auto: Number(load(`ggo-${id}-auto`, 0)) || 0, el: null, boxes: {}, pops: {}, timer: 0, busy: false };
     const el = mk("div", "pcc"); el.setAttribute("role", "dialog"); el.setAttribute("aria-label", spec.label || "Console");
     C.el = el;
     document.body.appendChild(el);
@@ -59,6 +59,7 @@
     if (!C) return;
     const was = C; C = null;
     try { if (was.spec.beforeDraw) was.spec.beforeDraw(); } catch (e) {}
+    Object.values(was.pops).forEach((pp) => { try { pp.win.close(); } catch (e) {} }); // the popped-out windows go with it
     clearInterval(was.timer);
     document.removeEventListener("keydown", onKey, true);
     was.el.remove();
@@ -139,7 +140,7 @@
       if (mids.length) { const grid = mk("div", "pcc-fields"); mids.forEach((k) => grid.appendChild(panel(k))); body.appendChild(grid); }
       if (bottom) body.appendChild(panel(bottom));
     } else slots.filter(Boolean).forEach((k) => body.appendChild(panel(k)));
-    Object.keys(C.boxes).forEach((k) => fill(k));
+    allKeys().forEach((k) => fill(k));
     if (lp) C.el.appendChild(lp);
   }
 
@@ -152,6 +153,9 @@
     const extra = mk("span", "pcc-secextra", "");
     head.append(chev, t, extra);
     const box = mk("div", "pcc-secbody");
+    const pop = btn("⧉", () => popOut(key), "btn btn-ghost btn-small pcc-popbtn", "Pop out: this section in its own window");
+    pop.setAttribute("aria-label", `Pop out ${title}`);
+    const hrow = mk("div", "pcc-headrow");
     const paint = () => { const s = sec.classList.contains("shut"); chev.textContent = fixed ? "" : s ? "▸" : "▾"; head.setAttribute("aria-expanded", String(!s)); };
     if (fixed) { head.disabled = true; head.classList.add("fixed"); } // a window that fills its place doesn't fold
     head.addEventListener("click", () => {
@@ -161,22 +165,86 @@
       store(`ggo-${C.spec.id}-shut`, [...C.shut]); paint();
     });
     paint();
+    hrow.append(head, pop);
+    sec.append(hrow, box);
+    sec.setExtra = (text) => { extra.textContent = text || ""; };
+    sec.setLive = (on) => sec.classList.toggle("pcc-live", !!on);
+    C.boxes[key] = { box, sec, pop };
+    return sec;
+  }
+  const popOf = (key) => { const pp = C && C.pops[key]; return pp && !pp.win.closed ? pp : null; };
+  const allKeys = () => [...new Set([...Object.keys(C.boxes), ...Object.keys(C.pops)])];
+  /** Draws a panel where it is shown: its own window when popped out (the Console then holds a note), else the Console. */
+  function fill(key) {
+    if (!C) return;
+    const p = C.boxes[key], pp = popOf(key);
+    if (p) {
+      p.pop.classList.toggle("btn-primary", !!pp); p.pop.classList.toggle("btn-ghost", !pp);
+      p.pop.textContent = pp ? "⧉ In its own window" : "⧉";
+    }
+    let target = p;
+    if (pp) {
+      if (p) { // a note in the Console where the section was
+        p.box.textContent = ""; p.sec.setExtra(""); p.sec.setLive(false);
+        const n = mk("div", "pcc-popnote");
+        n.append(mk("span", "", "This section is in its own window."), btn("Show it", () => { try { pp.win.focus(); } catch (e) {} }, "btn btn-primary btn-small"), btn("Bring it back", () => { try { pp.win.close(); } catch (e) {} }, "btn btn-ghost btn-small"));
+        p.box.appendChild(n);
+      }
+      target = pp;
+    }
+    if (!target) return;
+    target.box.textContent = "";
+    try { C.spec.fill(key, target.box, target.sec); } catch (err) { target.box.appendChild(mk("p", "hint", `Couldn't show this: ${err.message}`)); }
+  }
+  /** One window again (not while one of its boxes is being typed in). */
+  function redraw(key) { if (!C) return; const pp = popOf(key), p = C.boxes[key]; const live = pp || p; if (!live || typingIn(live.box)) return; fill(key); }
+  /** Every window again, except the "stable" ones. */
+  function redrawAll() { if (!C) return; allKeys().forEach((k) => { if (!(C.spec.stable || []).includes(k)) redraw(k); }); }
+  /** Brings a section into view: its own window if it's popped out, else scrolls the Console to it. */
+  function focusPanel(key) {
+    const pp = popOf(key); if (pp) { try { pp.win.focus(); } catch (e) {} return; }
+    const p = C && C.boxes[key]; if (p) { p.sec.classList.remove("shut"); p.sec.scrollIntoView({ behavior: "smooth", block: "start" }); }
+  }
+
+  // ---------------------------------------------------------------- ⧉ pop-out windows
+  /** One section in its own browser window, drawn by the same code and kept up to date; closing it brings it back. */
+  function popOut(key) {
+    if (!C) return;
+    const open0 = popOf(key); if (open0) { try { open0.win.focus(); } catch (e) {} return; }
+    const pnl = C.spec.panels.find((x) => x[0] === key); if (!pnl) return;
+    const w = window.open("", `ggo-${C.spec.id}-pop-${key}`, `width=${Math.min(1100, screen.availWidth - 60)},height=${Math.min(820, screen.availHeight - 60)},resizable=yes,scrollbars=yes`);
+    if (!w) { alert("The window was blocked. Allow pop-ups for this site and try again."); return; }
+    const d = w.document;
+    d.open(); d.write(`<!doctype html><html><head><meta charset="utf-8"><title>${pnl[1]}</title></head><body style="margin:0"></body></html>`); d.close();
+    // the page's look: its style sheets, the styles parts of the app add, and the theme
+    document.querySelectorAll('link[rel="stylesheet"]').forEach((l) => { const n = d.createElement("link"); n.rel = "stylesheet"; n.href = l.href; d.head.appendChild(n); });
+    document.querySelectorAll("style").forEach((st) => { const n = d.createElement("style"); n.textContent = st.textContent; d.head.appendChild(n); });
+    ["data-theme", "data-textsize"].forEach((a) => { const v = document.documentElement.getAttribute(a); if (v) d.documentElement.setAttribute(a, v); });
+    const dm = (t, c, x) => { const e = d.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
+    const shell = dm("div", "pcc pcc-popwin"), bar = dm("div", "pcc-bar");
+    const back = dm("button", "btn btn-ghost btn-small pcc-close", "⤺ Back to the Console"); back.type = "button"; back.title = "Close this window: the section goes back into the Console";
+    back.addEventListener("click", () => w.close());
+    bar.append(dm("span", "pcc-title", `🖥 ${pnl[1]}`), dm("span", "pcc-status", C.spec.label || "Console"), back);
+    const body = dm("div", `pcc-body pcc-l-stack${C.spec.bodyClass ? " " + C.spec.bodyClass : ""}`);
+    const sec = dm("section", `pcc-sec pcc-p-${key} ${pnl[2] || ""}`), head = dm("div", "pcc-sechead fixed"), extra = dm("span", "pcc-secextra", "");
+    head.append(dm("span", "pcc-sectitle", pnl[1]), extra);
+    const box = dm("div", "pcc-secbody");
     sec.append(head, box);
     sec.setExtra = (text) => { extra.textContent = text || ""; };
     sec.setLive = (on) => sec.classList.toggle("pcc-live", !!on);
-    C.boxes[key] = { box, sec };
-    return sec;
+    body.appendChild(sec); shell.append(bar, body); d.body.appendChild(shell);
+    C.pops[key] = { win: w, box, sec };
+    const sync = setInterval(() => { if (w.closed) { clearInterval(sync); return; } ["data-theme", "data-textsize"].forEach((a) => { const v = document.documentElement.getAttribute(a); if (v) d.documentElement.setAttribute(a, v); }); }, 1500);
+    w.addEventListener("pagehide", () => {
+      clearInterval(sync);
+      if (!C || !C.pops[key] || C.pops[key].win !== w) return;
+      try { if (C.spec.beforeDraw) C.spec.beforeDraw(); } catch (e) {} // (save what was typed there)
+      delete C.pops[key];
+      fill(key); // back into the Console
+    });
+    fill(key);
+    w.focus();
   }
-  function fill(key) {
-    const p = C && C.boxes[key];
-    if (!p) return;
-    p.box.textContent = "";
-    try { C.spec.fill(key, p.box, p.sec); } catch (err) { p.box.appendChild(mk("p", "hint", `Couldn't show this: ${err.message}`)); }
-  }
-  /** One window again (not while one of its boxes is being typed in). */
-  function redraw(key) { const p = C && C.boxes[key]; if (!p || typingIn(p.box)) return; fill(key); }
-  /** Every window again, except the "stable" ones. */
-  function redrawAll() { if (!C) return; Object.keys(C.boxes).forEach((k) => { if (!(C.spec.stable || []).includes(k)) redraw(k); }); }
 
   // ---------------------------------------------------------------- Get all responses / Auto-refresh
   async function getAll(quiet) {
@@ -272,6 +340,6 @@
     if (L.rows === 2 && L.h) C.body.style.gridTemplateRows = `${C.LS.h}fr ${100 - C.LS.h}fr`;
   }
 
-  const api = { redraw, redrawAll, status, close, draw, isOpen: () => !!C, spec: () => C && C.spec, el: () => C && C.el };
+  const api = { redraw, redrawAll, status, close, draw, focusPanel, popOut, isOpen: () => !!C, spec: () => C && C.spec, el: () => C && C.el };
   window.GGOConsole = { open, ...api, LAYOUTS };
 })();
