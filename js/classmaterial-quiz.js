@@ -64,7 +64,7 @@
   // View: normal (the quizzes listed full width, in the index's style; each opens its sections underneath) or
   // focused (the index beside the picked quiz's information). Each quiz's sections are coloured tabs under it.
   const QVIEWS = [["normal", "Expanded view", "Every quiz listed full width; its coloured tabs open its sections underneath"], ["focused", "Focused view", "The index beside the picked quiz's information"]];
-  let qview = "normal"; try { const v = localStorage.getItem("ggo-cmq-view2"); if (QVIEWS.some((x) => x[0] === v)) qview = v; } catch (e) {}
+  let qview = "focused"; // (the Expanded view is gone; the 🖥 Console takes its place)
   function setQView(k, host) { qview = k; try { localStorage.setItem("ggo-cmq-view2", k); } catch (e) {} draw(host, true); }
   const tabOpen = new Map(); // entry ("courseId|libId", "up|testId") -> its open tab (a section key); "" = closed
   function qviewMenu(host) {
@@ -265,7 +265,7 @@
 
   // ---------- drawing: the pad ----------
   let statusEl = null, model = null, pendingHost = null, shut = new Set();
-  const say = (t) => { note = t || ""; if (statusEl) statusEl.textContent = note; };
+  const say = (t) => { note = t || ""; if (statusEl) statusEl.textContent = note; if (QC && note && window.GGOConsole) GGOConsole.status(note); };
   const act = (host, fn) => async () => { try { const m = await fn(); if (m) note = m; else if (m === "") return; if (m !== null) model = null; await draw(host, m === null); } catch (e) { say(`Couldn't do that: ${e.message}`); } };
   const b = (label, fn, cls, title) => { const x = mk("button", cls || "btn btn-ghost btn-small", label); x.type = "button"; if (title) x.title = title; x.addEventListener("click", (e) => { e.stopPropagation(); fn(); }); return x; };
   const pct = (x) => (x == null ? "—" : `${Math.round(x)}%`);
@@ -1069,7 +1069,7 @@
     const db0 = host && host.querySelector(".jr-pad-detbody"), rows0 = host && host.querySelector(".jr-pad-rows");
     const keep = screen0 ? { h: screen0.style.height, det: db0 ? db0.scrollTop : 0, rows: rows0 ? rows0.scrollTop : 0, y: window.scrollY, hh: host.offsetHeight } : null;
     if (keep) host.style.minHeight = `${keep.hh}px`;
-    try { await drawPad(host, keepModel); }
+    try { await drawPad(host, keepModel); qcFollow(); }
     finally {
       if (host) host.style.minHeight = "";
       if (keep && host) {
@@ -1080,6 +1080,72 @@
       }
     }
   }
+  // ---------------------------------------------------------------- 🖥 Console (full screen, for running a quiz in class)
+  // Its windows are the quiz's own sections (QR Forms, Results, Questions, Quiz Formatting, Bridge, Sharing), built exactly
+  // as in the pad, so every button does the same; after each change the pad redraws and the Console follows.
+  let QC = null; // { host, libId, cache }
+  const QPANELS = [["qrforms", "QR Forms", "pg-q-qrm"], ["results", "Results", "pg-q-text"], ["questions", "Questions", "pg-q-photo"], ["format", "Quiz Formatting", "pg-q-qr"], ["bridge", "Bridge", "pg-q-none"], ["courses", "Sharing", "pg-q-fb"]];
+  /** The quiz's sections, freshly built (shared by every window drawn in the same moment). */
+  function qcParts() {
+    if (QC.cache) return QC.cache;
+    const c = core(), it = c && c.itemById(QC.libId);
+    if (!it || !model) return null;
+    const rows = model.rows.filter((r) => r.d.kind !== "test"), uses = rows.filter((r) => r.d.libId === it.id);
+    const keepMeta = metaOpen; metaOpen = null; // the Console shows the sections, not the Quiz game settings
+    let parts; try { parts = splitDet(detail(QC.host, c, it, uses)); } finally { metaOpen = keepMeta; }
+    QC.cache = { it, tabs: parts.tabs };
+    Promise.resolve().then(() => { if (QC) QC.cache = null; });
+    return QC.cache;
+  }
+  function openQuizConsole(host, libId) {
+    QC = { host, libId, cache: null };
+    GGOConsole.open({
+      id: "qcc", label: "Quiz Console", bodyClass: "cmq-host qts-root cmq-console",
+      panels: QPANELS.map(([k, t, col]) => [k, t, `pcc-field cmq-pq ${col}`]),
+      defaults: {
+        standard: ["qrforms", "results", "questions", "format", "courses"], stack: ["qrforms", "results", "questions", "format", "courses"],
+        quad: ["qrforms", "results", "questions", "format"], mainside: ["results", "qrforms", "questions"], topthree: ["results", "qrforms", "questions", "format"],
+        three: ["qrforms", "results", "questions"], two: ["qrforms", "results"],
+      },
+      picker: () => {
+        const c = core(), list = ((c && c.getLib().items) || []).filter((x) => hereOf(x.id)).sort((a, z) => String(a.name).localeCompare(String(z.name)));
+        return { label: "Quiz", options: list.map((x) => [x.id, x.name || "(untitled)"]), value: QC.libId,
+          onChange: (v) => { QC.libId = v; sel = v; selCourse = live(); QC.cache = null; GGOConsole.draw(); draw(host, true); } };
+      },
+      fill: (key, box, sec) => {
+        const P = qcParts();
+        if (!P) { box.appendChild(mk("p", "hint", "That quiz isn't in this course any more.")); return; }
+        const t = P.tabs.find((x) => x.key === key);
+        if (!t) { box.appendChild(mk("p", "hint", "Nothing to show here for this quiz.")); return; }
+        if (t.btns.length) { const r = mk("div", "pcc-row pcc-acts"); t.btns.forEach((x) => r.appendChild(x)); box.appendChild(r); }
+        while (t.body.firstChild) box.appendChild(t.body.firstChild);
+        const h = hereOf(QC.libId), sm = h ? QuizPage.summary(h.toolId, h.id) : null;
+        if (key === "qrforms") { const n = sm ? sm.openForms.length : 0; sec.setExtra(n ? `● QR open (${n})` : "no QR code open"); sec.setLive(n > 0); }
+        if (key === "results" && sm) sec.setExtra(`${sm.students} answered${!sm.survey && sm.avg != null ? ` · avg ${pct(sm.avg)}` : ""}`);
+      },
+      getAllTitle: "Copies the answers from every open QR form of this quiz",
+      getAll: async () => {
+        const h = hereOf(QC.libId), quiz = h && ScoringModule.quizOf(h.toolId, h.id);
+        const open = ((quiz && quiz.forms) || []).filter((f) => f.open && !f.paper);
+        if (!open.length) return "No QR form is open.";
+        let bad = "";
+        for (const f of open) { try { await QuizPage.getResponses(h.toolId, h.id, f.id); } catch (e) { bad = e.message; } }
+        model = null; await draw(QC.host); // (the Console follows the pad)
+        const t = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+        return bad ? `Couldn't get everything: ${bad}` : `Got responses from ${open.length} QR form${open.length === 1 ? "" : "s"} · ${t}`;
+      },
+      onClose: () => { const h = QC && QC.host; QC = null; if (h) draw(h, true); },
+    });
+  }
+  /** After the pad is drawn again: the Console shows the same (it steps aside when a quiz's page was opened). */
+  function qcFollow() {
+    if (!QC || !window.GGOConsole || !GGOConsole.isOpen()) return;
+    if (page) { GGOConsole.close(); return; } // Edit / Open / QR Form Details: show that page
+    QC.cache = null;
+    if (statusEl && statusEl.textContent) GGOConsole.status(statusEl.textContent);
+    GGOConsole.redrawAll();
+  }
+
   async function drawPad(host, keepModel) {
     const c = core();
     if (!page && hostEl) { const old = hostEl.querySelector(".cmq-page"); if (old && window.QuizPage) { const t = ScoringModule.tools.find((x) => x.type === "testbank"); QuizPage.unmount(old, t && t.id); } } // left a quiz's page
@@ -1321,7 +1387,12 @@
         if (!gm && selCourse === UPLOADS && upSel === "import") { dh.firstChild.textContent = "Upload scores"; db.appendChild(uploadDetail(host, "import")); }
         else if (!gm && selCourse === UPLOADS && upSel) dh.firstChild.textContent = "Uploaded scores";
         if (db.children.length <= 1) db.appendChild(mk("p", "hint", gm ? "Pick one in the index, or make one with “+ New Quiz Game”." : "Pick a quiz in the index, or make one with “+ New”."));
-        dh.appendChild(qviewMenu(host));
+        const hq = !gm && sel && selCourse !== UPLOADS && hereOf(sel);
+        if (hq && window.GGOConsole) { // full screen, for running the quiz in class
+          const cb = b("🖥 Console", () => openQuizConsole(host, sel), "btn btn-primary btn-small cmq-consolebtn", "Full screen, for running this quiz in class: its QR forms, results, questions… in windows you arrange");
+          dh.style.display = "flex"; dh.style.alignItems = "center"; cb.style.marginLeft = "auto";
+          dh.appendChild(cb);
+        }
       }
       det.appendChild(db);
       screen.append(list, det);

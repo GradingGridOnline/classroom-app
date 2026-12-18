@@ -1554,3 +1554,9 @@ html.pcc-open, html.pcc-open body { overflow: hidden; }
 [data-theme="tron-legacy"] .pcc-mini-manual { background: #00d9ff !important; } [data-theme="tron-legacy"] .pcc-mini-teacher { background: #2ee6c4 !important; } [data-theme="tron-legacy"] .pcc-mini-audience { background: #b48cff !important; } [data-theme="tron-legacy"] .pcc-mini-peer { background: #ff9a5c !important; } [data-theme="tron-legacy"] .pcc-mini-scores { background: #6ee7a0 !important; }
 .pcc-layslider { display: grid; grid-template-columns: 9em 1fr 3em; gap: 10px; align-items: center; margin: 4px 0; font-size: 0.9rem; }
 .pcc-laypanel > .btn:last-child { margin-top: 12px; }
+
+/* the Quiz Console's windows take their section's colour */
+.pcc-field.cmq-pq { --qf: var(--qc); }
+.pcc .cmq-pq.pg-q-none { --qc: #2f5233; } [data-theme="tron-legacy"] .pcc .cmq-pq.pg-q-none { --qc: #00d9ff; }
+.pcc .cmq-pq.pg-q-qrm { --qc: #2f6fd1; } [data-theme="tron-legacy"] .pcc .cmq-pq.pg-q-qrm { --qc: #4f8bff; }
+.cmq-consolebtn { white-space: nowrap; }
