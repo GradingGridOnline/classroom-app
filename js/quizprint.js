@@ -1,5 +1,8 @@
 // Print dialog for quizzes / answer collections / surveys: window.QuizPrint.open(quiz, name).
-// Quiz & surveys print one question sheet; an Answer Collection prints a test booklet and/or a matching marksheet.
+// QuizPrint.mount(side, frame, quiz, name, { what, people }) puts the options and the preview into a box of your own
+// (the Printing editor): what = "quiz" (the questions; an Answer Collection's booklet, optionally with its mark sheet after it)
+// or "marksheet" (a write-in answer sheet for any quiz); people = [{ n: name, c: class #, s: School ID }] prints one copy per
+// student with their name filled in (none: the standard name / class / date line).
 (function () {
   const esc = (s) => String(s === undefined || s === null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const FONTS = [
@@ -22,7 +25,7 @@
   };
   const KEY = "ggo-quizprint";
   const load = () => { try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { return Object.assign({}, DEFAULTS); } };
-  const save = (o) => { try { const c = Object.assign({}, o); delete c.breaks; delete c.glue; delete c.courseText; localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {} };
+  const save = (o) => { try { const c = Object.assign({}, o); delete c.breaks; delete c.glue; delete c.courseText; delete c.what; delete c.people; localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {} };
   const pbKey = (name) => "ggo-qpb:" + (name || "");
   const loadPb = (name) => { try { const v = JSON.parse(localStorage.getItem(pbKey(name)) || "{}"); return { brk: v.brk || [], glue: v.glue || [] }; } catch (e) { return { brk: [], glue: [] }; } };
   const savePb = (name, o) => { try { localStorage.setItem(pbKey(name), JSON.stringify({ brk: o.breaks, glue: o.glue })); } catch (e) {} };
@@ -155,10 +158,14 @@
     const answers = quiz.kind === "answers";
     const title = o.title.trim() || name || "Quiz";
     let body = "";
-    const ms = answers && o.doMarksheet ? marksheetHtml(quiz, o, title) : "";
-    if (!answers || o.doBooklet) body += pagesHtml(quiz, o, answers, title); else body += "<i id=\"slot\"></i>";
-    if (o.cover && (!answers || o.doBooklet)) body = coverHtml(quiz, o, title) + body; // the cover comes first
-    body += ms; // an Answer Collection's marksheet follows the booklet
+    const what = o.what || "quiz";
+    if (what === "marksheet") body = "<i id=\"slot\"></i>" + marksheetHtml(quiz, o, title); // the answer sheet alone
+    else {
+      const ms = answers && o.doMarksheet ? marksheetHtml(quiz, o, title) : "";
+      if (!answers || o.doBooklet || o.what) body += pagesHtml(quiz, o, answers, title); else body += "<i id=\"slot\"></i>";
+      if (o.cover && (!answers || o.doBooklet || o.what)) body = coverHtml(quiz, o, title) + body; // the cover comes first
+      body += ms; // an Answer Collection's marksheet follows the booklet
+    }
     // text, lines and boxes of one item stay together on one page (flex containers can't break pages cleanly, so print uses block layout)
     const sepCss = { none: "", line: ".q{border-bottom:1px solid #444;padding-bottom:6px}", dotted: ".q{border-bottom:1px dotted #444;padding-bottom:6px}", box: ".q{border:1px solid #444;padding:6px 9px;border-radius:3px}" }[o.separator] || "";
     return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
@@ -192,7 +199,8 @@ ${o.pageBorder ? ".pg{border:1.5px solid #000;padding:6mm}" : ""}
 .blk.fb::before{content:"\\2913 page break";position:absolute;left:0;top:-1.1em;font:10px Arial,sans-serif;color:#2563eb}
 @media screen{body{background:#cfcfcf;padding:10px}.page{background:#fff;width:${W}mm;margin:0 auto 14px;padding:${o.margin}mm;box-shadow:0 1px 6px rgba(0,0,0,.4)}.plabel{width:${W}mm;margin:0 auto 3px;font:12px Arial,sans-serif;color:#333}}
 @media print{.page{break-after:auto}.page~.page{break-before:page;page-break-before:always}.plabel,.ctl{display:none !important}.blk.fb::before{display:none}}
-</style></head><body><div id="all">${body}</div><script>
+.idline.named b{font-size:1.05em}
+</style></head><body><div id="all" data-people="${esc(JSON.stringify(o.people || []))}">${body}</div><script>
 // Pages are laid out here (not left to the browser): items are added one at a time and moved to the next page whole when they would not fit,
 // so the preview shows exactly what prints and no item is ever cut. Items marked data-keep stay with the item after them.
 (function(){
@@ -200,6 +208,7 @@ ${o.pageBorder ? ".pg{border:1.5px solid #000;padding:6mm}" : ""}
   function run(){
     var S=document.getElementById("src"),slot=document.getElementById("slot"),all=document.getElementById("all");
     [].slice.call(all.querySelectorAll("[data-built],.plabel")).forEach(function(e){e.remove();});
+    if(!S){finish(0);return;}
     var D=S.dataset,per=+D.per||0,cols=+D.cols||1,pn=D.pn==="1",adj=D.adj==="1",brk=JSON.parse(D.brk||"[]"),glue=JSON.parse(D.glue||"[]");
     var blocks=[].slice.call(S.children),groups=[],cur=null;
     blocks.forEach(function(b,i){
@@ -245,14 +254,28 @@ ${o.pageBorder ? ".pg{border:1.5px solid #000;padding:6mm}" : ""}
       if(!page||(g.forced&&has())||(per>0&&qn()>0&&gq>0&&qn()+gq>per))newPage();
       place(g);
     });
-    var N=pages.length;
     pages.forEach(function(p,i){var n=p.querySelector(".pn");if(n)n.textContent=i+1;});
+    finish(pages.length);
+  }
+  // page labels, and one copy per student with their name filled in (data-people)
+  function finish(N){
+    var all=document.getElementById("all");
     [].slice.call(document.querySelectorAll("[data-pages]")).forEach(function(e){e.textContent=N;});
-    var ps=[].slice.call(all.querySelectorAll(".page")),done=0;
-    ps.forEach(function(p){
-      var l=el("div","plabel");l.textContent=p.classList.contains("cover")?"Cover page":p.classList.contains("ms")?"Marksheet":"Page "+(++done)+" of "+N;
-      p.parentNode.insertBefore(l,p);
-    });
+    var people=[];try{people=JSON.parse(all.getAttribute("data-people")||"[]");}catch(e){}
+    var h=function(t){return String(t==null?"":t).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});};
+    var fill=function(root,p){
+      [].slice.call(root.querySelectorAll(".idline")).forEach(function(e){e.classList.add("named");e.innerHTML="<span>Name: <b>"+h(p.n)+"</b></span>"+(p.c?"<span>Class #: <b>"+h(p.c)+"</b></span>":"")+(p.s?"<span>ID: <b>"+h(p.s)+"</b></span>":"");});
+      [].slice.call(root.querySelectorAll(".cvn")).forEach(function(e){e.innerHTML="<div>Name: <b>"+h(p.n)+"</b></div><div>Student ID: <b>"+h(p.s)+"</b></div>";});
+    };
+    var ps=[].slice.call(all.querySelectorAll(".page"));
+    var lab=function(list,who){var done=0;list.forEach(function(p){var l=el("div","plabel");l.setAttribute("data-built","1");l.textContent=(who?who+" — ":"")+(p.classList.contains("cover")?"Cover page":p.classList.contains("ms")?"Marksheet":"Page "+(++done)+" of "+N);p.parentNode.insertBefore(l,p);});};
+    if(!people.length){lab(ps,"");return;}
+    ps.forEach(function(p){fill(p,people[0]);});
+    lab(ps,people[0].n);
+    for(var i=1;i<people.length;i++){
+      var copies=ps.map(function(p){var c=p.cloneNode(true);c.setAttribute("data-built","1");fill(c,people[i]);all.appendChild(c);return c;});
+      lab(copies,people[i].n);
+    }
   }
   document.addEventListener("click",function(e){
     var b=e.target.closest&&e.target.closest(".ctl button");if(!b)return;
@@ -264,28 +287,15 @@ ${o.pageBorder ? ".pg{border:1.5px solid #000;padding:6mm}" : ""}
 <\/script></body></html>`;
   }
 
-  function open(quiz, name) {
+  /** The options (into side) and the live preview (into frame). extra: { what: "quiz" | "marksheet", people }. Returns { print, destroy }. */
+  function mount(side, frame, quiz, name, extra) {
+    extra = extra || {};
     const o = load();
+    o.what = extra.what || null; o.people = extra.people || [];
     // The current course and its day / period, for the optional heading line.
     const course = window.CoursesModule && window.RosterModule ? CoursesModule.find(RosterModule.currentCourseId) : null;
     o.courseText = course ? [course.name, CoursesModule.scheduleLine(course)].filter(Boolean).join(" — ") : "";
     const answers = quiz.kind === "answers";
-    const ov = document.createElement("div");
-    ov.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;";
-    const box = document.createElement("div");
-    box.style.cssText = "background:var(--card,#fff);color:var(--ink,#111);width:min(1200px,96vw);height:92vh;border-radius:10px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 8px 40px rgba(0,0,0,.5);";
-    const bar = document.createElement("div");
-    bar.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line,#ccc);";
-    bar.innerHTML = `<b>Print ${esc(name || "")} — ${answers ? "Answer Collection (test booklet + marksheet)" : window.isSurveyKind && isSurveyKind(quiz.kind) ? "Survey" : "Quiz"}</b>`;
-    const btns = document.createElement("div"); btns.style.cssText = "display:flex;gap:8px;";
-    const printBtn = document.createElement("button"); printBtn.className = "btn btn-primary"; printBtn.textContent = "Print";
-    const closeBtn = document.createElement("button"); closeBtn.className = "btn btn-ghost"; closeBtn.textContent = "Close";
-    btns.append(printBtn, closeBtn); bar.appendChild(btns);
-    const main = document.createElement("div"); main.style.cssText = "flex:1;display:flex;min-height:0;";
-    const side = document.createElement("div"); side.style.cssText = "width:320px;overflow:auto;padding:10px 14px;border-right:1px solid var(--line,#ccc);font-size:13px;";
-    const frame = document.createElement("iframe"); frame.style.cssText = "flex:1;border:0;background:#cfcfcf;";
-    main.append(side, frame); box.append(bar, main); ov.appendChild(box); document.body.appendChild(ov);
-
     const pb = loadPb(name); o.breaks = pb.brk; o.glue = pb.glue;
     let keepY = 0;
     const refresh = () => { save(o); try { keepY = frame.contentWindow.scrollY || keepY; } catch (e) {} frame.srcdoc = build(quiz, name, o); };
@@ -304,13 +314,31 @@ ${o.pageBorder ? ".pg{border:1.5px solid #000;padding:6mm}" : ""}
     const txt = (key, area) => { const t = document.createElement(area ? "textarea" : "input"); if (!area) t.type = "text"; if (area) t.rows = 3; t.style.width = "170px"; t.value = o[key]; t.addEventListener("input", () => { o[key] = t.value; clearTimeout(t._t); t._t = setTimeout(refresh, 250); }); return t; };
     const numSel = (key, list) => sel(key, list.map((v) => [v, String(v)]), true);
 
+    const ms = o.what === "marksheet";
     group("Contents");
-    if (answers) { row("Test booklet", chk("doBooklet")); row("Marksheet", chk("doMarksheet")); }
-    row("Title", txt("title")); row("Instructions", txt("instructions", true));
+    if (answers && !o.what) { row("Test booklet", chk("doBooklet")); row("Marksheet", chk("doMarksheet")); }
+    else if (answers && o.what === "quiz") row("Add the mark sheet after the booklet", chk("doMarksheet"));
+    row("Title", txt("title")); if (!ms) row("Instructions", txt("instructions", true));
     if (o.courseText) row("Course & day/period line", chk("courseLine"));
-    row("Name / class / date line", chk("nameLine"));
-    row("Section headings", chk("showSections"));
-    if (!answers) row("Show points", chk("showPoints"));
+    row(o.people.length ? "Name line (names printed)" : "Name / class / date line", chk("nameLine"));
+    if (!ms) row("Section headings", chk("showSections"));
+    if (!answers && !ms) row("Show points", chk("showPoints"));
+    if (ms) {
+      group("Mark sheet");
+      row("Columns", numSel("msColumns", [1, 2, 3, 4]));
+      row("Row spacing", sel("msRowGap", [[4, "Tight"], [9, "Normal"], [16, "Loose"]], true));
+      row("Blank width (mm)", numSel("msBlank", [25, 40, 60, 80]));
+      row("Section titles", chk("msSections"));
+      group("Font");
+      row("Typeface", sel("font", FONTS.map((f, i) => [i, f[0]]), true));
+      row("Size (pt)", numSel("size", [8, 9, 10, 11, 12, 13, 14, 16, 18]));
+      group("Paper");
+      row("Paper", sel("pageSize", Object.keys(PAGES).map((k) => [k, k])));
+      row("Orientation", sel("orientation", [["portrait", "Portrait"], ["landscape", "Landscape"]]));
+      row("Margins (mm)", numSel("margin", [10, 15, 18, 25]));
+      refresh();
+      return { print: () => { frame.contentWindow.focus(); frame.contentWindow.print(); }, destroy: () => window.removeEventListener("message", onMsg) };
+    }
     group("Cover page");
     row("Add a cover page", chk("cover"));
     row("Title", chk("coverTitle")); row("Course & day/period", chk("coverCourse")); row("Name / ID lines", chk("coverName")); row("Date line", chk("coverDate"));
@@ -329,7 +357,7 @@ ${o.pageBorder ? ".pg{border:1.5px solid #000;padding:6mm}" : ""}
     if (!answers) {
       row("Answer space", sel("answerSpace", [["line", "Answer line / writing lines"], ["none", "None (circle the option)"]]));
       row("Writing lines (blanks)", numSel("blankLines", [1, 2, 3, 4, 6]));
-    } else {
+    } else if (o.doMarksheet || !o.what) {
       group("Marksheet");
       row("Columns", numSel("msColumns", [1, 2, 3, 4]));
       row("Row spacing", sel("msRowGap", [[4, "Tight"], [9, "Normal"], [16, "Loose"]], true));
@@ -351,12 +379,33 @@ ${o.pageBorder ? ".pg{border:1.5px solid #000;padding:6mm}" : ""}
     row("Between questions", sel("separator", [["none", "None"], ["line", "Line"], ["dotted", "Dotted line"], ["box", "Box around each"]]));
     row("Border around page", chk("pageBorder"));
 
-    const close = () => { window.removeEventListener("message", onMsg); ov.remove(); };
+    refresh();
+    return { print: () => { frame.contentWindow.focus(); frame.contentWindow.print(); }, destroy: () => window.removeEventListener("message", onMsg) };
+  }
+  /** The print dialog on its own (as before): the questions, or an Answer Collection's booklet and marksheet. */
+  function open(quiz, name) {
+    const answers = quiz.kind === "answers";
+    const ov = document.createElement("div");
+    ov.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;";
+    const box = document.createElement("div");
+    box.style.cssText = "background:var(--card,#fff);color:var(--ink,#111);width:min(1200px,96vw);height:92vh;border-radius:10px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 8px 40px rgba(0,0,0,.5);";
+    const bar = document.createElement("div");
+    bar.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line,#ccc);";
+    bar.innerHTML = `<b>Print ${esc(name || "")} — ${answers ? "Answer Collection (test booklet + marksheet)" : window.isSurveyKind && isSurveyKind(quiz.kind) ? "Survey" : "Quiz"}</b>`;
+    const btns = document.createElement("div"); btns.style.cssText = "display:flex;gap:8px;";
+    const printBtn = document.createElement("button"); printBtn.className = "btn btn-primary"; printBtn.textContent = "Print";
+    const closeBtn = document.createElement("button"); closeBtn.className = "btn btn-ghost"; closeBtn.textContent = "Close";
+    btns.append(printBtn, closeBtn); bar.appendChild(btns);
+    const main = document.createElement("div"); main.style.cssText = "flex:1;display:flex;min-height:0;";
+    const side = document.createElement("div"); side.style.cssText = "width:320px;overflow:auto;padding:10px 14px;border-right:1px solid var(--line,#ccc);font-size:13px;";
+    const frame = document.createElement("iframe"); frame.style.cssText = "flex:1;border:0;background:#cfcfcf;";
+    main.append(side, frame); box.append(bar, main); ov.appendChild(box); document.body.appendChild(ov);
+    const m = mount(side, frame, quiz, name, {});
+    const close = () => { m.destroy(); ov.remove(); };
     closeBtn.addEventListener("click", close);
     ov.addEventListener("mousedown", (e) => { if (e.target === ov) close(); });
-    printBtn.addEventListener("click", () => { frame.contentWindow.focus(); frame.contentWindow.print(); });
-    refresh();
+    printBtn.addEventListener("click", m.print);
   }
 
-  window.QuizPrint = { open, build };
+  window.QuizPrint = { open, mount, build };
 })();

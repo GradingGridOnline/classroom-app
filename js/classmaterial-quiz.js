@@ -579,7 +579,7 @@
       // main line: Show QR Code (Add scans); then all its settings, always shown, one labelled line each
       const actionsTd = mk("td", "pres-ds-buttons"); actionsTd.colSpan = 4;
       if (f.open) actionsTd.appendChild(b("Show QR Code", () => QuizPage.showQr(here.toolId, here.id, f.id), "btn btn-ghost btn-small"));
-      if (f.paper) actionsTd.appendChild(b("Add scans", () => openMarkSheets(host, here, it, quiz, "read", f.id), "btn btn-ghost btn-small", "Read more scanned mark sheets into this form (a student's new sheet replaces their old one)"));
+      if (f.paper) actionsTd.appendChild(b("Add scans", () => openMarkSheets(host, here, it, quiz, "scan", f.id), "btn btn-ghost btn-small", "Read more scanned mark sheets into this form (a student's new sheet replaces their old one)"));
       tr2.append(actionsTd);
       const trayTd = mk("td"); trayTd.colSpan = 4;
       const tray = mk("div", "pres-ds-tray pres-cs open pres-cs-flat"), trayIn = mk("div", "pres-ds-trayin");
@@ -667,8 +667,8 @@
     // Bridge (no colour): where the scores go
     const br = psec(grid, "Bridge", "pg-q-none", "bridge");
     if (quiz) br.appendChild(quizBridge(host, here, it, quiz, isSurvey));
-    const qsHost = mk("div"); grid.appendChild(qsHost); // Questions goes here (built further down)
-    const fmHost = mk("div"); grid.appendChild(fmHost); // then Quiz Formatting (built further down)
+    const fmHost = mk("div"); grid.appendChild(fmHost); // Quiz Formatting goes here (built further down)
+    const qsHost = mk("div"); grid.appendChild(qsHost); // then Questions (built further down)
     const qrHost = mk("div"); grid.appendChild(qrHost); // then QR Forms; Results and Sharing follow
 
     // QR forms: section 5 (built here, placed after Sharing) — one field in its own colour holding everything for the
@@ -686,7 +686,8 @@
     if (quiz) qf.appendChild(quizGateway(host, here, it, quiz, isSurvey));
     const qfBar = mk("div", "cmq-acts cmq-foot");
     qfBar.appendChild(b(forms.length ? "New QR Form" : "＋ Launch QR form", act(host, async () => { const nm = await QuizPage.newForm(here.toolId, here.id); return nm ? `“${nm}” is open.` : ""; }), sm.questions ? "btn btn-primary btn-small" : "btn btn-ghost btn-small"));
-    qf.appendChild(qfBar); // (Quiz game: on the quiz's own row in the index; Mark sheets: in Questions)
+    if (window.OMR && !isSurvey) qfBar.appendChild(b("Add OMR Marksheet", () => openMarkSheets(host, here, it, quiz, "scan"), "btn btn-ghost btn-small", "Read scanned OMR mark sheets (upload a PDF or pictures, or use a camera), check the unclear marks, and save them as a paper form here. Print the sheets in Quiz Formatting → Printing."));
+    qf.appendChild(qfBar); // (Quiz game: on the quiz's own row in the index; printing: in Quiz Formatting)
 
     // Results (the numbers are in the tiles above; here: who hasn't answered)
     const rs = psec(grid, "Results", "pg-q-text", "results", b("Open", act(host, () => openPage(it, "results")), "btn btn-ghost btn-small", "Every student's answers and score"));
@@ -756,26 +757,30 @@
       }));
       fm.appendChild(line("Type", typeSel));
       const full = () => { const t = c.itemTest(it); ScoringModule.normalizeQuiz(t); return t; };
-      const pr = b("Print", () => { const t = full(); if (window.QuizPrint) QuizPrint.open(t.quiz, t.name); }, "btn btn-ghost btn-small");
+      // Printing: the quiz, a write-in mark sheet or OMR mark sheets — names printed or standard — in one editor
+      const course = window.CoursesModule && window.RosterModule ? CoursesModule.find(RosterModule.currentCourseId) : null;
+      const pe = b("🖨 Printing editor", () => {
+        if (!window.PrintStudio) return;
+        PrintStudio.open(quiz || full().quiz, { name: it.name, courseName: course ? course.name : "", save: saveNow });
+      }, "btn btn-primary btn-small", "Print the quiz, a mark sheet students write on, or OMR mark sheets read by scanning — with each student's name printed, or standard sheets");
+      fm.appendChild(line("Printing", pe));
       const dl = b("Download as sheet", () => { if (window.QuizExport && QuizExport.template) QuizExport.template(full()); }, "btn btn-ghost btn-small", "A CSV of this quiz laid out for Excel (an empty quiz gives an example sheet showing what to type where). Fill it in and use “Upload quiz contents” to make a new quiz from it.");
-      const both = mk("span", "cmq-btnpair"); both.append(pr, dl);
-      fm.appendChild(line("Print / sheet", both));
       const ex = c.exportMenuItems({ courseId: c.LIB, toolId: "", id: it.id, d: { kind: c.kindKey(it.kind) } }, say);
-      if (ex.length) fm.appendChild(line("Export", c.menuButton("Export", () => ex)));
-      if (window.OMR) fm.appendChild(line("Paper answer sheets", b("Mark sheets", () => openMarkSheets(host, here, it, quiz, "print"), "btn btn-ghost btn-small", "Print answer sheets students fill in with a pencil, then read the scans (multiple-choice and multiple-select questions)")));
+      const exRow = mk("span", "cmq-btnpair"); if (ex.length) exRow.appendChild(c.menuButton("Export", () => ex)); exRow.appendChild(dl);
+      fm.appendChild(line("Export", exRow));
     }
 
-    { const order = ["Type", "Student form style", "Print / sheet", "Paper answer sheets", "Export"]; // how answers are collected first
+    { const order = ["Type", "Student form style", "Printing", "Export"]; // how answers are collected first
       [...fm.children].sort((x, y) => order.indexOf(x.firstChild && x.firstChild.textContent) - order.indexOf(y.firstChild && y.firstChild.textContent)).forEach((x) => fm.appendChild(x)); }
-    fmHost.replaceWith(fm.sec); fm.sec.querySelector(".pg-quadnum").textContent = "3"; // third, after Questions
+    fmHost.replaceWith(fm.sec); fm.sec.querySelector(".pg-quadnum").textContent = "2"; // second, after the Bridge
 
     // Courses (the quiz is shared)
-    qsHost.replaceWith(qs.sec); qs.sec.querySelector(".pg-quadnum").textContent = "2"; // second, after the Bridge
+    qsHost.replaceWith(qs.sec); qs.sec.querySelector(".pg-quadnum").textContent = "3"; // third, after Quiz Formatting
     const cs = psec(grid, "Sharing", "pg-q-fb", "courses", b("Use in…", act(host, () => useInCourses(it, uses, model)), "btn btn-ghost btn-small"));
     const chips = usedChips(c, it, uses); chips.firstChild.remove(); cs.appendChild(chips);
     cs.appendChild(mk("p", "hint", "A fix to the questions updates every course; each course keeps its own QR forms and answers."));
     if (window.QuizReport && quiz) { const co = window.CoursesModule ? CoursesModule.find(RosterModule.currentCourseId) : null; rs.appendChild(QuizReport.section(quiz, { toolId: here.toolId, testId: here.id, quizName: it.name, courseName: co ? co.name : "", save: saveNow })); }
-    const qrs = psec(qrHost, "QR Forms", "pg-q-qrm", "qrforms", b("QR Form Details", act(host, () => openPage(it, "give")), "btn btn-ghost btn-small", "Every QR form for this quiz in this course on one page"));
+    const qrs = psec(qrHost, "QR Forms / Student Answers", "pg-q-qrm", "qrforms", b("QR Form Details", act(host, () => openPage(it, "give")), "btn btn-ghost btn-small", "Every QR form for this quiz in this course on one page"));
     qrs.appendChild(qfField);
     qrHost.replaceWith(qrs.sec); qrs.sec.querySelector(".pg-quadnum").textContent = "4"; // fourth: 1 Bridge · 2 Questions · 3 Quiz Formatting · 4 QR Forms · 5 Results · 6 Sharing
 
@@ -1084,7 +1089,7 @@
   // Its windows are the quiz's own sections (QR Forms, Results, Questions, Quiz Formatting, Bridge, Sharing), built exactly
   // as in the pad, so every button does the same; after each change the pad redraws and the Console follows.
   let QC = null; // { host, libId, cache }
-  const QPANELS = [["qrforms", "QR Forms", "pg-q-qrm"], ["results", "Results", "pg-q-text"], ["questions", "Questions", "pg-q-photo"], ["format", "Quiz Formatting", "pg-q-qr"], ["bridge", "Bridge", "pg-q-none"], ["courses", "Sharing", "pg-q-fb"]];
+  const QPANELS = [["qrforms", "QR Forms / Student Answers", "pg-q-qrm"], ["results", "Results", "pg-q-text"], ["questions", "Questions", "pg-q-photo"], ["format", "Quiz Formatting", "pg-q-qr"], ["bridge", "Bridge", "pg-q-none"], ["courses", "Sharing", "pg-q-fb"]];
   /** The quiz's sections, freshly built (shared by every window drawn in the same moment). */
   function qcParts() {
     if (QC.cache) return QC.cache;

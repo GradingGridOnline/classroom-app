@@ -69,13 +69,15 @@
     h += `<div class="ttl" style="left:22mm;top:15mm;width:${mm(g.W - 44)}"><b>${esc(o.title)}</b>${o.course ? ` · ${esc(o.course)}` : ""}${g.pages > 1 ? ` · page ${page + 1} of ${g.pages}` : ""}</div>`;
     if (st) h += `<div class="who" style="left:22mm;top:25mm">${st.classNumber ? `#${esc(st.classNumber)} ` : ""}<b>${esc(st.name || "")}</b> · ${esc(st.schoolId || "")}</div>`;
     else h += `<div class="who" style="left:22mm;top:25mm">Name <span class="ul" style="width:70mm"></span> Class # <span class="ul" style="width:14mm"></span></div>`;
-    h += `<div class="ins" style="left:${mm(slot ? 22 : 26 + rec.idDigits * 6 + 6)};top:${mm(slot ? 40 : 50)};width:${mm(slot ? g.W - 44 : g.W - 22 - (26 + rec.idDigits * 6 + 6))}">Fill the bubble completely with a dark pencil: <span class="ex"></span>&nbsp; Not <span class="ex2">✓</span> or <span class="ex2">✗</span>. Erase changes cleanly. Don't write near the black squares or the strip at the bottom.${rec.other.length ? `<br>Question${rec.other.length > 1 ? "s" : ""} ${rec.other.join(", ")} ${rec.other.length > 1 ? "are" : "is"} answered on the question paper.` : ""}${g.pages > 1 && !slot ? "<br>Fill in your School ID on every page." : ""}</div>`;
-    if (!slot) {
-      h += `<div class="lbl" style="left:23mm;top:42mm">School ID</div>`;
+    const sid = st ? String(st.schoolId || "") : "", pre = !!slot && /^\d+$/.test(sid) && sid.length <= rec.idDigits; // a named sheet: its ID bubbles come filled in
+    const grid = !slot || pre;
+    h += `<div class="ins" style="left:${mm(grid ? 26 + rec.idDigits * 6 + 6 : 22)};top:${mm(grid ? 50 : 40)};width:${mm(grid ? g.W - 22 - (26 + rec.idDigits * 6 + 6) : g.W - 44)}">Fill the bubble completely with a dark pencil: <span class="ex"></span>&nbsp; Not <span class="ex2">✓</span> or <span class="ex2">✗</span>. Erase changes cleanly. Don't write near the black squares or the strip at the bottom.${rec.other.length ? `<br>Question${rec.other.length > 1 ? "s" : ""} ${rec.other.join(", ")} ${rec.other.length > 1 ? "are" : "is"} answered on the question paper.` : ""}${g.pages > 1 && !slot ? "<br>Fill in your School ID on every page." : ""}</div>`;
+    if (grid) {
+      h += `<div class="lbl" style="left:23mm;top:42mm">School ID${pre ? " (filled in for you)" : ""}</div>`;
       for (let c = 0; c < rec.idDigits; c++) {
-        const p0 = g.id(c, 0);
-        h += `<i class="box" style="left:${mm(p0.x - 2.5)};top:${mm(48)}"></i>`;
-        for (let d = 0; d < 10; d++) { const p = g.id(c, d); h += `<i class="b" style="left:${mm(p.x - g.bub / 2)};top:${mm(p.y - g.bub / 2)}">${d}</i>`; }
+        const p0 = g.id(c, 0), dig = pre && c < sid.length ? Number(sid[c]) : -1;
+        h += `<i class="box" style="left:${mm(p0.x - 2.5)};top:${mm(48)}">${dig >= 0 ? dig : ""}</i>`;
+        for (let d = 0; d < 10; d++) { const p = g.id(c, d); h += `<i class="b${d === dig ? " on" : ""}" style="left:${mm(p.x - g.bub / 2)};top:${mm(p.y - g.bub / 2)}">${d}</i>`; }
       }
     }
     rec.qs.forEach((q, i) => {
@@ -99,7 +101,8 @@
 .sheet>*{position:absolute}.fid{width:${g.fs}mm;height:${g.fs}mm;background:#000}.cell{width:3.5mm;height:3.5mm;border:.2mm solid #bbb}.cell.on{background:#000;border-color:#000}
 .ttl{font-size:13pt;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.who{font-size:12pt}.ul{display:inline-block;border-bottom:.3mm solid #000;height:1em;margin:0 3mm 0 1mm}
 .ins{font-size:8.5pt;line-height:1.45;color:#222}.ex{display:inline-block;width:3.6mm;height:3.6mm;border-radius:50%;background:#000;vertical-align:-.6mm}.ex2{color:#c00;font-weight:700}
-.lbl{font-size:9pt;font-weight:700}.box{width:5mm;height:6mm;border:.3mm solid #000}
+.lbl{font-size:9pt;font-weight:700}.box{width:5mm;height:6mm;border:.3mm solid #000;display:flex;align-items:center;justify-content:center;font:bold 3.6mm/1 Arial,sans-serif;font-style:normal}
+.b.on{background:#000;color:#fff;border-color:#000}
 .b{width:${g.bub}mm;height:${g.bub}mm;border:.25mm solid #444;border-radius:50%;font:normal 2.5mm/1 Arial,sans-serif;color:#9a9a9a;display:flex;align-items:center;justify-content:center;font-style:normal}.b.sq{border-radius:.6mm}
 .qn{width:8mm;text-align:right;font-size:9pt;font-weight:700;display:flex;align-items:center;justify-content:flex-end}.all{font-size:6.5pt;color:#666;display:flex;align-items:center;white-space:nowrap}
 .vl{width:0;border-left:.2mm solid #ccc}
@@ -291,7 +294,7 @@
 .omr-main{flex:1;display:flex;min-height:0}.omr-side{width:300px;overflow:auto;padding:10px 14px;border-right:1px solid var(--line,#ccc);font-size:13px}
 .omr-side label{display:flex;align-items:center;gap:6px;margin:6px 0}.omr-side h4{margin:12px 0 4px;border-bottom:1px solid var(--line,#ccc)}
 .omr-frame{flex:1;border:0;background:#cfcfcf}.omr-read{flex:1;overflow:auto;padding:12px 16px}
-.omr-drop{border:2px dashed var(--line,#999);border-radius:8px;padding:18px;text-align:center;margin-bottom:10px}.omr-drop.over{background:rgba(37,99,235,.12)}
+.omr-drop{border:2px dashed var(--line,#999);border-radius:8px;padding:18px;text-align:center;margin-bottom:10px}.omr-drop.over{background:rgba(37,99,235,.12)}.omr-or{margin:6px 0;color:#888;font-size:12px}
 .omr-table{width:100%;border-collapse:collapse;font-size:13px}.omr-table th,.omr-table td{border-bottom:1px solid var(--line,#ddd);padding:5px 6px;text-align:left;vertical-align:middle}
 .omr-table th,.omr-table td:last-child,.omr-table td:nth-child(4){white-space:nowrap}.omr-table tr.bad td{background:rgba(220,80,40,.10)}.omr-table img.th{height:54px;cursor:zoom-in;border:1px solid #999;background:#fff}
 .omr-chips{display:flex;flex-wrap:wrap;gap:3px}.omr-chip{font:12px/1.2 monospace;border:1px solid var(--line,#aaa);border-radius:4px;padding:1px 4px;background:transparent;color:inherit;cursor:pointer}
@@ -303,13 +306,56 @@
 .omr-err{color:#c33}`;
   function addCss() { if (document.getElementById("omr-css")) return; const s = mk("style"); s.id = "omr-css"; s.textContent = CSS; document.head.appendChild(s); }
 
+  /**
+   * The OMR sheets' print options (into side) and preview (into frame). opts.named: true = one sheet per student with the
+   * name and School ID printed (its ID bubbles filled in), false = standard sheets students fill in; leave it out for the
+   * choice in the panel itself. Returns { print(): Promise }.
+   */
+  function mountPrint(side, frame, quiz, ctx, opts) {
+    addCss();
+    if (!quiz.omr || !Array.isArray(quiz.omr.prints)) quiz.omr = { prints: [] };
+    opts = opts || {};
+    const { qs } = questionsOf(quiz), roster = students();
+    if (!qs.length) { side.appendChild(mk("p", "", "This quiz has no multiple-choice questions yet — mark sheets read only multiple-choice and multiple-select answers.")); frame.srcdoc = ""; return { print: async () => {} }; }
+    const fixed = opts.named !== undefined;
+    const o = { keys: {}, blank: fixed ? !opts.named || !roster.length : !roster.length, count: 30, paper: "A4", title: ctx.quizName || "Quiz", course: ctx.courseName || "", list: roster };
+    let rec = newRecord(quiz, o);
+    const ids = roster.map((s) => String(s.schoolId || "")), idsOk = ids.length && ids.every((x) => /^\d+$/.test(x));
+    let loaded = Promise.resolve();
+    const refresh = () => { rec = newRecord(quiz, o); loaded = new Promise((r) => frame.addEventListener("load", r, { once: true })); frame.srcdoc = printHtml(quiz, rec, o); info.textContent = `${qs.length} question${qs.length === 1 ? "" : "s"} · ${geo(rec).pages} page${geo(rec).pages === 1 ? "" : "s"} per student · ${o.blank ? o.count : o.list.length} student${(o.blank ? o.count : o.list.length) === 1 ? "" : "s"}`; };
+    side.appendChild(mk("h4", "", "Sheets"));
+    if (fixed && !o.blank) side.appendChild(mk("p", "hint", `One sheet per student (${roster.length}), with the name and School ID printed and the ID bubbles filled in.`));
+    if (fixed && opts.named && !roster.length) side.appendChild(mk("p", "hint", "There are no students on the roster yet, so these are standard sheets."));
+    const radio = (txt, val, dis) => { const l = mk("label"), r = mk("input"); r.type = "radio"; r.name = "omr-kind"; r.checked = o.blank === val; r.disabled = !!dis; r.addEventListener("change", () => { o.blank = val; cnt.disabled = !val; refresh(); }); l.append(r, document.createTextNode(txt)); side.appendChild(l); return l; };
+    if (!fixed) { radio(`One per student, name printed (${roster.length})`, false, !roster.length); radio("Blank — students fill in their School ID", true); }
+    const cl = mk("label"), cnt = mk("input"); cnt.type = "number"; cnt.min = 1; cnt.max = 300; cnt.value = o.count; cnt.style.width = "70px"; cnt.disabled = !o.blank;
+    cnt.addEventListener("change", () => { o.count = Math.max(1, Math.min(300, Number(cnt.value) || 1)); refresh(); }); cl.append(document.createTextNode("Blank sheets"), cnt); if (!fixed || o.blank) side.appendChild(cl);
+    if (roster.length && !idsOk) side.appendChild(mk("p", "hint", "Some School IDs in the roster aren't all digits: blank sheets can only read digit IDs, so give out the named sheets."));
+    side.appendChild(mk("h4", "", "Page"));
+    const pl = mk("label"), ps = mk("select"); Object.keys(PAPER).forEach((k) => { const op = mk("option", "", k); op.value = k; ps.appendChild(op); });
+    ps.addEventListener("change", () => { o.paper = ps.value; refresh(); }); pl.append(document.createTextNode("Paper"), ps); side.appendChild(pl);
+    const tl = mk("label"), ti = mk("input"); ti.type = "text"; ti.value = o.title; ti.addEventListener("input", () => { o.title = ti.value; clearTimeout(ti._t); ti._t = setTimeout(refresh, 300); }); tl.append(document.createTextNode("Title"), ti); side.appendChild(tl);
+    const info = mk("p", "hint"); side.appendChild(info);
+    side.appendChild(mk("p", "hint", "Print at 100% (actual size) and don't staple over the black squares. Only multiple-choice and multiple-select questions are on the sheet. Printing again later is fine: each printing is remembered, so older sheets still read."));
+    const doPrint = async () => {
+      await loaded; // (a setting changed as the button was pressed: print the page that is showing now)
+      quiz.omr.prints = quiz.omr.prints.filter((p) => p.key !== rec.key).concat([rec]).slice(-30); try { await ctx.save(); } catch (e) {}
+      frame.contentWindow.focus(); frame.contentWindow.print();
+    };
+    if (!fixed) { const pb = mk("button", "btn btn-primary", "Print"); pb.addEventListener("click", doPrint); side.appendChild(pb); }
+    refresh();
+    return { print: doPrint };
+  }
+
+
   function open(quiz, ctx, tab) {
     addCss();
     if (!quiz.omr || !Array.isArray(quiz.omr.prints)) quiz.omr = { prints: [] };
     const ov = mk("div", "omr-ov"), box = mk("div", "omr-box"), bar = mk("div", "omr-bar");
-    bar.appendChild(mk("b", "", `Mark sheets — ${ctx.quizName || "quiz"}`));
+    const scanOnly = tab === "scan"; // "Add OMR Marksheet": reading only (printing is in Quiz Formatting → Printing)
+    bar.appendChild(mk("b", "", scanOnly ? `OMR mark sheets — ${ctx.quizName || "quiz"}: read the scans` : `Mark sheets — ${ctx.quizName || "quiz"}`));
     const tabs = mk("div", "omr-tabs"), tP = mk("button", "btn btn-ghost btn-small", "1 Print sheets"), tR = mk("button", "btn btn-ghost btn-small", "2 Read scans");
-    tabs.append(tP, tR); bar.appendChild(tabs);
+    tabs.append(tP, tR); if (!scanOnly) bar.appendChild(tabs);
     const closeB = mk("button", "btn btn-ghost btn-small", "Close"); bar.appendChild(closeB);
     const main = mk("div", "omr-main"); box.append(bar, main); ov.appendChild(box); document.body.appendChild(ov);
     const urls = [];
@@ -319,45 +365,23 @@
     tP.addEventListener("click", () => show("print")); tR.addEventListener("click", () => show("read"));
 
     function printTab() {
-      const { qs } = questionsOf(quiz), roster = students();
       const side = mk("div", "omr-side"), frame = mk("iframe", "omr-frame"); main.append(side, frame);
-      if (!qs.length) { side.appendChild(mk("p", "", "This quiz has no multiple-choice questions yet — mark sheets read only multiple-choice and multiple-select answers.")); return; }
-      const o = { keys: {}, blank: !roster.length, count: 30, paper: "A4", title: ctx.quizName || "Quiz", course: ctx.courseName || "", list: roster };
-      let rec = newRecord(quiz, o);
-      const ids = roster.map((s) => String(s.schoolId || "")), idsOk = ids.length && ids.every((x) => /^\d+$/.test(x));
-      let loaded = Promise.resolve();
-      const refresh = () => { rec = newRecord(quiz, o); loaded = new Promise((r) => frame.addEventListener("load", r, { once: true })); frame.srcdoc = printHtml(quiz, rec, o); info.textContent = `${qs.length} question${qs.length === 1 ? "" : "s"} · ${geo(rec).pages} page${geo(rec).pages === 1 ? "" : "s"} per student · ${o.blank ? o.count : o.list.length} student${(o.blank ? o.count : o.list.length) === 1 ? "" : "s"}`; };
-      side.appendChild(mk("h4", "", "Sheets"));
-      const radio = (txt, val, dis) => { const l = mk("label"), r = mk("input"); r.type = "radio"; r.name = "omr-kind"; r.checked = o.blank === val; r.disabled = !!dis; r.addEventListener("change", () => { o.blank = val; cnt.disabled = !val; refresh(); }); l.append(r, document.createTextNode(txt)); side.appendChild(l); return l; };
-      radio(`One per student, name printed (${roster.length})`, false, !roster.length);
-      radio("Blank — students fill in their School ID", true);
-      const cl = mk("label"), cnt = mk("input"); cnt.type = "number"; cnt.min = 1; cnt.max = 300; cnt.value = o.count; cnt.style.width = "70px"; cnt.disabled = !o.blank;
-      cnt.addEventListener("change", () => { o.count = Math.max(1, Math.min(300, Number(cnt.value) || 1)); refresh(); }); cl.append(document.createTextNode("Blank sheets"), cnt); side.appendChild(cl);
-      if (roster.length && !idsOk) side.appendChild(mk("p", "hint", "Some School IDs in the roster aren't all digits: blank sheets can only read digit IDs, so give out the named sheets."));
-      side.appendChild(mk("h4", "", "Page"));
-      const pl = mk("label"), ps = mk("select"); Object.keys(PAPER).forEach((k) => { const op = mk("option", "", k); op.value = k; ps.appendChild(op); });
-      ps.addEventListener("change", () => { o.paper = ps.value; refresh(); }); pl.append(document.createTextNode("Paper"), ps); side.appendChild(pl);
-      const tl = mk("label"), ti = mk("input"); ti.type = "text"; ti.value = o.title; ti.addEventListener("input", () => { o.title = ti.value; clearTimeout(ti._t); ti._t = setTimeout(refresh, 300); }); tl.append(document.createTextNode("Title"), ti); side.appendChild(tl);
-      const info = mk("p", "hint"); side.appendChild(info);
-      side.appendChild(mk("p", "hint", "Print at 100% (actual size) and don't staple over the black squares. Only multiple-choice and multiple-select questions are on the sheet. Printing again later is fine: each printing is remembered, so older sheets still read."));
-      const pb = mk("button", "btn btn-primary", "Print");
-      pb.addEventListener("click", async () => {
-        await loaded; // (a setting changed as the button was pressed: print the page that is showing now)
-        quiz.omr.prints = quiz.omr.prints.filter((p) => p.key !== rec.key).concat([rec]).slice(-30); try { await ctx.save(); } catch (e) {}
-        frame.contentWindow.focus(); frame.contentWindow.print();
-      });
-      side.appendChild(pb);
-      refresh();
+      mountPrint(side, frame, quiz, ctx);
     }
 
     function readTab() {
       const wrap = mk("div", "omr-read"); main.appendChild(wrap);
       const prints = quiz.omr.prints;
-      if (!prints.length) { wrap.appendChild(mk("p", "", "No mark sheets have been printed for this quiz yet — print them in “1 Print sheets” first.")); return; }
+      if (!prints.length) { wrap.appendChild(mk("p", "", scanOnly ? "No OMR mark sheets have been printed for this quiz yet — print them first: Quiz Formatting → Printing → OMR mark sheet." : "No mark sheets have been printed for this quiz yet — print them in “1 Print sheets” first.")); return; }
       const drop = mk("div", "omr-drop"), fi = mk("input"); fi.type = "file"; fi.multiple = true; fi.accept = ".pdf,application/pdf,image/*";
-      drop.append(mk("div", "", "Drop the scanned sheets here (a PDF from the copier, or pictures) — or "), fi);
+      // a phone or tablet: take pictures of the sheets with its camera
+      const cam = mk("input"); cam.type = "file"; cam.accept = "image/*"; cam.setAttribute("capture", "environment"); cam.multiple = true; cam.hidden = true;
+      const camB = mk("button", "btn btn-ghost btn-small", "📷 Scan with the camera"); camB.type = "button"; camB.title = "On a phone or tablet: take a picture of each sheet (flat, the whole page, the four black squares showing)";
+      camB.addEventListener("click", () => cam.click());
+      drop.append(mk("div", "", "1. Upload the scanned sheets (a PDF from the copier, or pictures) — drop them here or choose them: "), fi, mk("div", "omr-or", "or"), camB, cam);
+      const steps = mk("p", "hint", "2. The sheets are read here, in your browser. 3. Check the orange ones: click an answer to see the marks and fix it. 4. Save them to a paper form (it then works like any QR form).");
       const status = mk("p", "hint"), list = mk("div");
-      wrap.append(drop, status, list);
+      wrap.append(drop, steps, status, list);
       const roster = students(), byId = new Map(roster.map((s) => [key(s.schoolId), s]));
       const findSt = (id) => byId.get(key(id)) || roster.find((s) => /^\d+$/.test(String(s.schoolId || "")) && id && Number(s.schoolId) === Number(id)) || null;
       const rows = [], errors = [];
@@ -389,6 +413,7 @@
         render();
       }
       fi.addEventListener("change", () => addFiles([...fi.files]));
+      cam.addEventListener("change", () => { addFiles([...cam.files]).then(() => { cam.value = ""; }); });
       drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
       drop.addEventListener("dragleave", () => drop.classList.remove("over"));
       drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); addFiles([...e.dataTransfer.files]); });
@@ -504,8 +529,8 @@
       }
       render();
     }
-    show(tab === "read" && quiz.omr.prints.length ? "read" : "print");
+    show(scanOnly || (tab === "read" && quiz.omr.prints.length) ? "read" : "print");
   }
 
-  window.OMR = { open, _test: { geo, bitsOf, decodeBits, questionsOf, printHtml, newRecord, readPage } };
+  window.OMR = { open, mountPrint, _test: { geo, bitsOf, decodeBits, questionsOf, printHtml, newRecord, readPage } };
 })();
