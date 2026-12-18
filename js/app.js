@@ -6534,12 +6534,14 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
         rerender();
         window.open(`presqr.html?k=${kind}&u=${encodeURIComponent(made.url + (window.QRStyles ? QRStyles.query(set.style) : ""))}${qrCourseQuery()}`, "ggo-pres-qr", "width=480,height=620");
       }, "Opens a new form students scan; its answers are collected in this data set");
+      btns.launch.className = "btn btn-primary btn-small"; // blue
     }
     if (set.token) {
       btns.show = action(actionsTd, "Show QR Code", async () => {
         window.open(`presqr.html?k=${kind}&u=${encodeURIComponent(PresentationFormsModule.urlFor(set.token) + (window.QRStyles ? QRStyles.query(set.style) : ""))}${qrCourseQuery()}`, "ggo-pres-qr", "width=480,height=620");
         if (btns.show) btns.show.disabled = false; // no redraw: nothing flashes
       });
+      btns.show.className = "btn btn-primary btn-small"; // blue, like Launch New QR Code
       if (window.QRStyles) {
         QRStyles.ensureLoaded().catch(() => {});
         btns.style = actionsTd.appendChild(QRStyles.menuButton(() => set.style || null, (st) => { set.style = st || null; presFormsSave(); }, say));

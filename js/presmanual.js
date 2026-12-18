@@ -1,7 +1,8 @@
 // ===== Presentation Calc: type Teacher scores and comments in by hand =====
 // Adds an "Enter by hand" button to every Teacher data set in 4 QR Forms. It opens its own browser window (it stays
 // open while the rest of the app is used) with one row per group (a box for each active Teacher rubric plus a comment)
-// and a box for a comment to everyone. It saves by itself as you type; Save saves now and keeps the window open.
+// and a box for a comment to everyone. Under each comment box, a list of the ready-made phrases this form offers
+// (its phrase collections, the same as on the QR form); picking one adds it to the comment. It saves by itself as you type; Save saves now and keeps the window open.
 // What you type is stored in the data set under the respondent "manual:<name>", next to any QR answers;
 // Get Responses keeps it. Load AFTER app.js.
 (function () {
@@ -45,7 +46,8 @@ body::before { display:none !important; }
 .pm-state { font-size:.85rem; color:var(--ink-soft); }
 .pm-state.bad { color:var(--marker, #c0392b); font-weight:600; }
 input.pm-bad { outline:2px solid var(--marker, #c0392b); }
-table.roster-table td { vertical-align:top; }`;
+table.roster-table td { vertical-align:top; }
+select.pm-phrase { display:block; width:100%; min-width:180px; margin-top:4px; font:inherit; font-size:.85rem; }`;
     d.head.appendChild(st);
     const syncTheme = () => ["data-theme", "data-textsize"].forEach((a) => { const v = document.documentElement.getAttribute(a); if (v) d.documentElement.setAttribute(a, v); else d.documentElement.removeAttribute(a); });
     syncTheme();
@@ -54,6 +56,39 @@ table.roster-table td { vertical-align:top; }`;
     const btn = (label, cls, fn) => { const b = el("button", cls, label); b.type = "button"; b.addEventListener("click", fn); return b; };
     // the data set as it is now (the app may have reloaded it since the window opened)
     const liveSet = () => ScoringModule.presentationDataSets(tool.id, project.id, "teacher").find((x) => x.id === set0.id) || null;
+
+    // ready-made phrases: the collections this form offers (as on its QR form), grouped by category
+    const phraseSelects = [];
+    const phraseList = () => {
+      if (!window.PhraseBankModule) return [];
+      const set = liveSet() || set0;
+      return PhraseBankModule.forForm(ScoringModule.presentationSetPhraseCollections(project, set, "teacher"));
+    };
+    const fillPhrases = (sel) => {
+      const list = phraseList();
+      sel.textContent = ""; sel.hidden = !list.length;
+      const first = el("option", "", "＋ Add a ready-made phrase…"); first.value = ""; sel.appendChild(first);
+      const groupsByCat = new Map();
+      list.forEach((p) => { if (!groupsByCat.has(p.c)) groupsByCat.set(p.c, []); groupsByCat.get(p.c).push(p.t); });
+      groupsByCat.forEach((texts, cat) => {
+        const parent = cat ? el("optgroup") : sel; if (cat) { parent.label = cat; sel.appendChild(parent); }
+        texts.forEach((t) => { const o = el("option", "", t.length > 90 ? `${t.slice(0, 88)}…` : t); o.value = t; o.title = t; parent.appendChild(o); });
+      });
+    };
+    /** A list under a comment box: choosing a phrase adds it to the end of the comment. */
+    const phraseSelect = (ta, onInput) => {
+      const sel = el("select", "pm-phrase"); sel.setAttribute("aria-label", "Add a ready-made phrase to this comment");
+      fillPhrases(sel);
+      sel.addEventListener("change", () => {
+        const t = sel.value; sel.value = ""; if (!t) return;
+        const cur = ta.value; ta.value = cur && !/\s$/.test(cur) ? `${cur} ${t}` : cur + t;
+        onInput(ta.value);
+        ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+      });
+      phraseSelects.push(sel);
+      return sel;
+    };
+    if (window.PhraseBankModule) PhraseBankModule.ensureLoaded().then(() => phraseSelects.forEach(fillPhrases)).catch(() => {});
 
     const head = el("div", "pm-head");
     const title = el("h3", "", `Enter Teacher scores by hand — ${set0.name}`);
@@ -82,7 +117,7 @@ table.roster-table td { vertical-align:top; }`;
     const inputs = new Map(); // "g|entryId" -> its box
     const draw = () => {
       load();
-      holder.innerHTML = ""; inputs.clear();
+      holder.innerHTML = ""; inputs.clear(); phraseSelects.length = 0;
       const table = el("table", "roster-table"); table.style.width = "100%";
       const hr = el("tr"); hr.appendChild(el("th", "", "Group"));
       columns.forEach((c) => hr.appendChild(el("th", "", `${c.text} (/${c.points})`)));
@@ -104,14 +139,15 @@ table.roster-table td { vertical-align:top; }`;
         });
         const ctd = el("td"), ta = el("textarea"); ta.rows = 2; ta.style.cssText = "width:100%;min-width:180px;font:inherit;";
         ta.value = state.comments[g] || ""; ta.addEventListener("input", () => { state.comments[g] = ta.value; changed(); });
-        ctd.appendChild(ta); tr.appendChild(ctd);
+        ctd.append(ta, phraseSelect(ta, (v) => { state.comments[g] = v; changed(); })); tr.appendChild(ctd);
         tb.appendChild(tr);
       });
       holder.appendChild(table);
       const gl = el("div", "mapping-row"); gl.appendChild(el("label", "", "Comment to everyone"));
       const gta = el("textarea"); gta.rows = 2; gta.style.cssText = "width:100%;font:inherit;"; gta.value = state.global;
       gta.addEventListener("input", () => { state.global = gta.value; changed(); });
-      gl.appendChild(gta); holder.appendChild(gl);
+      const gbox = el("div"); gbox.style.flex = "1"; gbox.append(gta, phraseSelect(gta, (v) => { state.global = v; changed(); }));
+      gl.appendChild(gbox); holder.appendChild(gl);
     };
 
     const bar = el("div", "pm-bar");
@@ -199,7 +235,7 @@ table.roster-table td { vertical-align:top; }`;
     rows.forEach((tr, i) => {
       const set = sets[i]; const cell = tr.querySelector(".pres-ds-buttons");
       if (!set || !cell) return;
-      const b = mk("button", "btn btn-ghost btn-small", "Enter by hand"); b.type = "button";
+      const b = mk("button", "btn btn-primary btn-small", "Enter by hand"); b.type = "button";
       b.title = "Type Teacher scores and comments in yourself, group by group — in its own window, saved as you type";
       b.addEventListener("click", () => openWindow(tool, project, set, (saved, clamped) => afterSave(tool, project, container, saved, clamped)));
       cell.insertBefore(b, cell.firstChild);
