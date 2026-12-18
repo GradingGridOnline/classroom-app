@@ -409,13 +409,6 @@ ${o.qBold ? ".qt{font-weight:700}" : ""}
     if (o.courseText) row("Course & day/period line", chk("courseLine"));
     row(o.people.length ? "Name line (names printed)" : "Name / class / date line", chk("nameLine"));
     if (!msOnly) { row("Section headings", chk("showSections")); if (!answers) row("Show points", chk("showPoints")); }
-    if (msOnly || (answers && !o.what) || (o.what === "quiz" && o.doMarksheet)) {
-      group("Mark sheet");
-      row("Columns", numSel("msColumns", [1, 2, 3, 4]));
-      row("Row spacing", sel("msRowGap", [[4, "Tight"], [9, "Normal"], [16, "Loose"]], true));
-      row("Blank width (mm)", numSel("msBlank", [25, 40, 60, 80]));
-      row("Section titles", chk("msSections"));
-    }
     if (!msOnly) {
       group("Cover page", "A page on top of the questions. Choose a style, edit what it shows, and save it to use again.");
       row("Add a cover page", chk("cover"));
@@ -470,6 +463,14 @@ ${o.qBold ? ".qt{font-weight:700}" : ""}
       row("Page-break buttons in the preview", chk("adjust"));
       const rb = button("Clear my page breaks and widths", () => { o.breaks = []; o.glue = []; o.wid = {}; savePb(name, o); refresh(); });
       row("", rb);
+    }
+    // the marksheet's own options: last, at the bottom of the column
+    if (msOnly || (answers && !o.what) || (o.what === "quiz" && o.doMarksheet)) {
+      group("Mark sheet", "The answer sheet's own layout.");
+      row("Columns", numSel("msColumns", [1, 2, 3, 4]));
+      row("Row spacing", sel("msRowGap", [[4, "Tight"], [9, "Normal"], [16, "Loose"]], true));
+      row("Blank width (mm)", numSel("msBlank", [25, 40, 60, 80]));
+      row("Section titles", chk("msSections"));
     }
     function destroy() { win.removeEventListener("message", onMsg); }
     refresh();

@@ -75,7 +75,55 @@ body.pst-win .pst-box{flex:1;min-height:0}
 .pst-tile.brk{border-top:3px solid #2563eb}
 .pst-selbar{position:sticky;bottom:-14px;margin:14px -14px -14px;padding:10px 14px;background:#fff;border-top:1px solid #bbb;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
 .pst-selbar .on{outline:2px solid #2563eb}
-[data-theme="tron-legacy"] .pst-box{background:#061520}
+/* ===== the datapad (as the app's pads, in Tron: Legacy colours) ===== */
+body.pst-win{background:radial-gradient(ellipse at top,#0b2233,#02080d 70%);}
+body.pst-win .pst-box{margin:10px}
+.pst-pad{--pc:#00d9ff;--po:#ff8c1a;--pd:#02080d;--pt:#cfefff;position:relative;background:linear-gradient(rgba(3,16,26,.96),rgba(2,10,16,.97))!important;color:var(--pt)!important;border:1px solid rgba(0,217,255,.5);border-radius:14px;box-shadow:0 0 0 1px rgba(0,217,255,.12),0 0 28px rgba(0,217,255,.22),inset 0 0 40px rgba(0,217,255,.05)}
+.pst-pad::before,.pst-pad::after{content:"";position:absolute;width:22px;height:22px;border:2px solid var(--pc);pointer-events:none;z-index:3;filter:drop-shadow(0 0 4px var(--pc))}
+.pst-pad::before{top:-2px;left:-2px;border-right:0;border-bottom:0;border-top-left-radius:14px}.pst-pad::after{bottom:-2px;right:-2px;border-left:0;border-top:0;border-bottom-right-radius:14px}
+.pst-pad .pst-bar{border-bottom:1px solid rgba(0,217,255,.35);background:linear-gradient(90deg,rgba(0,217,255,.12),transparent 60%)}
+.pst-pad .pst-ttl{display:flex;flex-direction:column;gap:2px}
+.pst-pad .pst-tag{font:400 10px/1 var(--font-heading,"Orbitron",sans-serif);letter-spacing:.32em;text-transform:uppercase;color:var(--pc);opacity:.85}
+.pst-pad .pst-bar b{font-family:var(--font-heading,"Orbitron",sans-serif);font-weight:400;letter-spacing:.12em;text-transform:uppercase;color:#e8fdff;text-shadow:0 0 10px rgba(0,217,255,.6);font-size:1.05rem}
+.pst-pad .pst-left{background:rgba(2,10,16,.6);border-right:1px solid rgba(0,217,255,.3)}
+.pst-pad [data-tag]{position:relative}
+.pst-pad .pst-choose,.pst-pad .pst-side{padding-top:24px}
+.pst-pad [data-tag]::before{content:attr(data-tag);position:absolute;top:6px;left:12px;font:400 9.5px/1 var(--font-heading,"Orbitron",sans-serif);letter-spacing:.3em;text-transform:uppercase;color:#041018;background:var(--pc);padding:3px 10px 3px 8px;clip-path:polygon(0 0,100% 0,calc(100% - 7px) 100%,0 100%);box-shadow:0 0 8px rgba(0,217,255,.5);z-index:2}
+.pst-pad .pst-right[data-tag]::before{top:8px;left:auto;right:12px}
+.pst-pad .pst-choose{border-bottom:1px solid rgba(0,217,255,.3);background:linear-gradient(rgba(0,217,255,.05),transparent)}
+.pst-pad .pst-lab{color:var(--pc);font-family:var(--font-heading,"Orbitron",sans-serif);font-weight:400;letter-spacing:.22em;display:flex;align-items:center;gap:8px}
+.pst-pad .pst-lab::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(0,217,255,.6),transparent)}
+.pst-pad .pst-sub{color:#9fd8e3;font-family:"Share Tech Mono",ui-monospace,monospace;font-weight:400;letter-spacing:.04em}
+.pst-pad .pst-note{color:#8fbfcc;font-family:"Share Tech Mono",ui-monospace,monospace;font-size:11.5px;border-left:2px solid rgba(0,217,255,.5);padding-left:8px}
+.pst-pad .pst-opt{background:rgba(0,217,255,.04);border-color:rgba(0,217,255,.3);color:#d6f6ff;border-radius:4px}
+.pst-pad .pst-opt small{color:#7fb2c0}
+.pst-pad .pst-opt:hover:not(:disabled){border-color:rgba(0,217,255,.7);background:rgba(0,217,255,.1)}
+.pst-pad .pst-opt.on{border-color:var(--pc);background:rgba(0,217,255,.16);box-shadow:0 0 12px rgba(0,217,255,.45),inset 0 0 10px rgba(0,217,255,.15);color:#fff}
+.pst-pad .qp-grp{background:rgba(0,217,255,.035);border:1px solid rgba(0,217,255,.25);border-left:3px solid var(--pc);border-radius:4px}
+.pst-pad .qp-grp>summary{background:rgba(0,217,255,.08);color:var(--pc);font-family:var(--font-heading,"Orbitron",sans-serif);font-weight:400;letter-spacing:.2em;text-transform:uppercase;font-size:11px}
+.pst-pad .qp-row{border-bottom-color:rgba(0,217,255,.14);color:#cfefff}
+.pst-pad .qp-hint{color:#7fb2c0}
+.pst-pad .pst-parthead{background:rgba(255,140,26,.14);color:#ffd2a3;border-left:3px solid var(--po);border-radius:3px;font-family:var(--font-heading,"Orbitron",sans-serif);font-weight:400;letter-spacing:.14em;text-transform:uppercase;font-size:.85rem}
+.pst-pad .pst-right{background:#02080d}
+.pst-pad .pst-tools{background:rgba(0,217,255,.06);border-bottom:1px solid rgba(0,217,255,.3);padding-right:110px}
+.pst-pad .pst-frame{background:#0a1a24}
+.pst-pad .pst-foot{display:flex;justify-content:space-between;gap:12px;padding:6px 18px;border-top:1px solid rgba(0,217,255,.3);font:400 10px/1.4 var(--font-heading,"Orbitron",sans-serif);letter-spacing:.24em;text-transform:uppercase;color:var(--pc);background:linear-gradient(90deg,transparent,rgba(0,217,255,.07),transparent)}
+/* ===== the layout editor, Tron: Legacy ===== */
+.pst-pad .pst-lay{background:#02080d;background-image:linear-gradient(rgba(0,217,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(0,217,255,.07) 1px,transparent 1px);background-size:24px 24px;color:#cfefff}
+.pst-pad .pst-laytop{color:#cfefff;font-family:"Share Tech Mono",ui-monospace,monospace}
+.pst-pad .pst-laytop b{color:var(--pc);font-family:var(--font-heading,"Orbitron",sans-serif);font-weight:400;letter-spacing:.16em;text-transform:uppercase;font-size:11px}
+.pst-pad .pst-page{background:rgba(0,217,255,.035);border:1px solid rgba(0,217,255,.55);border-radius:3px;box-shadow:0 0 14px rgba(0,217,255,.25),inset 0 0 18px rgba(0,217,255,.06)}
+.pst-pad .pst-page .pn{color:var(--pc);font:400 10px/1 var(--font-heading,"Orbitron",sans-serif);letter-spacing:.2em;text-transform:uppercase;text-shadow:0 0 6px rgba(0,217,255,.6)}
+.pst-pad .pst-tile{--tc:#00d9ff;background:color-mix(in srgb,var(--tc) 10%,rgba(2,8,13,.85));border:1px solid var(--tc);color:var(--tc);border-radius:2px;box-shadow:0 0 6px color-mix(in srgb,var(--tc) 45%,transparent),inset 0 0 6px color-mix(in srgb,var(--tc) 18%,transparent);font-family:"Share Tech Mono",ui-monospace,monospace;font-weight:400;text-shadow:0 0 4px color-mix(in srgb,var(--tc) 60%,transparent)}
+.pst-pad .pst-tile.t-h2{--tc:#ffb347;background:color-mix(in srgb,#ffb347 12%,rgba(2,8,13,.85))}.pst-pad .pst-tile.t-note{--tc:#c792ff;background:color-mix(in srgb,#c792ff 12%,rgba(2,8,13,.85))}.pst-pad .pst-tile.t-head{--tc:#9fd8e3;background:color-mix(in srgb,#9fd8e3 8%,rgba(2,8,13,.85))}
+.pst-pad .pst-tile:hover{box-shadow:0 0 12px var(--tc),inset 0 0 8px color-mix(in srgb,var(--tc) 30%,transparent)}
+.pst-pad .pst-tile.sel{outline:none;border-color:var(--po);color:#ffd2a3;box-shadow:0 0 0 1px var(--po),0 0 16px var(--po),inset 0 0 10px rgba(255,140,26,.3)}
+.pst-pad .pst-tile.brk{border-top:3px solid #ff5fd2;box-shadow:0 -4px 10px rgba(255,95,210,.55),0 0 6px color-mix(in srgb,var(--tc) 45%,transparent)}
+.pst-pad .pst-selbar{background:rgba(3,16,26,.96);border-top:1px solid var(--pc);box-shadow:0 -6px 20px rgba(0,217,255,.18);color:#cfefff}
+.pst-pad .pst-selbar b{color:var(--po);font-family:var(--font-heading,"Orbitron",sans-serif);font-weight:400;letter-spacing:.12em;text-transform:uppercase;text-shadow:0 0 6px rgba(255,140,26,.6)}
+.pst-pad .pst-lay .btn,[data-theme] .pst-pad .pst-lay .btn{background:rgba(0,217,255,.06)!important;color:#9fe9ff!important;border:1px solid rgba(0,217,255,.45)!important;border-radius:2px!important;font-family:"Share Tech Mono",ui-monospace,monospace!important;box-shadow:none!important}
+.pst-pad .pst-lay .btn:hover,[data-theme] .pst-pad .pst-lay .btn:hover{background:rgba(0,217,255,.16)!important;color:#fff!important}
+.pst-pad .pst-lay .btn.btn-primary,[data-theme] .pst-pad .pst-lay .btn.btn-primary{background:var(--pc)!important;color:#041018!important;border-color:var(--pc)!important;box-shadow:0 0 10px rgba(0,217,255,.6)!important}
 [data-theme="tron-legacy"] .pst-opt.on{border-color:#00d9ff;background:rgba(0,217,255,.14);box-shadow:0 0 10px rgba(0,217,255,.4)}
 [data-theme="tron-legacy"] .pst-tools{background:#071b2a}`;
 
@@ -107,11 +155,21 @@ body.pst-win .pst-box{flex:1;min-height:0}
     const hasOmr = !!window.OMR && !!OMR.mountPrint, hasQP = !!window.QuizPrint && !!QuizPrint.mount;
     const mcCount = (quiz.sections || []).reduce((a, sec) => a + (sec.questions || []).filter((q) => (q.type === "mc" || q.type === "multi") && (q.choices || []).length >= 2).length, 0);
 
-    const box = mk("div", "pst-box"), bar = mk("div", "pst-bar");
-    bar.appendChild(mk("b", "", `🖨 Printing — ${ctx.name || "quiz"}`));
+    const box = mk("div", "pst-box pst-pad"), bar = mk("div", "pst-bar");
+    const ttl = mk("div", "pst-ttl"); ttl.append(mk("span", "pst-tag", "Print · Datapad"), mk("b", "", `🖨 ${ctx.name || "quiz"}`));
+    bar.appendChild(ttl);
     const btns = mk("div", "pst-btns"); bar.appendChild(btns);
     const main = mk("div", "pst-main"), left = mk("div", "pst-left"), choose = mk("div", "pst-choose"), side = mk("div", "pst-side"), right = mk("div", "pst-right");
-    left.append(choose, side); main.append(left, right); box.append(bar, main); root.appendChild(box);
+    choose.dataset.tag = "Command"; side.dataset.tag = "Controls"; right.dataset.tag = "Screen";
+    const foot = mk("div", "pst-foot"), footL = mk("span", "", "Link"), footM = mk("span", "", ""), footR = mk("span", "", "");
+    foot.append(footL, footM, footR);
+    left.append(choose, side); main.append(left, right); box.append(bar, main, foot); root.appendChild(box);
+    const setFoot = () => {
+      const p = parts[shown];
+      const what = { quizms: "Quiz + marksheet", quiz: "Quiz only", ms: "Marksheet only" }[st.what];
+      footM.textContent = [what, st.what !== "quiz" ? (st.ms === "omr" ? "OMR marksheet" : "Standard marksheet") : "", p && parts.length > 1 ? p.label : ""].filter(Boolean).join(" · ");
+      footR.textContent = p && p.pages ? `${p.pages.length} page${p.pages.length === 1 ? "" : "s"}${parts.length > 1 ? ` · printout ${shown + 1} of ${parts.length}` : ""}` : parts.length > 1 ? `printout ${shown + 1} of ${parts.length}` : "";
+    };
     let parts = [], shown = 0, selK = null;
 
     const seg = (cls, items, value, onPick) => {
@@ -183,7 +241,7 @@ body.pst-win .pst-box{flex:1;min-height:0}
         if (want.length > 1) { side.appendChild(mk("h3", "pst-parthead", `${i + 1} · ${label}`)); holder = mk("div"); side.appendChild(holder); }
         const frame = mk("iframe", "pst-frame"); frame.hidden = i > 0; right.appendChild(frame);
         const part = { label, kind, frame, m: null, pages: null, cols: 1, layout: kind === "qp" && extra.what === "quiz" };
-        const ex = Object.assign({}, common, extra, { onLayout: (pages, cols) => { part.pages = pages; part.cols = cols; if (st.view === "layout" && parts[shown] === part) drawLayout(); } });
+        const ex = Object.assign({}, common, extra, { onLayout: (pages, cols) => { part.pages = pages; part.cols = cols; setFoot(); if (st.view === "layout" && parts[shown] === part) drawLayout(); } });
         try {
           part.m = kind === "omr" ? OMR.mountPrint(holder, frame, quiz, { quizName: ctx.name, courseName: ctx.courseName, save: ctx.save || (async () => {}) }, extra)
             : QuizPrint.mount(holder, frame, quiz, ctx.name, ex);
@@ -208,6 +266,7 @@ body.pst-win .pst-box{flex:1;min-height:0}
       const vb = (v, label) => { const b = mk("button", `btn btn-small ${st.view === v ? "btn-primary" : "btn-ghost"}`, label); b.type = "button"; b.addEventListener("click", () => { st.view = v; store(st); [...views.children].forEach((x) => { x.className = `btn btn-small ${x === b ? "btn-primary" : "btn-ghost"}`; }); showView(); }); return b; };
       views.append(vb("preview", "👁 Preview"), vb("layout", "▦ Layout editor"));
       function showView() {
+        setFoot();
         const p = parts[shown], L = st.view === "layout" && p && p.layout;
         parts.forEach((x, j) => { x.frame.hidden = j !== shown || !!L; });
         lay.hidden = !L;
