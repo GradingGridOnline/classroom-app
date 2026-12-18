@@ -11,8 +11,8 @@
   const flush = () => { try { if (window.GGOAutosave && GGOAutosave.enabled()) GGOAutosave.flush(); } catch (e) {} };
   const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
-  const PAGES = { bridge: "Bridge", print: "Print/Email Scores", scores: "Scores", groups: "Student Groups", rubrics: "Rubrics", templates: "QR Forms", shared: "Shared Projects", settings: "Project settings" };
-  const SEC_CLASS = { bridge: "pcp-sec-bridge", groups: "pcp-sec-groups", rubrics: "pcp-sec-rubrics", templates: "pcp-sec-qr", scores: "pcp-sec-scores", print: "pcp-sec-print" };
+  const PAGES = { bridge: "Bridge", print: "Print/Email Scores", scores: "Scores", groups: "Student Groups", rubrics: "Rubrics", templates: "QR Forms", videos: "Videos", shared: "Shared Projects", settings: "Project settings" };
+  const SEC_CLASS = { bridge: "pcp-sec-bridge", groups: "pcp-sec-groups", rubrics: "pcp-sec-rubrics", templates: "pcp-sec-qr", videos: "pcp-sec-videos", scores: "pcp-sec-scores", print: "pcp-sec-print" };
   // Views (as in Class Material → Quizzes): Expanded — every project listed full width as a card, its sections as coloured
   // tabs that open underneath; Focused — the Index beside the picked project with all its sections at once.
   const VIEWS = [["normal", "Expanded view", "Every project listed full width; its coloured tabs open its sections underneath"], ["focused", "Focused view", "The Index beside the picked project, with all its sections"]];
@@ -20,7 +20,7 @@
   const EXPANDED_OFF = true;
   let view = "normal"; try { const v = localStorage.getItem("ggo-pcp-view2"); if (VIEWS.some((x) => x[0] === v)) view = v; } catch (e) {}
   if (EXPANDED_OFF) view = "focused";
-  const TAB_COL = { bridge: "pg-q-none", groups: "pg-q-grp", rubrics: "pg-q-photo", templates: "pg-q-qrm", scores: "pg-q-text", print: "pg-q-fb", shared: "pg-q-rub" };
+  const TAB_COL = { bridge: "pg-q-none", groups: "pg-q-grp", rubrics: "pg-q-photo", templates: "pg-q-qrm", videos: "pg-q-photo", scores: "pg-q-text", print: "pg-q-fb", shared: "pg-q-rub" };
   const tabOpen = rememberedMap("ggo-pcp-tabopen"); // projectId (or "shared") -> its open tab ("" = closed); kept across visits
   // collapsed sections (remembered on this computer)
   const shut = new Set((() => { try { return JSON.parse(localStorage.getItem("ggo-pcp-shut") || "[]"); } catch (e) { return []; } })());
@@ -31,7 +31,8 @@
 
   /** A project's sections, numbered in this order: 1 Bridge, 2 Student Groups, 3 Rubrics, 4 QR Forms, 5 Scores, 6 Print/Email Scores. */
   // the order you use them in: set up the groups and rubrics, run the QR forms, then the scores and printing
-  const KEYS = (cfg) => ["bridge", ...order(cfg).filter((k) => k !== "templates"), "templates", "scores", "print"];
+  // a Video Presentations tool (tool.video) adds Videos before QR Forms: collect the links, then play them while the forms run
+  const KEYS = (cfg, tool) => ["bridge", ...order(cfg).filter((k) => k !== "templates"), ...(tool && tool.video ? ["videos"] : []), "templates", "scores", "print"];
   function order(cfg) {
     const o = Array.isArray(cfg.padOrder) ? cfg.padOrder.filter((k) => MOVABLE.includes(k)) : [];
     MOVABLE.forEach((k) => { if (!o.includes(k)) o.push(k); });
@@ -62,6 +63,7 @@
     if (key === "rubrics") return `${(project.teacherRubrics || []).length} teacher · ${(project.audienceRubrics || []).length} audience`;
     if (key === "templates") return "Teacher · Audience · Peer evaluation — " + plural((project.scoreUploads || []).length, "form");
     if (key === "bridge") { const n = window.QuizPage ? QuizPage.projectBridge(tool.id, project.id).length : 0; return n ? `→ ${plural(n, "Main Scores item")}` : "not connected to Main Scores"; }
+    if (key === "videos") return window.VideoPres ? VideoPres.facts(tool, project) : "";
     if (key === "print") return "comments · group and student score pages · email as PDF";
     return "Reuse a project's setup in any course";
   }
@@ -103,7 +105,7 @@
 
     const wrap = mk("div", "jr-bookwrap jr-pad cmq-pad pcp-pad");
     const head = mk("div", "jr-stage-head");
-    head.append(mk("span", "", "Presentation Calc"));
+    head.append(mk("span", "", tool.video ? "Video Presentations" : "Presentation Calc"));
 
     // ----- Command: the open project -----
     const cmd = mk("div", "jr-pad-cmd");
@@ -171,7 +173,7 @@
       r.append(top, mk("span", "jr-pad-t pcp-ptitle", p.name), mk("span", "jr-pad-s", sub));
       r.addEventListener("click", () => pick(p.id, "settings"));
       r.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === r) { e.preventDefault(); pick(p.id, "settings"); } });
-      entry(r, on, p.id, KEYS(cfg), () => pick(p.id, "settings"), p);
+      entry(r, on, p.id, KEYS(cfg, tool), () => pick(p.id, "settings"), p);
     });
     if (window.SharedProjectsModule && SharedProjectsModule.buildSection) {
       cat("Library", 1);
@@ -186,7 +188,7 @@
 
     const det = mk("div", "jr-pad-detail");
     const dh = mk("div", "jr-pad-dethead");
-    dh.appendChild(mk("span", "jr-pad-dlabel", page === "none" ? "Presentation Calc" : page === "shared" ? PAGES.shared : project ? project.name : PAGES[page]));
+    dh.appendChild(mk("span", "jr-pad-dlabel", page === "none" ? (tool.video ? "Video Presentations" : "Presentation Calc") : page === "shared" ? PAGES.shared : project ? project.name : PAGES[page]));
     if (!expanded && !EXPANDED_OFF) dh.appendChild(viewMenu(container)); // (Expanded view: in the list's head)
     // the Console: a full-screen view for running the presentations (where the view chooser was)
     if (project && page !== "shared" && page !== "none" && window.PresConsole) {
@@ -252,7 +254,7 @@
   function settingsList(tool, cfg, project, container, jump, db) {
     const box = mk("div", "pcp-list");
     let n = 0, jumpEl = null;
-    KEYS(cfg).forEach((k) => {
+    KEYS(cfg, tool).forEach((k) => {
       const sec = mk("section", `pcp-sec ${SEC_CLASS[k]}${shut.has(k) && k !== jump ? " shut" : ""}`);
       const head = mk("div", "pcp-sechead");
       const tg = mk("button", "pcp-sectoggle"); tg.type = "button";
@@ -277,7 +279,7 @@
   /** One section's contents. The Bridge: the project's Gateway (forms in → View Scores → Main Scores out). */
   function sectionBody(k, tool, project, container) {
     const body = mk("div", "pcp-secbody");
-    const build = { bridge: buildPresProjectGateway, groups: buildPresentationGroupsPage, rubrics: buildPresentationRubricsPage, templates: buildPresentationTemplatesPage, scores: buildPresentationScoresPage, print: buildPresentationPrintPage };
+    const build = { bridge: buildPresProjectGateway, groups: buildPresentationGroupsPage, rubrics: buildPresentationRubricsPage, templates: buildPresentationTemplatesPage, videos: (t, p) => VideoPres.section(t, p), scores: buildPresentationScoresPage, print: buildPresentationPrintPage };
     try {
       const built = build[k](tool, project, container);
       // a page that is one section with this same title: use its contents (no duplicate heading)
@@ -397,7 +399,7 @@
 .pcp-host .pcp-list { display:flex; flex-direction:column; gap:14px; padding:14px 16px 24px; }
 .pcp-host .pcp-sec { --sc:#3d6fb6; border:1px solid var(--line); border-left:5px solid var(--sc); border-radius:10px; overflow:clip; }
 .pcp-host .pcp-sec-c1 { --sc:#3d6fb6; } .pcp-host .pcp-sec-c2 { --sc:#8a4fbf; } .pcp-host .pcp-sec-c3 { --sc:#c07a1c; } .pcp-host .pcp-sec-c4 { --sc:#2f8f6b; }
-.pcp-host .pcp-sec-bridge { --sc:var(--cmq-edge, #2f5233); } .pcp-host .pcp-sec-groups { --sc:#a88a12; } .pcp-host .pcp-sec-rubrics { --sc:#c07a1c; } .pcp-host .pcp-sec-qr { --sc:#2f6fd1; } .pcp-host .pcp-sec-scores { --sc:#2f8f6b; } .pcp-host .pcp-sec-print { --sc:#8a4fbf; }
+.pcp-host .pcp-sec-bridge { --sc:var(--cmq-edge, #2f5233); } .pcp-host .pcp-sec-groups { --sc:#a88a12; } .pcp-host .pcp-sec-rubrics { --sc:#c07a1c; } .pcp-host .pcp-sec-qr { --sc:#2f6fd1; } .pcp-host .pcp-sec-scores { --sc:#2f8f6b; } .pcp-host .pcp-sec-videos { --sc:#c0392b; } .pcp-host .pcp-sec-print { --sc:#8a4fbf; }
 .cmq-tab.pg-q-grp, .cmq-tabpanel.pg-q-grp { --qc:#a88a12; } [data-theme="tron-legacy"] .cmq-tab.pg-q-grp, [data-theme="tron-legacy"] .cmq-tabpanel.pg-q-grp { --qc:#f2d33c; }
 .pcp-host .pcp-sec.cmq-tabpanel, [data-theme] .pcp-host .pcp-sec.cmq-tabpanel { --sc:var(--qc); border:0; border-left:4px solid var(--qc); border-radius:0; background:color-mix(in srgb, var(--qc) 12%, transparent); overflow:visible; }
 .pcp-host .cmq-tabpanel > .pcp-secbody { padding:0 0 12px; }
@@ -477,7 +479,7 @@
 [data-theme="tron-legacy"] .pcp-host .pcp-grip { color:#4fe0ff; }
 [data-theme="tron-legacy"] .pcp-host .pcp-sec-c1 { --sc:#00d9ff; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-c2 { --sc:#c792ff; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-c3 { --sc:#ffb347; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-c4 { --sc:#3dffb0; }
 [data-theme="tron-legacy"] .pcp-host .pcp-sec-print { --sc:#c792ff; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-bridge { --sc:var(--cmq-edge); }
-[data-theme="tron-legacy"] .pcp-host .pcp-sec-groups { --sc:#f2d33c; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-rubrics { --sc:#ffb347; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-qr { --sc:#4f8bff; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-scores { --sc:#3dffb0; }
+[data-theme="tron-legacy"] .pcp-host .pcp-sec-groups { --sc:#f2d33c; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-rubrics { --sc:#ffb347; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-qr { --sc:#4f8bff; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-scores { --sc:#3dffb0; } [data-theme="tron-legacy"] .pcp-host .pcp-sec-videos { --sc:#ff4d5e; }
 [data-theme="tron-legacy"] .pcp-host .pcp-sec { border-color:rgba(0,217,255,.3); border-left-color:var(--sc); background:rgba(0,217,255,.02); }
 [data-theme="tron-legacy"] .pcp-host .pcp-sechead { background:color-mix(in srgb, var(--sc) 14%, #071319); border-bottom-color:color-mix(in srgb, var(--sc) 40%, transparent); }
 [data-theme="tron-legacy"] .pcp-host .pcp-sectitle { color:var(--sc); text-shadow:0 0 8px color-mix(in srgb, var(--sc) 40%, transparent); }

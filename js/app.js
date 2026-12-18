@@ -3754,6 +3754,27 @@ function buildScoringToolsManageBlock() {
       });
     });
     menu.appendChild(li);
+    // Video Presentations: a Presentation Calc with a Videos section (groups send YouTube links; GGO plays them) — js/videopres.js
+    if (type === "presentation") {
+      const v = document.createElement("li");
+      v.className = "theme-item";
+      v.textContent = "Video Presentations";
+      v.addEventListener("click", async () => {
+        let tool;
+        try { tool = ScoringModule.addTool("presentation"); } catch (err) { alert(err.message); return; }
+        const n = ScoringModule.tools.filter((t) => t.video).length;
+        tool.video = true;
+        tool.name = n ? `Video Presentations ${n + 1}` : "Video Presentations";
+        menu.hidden = true;
+        await saveScoringThen(() => {
+          pendingToolNameFocus = tool.id;
+          scoringToolSettingsEditing.set(tool.id, true);
+          renderScoringToolTabs();
+          showScoringMode(tool.id);
+        });
+      });
+      menu.appendChild(v);
+    }
   });
 
   addBtn.addEventListener("click", () => {

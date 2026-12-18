@@ -34,10 +34,17 @@
   function open(tool, projectId, container) {
     S = { tool, projectId, container, editor: null, shown: {}, msgs: {} };
     document.addEventListener("ggo-pres-manual-saved", onManualSaved);
+    const video = !!(tool.video && window.VideoPres); // Video Presentations: a Videos window (the player's controls) comes first
+    const panels = [["manual", "Enter by hand", "pcc-sec-manual"], ["teacher", "Teacher Scores", "pcc-field pres-qf pres-qf-teacher"], ["audience", "Audience Scores", "pcc-field pres-qf pres-qf-audience"], ["peer", "Peer Evaluation", "pcc-field pres-qf pres-qf-peer"], ["scores", "Scores", "pcc-sec-scores"]];
+    if (video) panels.unshift(["videos", "Videos", "pcc-sec-videos"]);
     GGOConsole.open({
-      id: "pcc", label: "Presentation Console",
-      panels: [["manual", "Enter by hand", "pcc-sec-manual"], ["teacher", "Teacher Scores", "pcc-field pres-qf pres-qf-teacher"], ["audience", "Audience Scores", "pcc-field pres-qf pres-qf-audience"], ["peer", "Peer Evaluation", "pcc-field pres-qf pres-qf-peer"], ["scores", "Scores", "pcc-sec-scores"]],
-      defaults: {
+      id: video ? "pcv" : "pcc", label: video ? "Video Presentations Console" : "Presentation Console",
+      panels,
+      defaults: video ? {
+        standard: ["videos", "teacher", "audience", "peer", "manual"], stack: ["videos", "manual", "audience", "teacher", "peer"],
+        quad: ["videos", "manual", "audience", "teacher"], mainside: ["manual", "videos", "audience"], topthree: ["videos", "teacher", "audience", "peer"],
+        three: ["videos", "manual", "audience"], two: ["videos", "manual"],
+      } : {
         standard: ["manual", "teacher", "audience", "peer", "scores"], stack: ["manual", "audience", "teacher", "peer", "scores"],
         quad: ["manual", "audience", "teacher", "peer"], mainside: ["manual", "audience", "scores"], topthree: ["manual", "teacher", "audience", "peer"],
         three: ["manual", "audience", "peer"], two: ["manual", "audience"],
@@ -51,7 +58,8 @@
       },
       fill: (key, box, sec) => {
         if (!project()) { box.appendChild(mk("p", "hint", "That project no longer exists.")); return; }
-        if (key === "manual") buildManual(box);
+        if (key === "videos") box.appendChild(VideoPres.board(S.tool, project(), () => GGOConsole.redraw("videos")));
+        else if (key === "manual") buildManual(box);
         else if (key === "scores") buildScores(box);
         else buildField(key, box, sec);
       },
@@ -162,7 +170,9 @@
   /** Every open QR code of the project (the Console then shows everything again). */
   async function getAll() {
     const open = KINDS.flatMap(([kind]) => setsOf(kind).filter((s) => s.token).map((s) => [kind, s]));
-    if (!open.length) return "No QR code is open.";
+    const vp = S.tool.video && window.VideoPres && project().videoForm;
+    if (vp) { try { await VideoPres.getLinks(project()); } catch (e) {} }
+    if (!open.length) return vp ? `Got the video links · ${tm(new Date().toISOString())}` : "No QR code is open.";
     let n = 0, bad = "";
     for (const [kind, s] of open) { try { await getOne(kind, s); n++; } catch (e) { bad = e.message; } }
     redrawMain();

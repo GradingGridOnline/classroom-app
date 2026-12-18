@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Send your video link</title>
+  <style>
+    :root { --paper: #f6f5f1; --ink: #2b2a28; --ink-soft: #6b6560; --green: #2f5233; --green-dark: #223d26; --line: #ddd8cd; --card: #fff; --bad: #b3261e; --good: #1e7a3c; --chip: #eef3ee; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: var(--paper); color: var(--ink); font: 17px/1.5 -apple-system, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif; display: flex; align-items: flex-start; justify-content: center; padding: 20px 12px 60px; }
+    .card { width: 100%; max-width: 560px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 22px 18px; }
+    h1 { font: 700 1.3rem Georgia, "Times New Roman", serif; color: var(--green-dark); margin: 0 0 4px; }
+    .sub { color: var(--ink-soft); margin: 0 0 18px; font-size: .95rem; }
+    label.big { display: block; font-weight: 600; margin: 0 0 6px; }
+    input[type=text], input[type=url] { width: 100%; font: inherit; padding: 12px; border: 1.5px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); }
+    input:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px rgba(47, 82, 51, .18); }
+    .row { margin-bottom: 16px; }
+    .hint { color: var(--ink-soft); font-size: .88rem; margin: 6px 0 0; }
+    button.primary { width: 100%; font: inherit; font-weight: 600; padding: 13px; border: 0; border-radius: 8px; background: var(--green); color: #fff; cursor: pointer; }
+    button.primary:disabled { opacity: .55; cursor: default; }
+    button.link { background: none; border: 0; color: var(--green); font: inherit; font-size: .9rem; text-decoration: underline; cursor: pointer; padding: 0; margin-top: 10px; }
+    .msg { min-height: 1.4em; margin: 0 0 14px; font-size: .95rem; }
+    .msg.bad { color: var(--bad); }
+    .who { font-weight: 600; margin: 0 0 12px; }
+    .now { background: var(--chip); border-radius: 8px; padding: 10px 12px; margin: 0 0 16px; font-size: .95rem; word-break: break-all; }
+    .now b { display: block; word-break: normal; }
+    .thumb { display: block; width: 100%; max-width: 320px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; margin-top: 8px; background: #000; }
+    .done { text-align: center; padding: 10px 0 4px; }
+    .done .tick { font-size: 3rem; color: var(--good); line-height: 1; }
+    .done h2 { margin: 10px 0 6px; font-size: 1.2rem; }
+    .done p { margin: 0; color: var(--ink-soft); }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1 id="title">Send your video link</h1>
+    <p id="sub" class="sub"></p>
+    <p id="msg" class="msg" aria-live="polite"></p>
+
+    <form id="id-form" novalidate hidden>
+      <div class="row">
+        <label class="big" for="school-id">Your School ID</label>
+        <input id="school-id" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        <p class="hint">You need your School ID to continue.</p>
+      </div>
+      <button id="id-btn" class="primary" type="submit">Continue</button>
+    </form>
+
+    <form id="link-form" novalidate hidden>
+      <p class="who" id="who"></p>
+      <div id="now" class="now" hidden></div>
+      <div class="row">
+        <label class="big" for="url">Your group's YouTube link</label>
+        <input id="url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://youtu.be/…" />
+        <p class="hint">In YouTube, tap Share → Copy link, then paste it here. Unlisted videos are fine. One link per group: sending a new one replaces your group's link.</p>
+        <img id="preview" class="thumb" alt="" hidden />
+      </div>
+      <button id="send-btn" class="primary" type="submit">Send link</button>
+      <button id="change-id" class="link" type="button">That's not me / change ID</button>
+    </form>
+
+    <div id="done" class="done" hidden>
+      <div class="tick">✓</div>
+      <h2>Link sent!</h2>
+      <p id="done-p">Your teacher has your group's video. You can close this page.</p>
+      <button id="again" class="link" type="button">Send a different link</button>
+    </div>
+  </main>
+
+  <script src="js/config.js?v=3b907427"></script>
+  <script>
+    (function () {
+      const cfg = (typeof APP_CONFIG !== "undefined" && APP_CONFIG.supabase) || {};
+      const token = new URLSearchParams(location.search).get("c") || "";
+      const $ = (id) => document.getElementById(id);
+      const MESSAGES = {
+        bad_id: "That School ID isn't on the list. Check it and try again.",
+        no_group: "You aren't in a presentation group yet, so you can't send a link. Ask your teacher.",
+        closed: "This link isn't active any more. Ask your teacher for a new QR code.",
+        bad_url: "That doesn't look like a YouTube link. In YouTube, tap Share → Copy link and paste it here.",
+        network: "Couldn't reach the server. Check your connection and try again.",
+      };
+      const say = (t, bad) => { $("msg").textContent = t || ""; $("msg").className = "msg" + (bad ? " bad" : ""); };
+      const show = (step) => { $("id-form").hidden = step !== "id"; $("link-form").hidden = step !== "link"; $("done").hidden = step !== "done"; };
+      // the same rule as the server (sql/video-links.sql): a YouTube address with an 11-character video id
+      const videoId = (u) => {
+        u = String(u || "").trim();
+        if (!/^(https?:\/\/)?([a-z0-9-]+\.)*(youtube\.com|youtu\.be|youtube-nocookie\.com)\//i.test(u)) return null;
+        const m = u.match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/|\/v\/)([A-Za-z0-9_-]{11})/);
+        return m ? m[1] : null;
+      };
+      async function rpc(fn, args) {
+        const headers = { "Content-Type": "application/json", apikey: cfg.anonKey };
+        if (String(cfg.anonKey).startsWith("eyJ")) headers.Authorization = "Bearer " + cfg.anonKey;
+        const res = await fetch(cfg.url + "/rest/v1/rpc/" + fn, { method: "POST", headers, body: JSON.stringify(args) });
+        if (!res.ok) throw new Error("http " + res.status);
+        return res.json();
+      }
+      let schoolId = "";
+
+      function showNow(link) {
+        const box = $("now");
+        box.hidden = !link;
+        box.textContent = "";
+        if (!link) return;
+        const b = document.createElement("b");
+        const when = link.at ? new Date(link.at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+        b.textContent = "Your group's link now" + (link.name ? " (sent by " + link.name + (when ? ", " + when : "") + ")" : "") + ":";
+        box.append(b, document.createTextNode(link.url));
+        const id = videoId(link.url);
+        if (id) { const img = document.createElement("img"); img.className = "thumb"; img.alt = ""; img.src = "https://i.ytimg.com/vi/" + id + "/mqdefault.jpg"; box.appendChild(img); }
+      }
+
+      $("url").addEventListener("input", () => {
+        const id = videoId($("url").value);
+        $("preview").hidden = !id;
+        if (id) $("preview").src = "https://i.ytimg.com/vi/" + id + "/mqdefault.jpg";
+      });
+
+      $("id-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const value = $("school-id").value.trim();
+        if (!value) { say("Type your School ID.", true); return; }
+        $("id-btn").disabled = true; say("Checking…");
+        try {
+          const r = await rpc("vid_open", { p_token: token, p_school_id: value });
+          if (r && r.status === "ok") {
+            schoolId = value;
+            $("who").textContent = "Hello, " + (r.name || value) + " — Group " + r.group;
+            showNow(r.link);
+            $("url").value = ""; $("preview").hidden = true;
+            say(r.link ? "Your group already has a link. Send a new one only to replace it." : "");
+            show("link");
+            $("url").focus();
+          } else say(MESSAGES[r && r.status] || MESSAGES.bad_id, true);
+        } catch (err) { say(MESSAGES.network, true); }
+        $("id-btn").disabled = false;
+      });
+
+      $("link-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const url = $("url").value.trim();
+        if (!videoId(url)) { say(MESSAGES.bad_url, true); return; }
+        $("send-btn").disabled = true; say("Sending…");
+        try {
+          const r = await rpc("vid_submit", { p_token: token, p_school_id: schoolId, p_url: url });
+          if (r && r.status === "ok") { say(""); show("done"); }
+          else say(MESSAGES[r && r.status] || MESSAGES.network, true);
+        } catch (err) { say(MESSAGES.network, true); }
+        $("send-btn").disabled = false;
+      });
+
+      $("change-id").addEventListener("click", () => { schoolId = ""; $("school-id").value = ""; say(""); show("id"); $("school-id").focus(); });
+      $("again").addEventListener("click", () => { $("id-form").requestSubmit ? (($("school-id").value = schoolId), $("id-form").requestSubmit()) : show("link"); });
+
+      (async () => {
+        if (!token || !cfg.url) { say(MESSAGES.closed, true); return; }
+        say("Loading…");
+        try {
+          const info = await rpc("vid_info", { p_token: token });
+          if (!info) { say(MESSAGES.closed, true); return; }
+          $("sub").textContent = info.title || "";
+          say(""); show("id"); $("school-id").focus();
+        } catch (err) { say(MESSAGES.network, true); }
+      })();
+    })();
+  </script>
+</body>
+</html>
