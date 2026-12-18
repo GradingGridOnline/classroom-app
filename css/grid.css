@@ -1480,3 +1480,50 @@ html[data-textsize="large"] { font-size: 118%; }
 /* tables inside the data row size by their own content (not the form list's column widths) */
 .pres-dataset-table .pres-ds-datarow table th:nth-child(n), .pres-dataset-table .pres-ds-datarow table td:nth-child(n) { width: auto; overflow-wrap: normal; word-break: normal; }
 .pres-dataset-table .pres-ds-datarow table th:nth-child(n) { white-space: normal; min-width: 5em; }
+
+/* ===== Presentation Calc: Console (full screen, over everything) ===== */
+html.pcc-open, html.pcc-open body { overflow: hidden; }
+.pcc { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); font-family: var(--font-body); }
+[data-theme="tron-legacy"] .pcc { background: radial-gradient(ellipse at top, #0b2233, #03101a 70%); }
+.pcc-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 18px; border-bottom: 1px solid var(--line); background: var(--card); }
+[data-theme="tron-legacy"] .pcc-bar { background: rgba(4, 20, 32, 0.95); border-bottom-color: rgba(0, 217, 255, 0.35); box-shadow: 0 2px 14px rgba(0, 217, 255, 0.12); }
+.pcc-title { font-weight: 800; font-size: 1.2rem; letter-spacing: 0.02em; }
+.pcc-project { font: inherit; font-weight: 700; max-width: 22em; }
+.pcc-status { flex: 1; min-width: 10em; color: var(--ink-soft); font-size: 0.9rem; }
+.pcc-body { flex: 1; min-height: 0; overflow: auto; padding: 14px 18px 48px; display: flex; flex-direction: column; gap: 14px; }
+.pcc-sec { border: 1px solid var(--line); border-radius: 12px; background: var(--card); min-width: 0; }
+[data-theme="tron-legacy"] .pcc-sec { background: rgba(6, 28, 44, 0.82); border-color: rgba(0, 217, 255, 0.25); }
+.pcc-sechead { display: flex; width: 100%; align-items: center; gap: 10px; padding: 10px 14px; border: 0; background: none; color: inherit; font: inherit; font-weight: 800; font-size: 1.1rem; text-align: left; cursor: pointer; }
+.pcc-chev { width: 1em; color: var(--ink-soft); }
+.pcc-secextra { margin-left: auto; font-weight: 600; font-size: 0.85rem; color: var(--ink-soft); }
+.pcc-sec.shut > .pcc-secbody { display: none; }
+.pcc-secbody { padding: 2px 14px 14px; min-width: 0; }
+.pcc-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr)); gap: 14px; align-items: start; }
+.pcc-field { border-left: 5px solid var(--qf); }
+.pcc-field > .pcc-sechead { color: var(--qf); }
+.pcc-field.pcc-live > .pcc-sechead .pcc-secextra { color: var(--qf); }
+.pcc-row { display: flex; gap: 8px 12px; align-items: center; flex-wrap: wrap; margin: 4px 0 8px; }
+.pcc-lab { font-weight: 700; }
+.pcc-facts { color: var(--ink-soft); font-size: 0.9rem; }
+.pcc-facts.live { color: var(--qf, inherit); font-weight: 700; }
+.pcc-msg { margin: 0 0 6px; font-size: 0.9rem; color: var(--ink-soft); }
+.pcc-msg:empty { display: none; }
+.pcc .btn.pcc-danger { border-color: #e0623a; color: #e0623a; }
+.pcc .attendance-table-wrap, .pcc .pcc-data { max-width: 100%; overflow-x: auto; }
+.pcc table.roster-table { width: 100%; }
+/* the Enter-by-hand grid inside the Console */
+.pm-inline .pm-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.pm-inline .pm-head h3 { margin: 0 0 6px; font-size: 1rem; }
+.pm-inline .pm-scroll { max-height: 55vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+.pm-inline .pm-scroll table.roster-table { display: table !important; overflow: visible !important; max-width: none; margin: 0; }
+.pm-inline .pm-scroll table.roster-table thead th { position: sticky; top: 0; z-index: 3; background: var(--card, #fff); box-shadow: 0 2px 0 var(--line, #ccc); }
+[data-theme="tron-legacy"] .pm-inline .pm-scroll table.roster-table thead th { background: #061c2c; }
+.pm-inline table.roster-table td { vertical-align: top; }
+.pm-inline .pm-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.pm-inline .pm-state { font-size: 0.85rem; color: var(--ink-soft); }
+.pm-inline .pm-state.bad { color: var(--marker, #c0392b); font-weight: 600; }
+.pm-inline input.pm-bad { outline: 2px solid var(--marker, #c0392b); }
+.pm-inline select.pm-phrase { display: block; width: 100%; min-width: 180px; margin-top: 4px; font: inherit; font-size: 0.85rem; }
+.pcp-consolebtn { white-space: nowrap; }
+.pm-inline input.scoring-score-input { width: 5.5em; text-align: center; border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; background: var(--card, #fff); color: inherit; font: inherit; }
+[data-theme="tron-legacy"] .pm-inline input.scoring-score-input { background: rgba(0, 0, 0, 0.25); border-color: rgba(0, 217, 255, 0.45); }

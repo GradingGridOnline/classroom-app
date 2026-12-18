@@ -188,6 +188,12 @@
     const dh = mk("div", "jr-pad-dethead");
     dh.appendChild(mk("span", "jr-pad-dlabel", page === "none" ? "Presentation Calc" : page === "shared" ? PAGES.shared : project ? project.name : PAGES[page]));
     if (!expanded && !EXPANDED_OFF) dh.appendChild(viewMenu(container)); // (Expanded view: in the list's head)
+    // the Console: a full-screen view for running the presentations (where the view chooser was)
+    if (project && page !== "shared" && page !== "none" && window.PresConsole) {
+      const cb = b("🖥 Console", () => PresConsole.open(tool, project.id, container), "btn btn-primary btn-small pcp-consolebtn", "Full screen, for running the presentations: enter Teacher scores, QR codes, who's logged in, the data and the scores");
+      dh.style.display = "flex"; dh.style.alignItems = "center"; cb.style.marginLeft = "auto";
+      dh.appendChild(cb);
+    }
     const db = mk("div", "jr-pad-detbody pcp-body");
     const key = `${tool.id}|${projectId || ""}|${page}`; db.dataset.key = key;
     try {

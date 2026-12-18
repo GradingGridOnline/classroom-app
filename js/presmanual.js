@@ -52,6 +52,21 @@ select.pm-phrase { display:block; width:100%; min-width:180px; margin-top:4px; f
     const syncTheme = () => ["data-theme", "data-textsize"].forEach((a) => { const v = document.documentElement.getAttribute(a); if (v) d.documentElement.setAttribute(a, v); else d.documentElement.removeAttribute(a); });
     syncTheme();
     const themeTimer = setInterval(() => { if (w.closed) { clearInterval(themeTimer); return; } syncTheme(); }, 1000);
+    d.title = `Enter by hand — ${set0.name}`;
+    const ed = buildEditor(d, d.body, tool, project, set0, onSaved, { close: () => w.close() });
+    // closing the window (✕, Close, or the window's own close button): save what's left first
+    w.addEventListener("pagehide", () => { ed.flush(); clearInterval(themeTimer); wins.delete(set0.id); });
+    w.focus();
+  }
+
+  /**
+   * The editor itself, built into root (the pop-out window's body, or a box in the page — the Console).
+   * opts.close: a Close button's action (the window only). Returns { flush: save now if anything changed }.
+   */
+  function buildEditor(d, root, tool, project, set0, onSaved, opts) {
+    opts = opts || {};
+    const columns = ScoringModule.presentationColumns(tool.id, project.id).filter((c) => c.kind === "teacher");
+    const groups = ScoringModule.presentationGroups(tool.id, project.id);
     const el = (tag, cls, text) => { const n = d.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
     const btn = (label, cls, fn) => { const b = el("button", cls, label); b.type = "button"; b.addEventListener("click", fn); return b; };
     // the data set as it is now (the app may have reloaded it since the window opened)
@@ -92,14 +107,14 @@ select.pm-phrase { display:block; width:100%; min-width:180px; margin-top:4px; f
 
     const head = el("div", "pm-head");
     const title = el("h3", "", `Enter Teacher scores by hand — ${set0.name}`);
-    d.title = `Enter by hand — ${set0.name}`;
-    head.append(title, btn("✕ Close", "btn btn-ghost btn-small", () => w.close()));
-    d.body.appendChild(head);
-    d.body.appendChild(el("p", "hint", "One row per group. Leave a box empty to skip it. Scores run from 0 to the rubric's points; type E for exempt (that rubric is left out of the group's total). What you type is saved by itself; this window stays open while you use the rest of the app. Typing the same name again later edits what you entered before; use a different name for another teacher."));
+    head.appendChild(title);
+    if (opts.close) head.appendChild(btn("✕ Close", "btn btn-ghost btn-small", opts.close));
+    root.appendChild(head);
+    root.appendChild(el("p", "hint", `One row per group. Leave a box empty to skip it. Scores run from 0 to the rubric's points; type E for exempt (that rubric is left out of the group's total). What you type is saved by itself${opts.close ? "; this window stays open while you use the rest of the app" : ""}. Typing the same name again later edits what you entered before; use a different name for another teacher.`));
 
     const who = el("input"); who.type = "text"; who.value = "Teacher"; who.style.maxWidth = "220px";
     const whoRow = el("div", "mapping-row"); whoRow.append(el("label", "", "Entered by"), who);
-    d.body.appendChild(whoRow);
+    root.appendChild(whoRow);
 
     const state = { scores: {}, comments: {}, global: "" };
     let curKey = "";
@@ -113,7 +128,7 @@ select.pm-phrase { display:block; width:100%; min-width:180px; margin-top:4px; f
     };
 
     const holder = el("div", "pm-scroll"); // scrolls; the rubric names stay at its top
-    d.body.appendChild(holder);
+    root.appendChild(holder);
     const inputs = new Map(); // "g|entryId" -> its box
     const draw = () => {
       load();
@@ -153,8 +168,10 @@ select.pm-phrase { display:block; width:100%; min-width:180px; margin-top:4px; f
     const bar = el("div", "pm-bar");
     const stateEl = el("span", "pm-state", "");
     const say = (t, bad) => { stateEl.textContent = t; stateEl.classList.toggle("bad", !!bad); };
-    bar.append(btn("Save", "btn btn-primary", () => save(true)), btn("Close", "btn btn-ghost", () => w.close()), stateEl);
-    d.body.appendChild(bar);
+    bar.append(btn("Save", "btn btn-primary", () => save(true)));
+    if (opts.close) bar.appendChild(btn("Close", "btn btn-ghost", opts.close));
+    bar.appendChild(stateEl);
+    root.appendChild(bar);
 
     let timer = 0, dirty = false;
     function changed() { dirty = true; say("Not saved yet…"); clearTimeout(timer); timer = setTimeout(() => save(false), 800); }
@@ -199,9 +216,7 @@ select.pm-phrase { display:block; width:100%; min-width:180px; margin-top:4px; f
 
     who.addEventListener("change", () => { if (dirty) save(false); draw(); say(""); }); // switching name: save the old name's entries, then load the new name's
     draw();
-    // closing the window (✕, Close, or the window's own close button): save what's left first
-    w.addEventListener("pagehide", () => { if (dirty) save(false); clearInterval(themeTimer); wins.delete(set0.id); });
-    w.focus();
+    return { flush: () => { if (dirty) save(false); } };
   }
 
   // after a save: reload the grid if this set is the one in use, save the app, and redraw the Presentation Calc —
@@ -213,6 +228,7 @@ select.pm-phrase { display:block; width:100%; min-width:180px; margin-top:4px; f
     if (inUse && inUse.id === set.id) { const r = ScoringModule.presLoadDataSet(tool.id, project.id, "teacher"); extra = ` Loaded into the scoring grid (${r.applied} cell(s)).`; }
     if (typeof presFormStatus !== "undefined") presFormStatus.set(`${tool.id}|${project.id}|teacher`, `Saved your typed-in scores and comments in "${set.name}".${clamped ? ` ${clamped} score(s) were limited to the rubric's range.` : ""}${extra}`);
     if (typeof presFormsSave === "function") presFormsSave();
+    document.dispatchEvent(new CustomEvent("ggo-pres-manual-saved", { detail: { setId: set.id } })); // the Console refreshes its Teacher field
     if (!container || !container.isConnected) return;
     const a = document.activeElement;
     const typing = a && container.contains(a) && (a.matches("input, textarea, select") || a.isContentEditable);
@@ -223,6 +239,17 @@ select.pm-phrase { display:block; width:100%; min-width:180px; margin-top:4px; f
     redrawLater.set(container, wait);
     container.addEventListener("focusout", wait);
   }
+
+  /** For the Console: the editor in a box of this page. Returns { flush } (null if there are no rubrics or groups). */
+  window.PresManual = {
+    inline(root, tool, project, set, container) {
+      const columns = ScoringModule.presentationColumns(tool.id, project.id).filter((c) => c.kind === "teacher");
+      if (!columns.length || !ScoringModule.presentationGroups(tool.id, project.id).length) return null;
+      root.classList.add("pm-inline");
+      return buildEditor(document, root, tool, project, set, (saved, clamped) => afterSave(tool, project, container, saved, clamped), {});
+    },
+    open: (tool, project, set, container) => openWindow(tool, project, set, (saved, clamped) => afterSave(tool, project, container, saved, clamped)),
+  };
 
   const orig = window.buildPresDataSetTable;
   if (typeof orig !== "function") return;
