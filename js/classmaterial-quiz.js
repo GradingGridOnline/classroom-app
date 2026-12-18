@@ -1487,6 +1487,10 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 .cmq-host.cmq-v-normal .jr-pad-rows > .cmq-card:has(+ .jr-pad-cat), .cmq-host.cmq-v-normal .jr-pad-rows > .cmq-card:last-child { margin-bottom:12px; }
 [data-theme="tron-legacy"] .cmq-host.cmq-v-normal .jr-pad-rows > .cmq-card { border-color:rgba(0,217,255,.28); box-shadow:0 0 10px rgba(0,217,255,.08); }
 .cmq-card > .cmq-entry.on { border-left-color:var(--cmq-edge); background:color-mix(in srgb, var(--cmq-edge) 6%, transparent); }
+/* Tron: the picked quiz glows Tron Legacy neon orange — the light bar on the side shining into a glass sheet (the Presentation Calc keeps its own) */
+[data-theme="tron-legacy"] .cmq-host:not(.pcp-host) .cmq-card > .cmq-entry.on, [data-theme="tron-legacy"] #classmaterial-panel .cmq-host:not(.pcp-host) .cmq-card > .cmq-entry.on { border-left-color:#ff8c1a; background:linear-gradient(90deg, rgba(255,140,20,.13), rgba(255,140,20,.02) 70%); box-shadow:-2px 0 14px rgba(255,140,20,.55); }
+[data-theme="tron-legacy"] .cmq-host:not(.pcp-host) .jr-pad-row.on, [data-theme="tron-legacy"] #classmaterial-panel .cmq-host:not(.pcp-host) .jr-pad-row.on { background:linear-gradient(90deg, rgba(255,140,20,.26), rgba(255,140,20,.05)); box-shadow:inset 3px 0 0 #ff8c1a; }
+[data-theme="tron-legacy"] .cmq-host:not(.pcp-host) .jr-pad-row.on .jr-pad-t, [data-theme="tron-legacy"] #classmaterial-panel .cmq-host:not(.pcp-host) .jr-pad-row.on .jr-pad-t { text-shadow:0 0 8px rgba(255,140,20,.8), 0 0 2px rgba(255,190,120,.9); }
 .cmq-host .cmq-entry > .jr-pad-row, [data-theme] .cmq-host .cmq-entry > .jr-pad-row { box-shadow:none !important; border-left:0 !important; }
 .cmq-host .cmq-entry > .cmq-manage-row, [data-theme] .cmq-host .cmq-entry > .cmq-manage-row { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px; margin:0; padding:2px 12px 8px; border:0 !important; background:transparent !important; }
 /* the tabs: flat, equal blocks edge to edge (from the quiz's edge to the right edge); the open one gains a line on top */
