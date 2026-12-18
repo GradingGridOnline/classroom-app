@@ -1461,3 +1461,15 @@ html[data-textsize="large"] { font-size: 118%; }
 .cmq-host .pres-qf-quiz > .pres-section-body { padding-top: 12px !important; }
 /* Presentation Calc Scores grid: a score the teacher typed over the forms' score */
 .scoring-score-input.pres-override { outline: 2px dashed var(--accent, #e8a33d); outline-offset: -2px; font-weight: 700; }
+
+/* QR forms: Who's Logged In (Audience) */
+.pres-logins { margin-top: 8px; }
+.pres-logins-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.pres-logins-sum { font-weight: 600; }
+.pres-login-st { display: inline-block; padding: 1px 8px; border-radius: 10px; font-weight: 600; font-size: 0.85rem; white-space: nowrap; }
+.pres-login-st.in { background: rgba(37, 99, 235, 0.14); color: #1d4ed8; }
+.pres-login-st.sent { background: rgba(22, 163, 74, 0.15); color: #15803d; }
+.pres-login-st.out { background: rgba(148, 163, 184, 0.18); color: var(--ink-soft, #64748b); }
+.pres-login-st.none { color: var(--ink-soft, #64748b); font-weight: 400; font-style: italic; }
+[data-theme="tron-legacy"] .pres-login-st.in { background: rgba(92, 200, 255, 0.16); color: #7dd3fc; }
+[data-theme="tron-legacy"] .pres-login-st.sent { background: rgba(74, 222, 128, 0.15); color: #86efac; }

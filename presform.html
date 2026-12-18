@@ -316,6 +316,7 @@
           const result = await rpc("pres_open", { p_token: token, p_school_id: value });
           if (result && result.status === "ok") {
             schoolId = value; form = result; kind = result.kind;
+            rpc("pres_login_mark", { p_token: token, p_school_id: value }).catch(() => {}); // the teacher's "Logins" list (sql/pres-logins.sql)
             answers = {}; comments = {}; globalComment = "";
             $("who").textContent = result.name ? "Hello, " + result.name : "";
             $("instr").textContent = (result.config && result.config.instructions) || "";

@@ -237,6 +237,28 @@ const PresentationFormsModule = {
     return { responses: set.respondentCount, expected: kind === "teacher" ? 0 : people.length, missing, note };
   },
 
+  /**
+   * Who has logged in on this data set's open form (and who has sent answers): { logins: Map(normalised School ID ->
+   * { first, last, n }), sent: Map(normalised School ID -> last send time) }. Needs sql/pres-logins.sql.
+   */
+  async logins(toolId, projectId, uploadId) {
+    const project = ScoringModule.getPresentationProject(toolId, projectId);
+    const set = project && this.setOf(project, uploadId);
+    if (!set || !set.token) throw new Error("This form's QR code is closed, so there are no logins to show.");
+    const norm = (t) => String(t || "").replace(/\s/g, "").toLowerCase();
+    const client = this._client();
+    const { data, error } = await client.from("pres_logins").select("respondent, first_at, last_at, n").eq("token", set.token);
+    if (error) {
+      if (/PGRST20[25]|42P01|schema cache|does not exist|Could not find/i.test(`${error.code || ""} ${error.message || ""}`)) throw new Error("Supabase needs one update for this: run sql/pres-logins.sql once in Supabase (SQL Editor → New query → paste → Run).");
+      throw this._explain(error);
+    }
+    const logins = new Map((data || []).map((r) => [norm(r.respondent), { first: r.first_at, last: r.last_at, n: r.n || 1 }]));
+    const sent = new Map();
+    const { data: rows } = await client.from("pres_responses").select("respondent, submitted_at").eq("token", set.token);
+    (rows || []).forEach((r) => sent.set(norm(r.respondent), r.submitted_at));
+    return { logins, sent };
+  },
+
   /** Closes the form (its QR code stops working) and deletes the answers on the server. The data set stays. */
   async close(toolId, projectId, uploadId) {
     const project = ScoringModule.getPresentationProject(toolId, projectId);

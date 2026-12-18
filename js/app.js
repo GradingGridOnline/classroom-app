@@ -6276,6 +6276,75 @@ const PRES_KIND_LABEL = { teacher: "Teacher Scores", audience: "Audience Scores"
 
 // Which data sets have their comment-phrases editor open (under the set).
 const presPhraseOpen = new Set();
+const presLoginsOpen = new Set(); // Audience data sets whose "Who's Logged In" list is open
+
+/**
+ * The "Who's Logged In" list of an Audience QR form: every student in the course (class number, name, pronunciation,
+ * School ID) with their status — not logged in / logged in (time, how many times) / sent answers. Refresh reads again.
+ */
+function buildPresLoginsPanel(tool, project, set) {
+  const wrap = document.createElement("div");
+  wrap.className = "pres-logins";
+  const bar = document.createElement("div");
+  bar.className = "pres-logins-bar";
+  const sum = document.createElement("span");
+  sum.className = "pres-logins-sum";
+  sum.textContent = "Checking…";
+  const refresh = document.createElement("button");
+  refresh.type = "button";
+  refresh.className = "btn btn-ghost btn-small";
+  refresh.textContent = "↻ Refresh";
+  bar.append(sum, refresh);
+  const holder = document.createElement("div");
+  wrap.append(bar, holder);
+  const norm = (t) => String(t || "").replace(/\s/g, "").toLowerCase();
+  const tm = (iso) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const load = async () => {
+    refresh.disabled = true;
+    sum.textContent = "Checking…";
+    try {
+      const { logins, sent } = await PresentationFormsModule.logins(tool.id, project.id, set.id);
+      const students = ((window.RosterModule && RosterModule.students) || []).slice()
+        .sort((a, b) => (Number(a.classNumber) || 1e9) - (Number(b.classNumber) || 1e9));
+      let inN = 0, sentN = 0, canN = 0;
+      const table = document.createElement("table");
+      table.className = "roster-table pres-logins-table";
+      const hr = document.createElement("tr");
+      ["Class #", "Name", "Pronunciation", "School ID", "Status"].forEach((x) => { const th = document.createElement("th"); th.textContent = x; hr.appendChild(th); });
+      const thead = document.createElement("thead"); thead.appendChild(hr); table.appendChild(thead);
+      const tbody = document.createElement("tbody");
+      students.forEach((st) => {
+        const sid = norm(st.schoolId), L = sid ? logins.get(sid) : null, S = sid ? sent.get(sid) : null;
+        if (sid) canN++;
+        if (L || S) inN++;
+        if (S) sentN++;
+        const tr = document.createElement("tr");
+        [st.classNumber || "", st.name || "(unnamed)", st.pronunciation || "", st.schoolId || ""].forEach((x) => { const td = document.createElement("td"); td.textContent = x; tr.appendChild(td); });
+        const td = document.createElement("td");
+        const tag = document.createElement("span");
+        if (!sid) { tag.className = "pres-login-st none"; tag.textContent = "No School ID — can't log in"; }
+        else if (S) { tag.className = "pres-login-st sent"; tag.textContent = `✓ Sent answers ${tm(S)}`; }
+        else if (L) { tag.className = "pres-login-st in"; tag.textContent = `✓ Logged in ${tm(L.last)}${L.n > 1 ? ` (${L.n}×)` : ""}`; }
+        else { tag.className = "pres-login-st out"; tag.textContent = "Not logged in"; }
+        if (L) tag.title = `First login ${tm(L.first)}, last ${tm(L.last)} — ${L.n} time${L.n === 1 ? "" : "s"}`;
+        td.appendChild(tag); tr.appendChild(td);
+        tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+      const tw = document.createElement("div"); tw.className = "attendance-table-wrap"; tw.appendChild(table);
+      holder.textContent = "";
+      holder.appendChild(students.length ? tw : Object.assign(document.createElement("p"), { className: "hint", textContent: "No students in this course yet." }));
+      sum.textContent = `${inN} of ${canN} logged in · ${sentN} sent answers · checked ${tm(new Date().toISOString())}`;
+    } catch (err) {
+      holder.textContent = "";
+      sum.textContent = err.message;
+    }
+    refresh.disabled = false;
+  };
+  refresh.addEventListener("click", load);
+  load();
+  return wrap;
+}
 // A phrase change reaches an open form shortly after you stop typing.
 const presPhraseResend = (() => {
   const timers = new Map();
@@ -6792,9 +6861,29 @@ function buildPresDataSetTable(tool, project, container, kind, statusEl) {
       btns.view.textContent = on ? "Hide Data" : "View Data";
       btns.view.disabled = false;
     };
-    line(s2, btns.get, btns.view);
+    // Audience: who has logged in (class number, name, pronunciation, School ID, status) — opens right below
+    const loginBox = document.createElement("div");
+    loginBox.className = "pres-cs-data";
+    if (kind === "audience" && set.token) {
+      btns.logins = document.createElement("button");
+      btns.logins.type = "button";
+      btns.logins.className = "btn btn-primary btn-small";
+      const openNow = () => presLoginsOpen.has(set.id);
+      const paintL = () => { btns.logins.textContent = openNow() ? "Hide Logins" : "Who's Logged In"; };
+      paintL();
+      btns.logins.title = "Which students have logged in on this QR form (and sent answers)";
+      btns.logins.addEventListener("click", () => {
+        if (openNow()) presLoginsOpen.delete(set.id); else presLoginsOpen.add(set.id);
+        paintL();
+        loginBox.textContent = "";
+        if (openNow()) loginBox.appendChild(buildPresLoginsPanel(tool, project, set));
+      });
+      if (openNow()) loginBox.appendChild(buildPresLoginsPanel(tool, project, set));
+    }
+    line(s2, btns.get, btns.view, btns.logins);
     btns.view.className = "btn btn-primary btn-small"; // blue, like Comments On
     if (!btns.get) { const n = document.createElement("span"); n.className = "hint"; n.textContent = "Get Responses works while the QR code is open."; s2.firstChild.appendChild(n); } // after the buttons
+    s2.appendChild(loginBox);
     s2.appendChild(dataBox);
     showData(expanded.has(set.id));
     btns.viewShow = showData;
