@@ -17,6 +17,31 @@
   const saveShut = () => { try { localStorage.setItem("ggo-pcc-shut", JSON.stringify([...shut])); } catch (e) {} };
   let autoSec = 0; try { autoSec = Number(localStorage.getItem("ggo-pcc-auto")) || 0; } catch (e) {}
 
+  // ----- layouts (⚙ Layout): how the windows are arranged, and which panel is in each (remembered on this computer)
+  const PANELS = { manual: "Enter by hand", teacher: "Teacher Scores", audience: "Audience Scores", peer: "Peer Evaluation", scores: "Scores" };
+  // fit: the windows fill the screen and each scrolls on its own; otherwise the page scrolls.
+  // cells: each window's place as [column, row, column span, row span] in a grid of cols × rows; w / h: the movable divider(s).
+  const LAYOUTS = {
+    standard: { name: "Standard", tip: "Wide top, three beside each other, wide bottom — the page scrolls", fit: false, slots: 5, def: ["manual", "teacher", "audience", "peer", "scores"] },
+    stack: { name: "One column", tip: "Every window full width, one below the other — the page scrolls", fit: false, slots: 5, def: ["manual", "audience", "teacher", "peer", "scores"] },
+    quad: { name: "Four windows (2 × 2)", fit: true, cols: 2, rows: 2, w: true, h: true, cells: [[1, 1, 1, 1], [2, 1, 1, 1], [1, 2, 1, 1], [2, 2, 1, 1]], def: ["manual", "audience", "teacher", "peer"] },
+    mainside: { name: "Big window + 2 at the side", fit: true, cols: 2, rows: 2, w: true, h: true, cells: [[1, 1, 1, 2], [2, 1, 1, 1], [2, 2, 1, 1]], def: ["manual", "audience", "scores"] },
+    topthree: { name: "Wide top + 3 below", fit: true, cols: 3, rows: 2, h: true, cells: [[1, 1, 3, 1], [1, 2, 1, 1], [2, 2, 1, 1], [3, 2, 1, 1]], def: ["manual", "teacher", "audience", "peer"] },
+    three: { name: "Three side by side", fit: true, cols: 3, rows: 1, cells: [[1, 1, 1, 1], [2, 1, 1, 1], [3, 1, 1, 1]], def: ["manual", "audience", "peer"] },
+    two: { name: "Two side by side", fit: true, cols: 2, rows: 1, w: true, cells: [[1, 1, 1, 1], [2, 1, 1, 1]], def: ["manual", "audience"] },
+  };
+  const slotCount = (L) => (L.cells ? L.cells.length : L.slots);
+  let LS = (() => { try { return JSON.parse(localStorage.getItem("ggo-pcc-layout") || "null"); } catch (e) { return null; } })() || {};
+  if (!LAYOUTS[LS.layout]) LS.layout = "standard";
+  LS.slots = LS.slots && typeof LS.slots === "object" ? LS.slots : {};
+  LS.w = Math.min(75, Math.max(25, Number(LS.w) || 50)); LS.h = Math.min(75, Math.max(25, Number(LS.h) || 50));
+  const saveLS = () => { try { localStorage.setItem("ggo-pcc-layout", JSON.stringify(LS)); } catch (e) {} };
+  /** The panel in each window of a layout ("" = empty). */
+  function slotsOf(key) {
+    const L = LAYOUTS[key], n = slotCount(L), got = Array.isArray(LS.slots[key]) ? LS.slots[key] : L.def;
+    return Array.from({ length: n }, (_, i) => (PANELS[got[i]] ? got[i] : got[i] === "" ? "" : L.def[i] || ""));
+  }
+
   let C = null; // the open console: { tool, projectId, container, el, editor, fields: {kind: body}, shown: {kind: setId}, timer, busy }
 
   const project = () => C && ScoringModule.getPresentationProject(C.tool.id, C.projectId);
@@ -64,6 +89,7 @@
   function onKey(e) {
     if (e.key !== "Escape" || !C) return;
     if (document.querySelector(".ov, .modal:not([hidden])")) return; // another box is open on top
+    const lp = C.el.querySelector(".pcc-laypanel"); if (lp) { e.preventDefault(); lp.remove(); return; }
     const a = document.activeElement;
     if (a && a.matches("input, textarea, select")) { a.blur(); return; } // first Esc leaves the box
     e.preventDefault(); close();
@@ -75,6 +101,7 @@
     const p = project();
     if (!p) { close(); return; }
     if (C.editor) { try { C.editor.flush(); } catch (e) {} C.editor = null; }
+    const lp = C.el.querySelector(".pcc-laypanel");
     C.el.textContent = "";
     // ----- top bar
     const bar = mk("div", "pcc-bar");
@@ -94,37 +121,135 @@
     auto.value = String(autoSec);
     auto.addEventListener("change", () => setAuto(Number(auto.value)));
     const x = btn("✕ Close", close, "btn btn-ghost btn-small pcc-close", "Back to the project (Esc)");
-    bar.append(all, auto, status, x);
+    const lay = btn("⚙ Layout", () => layoutPanel(), "btn btn-ghost btn-small pcc-laybtn", "Arrange the windows: quadrants, side by side… and choose what goes in each");
+    bar.append(all, auto, status, lay, x);
     C.el.appendChild(bar);
 
-    const body = mk("div", "pcc-body");
+    const L = LAYOUTS[LS.layout], slots = slotsOf(LS.layout);
+    const body = mk("div", `pcc-body pcc-l-${LS.layout}${L.fit ? " pcc-fit" : ""}`);
     C.el.appendChild(body);
     C.body = body;
-    // ----- 1. Teacher scores — enter by hand
-    body.appendChild(section("manual", "Teacher scores — enter by hand", "pcc-sec-manual", (box) => buildManual(box)));
-    // ----- 2. one field per kind
-    const grid = mk("div", "pcc-fields");
-    KINDS.forEach(([kind, label]) => {
-      const f = section(`f-${kind}`, label, `pcc-field pres-qf pres-qf-${kind}`, (box) => { C.fields[kind] = box; });
-      grid.appendChild(f);
-    });
-    body.appendChild(grid);
+    C.fields = {}; C.scoresBox = null;
+    const fit = !!L.fit;
+    // each panel: Enter by hand, a field per kind (Teacher / Audience / Peer), Scores
+    const panel = (k) => {
+      if (k === "manual") return section("manual", "Teacher scores — enter by hand", "pcc-sec-manual", (box) => buildManual(box), fit);
+      if (k === "scores") return section("scores", "Scores", "pcc-sec-scores", (box) => { C.scoresBox = box; }, fit);
+      const label = KINDS.find((x) => x[0] === k)[1];
+      return section(`f-${k}`, label, `pcc-field pres-qf pres-qf-${k}`, (box) => { C.fields[k] = box; }, fit);
+    };
+    if (fit) {
+      // the windows fill the screen; each scrolls on its own
+      const ws = L.w ? `${LS.w}fr ${100 - LS.w}fr` : `repeat(${L.cols}, 1fr)`;
+      body.style.gridTemplateColumns = L.cols === 2 ? ws : `repeat(${L.cols}, minmax(0, 1fr))`;
+      body.style.gridTemplateRows = L.rows === 2 ? (L.h ? `${LS.h}fr ${100 - LS.h}fr` : "1fr 1fr") : "1fr";
+      L.cells.forEach(([c, r, cs, rs], i) => {
+        const tile = slots[i] ? panel(slots[i]) : mk("div", "pcc-sec pcc-emptytile", "Empty — choose what goes here in ⚙ Layout");
+        tile.classList.add("pcc-tile");
+        tile.style.gridColumn = `${c} / span ${cs}`; tile.style.gridRow = `${r} / span ${rs}`;
+        body.appendChild(tile);
+      });
+    } else if (LS.layout === "standard") {
+      // wide top, the middle three side by side, wide bottom
+      const [top, m1, m2, m3, bottom] = slots;
+      if (top) body.appendChild(panel(top));
+      const mids = [m1, m2, m3].filter(Boolean);
+      if (mids.length) { const grid = mk("div", "pcc-fields"); mids.forEach((k) => grid.appendChild(panel(k))); body.appendChild(grid); }
+      if (bottom) body.appendChild(panel(bottom));
+    } else slots.filter(Boolean).forEach((k) => body.appendChild(panel(k)));
     KINDS.forEach(([kind]) => drawField(kind));
-    // ----- 3. Scores
-    body.appendChild(section("scores", "Scores", "pcc-sec-scores", (box) => { C.scoresBox = box; drawScores(); }));
+    drawScores();
+    if (lp) C.el.appendChild(lp);
+  }
+
+  // ---------------------------------------------------------------- ⚙ Layout
+  /** Choose the arrangement, what goes in each window, and (for windows that fill the screen) where the dividers are. */
+  function layoutPanel() {
+    const old = C.el.querySelector(".pcc-laypanel");
+    if (old) { old.remove(); return; }
+    const pnl = mk("div", "pcc-laypanel"); pnl.setAttribute("role", "dialog"); pnl.setAttribute("aria-label", "Layout");
+    const paint = () => {
+      pnl.textContent = "";
+      const head = mk("div", "pcc-layhead");
+      head.append(mk("strong", "", "⚙ Layout"), btn("Done", () => pnl.remove(), "btn btn-primary btn-small"));
+      pnl.appendChild(head);
+      // the arrangements
+      pnl.appendChild(mk("div", "pcc-laylab", "Arrangement"));
+      const choices = mk("div", "pcc-laychoices");
+      Object.entries(LAYOUTS).forEach(([k, L]) => {
+        const c = mk("button", `pcc-laychoice${k === LS.layout ? " on" : ""}`); c.type = "button"; c.title = L.tip || (L.fit ? "The windows fill the screen; each scrolls on its own" : "");
+        c.append(mini(k, false), mk("span", "", L.name));
+        c.addEventListener("click", () => { LS.layout = k; saveLS(); draw(); paint(); keep(); });
+        choices.appendChild(c);
+      });
+      pnl.appendChild(choices);
+      // what goes in each window
+      pnl.appendChild(mk("div", "pcc-laylab", "What goes in each window"));
+      pnl.appendChild(mini(LS.layout, true));
+      pnl.appendChild(mk("p", "hint", "Choosing a panel that is already in another window swaps the two. A panel in no window is hidden."));
+      // dividers
+      const L = LAYOUTS[LS.layout];
+      const slider = (label, key) => {
+        const r = mk("label", "pcc-layslider"); const inp = mk("input"); inp.type = "range"; inp.min = "25"; inp.max = "75"; inp.step = "5"; inp.value = String(LS[key]);
+        const v = mk("span", "", `${LS[key]}%`);
+        inp.addEventListener("input", () => { LS[key] = Number(inp.value); v.textContent = `${inp.value}%`; saveLS(); applyFit(); });
+        r.append(mk("span", "", label), inp, v); return r;
+      };
+      if (L.fit && (L.w || L.h)) {
+        pnl.appendChild(mk("div", "pcc-laylab", "Sizes"));
+        if (L.w) pnl.appendChild(slider("Left side width", "w"));
+        if (L.h) pnl.appendChild(slider("Top row height", "h"));
+      }
+      pnl.appendChild(btn("Reset this arrangement", () => { delete LS.slots[LS.layout]; LS.w = 50; LS.h = 50; saveLS(); draw(); paint(); keep(); }, "btn btn-ghost btn-small"));
+    };
+    // a small picture of a layout; with pick = true, each window has a list to choose its panel
+    function mini(key, pick) {
+      const L = LAYOUTS[key], slots = slotsOf(key);
+      const g = mk("div", `pcc-mini${pick ? " big" : ""}`);
+      const cells = L.cells || (key === "standard" ? [[1, 1, 3, 1], [1, 2, 1, 1], [2, 2, 1, 1], [3, 2, 1, 1], [1, 3, 3, 1]] : [[1, 1, 1, 1], [1, 2, 1, 1], [1, 3, 1, 1], [1, 4, 1, 1], [1, 5, 1, 1]]);
+      const cols = L.cols || (key === "standard" ? 3 : 1), rows = L.rows || (key === "standard" ? 3 : 5);
+      g.style.gridTemplateColumns = `repeat(${cols}, 1fr)`; g.style.gridTemplateRows = `repeat(${rows}, ${pick ? "minmax(38px, auto)" : "1fr"})`;
+      cells.forEach(([c, r, cs, rs], i) => {
+        const cell = mk("div", "pcc-minicell"); cell.style.gridColumn = `${c} / span ${cs}`; cell.style.gridRow = `${r} / span ${rs}`;
+        if (pick) {
+          const sel = mk("select"); sel.setAttribute("aria-label", `Window ${i + 1}`);
+          [["", "— Empty —"], ...Object.entries(PANELS)].forEach(([v, l]) => { const o = mk("option", "", l); o.value = v; sel.appendChild(o); });
+          sel.value = slots[i] || "";
+          sel.addEventListener("change", () => {
+            const cur = slotsOf(key), v = sel.value, j = cur.indexOf(v);
+            if (v && j >= 0 && j !== i) cur[j] = cur[i]; // already in another window: swap
+            cur[i] = v; LS.slots[key] = cur; saveLS(); draw(); paint(); keep();
+          });
+          cell.appendChild(sel);
+        } else if (slots[i]) cell.classList.add(`pcc-mini-${slots[i]}`);
+        g.appendChild(cell);
+      });
+      return g;
+    }
+    const keep = () => { if (!pnl.isConnected) C.el.appendChild(pnl); };
+    paint();
+    C.el.appendChild(pnl);
+  }
+  /** A divider moved: just the sizes change (nothing is rebuilt). */
+  function applyFit() {
+    const L = LAYOUTS[LS.layout];
+    if (!C || !L.fit || !C.body) return;
+    if (L.cols === 2 && L.w) C.body.style.gridTemplateColumns = `${LS.w}fr ${100 - LS.w}fr`;
+    if (L.rows === 2 && L.h) C.body.style.gridTemplateRows = `${LS.h}fr ${100 - LS.h}fr`;
   }
 
   /** A collapsible block with a heading (folded state remembered). */
-  function section(key, title, cls, fill) {
-    const sec = mk("section", `pcc-sec ${cls}${shut.has(key) ? " shut" : ""}`);
+  function section(key, title, cls, fill, fixed) {
+    const sec = mk("section", `pcc-sec ${cls}${shut.has(key) && !fixed ? " shut" : ""}`);
     const head = mk("button", "pcc-sechead"); head.type = "button";
     const chev = mk("span", "pcc-chev", "");
     const t = mk("span", "pcc-sectitle", title);
     const extra = mk("span", "pcc-secextra", "");
     head.append(chev, t, extra);
     const box = mk("div", "pcc-secbody");
-    const paint = () => { const s = sec.classList.contains("shut"); chev.textContent = s ? "▸" : "▾"; head.setAttribute("aria-expanded", String(!s)); };
-    head.addEventListener("click", () => { sec.classList.toggle("shut"); if (sec.classList.contains("shut")) shut.add(key); else shut.delete(key); saveShut(); paint(); });
+    const paint = () => { const s = sec.classList.contains("shut"); chev.textContent = fixed ? "" : s ? "▸" : "▾"; head.setAttribute("aria-expanded", String(!s)); };
+    if (fixed) { head.disabled = true; head.classList.add("fixed"); } // a window that fills its place doesn't fold
+    head.addEventListener("click", () => { if (fixed) return; sec.classList.toggle("shut"); if (sec.classList.contains("shut")) shut.add(key); else shut.delete(key); saveShut(); paint(); });
     paint();
     sec.append(head, box);
     sec._extra = extra;
@@ -267,7 +392,13 @@
     const box = C && C.scoresBox;
     if (!box || typingIn(box)) return;
     box.textContent = "";
-    try { box.appendChild(buildPresentationScoresPage(C.tool, project(), C.container)); }
+    try {
+      const built = buildPresentationScoresPage(C.tool, project(), C.container);
+      // one section called "Scores": its contents only (the window already says Scores)
+      const only = built.children.length === 1 && built.firstElementChild.classList.contains("pres-section") ? built.firstElementChild : null;
+      const ob = only && only.querySelector(":scope > .pres-section-body");
+      if (ob) { while (ob.firstChild) box.appendChild(ob.firstChild); } else box.appendChild(built);
+    }
     catch (err) { box.appendChild(mk("p", "hint", `Couldn't show the scores: ${err.message}`)); }
   }
 
