@@ -1012,6 +1012,8 @@ const ScoringModule = {
     if (typeof ts.audienceComments !== "boolean") ts.audienceComments = true;
     if (ts.teacherPhraseCollections !== undefined && !Array.isArray(ts.teacherPhraseCollections)) delete ts.teacherPhraseCollections; // unset = every phrase collection
     if (typeof ts.peerInstructions !== "string") ts.peerInstructions = "";
+    if (!["group", "all", "some"].includes(ts.peerScope)) ts.peerScope = "group"; // who each student rates: their own group (standard), the whole class, or the whole class for chosen students
+    if (!Array.isArray(ts.peerScopeIds)) ts.peerScopeIds = [];
     if (typeof ts.emailSubject !== "string") ts.emailSubject = "";
     if (typeof ts.emailMessage !== "string") ts.emailMessage = "";
     ts.deliveries = window.DeliveryLog ? DeliveryLog.clean(ts.deliveries) : Array.isArray(ts.deliveries) ? ts.deliveries : []; // emailed / printed log

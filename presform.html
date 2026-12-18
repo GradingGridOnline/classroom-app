@@ -321,7 +321,11 @@
             $("who").textContent = result.name ? "Hello, " + result.name : "";
             $("instr").textContent = (result.config && result.config.instructions) || "";
             $("instr").hidden = !$("instr").textContent;
-            if (kind === "peer") $("sub").textContent = "Group " + result.group + " — rate your group members";
+            // the teacher can have students rate the whole class (everyone, or chosen students) instead of their own group
+            const pa = kind === "peer" && result.config && result.config.peerAll;
+            const allClass = !!pa && (pa.to === "all" || (Array.isArray(pa.to) && pa.to.indexOf(result.name) >= 0));
+            if (allClass) { form.members = (pa.members || []).filter((m) => m && m.name !== result.name); form.allClass = true; } // (a rating of yourself isn't counted anyway)
+            if (kind === "peer") $("sub").textContent = allClass ? "Rate your classmates" : "Group " + result.group + " — rate your group members";
             say("");
             const lim = Number(result.config && result.config.timeLimit) || 0;
             perStudent = lim > 0;
@@ -345,7 +349,7 @@
             const showLeft = !(form.config && form.config.hideAttempts); // the teacher can hide "attempts left"
             if (attemptsLeft > 0 && showLeft) say(attemptsLeft === 1 ? "This is your last attempt on this form." : "You can send your answers " + attemptsLeft + " more times on this form.");
             if (kind === "audience" && !(form.groups || []).length) say("There are no other groups to score.", true);
-            if (kind === "peer" && !(form.members || []).length) say("You have no group members to rate.", true);
+            if (kind === "peer" && !(form.members || []).length) say(form.allClass ? "There is nobody to rate." : "You have no group members to rate.", true);
           } else {
             const code = result && result.status;
             say(MESSAGES[code] || MESSAGES.network, true);
@@ -407,7 +411,7 @@
         try {
           const info = await rpc("pres_info", { p_token: token });
           if (!info) { say(MESSAGES.closed, true); return; }
-          $("title").textContent = info.kind === "peer" ? "Rate your group members" : info.kind === "teacher" ? "Teacher scores" : "Score the presentations";
+          $("title").textContent = info.kind === "peer" ? "Peer evaluation" : info.kind === "teacher" ? "Teacher scores" : "Score the presentations";
           if (info.kind === "teacher") { $("id-label").textContent = "Your name"; $("id-hint").textContent = "Type your name to continue."; $("change-id").textContent = "That's not me / change name"; }
           $("sub").textContent = info.title || "";
           document.title = $("title").textContent;

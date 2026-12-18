@@ -7274,7 +7274,7 @@ function buildPresentationTemplatesPage(tool, cfg, container) {
   const peer = addSection(
     "peer",
     "Peer evaluation forms",
-    "Students scan the QR code and type their School ID, then rate each member of their own group from 0 to the highest score below."
+    "Students scan the QR code and type their School ID, then rate each member of their own group (or the whole class — see Who students rate) from 0 to the highest score below."
   );
   const peerRow = document.createElement("div");
   peerRow.className = "mapping-row pres-qf-peerset";
@@ -7300,6 +7300,50 @@ function buildPresentationTemplatesPage(tool, cfg, container) {
   });
   peerRow.append(highestLabel, highestInput);
   peer.body.appendChild(peerRow);
+  // Who students rate: their own group (standard), or the whole class — for everyone, or only for chosen students
+  {
+    const scopeRow = document.createElement("div");
+    scopeRow.className = "mapping-row pres-qf-peerset pres-peer-scope";
+    const lab = document.createElement("label"); lab.textContent = "Who students rate"; lab.style.width = "auto";
+    const sel = document.createElement("select");
+    [["group", "Their own group (standard)"], ["all", "The whole class — every student"], ["some", "The whole class — chosen students only"]].forEach(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.appendChild(o); });
+    sel.value = settings.peerScope || "group";
+    const pickBox = document.createElement("div"); pickBox.className = "pres-peer-pick";
+    const refreshOpen = async (what) => { // an open Peer form takes the change at once
+      presFormsSave();
+      const open = ScoringModule.presentationDataSets(tool.id, cfg.id, "peer").filter((x) => x.token);
+      for (const set of open) { try { await PresentationFormsModule.refresh(tool.id, cfg.id, set.id); } catch (e) {} }
+      const st = document.createElement("span"); st.className = "hint"; st.textContent = `${what}${open.length ? " The open Peer form has it now." : ""}`; note.textContent = ""; note.appendChild(st);
+    };
+    const note = document.createElement("div");
+    const drawPick = () => {
+      pickBox.textContent = "";
+      pickBox.hidden = sel.value !== "some";
+      if (sel.value !== "some") return;
+      const students = ((window.RosterModule && RosterModule.students) || []).slice().sort((a, b) => (Number(a.classNumber) || 1e9) - (Number(b.classNumber) || 1e9));
+      const chosen = new Set(settings.peerScopeIds || []);
+      const head = document.createElement("div"); head.className = "hint"; head.textContent = `Tick the students who rate the whole class (${chosen.size} chosen); the others rate their own group.`;
+      pickBox.appendChild(head);
+      const grid = document.createElement("div"); grid.className = "pres-peer-pickgrid";
+      students.forEach((st) => {
+        const l = document.createElement("label"), cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = chosen.has(st.id);
+        cb.addEventListener("change", () => {
+          const ids = new Set(settings.peerScopeIds || []); if (cb.checked) ids.add(st.id); else ids.delete(st.id);
+          settings.peerScopeIds = [...ids]; head.textContent = `Tick the students who rate the whole class (${ids.size} chosen); the others rate their own group.`;
+          clearTimeout(drawPick._t); drawPick._t = setTimeout(() => refreshOpen("Saved."), 700);
+        });
+        l.append(cb, document.createTextNode(` ${st.classNumber ? `#${st.classNumber} ` : ""}${st.name || "(unnamed)"}`));
+        grid.appendChild(l);
+      });
+      pickBox.appendChild(grid);
+    };
+    sel.addEventListener("change", () => { settings.peerScope = sel.value; drawPick(); refreshOpen(sel.value === "group" ? "Students rate their own group." : sel.value === "all" ? "Every student rates the whole class." : "Chosen students rate the whole class; the others their own group."); });
+    scopeRow.append(lab, sel);
+    peer.body.appendChild(scopeRow);
+    const pickRow = document.createElement("div"); pickRow.className = "mapping-row pres-qf-peerset pres-peer-pickrow"; pickRow.append(pickBox, note);
+    peer.body.appendChild(pickRow);
+    drawPick();
+  }
   finishSection(peer);
 
   return page;

@@ -83,6 +83,15 @@ const PresentationFormsModule = {
         `Rate how much each member of your group contributed to your presentation. If a member did a good job and worked hard, rate them a ${highest}. If they didn't work hard, give them a 0. Only the teacher can see your answer.`,
       highest,
     };
+    // Who students rate: their own group (the server's list), or the whole class — for everyone or for chosen students.
+    // The class list goes with the form (names only, no School IDs); the form shows it to the students it's for.
+    if (ts.peerScope === "all" || ts.peerScope === "some") {
+      const sorted = courseStudents.slice().sort((a, b) => (Number(a.classNumber) || 1e9) - (Number(b.classNumber) || 1e9) || String(a.name).localeCompare(String(b.name)));
+      config.peerAll = {
+        to: ts.peerScope === "all" ? "all" : sorted.filter((s) => ts.peerScopeIds.includes(s.id)).map((s) => s.name || ""),
+        members: sorted.map((s) => ({ id: s.id, name: s.name || (s.classNumber ? `#${s.classNumber}` : "(unnamed)") })),
+      };
+    }
     const people = project.roster
       .filter((e) => e.group)
       .map((e) => {
