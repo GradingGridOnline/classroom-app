@@ -112,14 +112,16 @@ body.pst-win .pst-box{margin:10px}
 .pst-pad .pst-lay{background:#02080d;background-image:linear-gradient(rgba(0,217,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(0,217,255,.07) 1px,transparent 1px);background-size:24px 24px;color:#cfefff}
 .pst-pad .pst-laytop{color:#cfefff;font-family:"Share Tech Mono",ui-monospace,monospace}
 .pst-pad .pst-laytop b{color:var(--pc);font-family:var(--font-heading,"Orbitron",sans-serif);font-weight:400;letter-spacing:.16em;text-transform:uppercase;font-size:11px}
-.pst-pad .pst-page{background:rgba(0,217,255,.035);border:1px solid rgba(0,217,255,.55);border-radius:3px;box-shadow:0 0 14px rgba(0,217,255,.25),inset 0 0 18px rgba(0,217,255,.06)}
+.pst-pad .pst-page{background:rgba(170,225,255,.07);border:1px solid rgba(0,217,255,.55);border-radius:3px;box-shadow:0 0 14px rgba(0,217,255,.25),inset 0 0 18px rgba(0,217,255,.06)}
 .pst-pad .pst-page .pn{color:var(--pc);font:400 10px/1 var(--font-heading,"Orbitron",sans-serif);letter-spacing:.2em;text-transform:uppercase;text-shadow:0 0 6px rgba(0,217,255,.6)}
-.pst-pad .pst-tile{--tc:#00d9ff;background:color-mix(in srgb,var(--tc) 10%,rgba(2,8,13,.85));border:1px solid var(--tc);color:var(--tc);border-radius:2px;box-shadow:0 0 6px color-mix(in srgb,var(--tc) 45%,transparent),inset 0 0 6px color-mix(in srgb,var(--tc) 18%,transparent);font-family:"Share Tech Mono",ui-monospace,monospace;font-weight:400;text-shadow:0 0 4px color-mix(in srgb,var(--tc) 60%,transparent)}
-.pst-pad .pst-tile.t-h2{--tc:#ffb347;background:color-mix(in srgb,#ffb347 12%,rgba(2,8,13,.85))}.pst-pad .pst-tile.t-note{--tc:#c792ff;background:color-mix(in srgb,#c792ff 12%,rgba(2,8,13,.85))}.pst-pad .pst-tile.t-head{--tc:#9fd8e3;background:color-mix(in srgb,#9fd8e3 8%,rgba(2,8,13,.85))}
-.pst-pad .pst-tile:hover{box-shadow:0 0 12px var(--tc),inset 0 0 8px color-mix(in srgb,var(--tc) 30%,transparent)}
+.pst-pad .pst-tile{--tc:#00d9ff;background:color-mix(in srgb,var(--tc) 24%,rgba(220,240,255,.14));backdrop-filter:blur(1px);border:1px solid var(--tc);color:var(--tc);border-radius:2px;box-shadow:0 0 6px color-mix(in srgb,var(--tc) 45%,transparent),inset 0 0 6px color-mix(in srgb,var(--tc) 18%,transparent);font-family:"Share Tech Mono",ui-monospace,monospace;font-weight:400;text-shadow:0 0 4px color-mix(in srgb,var(--tc) 60%,transparent)}
+.pst-pad .pst-tile.t-h2{--tc:#ffb347}.pst-pad .pst-tile.t-note{--tc:#c792ff}.pst-pad .pst-tile.t-head{--tc:#9fd8e3}
+.pst-pad .pst-tile.sel{background:color-mix(in srgb,#ff8c1a 26%,rgba(255,236,220,.16))}
+.pst-pad .pst-tile:hover{background:color-mix(in srgb,var(--tc) 34%,rgba(220,240,255,.18));box-shadow:0 0 12px var(--tc),inset 0 0 8px color-mix(in srgb,var(--tc) 30%,transparent)}
+.pst-pad .pst-tile.sel:hover{background:color-mix(in srgb,#ff8c1a 34%,rgba(255,236,220,.2))}
 .pst-pad .pst-tile.sel{outline:none;border-color:var(--po);color:#ffd2a3;box-shadow:0 0 0 1px var(--po),0 0 16px var(--po),inset 0 0 10px rgba(255,140,26,.3)}
 .pst-pad .pst-tile.brk{border-top:3px solid #ff5fd2;box-shadow:0 -4px 10px rgba(255,95,210,.55),0 0 6px color-mix(in srgb,var(--tc) 45%,transparent)}
-.pst-pad .pst-selbar{background:rgba(3,16,26,.96);border-top:1px solid var(--pc);box-shadow:0 -6px 20px rgba(0,217,255,.18);color:#cfefff}
+.pst-pad .pst-selbar{background:rgba(120,200,240,.10);backdrop-filter:blur(3px);border-top:1px solid var(--pc);box-shadow:0 -6px 20px rgba(0,217,255,.18);color:#cfefff}
 .pst-pad .pst-selbar b{color:var(--po);font-family:var(--font-heading,"Orbitron",sans-serif);font-weight:400;letter-spacing:.12em;text-transform:uppercase;text-shadow:0 0 6px rgba(255,140,26,.6)}
 .pst-pad .pst-lay .btn,[data-theme] .pst-pad .pst-lay .btn{background:rgba(0,217,255,.06)!important;color:#9fe9ff!important;border:1px solid rgba(0,217,255,.45)!important;border-radius:2px!important;font-family:"Share Tech Mono",ui-monospace,monospace!important;box-shadow:none!important}
 .pst-pad .pst-lay .btn:hover,[data-theme] .pst-pad .pst-lay .btn:hover{background:rgba(0,217,255,.16)!important;color:#fff!important}
