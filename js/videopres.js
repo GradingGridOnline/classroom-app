@@ -100,48 +100,25 @@
   // ---------------------------------------------------------------- the player window
   const P = { win: null, toolId: null, projectId: null, group: null, status: "idle", title: "" };
   const emit = () => document.dispatchEvent(new CustomEvent(EVT));
-  const SHELL = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>GradingGrid — video player</title><style>
-    html,body{margin:0;height:100%;background:#000;overflow:hidden;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
-    #p,#p iframe{position:fixed;inset:0;width:100%;height:100%;border:0}
-    #cap{position:fixed;left:24px;top:20px;font-weight:700;font-size:28px;background:rgba(0,0,0,.6);padding:8px 18px;border-radius:10px;opacity:0;transition:opacity .8s;pointer-events:none;z-index:2}
-    #cap.on{opacity:1}
-    #idle{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;color:#8fb8c8}
-    #idle b{font-size:30px;color:#fff}
-  </style></head><body><div id="idle"><b>Video player</b><span>Move this window to the screen everyone sees.<br>Press ▶ in GradingGrid to play a group's video.</span></div><div id="p"></div><div id="cap"></div>
-  <script>
-    var player = null, want = null, api = false, capT = 0;
-    function tell(type, v) { try { var d = player && player.getVideoData ? player.getVideoData() : null; opener && opener.VideoPres && opener.VideoPres._fromPlayer(type, v, d && d.title); } catch (e) {} }
-    function cap(t) { var c = document.getElementById("cap"); c.textContent = t; c.className = t ? "on" : ""; clearTimeout(capT); capT = setTimeout(function () { c.className = ""; }, 4000); }
-    function make(id) {
-      if (api) player = new YT.Player("p", { videoId: id, playerVars: { autoplay: 1, rel: 0, playsinline: 1, modestbranding: 1 },
-        events: { onReady: function (e) { e.target.playVideo(); tell("ready"); }, onStateChange: function (e) { tell("state", e.data); }, onError: function (e) { tell("error", e.data); } } });
-      else { document.getElementById("p").innerHTML = '<iframe allow="autoplay; fullscreen; encrypted-media" allowfullscreen src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0"></iframe>'; tell("state", 1); }
-    }
-    window.onYouTubeIframeAPIReady = function () { api = true; if (want && !player) make(want); };
-    window.ggoLoad = function (id, caption) {
-      document.getElementById("idle").style.display = "none"; cap(caption || ""); document.title = caption || "Video";
-      if (player && player.loadVideoById) player.loadVideoById(id);
-      else if (window.YT && YT.Player) { api = true; make(id); }
-      else if (document.querySelector("#p iframe")) make(id); // the plain player (the YouTube API didn't load)
-      else { want = id; setTimeout(function () { if (!api && want === id && !document.querySelector("#p iframe")) make(id); }, 3500); }
-    };
-    window.ggoCmd = function (c) {
-      if (!player || !player.getPlayerState) return;
-      if (c === "toggle") { if (player.getPlayerState() === 1) player.pauseVideo(); else player.playVideo(); }
-      else if (c === "restart") { player.seekTo(0, true); player.playVideo(); }
-      else if (c === "stop") { player.stopVideo(); }
-    };
-    window.addEventListener("beforeunload", function () { tell("closed"); });
-  <\/script><script src="https://www.youtube.com/iframe_api"><\/script></body></html>`;
 
+  // The player is a real page (videoplayer.html): YouTube refuses to play in a page with no address ("Error 153").
+  const PLAYER_URL = () => new URL("videoplayer.html", location.href).href;
   function playerWindow(make) {
     if (P.win && !P.win.closed) return P.win;
     if (!make) return null;
-    const w = window.open("", "ggo-video-player", "width=1280,height=760");
+    const w = window.open("", "ggo-video-player", "width=1280,height=760"); // the open player (after GGO reloads), or a new window
     if (!w) { alert("The player window was blocked. Allow pop-ups for GradingGrid, then try again."); return null; }
-    if (typeof w.ggoLoad !== "function") { w.document.open(); w.document.write(SHELL); w.document.close(); }
+    let ours = false;
+    try { ours = typeof w.ggoLoad === "function"; } catch (e) {}
+    if (!ours) w.location.href = PLAYER_URL();
     P.win = w;
     return w;
+  }
+  /** Runs fn(w) once the player page is ready (it may still be loading). */
+  function whenReady(w, fn, tries = 0) {
+    let ok = false;
+    try { ok = typeof w.ggoLoad === "function" && w.document.readyState !== "loading"; } catch (e) {}
+    if (ok) fn(w); else if (tries < 60 && !w.closed) setTimeout(() => whenReady(w, fn, tries + 1), 200);
   }
   /** The groups of a project with a link, in group order. */
   const queue = (toolId, projectId) => { const p = ScoringModule.getPresentationProject(toolId, projectId); if (!p) return []; const L = links(p); return ScoringModule.presentationGroups(toolId, projectId).filter((g) => L[g] && L[g].id); };
@@ -153,8 +130,7 @@
     const w = playerWindow(true);
     if (!w) return;
     Object.assign(P, { toolId, projectId, group: String(group), status: "loading", title: v.title || "" });
-    const go = () => { try { w.ggoLoad(v.id, `Group ${group}${v.title ? " — " + v.title : ""}`); } catch (e) {} };
-    if (typeof w.ggoLoad === "function") go(); else setTimeout(go, 300);
+    whenReady(w, (win) => { try { win.ggoLoad(v.id, `Group ${group}${v.title ? " — " + v.title : ""}`); } catch (e) {} });
     try { window.focus(); } catch (e) {}
     emit();
   }

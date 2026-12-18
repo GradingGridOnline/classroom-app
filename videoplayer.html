@@ -1,0 +1,42 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="referrer" content="strict-origin-when-cross-origin"><meta name="robots" content="noindex, nofollow"><title>GradingGrid — video player</title><style>
+    html,body{margin:0;height:100%;background:#000;overflow:hidden;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+    #p,#p iframe{position:fixed;inset:0;width:100%;height:100%;border:0}
+    #cap{position:fixed;left:24px;top:20px;font-weight:700;font-size:28px;background:rgba(0,0,0,.6);padding:8px 18px;border-radius:10px;opacity:0;transition:opacity .8s;pointer-events:none;z-index:2}
+    #cap.on{opacity:1}
+    #idle{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;color:#8fb8c8}
+    #idle b{font-size:30px;color:#fff}
+  </style></head><body><div id="idle"><b>Video player</b><span>Move this window to the screen everyone sees.<br>Press ▶ in GradingGrid to play a group's video.</span></div><div id="p"></div><div id="cap"></div>
+  <script>
+    var player = null, want = null, api = false, capT = 0;
+    function tell(type, v) { try { var d = player && player.getVideoData ? player.getVideoData() : null; opener && opener.VideoPres && opener.VideoPres._fromPlayer(type, v, d && d.title); } catch (e) {} }
+    function cap(t) { var c = document.getElementById("cap"); c.textContent = t; c.className = t ? "on" : ""; clearTimeout(capT); capT = setTimeout(function () { c.className = ""; }, 4000); }
+    // YouTube needs to know which site embeds it (a referrer), or it shows "Error 153"
+    function frame(id) {
+      var f = document.createElement("iframe");
+      f.id = "yt"; f.allow = "autoplay; fullscreen; encrypted-media; picture-in-picture"; f.allowFullscreen = true;
+      f.referrerPolicy = "strict-origin-when-cross-origin";
+      f.src = "https://www.youtube.com/embed/" + id + "?autoplay=1&rel=0&playsinline=1&enablejsapi=1&origin=" + encodeURIComponent(location.origin);
+      var p = document.getElementById("p"); p.innerHTML = ""; p.appendChild(f);
+      return f;
+    }
+    function make(id) {
+      var f = frame(id);
+      if (api) player = new YT.Player(f, { events: { onReady: function (e) { e.target.playVideo(); tell("ready"); }, onStateChange: function (e) { tell("state", e.data); }, onError: function (e) { tell("error", e.data); } } });
+      else tell("state", 1);
+    }
+    window.onYouTubeIframeAPIReady = function () { api = true; if (want && !player) make(want); };
+    window.ggoLoad = function (id, caption) {
+      document.getElementById("idle").style.display = "none"; cap(caption || ""); document.title = caption || "Video";
+      if (player && player.loadVideoById) player.loadVideoById(id);
+      else if (window.YT && YT.Player) { api = true; make(id); }
+      else if (document.querySelector("#p iframe")) make(id); // the plain player (the YouTube API didn't load)
+      else { want = id; setTimeout(function () { if (!api && want === id && !document.querySelector("#p iframe")) make(id); }, 3500); }
+    };
+    window.ggoCmd = function (c) {
+      if (!player || !player.getPlayerState) return;
+      if (c === "toggle") { if (player.getPlayerState() === 1) player.pauseVideo(); else player.playVideo(); }
+      else if (c === "restart") { player.seekTo(0, true); player.playVideo(); }
+      else if (c === "stop") { player.stopVideo(); }
+    };
+    window.addEventListener("beforeunload", function () { tell("closed"); });
+  </script><script src="https://www.youtube.com/iframe_api"></script></body></html>
