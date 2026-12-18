@@ -669,6 +669,7 @@
     if (quiz) br.appendChild(quizBridge(host, here, it, quiz, isSurvey));
     const qsHost = mk("div"); grid.appendChild(qsHost); // Questions goes here (built further down)
     const fmHost = mk("div"); grid.appendChild(fmHost); // then Quiz Formatting (built further down)
+    const qrHost = mk("div"); grid.appendChild(qrHost); // then QR Forms; Results and Sharing follow
 
     // QR forms: section 5 (built here, placed after Sharing) — one field in its own colour holding everything for the
     // quiz's forms: Counted by, each form with all its settings shown, New QR Form (as in the Presentation Calc's 4 QR Forms)
@@ -774,8 +775,9 @@
     const chips = usedChips(c, it, uses); chips.firstChild.remove(); cs.appendChild(chips);
     cs.appendChild(mk("p", "hint", "A fix to the questions updates every course; each course keeps its own QR forms and answers."));
     if (window.QuizReport && quiz) { const co = window.CoursesModule ? CoursesModule.find(RosterModule.currentCourseId) : null; rs.appendChild(QuizReport.section(quiz, { toolId: here.toolId, testId: here.id, quizName: it.name, courseName: co ? co.name : "", save: saveNow })); }
-    const qrs = psec(grid, "QR Forms", "pg-q-qrm", "qrforms", b("QR Form Details", act(host, () => openPage(it, "give")), "btn btn-ghost btn-small", "Every QR form for this quiz in this course on one page"));
+    const qrs = psec(qrHost, "QR Forms", "pg-q-qrm", "qrforms", b("QR Form Details", act(host, () => openPage(it, "give")), "btn btn-ghost btn-small", "Every QR form for this quiz in this course on one page"));
     qrs.appendChild(qfField);
+    qrHost.replaceWith(qrs.sec); qrs.sec.querySelector(".pg-quadnum").textContent = "4"; // fourth: 1 Bridge · 2 Questions · 3 Quiz Formatting · 4 QR Forms · 5 Results · 6 Sharing
 
     if (metaOpen === it.id && !isSurvey) { // Quiz game settings open in place of the four quadrants
       const ms = section("Quiz game settings", b("Done", () => { metaOpen = null; model = null; draw(host); }, "btn btn-primary btn-small"), "cmq-meta-sec");
