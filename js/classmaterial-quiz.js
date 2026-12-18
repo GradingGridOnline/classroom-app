@@ -608,7 +608,7 @@
         });
         tb.appendChild(body); const w = mk("div", "attendance-table-wrap"); w.appendChild(tb); dataBox.appendChild(w);
       };
-      lineOf(sr, f.paper ? mk("span", "hint", "Answers come from scanned mark sheets.") : f.open ? b("Get Responses", act(host, async () => { say(`Getting “${f.name}”'s responses…`); return QuizPage.getResponses(here.toolId, here.id, f.id); }), "btn btn-ghost btn-small") : mk("span", "hint", "Closed: its answers are kept here."), viewB, b("Results", act(host, () => { quiz.view = f.id; return openPage(it, "results"); }), "btn btn-ghost btn-small", "This form's answers on the quiz's Results page"));
+      lineOf(sr, f.paper ? mk("span", "hint", "Answers come from scanned mark sheets.") : f.open ? b("Get Responses", act(host, async () => { say(`Getting “${f.name}”'s responses…`); return QuizPage.getResponses(here.toolId, here.id, f.id); }), "btn btn-ghost btn-small") : mk("span", "hint", "Closed: its answers are kept here."), viewB);
       sr.appendChild(dataBox); showData(qgData.has(f.id));
       // QR form: link · close · delete
       const sm2 = sec("manage", "QR form");
@@ -684,14 +684,7 @@
     if (quiz) qf.appendChild(quizGateway(host, here, it, quiz, isSurvey));
     const qfBar = mk("div", "cmq-acts cmq-foot");
     qfBar.appendChild(b(forms.length ? "New QR Form" : "＋ Launch QR form", act(host, async () => { const nm = await QuizPage.newForm(here.toolId, here.id); return nm ? `“${nm}” is open.` : ""; }), sm.questions ? "btn btn-primary btn-small" : "btn btn-ghost btn-small"));
-    if (!isSurvey && window.QuizGame) { // a live game on students' phones, from this quiz's multiple-choice questions
-      const n = QuizGame.usable(quiz).list.length;
-      const gb = b("▶ Quiz game", () => QuizGame.open(here.toolId, here.id), "btn btn-ghost btn-small", n ? `Play this quiz live: ${n} question${n === 1 ? "" : "s"} on the big screen, answers on students' phones` : "Needs multiple-choice or multiple-select questions");
-      qfBar.appendChild(gb); // (if it can't run, the button says why when clicked)
-      qfBar.appendChild(b(metaOpen === it.id ? "Done" : "Quiz game settings", () => { metaOpen = metaOpen === it.id ? null : it.id; model = null; draw(host); }, metaOpen === it.id ? "btn btn-primary btn-small" : "btn btn-ghost btn-small", "Textbook, unit, topic, difficulty, CEFR level, grammar… (used by Class Material → Quiz Game)"));
-    }
-    if (window.OMR) qfBar.appendChild(b("Mark sheets", () => openMarkSheets(host, here, it, quiz, "print"), "btn btn-ghost btn-small", "Print answer sheets students fill in with a pencil, then read the scans (multiple-choice and multiple-select questions)"));
-    qf.appendChild(qfBar);
+    qf.appendChild(qfBar); // (Quiz game: on the quiz's own row in the index; Mark sheets: in Questions)
 
     // Results (the numbers are in the tiles above; here: who hasn't answered)
     const rs = psec(grid, "Results", "pg-q-text", "results", b("Open", act(host, () => openPage(it, "results")), "btn btn-ghost btn-small", "Every student's answers and score"));
@@ -763,6 +756,7 @@
       const dl = b("Download as sheet", () => { if (window.QuizExport && QuizExport.template) QuizExport.template(full()); }, "btn btn-ghost btn-small", "A CSV of this quiz laid out for Excel (an empty quiz gives an example sheet showing what to type where). Fill it in and use “Upload quiz contents” to make a new quiz from it.");
       const both = mk("span", "cmq-btnpair"); both.append(pr, dl);
       qs.appendChild(line("Print / sheet", both));
+      if (window.OMR) qs.appendChild(line("Paper answer sheets", b("Mark sheets", () => openMarkSheets(host, here, it, quiz, "print"), "btn btn-ghost btn-small", "Print answer sheets students fill in with a pencil, then read the scans (multiple-choice and multiple-select questions)")));
     }
 
     // Courses (the quiz is shared)
@@ -783,6 +777,15 @@
 
     // housekeeping
     const foot = mk("div", "cmq-row cmq-manage");
+    if (!isSurvey && window.QuizGame && quiz) { // ▶ Quiz game | ⚙ its settings — one button, two parts
+      const n = QuizGame.usable(quiz).list.length, mo = metaOpen === it.id;
+      const split = mk("span", "cmq-split");
+      const play = b("▶ Quiz game", () => QuizGame.open(here.toolId, here.id), "btn btn-ghost btn-small cmq-split-main", n ? `Play this quiz live: ${n} question${n === 1 ? "" : "s"} on the big screen, answers on students' phones` : "Needs multiple-choice or multiple-select questions");
+      const set = b(mo ? "✓ Done" : "⚙", () => { metaOpen = mo ? null : it.id; model = null; draw(host); }, `btn btn-small cmq-split-side ${mo ? "btn-primary" : "btn-ghost"}`, mo ? "Close the Quiz game settings" : "Quiz game settings: textbook, unit, topic, difficulty, CEFR level, grammar… (used by Class Material → Quiz Game)");
+      set.setAttribute("aria-label", "Quiz game settings");
+      split.append(play, set);
+      foot.appendChild(split);
+    }
     foot.appendChild(b("Duplicate", act(host, () => duplicate(it)), "btn btn-ghost btn-small", "A separate quiz with the same questions (for a variation)"));
     foot.appendChild(b("Rename", act(host, () => rename(it, uses)), "btn btn-ghost btn-small"));
     const ex = c.exportMenuItems({ courseId: c.LIB, toolId: "", id: it.id, d: { kind: c.kindKey(it.kind) } }, say);
@@ -1027,7 +1030,8 @@
       const body = mk("div", "pg-quadbody");
       [...det.children].filter((x) => !x.matches(".cmq-title, .cmq-meta, .cmq-headrow, .qts-badge")).forEach((x) => body.appendChild(x));
       if (qrmEl) det.appendChild(qrmEl);
-      if (body.children.length) tabs = [{ key: "info", title: "Information", color: "pg-q-rub", btns: [], body }];
+      const meta = !!body.querySelector(".cmq-meta-sec"); // Quiz game settings (opened with ⚙ on the quiz's row)
+      if (body.children.length) tabs = [meta ? { key: "meta", title: "Quiz game settings", color: "pg-q-rub", btns: [], body } : { key: "info", title: "Information", color: "pg-q-rub", btns: [], body }];
     }
     return { head: det, tabs, manage, qrm: qrmEl };
   }
@@ -1287,7 +1291,7 @@
         }
         const parts = splitDet(d), after = []; // Normal view: tabs under every quiz
         const cur = tabOpen.get(e.ek);
-        const tab = parts.tabs.find((t) => t.key === cur);
+        const tab = parts.tabs.find((t) => t.key === "meta") || parts.tabs.find((t) => t.key === cur); // the game settings show at once
         if (e.on && parts.manage) { parts.manage.classList.add("cmq-manage-row"); after.push(parts.manage); }
         if (parts.tabs.length) after.push(tabStrip(parts.tabs, tab ? tab.key : "", (k) => pickTab(e, k, tab ? tab.key : ""), e.on));
         let below = null;
@@ -1513,6 +1517,10 @@ table.cmq-courses td.cmq-herecell { font-weight:700; }
 .cmq-host .jr-pad-rows > .cmq-card { border-bottom:1px solid var(--line); }
 .cmq-card > .cmq-entry { border-left:4px solid transparent; }
 .cmq-btnpair { display:inline-flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
+.cmq-split { display:inline-flex; align-items:stretch; }
+.cmq-split > .btn { margin:0 !important; }
+.cmq-split > .cmq-split-main { border-top-right-radius:0 !important; border-bottom-right-radius:0 !important; }
+.cmq-split > .cmq-split-side { border-top-left-radius:0 !important; border-bottom-left-radius:0 !important; border-left-width:0 !important; padding-left:7px !important; padding-right:7px !important; box-shadow:inset 1px 0 0 currentColor; }
 /* Expanded view: each quiz (with its open section) is its own card, with a gap between quizzes */
 .cmq-host.cmq-v-normal .jr-pad-rows > .cmq-card { margin:10px 10px 0; border:1px solid var(--line); border-radius:5px; box-shadow:0 2px 6px rgba(0,0,0,.12); overflow:hidden; }
 .cmq-host.cmq-v-normal .jr-pad-rows > :is(.jr-pad-cat, .jr-blank) + .cmq-card { margin-top:10px; }
