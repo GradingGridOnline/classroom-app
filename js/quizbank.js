@@ -78,7 +78,10 @@
       .qz-steps .tab-btn { display: inline-flex; align-items: center; gap: 8px; }
       /* 1 Questions · 2 Results: two coloured tiles */
       .qz-steps2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 4px 0 18px; }
-      .qz-step-q { --qs: #c07a1c; } .qz-step-r { --qs: #2f8f6b; }
+      .qz-step-q, .qz-screen-q { --qs: #c07a1c; } .qz-step-r, .qz-screen-r { --qs: #2f8f6b; }
+      .qz-screen-title.qz-screen-q, .qz-screen-title.qz-screen-r { color: var(--qs); font-size: 1.1rem; margin: 2px 0 12px; padding-left: 10px; border-left: 4px solid var(--qs); }
+      [data-theme="tron-legacy"] .qz-screen-q { --qs: #ffb347; } [data-theme="tron-legacy"] .qz-screen-r { --qs: #3dffb0; }
+      [data-theme="tron-legacy"] .qz-screen-title.qz-screen-q, [data-theme="tron-legacy"] .qz-screen-title.qz-screen-r { font-family: var(--font-heading); font-weight: 400; letter-spacing: .16em; text-transform: uppercase; font-size: .95rem; text-shadow: 0 0 8px var(--qs); }
       [data-theme="tron-legacy"] .qz-step-q { --qs: #ffb347; } [data-theme="tron-legacy"] .qz-step-r { --qs: #3dffb0; }
       button.qz-step2, [data-theme] button.qz-step2 { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0; padding: 10px 16px; text-align: left; cursor: pointer; font: inherit; color: var(--ink);
         border: 1.5px solid color-mix(in srgb, var(--qs) 40%, transparent); border-left: 5px solid color-mix(in srgb, var(--qs) 55%, transparent); border-radius: 10px;
@@ -813,6 +816,12 @@
     if (noStudents(tool)) return top; // editing with no students: questions only
     if (!isSurveyKind(quiz.kind) && !hosted(container)) top.appendChild(countsToward(tool, container, test)); // (in Class Material: the quiz's own Bridge section)
     if (current === "give") { top.appendChild(h("h4", "qz-screen-title", "QR Form Details")); return top; }
+    // in Class Material each page opens from the quiz's own section, so it just says which page this is (no step tabs)
+    if (hosted(container)) {
+      const t = h("h4", `qz-screen-title qz-screen-${current === "results" ? "r" : "q"}`, current === "results" ? "Results" : "Questions");
+      top.appendChild(t);
+      return top;
+    }
     // the two steps as coloured tiles (the same colours as the quiz's Questions and Results sections in Class Material)
     const steps = h("div", "qz-steps2");
     steps.setAttribute("role", "tablist");
@@ -973,7 +982,7 @@
       rerender();
     });
     left.appendChild(typeSel);
-    if (current === "build") {
+    if (current === "build" && !hosted(container)) { // (in Class Material: Rename, on the quiz in the index)
       left.appendChild(h("label", "", `${kindName(quiz)} name:`));
       left.appendChild(textInput(test.name, "", (v) => { ScoringModule.renameTest(tool.id, test.id, v); rerender(); }));
     }
