@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Math booklet</title>
+</head>
+<body>
+  <p id="wait" style="font: 16px system-ui, sans-serif; padding: 20px;">Loading the booklet…</p>
+  <script>
+    // The printed booklet of the math challenge (js/math5.js → 🖨 Print). The challenge puts the booklet's page in
+    // localStorage and opens this page: a real address, so Safari prints and saves it as PDF (it prints a page
+    // written into a blank window, or a blob address, as one empty sheet).
+    (function () {
+      let html = "";
+      try { html = localStorage.getItem("ggo-math5-booklet") || ""; } catch (e) {}
+      if (!html) { document.getElementById("wait").textContent = "No booklet here. Make one with 🖨 Print in the math challenge."; return; }
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      document.title = doc.title || document.title;
+      doc.head.querySelectorAll("style").forEach((s) => document.head.appendChild(document.importNode(s, true)));
+      document.body.innerHTML = doc.body.innerHTML;
+      const b = document.querySelector(".bar button");
+      if (b) { b.removeAttribute("onclick"); b.addEventListener("click", () => window.print()); }
+    })();
+  </script>
+</body>
+</html>

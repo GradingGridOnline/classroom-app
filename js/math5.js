@@ -1253,11 +1253,12 @@ var storage = null;
       f.append(button("Cancel", close), button("🖨 Make the booklet", () => {
         const q = normPrint(p);
         S().print = q; save();
-        // a real page (a blob address), not one written into a blank window: some browsers (Safari) print those blank
-        const url = URL.createObjectURL(new Blob([bookletHtml(q, buildBooklet(q))], { type: "text/html" }));
-        const w = window.open(url, "_blank");
-        if (!w) { URL.revokeObjectURL(url); alert("The booklet window was blocked. Allow pop-ups for this page, then try again."); return; }
-        setTimeout(() => URL.revokeObjectURL(url), 10 * 60000);
+        // shown by mathbook.html, a real page on the site: Safari prints a page written into a blank window
+        // (or a blob address) as one empty sheet
+        try { localStorage.setItem("ggo-math5-booklet", bookletHtml(q, buildBooklet(q))); }
+        catch (e) { alert("The booklet is too big to make here. Try fewer pages."); return; }
+        const w = window.open("mathbook.html", "_blank");
+        if (!w) { alert("The booklet window was blocked. Allow pop-ups for this page, then try again."); return; }
         close();
       }, "primary"));
     });
