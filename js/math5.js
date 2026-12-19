@@ -1080,7 +1080,7 @@ var storage = null;
   // numbers to 5, 10 or 20). Each page ends with a line for a parent to sign when every problem is done.
   // Optional: a cover page and an answer key. Opens in its own window to print. Its settings: settings.print.
   const PRINT_DEF = { title: "My Math Booklet", pages: 5, perPage: 20, cols: 4, style: "across", ops: { add: true, sub: true, mul: false, div: false }, addMax: 10, mulMax: 10,
-    words: 2, wordMax: 10, wordOps: { add: true, sub: true, mul: false, div: false }, pictures: true, cover: true, key: false, paper: "A4" };
+    words: 2, wordMax: 10, wordOps: { add: true, sub: true, mul: false, div: false }, pictures: true, cover: true, key: false, paper: "A4", answers: "any" };
   const normPrint = (p) => {
     const o = Object.assign({}, PRINT_DEF, p || {});
     o.ops = Object.assign({}, PRINT_DEF.ops, (p && p.ops) || {});
@@ -1099,9 +1099,29 @@ var storage = null;
     if (o.perPage && !Object.values(o.ops).some(Boolean)) o.ops.add = true;
     o.pictures = o.pictures !== false; o.cover = !!o.cover; o.key = !!o.key;
     o.paper = o.paper === "Letter" ? "Letter" : "A4";
+    o.answers = ["1-10", "10-20", "1-20"].includes(o.answers) ? o.answers : "any";
     return o;
   };
+  const ansRange = (p) => (p.answers === "any" ? null : p.answers.split("-").map(Number));
+  /** With an answer range: every problem of the chosen math whose answer is in it (by sign), made once per booklet. */
+  function rangedFacts(p) {
+    const [lo, hi] = ansRange(p), out = { "+": [], "−": [], "×": [], "÷": [] }, L = Math.max(p.addMax, hi), T = Math.max(p.mulMax, hi);
+    const put = (sign, a, b, ans) => { if (ans >= lo && ans <= hi) out[sign].push({ a, b, sign, ans }); };
+    if (p.ops.add) for (let a = 0; a <= L; a++) for (let b = 0; b <= L; b++) put("+", a, b, a + b);
+    if (p.ops.sub) for (let a = 0; a <= L; a++) for (let b = 0; b <= a; b++) put("−", a, b, a - b);
+    if (p.ops.mul) for (let a = 0; a <= p.mulMax; a++) for (let b = 0; b <= p.mulMax; b++) put("×", a, b, a * b);
+    if (p.ops.div) { for (let b = 1; b <= p.mulMax; b++) for (let q = 0; q <= p.mulMax; q++) put("÷", b * q, b, q); // the tables first;
+      if (!out["÷"].length) for (let b = 1; b <= p.mulMax; b++) for (let q = p.mulMax + 1; q <= T; q++) put("÷", b * q, b, q); } // beyond them only if needed
+    return Object.values(out).filter((x) => x.length);
+  }
   function printProblem(p, seen) {
+    if (p._facts) { // answers kept in the chosen range
+      for (let t = 0; t < 40; t++) {
+        const list = p._facts[rnd(0, p._facts.length - 1)], f = list[rnd(0, list.length - 1)], key = `${f.a}${f.sign}${f.b}`;
+        if (seen.has(key) && t < 39) continue;
+        seen.add(key); return f;
+      }
+    }
     const ops = Object.keys(p.ops).filter((k) => p.ops[k]);
     for (let t = 0; t < 40; t++) {
       const op = ops[rnd(0, ops.length - 1)];
@@ -1122,11 +1142,19 @@ var storage = null;
     ["star", "stars", "⭐"], ["cookie", "cookies", "🍪"], ["duck", "ducks", "🦆"], ["flower", "flowers", "🌷"], ["bird", "birds", "🐦"], ["banana", "bananas", "🍌"],
     ["frog", "frogs", "🐸"], ["egg", "eggs", "🥚"], ["truck", "trucks", "🚚"], ["strawberry", "strawberries", "🍓"]];
   const pl = (t, n) => (n === 1 ? t[0] : t[1]);
+  /** A word problem; with an answer range, one whose answer is in it when its numbers allow. */
   function wordProblem(p) {
+    const r = ansRange(p);
+    let w = wordProblem1(p);
+    for (let t = 0; r && t < 80 && (w.ans < r[0] || w.ans > r[1]); t++) w = wordProblem1(p);
+    return w;
+  }
+  function wordProblem1(p) {
     const ops = Object.keys(p.wordOps).filter((k) => p.wordOps[k]);
-    const op = ops[rnd(0, ops.length - 1)], who = KIDS[rnd(0, KIDS.length - 1)], t = THINGS[rnd(0, THINGS.length - 1)], M = p.wordMax;
+    const r = ansRange(p), M = r ? Math.max(p.wordMax, r[1]) : p.wordMax; // answers to 20 need numbers to 20
+    const op = ops[rnd(0, ops.length - 1)], who = KIDS[rnd(0, KIDS.length - 1)], t = THINGS[rnd(0, THINGS.length - 1)];
     if (op === "add") {
-      const a = rnd(1, M - 1), b = rnd(1, M - a), forms = [
+      const sum = rnd(r ? Math.max(2, r[0]) : 2, r ? Math.min(M, r[1]) : M), a = rnd(1, sum - 1), b = sum - a, forms = [
         `${who} has ${a} ${pl(t, a)}. ${who} gets ${b} more. How many ${t[1]} now?`,
         `There ${a === 1 ? "is" : "are"} ${a} ${pl(t, a)}. ${b} more come${b === 1 ? "s" : ""}. How many ${t[1]} in all?`,
         `${who} sees ${a} ${pl(t, a)} and ${b} ${pl(t, b)}. How many ${t[1]}?`];
@@ -1148,6 +1176,8 @@ var storage = null;
   }
   function buildBooklet(p) {
     const pages = [];
+    p._facts = ansRange(p) && p.perPage ? rangedFacts(p) : null;
+    if (p._facts && !p._facts.length) p._facts = null;
     for (let i = 0; i < p.pages; i++) {
       const seen = new Set(), probs = [];
       for (let j = 0; j < p.perPage; j++) probs.push(printProblem(p, seen));
@@ -1236,6 +1266,8 @@ var storage = null;
       row("Problems", ...chks(p.ops));
       row("Add / take away with numbers up to", sel([5, 10, 20, 50, 100], p.addMax, (v) => { p.addMax = v; }));
       row("Times / divide tables up to", sel([5, 10, 12], p.mulMax, (v) => { p.mulMax = v; }, (v) => `${v} × ${v}`));
+      row("Answers", sel(["any", "1-10", "10-20", "1-20"], p.answers, (v) => { p.answers = v; }, (v) => (v === "any" ? "any number" : `only ${v.replace("-", " to ")}`)),
+        mk("span", "hint", "(word problems too, when their numbers allow)"));
       row("Written", sel(["across", "stacked"], p.style, (v) => { p.style = v; }, (v) => (v === "stacked" ? "Up and down (numbers on top of each other)" : "Across (3 + 4 = ___)")));
       body.appendChild(mk("h3", "set-h", "🐶 Word problems (pre-school)"));
       row("Word problems on a page", sel([0, 1, 2, 3, 4, 5, 6], p.words, (v) => { p.words = v; }, (v) => (v ? String(v) : "none")));
@@ -1255,7 +1287,7 @@ var storage = null;
         S().print = q; save();
         // shown by mathbook.html, a real page on the site: Safari prints a page written into a blank window
         // (or a blob address) as one empty sheet
-        try { localStorage.setItem("ggo-math5-booklet", bookletHtml(q, buildBooklet(q))); }
+        try { localStorage.setItem("ggo-math5-booklet", bookletHtml(q, buildBooklet(Object.assign({}, q)))); }
         catch (e) { alert("The booklet is too big to make here. Try fewer pages."); return; }
         const w = window.open("mathbook.html", "_blank");
         if (!w) { alert("The booklet window was blocked. Allow pop-ups for this page, then try again."); return; }
