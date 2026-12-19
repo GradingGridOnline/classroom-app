@@ -26,6 +26,7 @@ var storage = null;
     o.name = String(o.name || "").slice(0, 30);
     o.mode = o.mode === "chant" ? "chant" : "answer";
     o.chant = normChant(s && s.chant);
+    o.print = (s && s.print) || null; // normalised when the print window opens (normPrint)
     return o;
   };
   /** Both copies together: every attempt (by its start time) and every reward, from either. */
@@ -166,7 +167,7 @@ var storage = null;
     $("go").textContent = "▶ Start"; $("go").classList.remove("stop");
     $("pad").setAttribute("aria-disabled", "true");
     $("best").textContent = st.tries ? `Best: ${st.bestRight} right · ${st.tries} tr${st.tries === 1 ? "y" : "ies"} so far` : "Press Start when you're ready.";
-    $("b-settings").disabled = $("b-log").disabled = false;
+    $("b-settings").disabled = $("b-log").disabled = $("b-print").disabled = false;
     $("learn").hidden = false; $("tutor").hidden = true;
     // the mode switch: 🔢 Answer the problems / 📣 Chant flashcards
     const ch = isChant();
@@ -199,7 +200,7 @@ var storage = null;
     if (isChant()) { startChant(); return; }
     modesOff(true);
     if (S().warmup && !(opts && opts.skipWarm)) { runTutor(true); return; }
-    $("b-settings").disabled = $("b-log").disabled = true;
+    $("b-settings").disabled = $("b-log").disabled = $("b-print").disabled = true;
     $("go").textContent = "■ Stop"; $("go").classList.add("stop");
     $("ready").hidden = true;
     game = { pending: true };
@@ -365,7 +366,7 @@ var storage = null;
     $("num").textContent = chant.goal ? `${chant.n} / ${chant.goal}` : `${chant.n} card${chant.n === 1 ? "" : "s"}`;
   }
   async function startChant() {
-    $("b-settings").disabled = $("b-log").disabled = true; modesOff(true);
+    $("b-settings").disabled = $("b-log").disabled = $("b-print").disabled = true; modesOff(true);
     $("go").textContent = "■ Stop"; $("go").classList.add("stop");
     $("ready").hidden = true;
     chant = { pending: true };
@@ -804,7 +805,7 @@ var storage = null;
     tutor = { run, typed: "", wait: null, fast: false };
     $("ready").hidden = true; $("problem").hidden = true; $("learn").hidden = true; $("fix").textContent = "";
     $("go").textContent = "■ Stop"; $("go").classList.add("stop");
-    $("b-settings").disabled = $("b-log").disabled = true;
+    $("b-settings").disabled = $("b-log").disabled = $("b-print").disabled = true;
     $("best").textContent = "Watch, then try it yourself!";
     const V = tutorView();
     const ops = Object.keys(S().ops).filter((k) => S().ops[k]);
@@ -1073,6 +1074,191 @@ var storage = null;
     $("garage-n").textContent = `${got.length} / ${ALL_REWARDS.length}`;
   }
 
+  // ---------------------------------------------------------------- 🖨 printed booklet
+  // A booklet of problems to do on paper: how many pages, how many problems on a page (and in how many columns),
+  // which math, across (3 + 4 = ___) or up and down, plus easy word problems with pictures (pre-school words,
+  // numbers to 5, 10 or 20). Each page ends with a line for a parent to sign when every problem is done.
+  // Optional: a cover page and an answer key. Opens in its own window to print. Its settings: settings.print.
+  const PRINT_DEF = { title: "My Math Booklet", pages: 5, perPage: 20, cols: 4, style: "across", ops: { add: true, sub: true, mul: false, div: false }, addMax: 10, mulMax: 10,
+    words: 2, wordMax: 10, wordOps: { add: true, sub: true, mul: false, div: false }, pictures: true, cover: true, key: false, paper: "A4" };
+  const normPrint = (p) => {
+    const o = Object.assign({}, PRINT_DEF, p || {});
+    o.ops = Object.assign({}, PRINT_DEF.ops, (p && p.ops) || {});
+    o.wordOps = Object.assign({}, PRINT_DEF.wordOps, (p && p.wordOps) || {});
+    if (!Object.values(o.wordOps).some(Boolean)) o.wordOps.add = true;
+    o.title = String(o.title || "").slice(0, 60);
+    o.pages = Math.max(1, Math.min(40, Math.round(Number(o.pages) || 5)));
+    o.perPage = [0, 6, 8, 10, 12, 15, 16, 20, 24, 25, 30, 36, 40, 50].includes(Number(o.perPage)) ? Number(o.perPage) : 20;
+    o.cols = Math.max(1, Math.min(5, Math.round(Number(o.cols) || 4)));
+    o.style = o.style === "stacked" ? "stacked" : "across";
+    o.addMax = [5, 10, 20, 50, 100].includes(Number(o.addMax)) ? Number(o.addMax) : 10;
+    o.mulMax = [5, 10, 12].includes(Number(o.mulMax)) ? Number(o.mulMax) : 10;
+    o.words = Math.max(0, Math.min(6, Math.round(Number(o.words) || 0)));
+    o.wordMax = [5, 10, 20].includes(Number(o.wordMax)) ? Number(o.wordMax) : 10;
+    if (!o.perPage && !o.words) o.perPage = 20;
+    if (o.perPage && !Object.values(o.ops).some(Boolean)) o.ops.add = true;
+    o.pictures = o.pictures !== false; o.cover = !!o.cover; o.key = !!o.key;
+    o.paper = o.paper === "Letter" ? "Letter" : "A4";
+    return o;
+  };
+  function printProblem(p, seen) {
+    const ops = Object.keys(p.ops).filter((k) => p.ops[k]);
+    for (let t = 0; t < 40; t++) {
+      const op = ops[rnd(0, ops.length - 1)];
+      let a, b, ans, sign;
+      if (op === "add") { a = rnd(0, p.addMax); b = rnd(0, p.addMax); ans = a + b; sign = "+"; }
+      else if (op === "sub") { a = rnd(0, p.addMax); b = rnd(0, a); ans = a - b; sign = "−"; }
+      else if (op === "mul") { a = rnd(0, p.mulMax); b = rnd(0, p.mulMax); ans = a * b; sign = "×"; }
+      else { b = rnd(1, p.mulMax); ans = rnd(0, p.mulMax); a = b * ans; sign = "÷"; }
+      const key = `${a}${sign}${b}`;
+      if (seen.has(key) && t < 39) continue;
+      seen.add(key);
+      return { a, b, sign, ans };
+    }
+  }
+  // word problems: short sentences with easy words; a picture row to count with
+  const KIDS = ["Ken", "Mia", "Yuki", "Sam", "Emi", "Tom", "Hana", "Ben", "Aya", "Leo"];
+  const THINGS = [["apple", "apples", "🍎"], ["ball", "balls", "⚽"], ["cat", "cats", "🐱"], ["dog", "dogs", "🐶"], ["car", "cars", "🚗"], ["fish", "fish", "🐟"],
+    ["star", "stars", "⭐"], ["cookie", "cookies", "🍪"], ["duck", "ducks", "🦆"], ["flower", "flowers", "🌷"], ["bird", "birds", "🐦"], ["banana", "bananas", "🍌"],
+    ["frog", "frogs", "🐸"], ["egg", "eggs", "🥚"], ["truck", "trucks", "🚚"], ["strawberry", "strawberries", "🍓"]];
+  const pl = (t, n) => (n === 1 ? t[0] : t[1]);
+  function wordProblem(p) {
+    const ops = Object.keys(p.wordOps).filter((k) => p.wordOps[k]);
+    const op = ops[rnd(0, ops.length - 1)], who = KIDS[rnd(0, KIDS.length - 1)], t = THINGS[rnd(0, THINGS.length - 1)], M = p.wordMax;
+    if (op === "add") {
+      const a = rnd(1, M - 1), b = rnd(1, M - a), forms = [
+        `${who} has ${a} ${pl(t, a)}. ${who} gets ${b} more. How many ${t[1]} now?`,
+        `There ${a === 1 ? "is" : "are"} ${a} ${pl(t, a)}. ${b} more come${b === 1 ? "s" : ""}. How many ${t[1]} in all?`,
+        `${who} sees ${a} ${pl(t, a)} and ${b} ${pl(t, b)}. How many ${t[1]}?`];
+      return { text: forms[rnd(0, forms.length - 1)], ans: a + b, pic: [[t[2], a], ["+"], [t[2], b]] };
+    }
+    if (op === "sub") {
+      const a = rnd(2, M), b = rnd(1, a - 1), go = { cat: ["run", "runs"], dog: ["run", "runs"], duck: ["swim", "swims"], bird: ["fly", "flies"], fish: ["swim", "swims"], frog: ["hop", "hops"], car: ["drive", "drives"], truck: ["drive", "drives"] }[t[0]];
+      const forms = go ? [`There are ${a} ${pl(t, a)}. ${b} ${go[b === 1 ? 1 : 0]} away. How many are left?`]
+        : [`${who} has ${a} ${pl(t, a)}. ${who} eats ${b}. How many are left?`.replace("eats", /apple|cookie|banana|strawberr|egg/.test(t[0]) ? "eats" : "gives away"),
+          `There are ${a} ${pl(t, a)}. ${who} takes ${b}. How many are left?`];
+      return { text: forms[rnd(0, forms.length - 1)], ans: a - b, pic: [[t[2], a, b]] };
+    }
+    if (op === "mul") {
+      const g = rnd(2, Math.min(5, M)), e = rnd(1, Math.max(1, Math.min(5, Math.floor(M / g))));
+      return { text: `There are ${g} boxes. Each box has ${e} ${pl(t, e)}. How many ${t[1]} in all?`, ans: g * e, pic: Array.from({ length: g }, () => [t[2], e, 0, true]) };
+    }
+    const k = rnd(2, Math.min(5, M)), each = rnd(1, Math.max(1, Math.floor(M / k)));
+    return { text: `${who} has ${k * each} ${pl(t, k * each)}. ${who} shares them with ${k} friends. Each friend gets the same. How many for each friend?`, ans: each, pic: [[t[2], k * each]] };
+  }
+  function buildBooklet(p) {
+    const pages = [];
+    for (let i = 0; i < p.pages; i++) {
+      const seen = new Set(), probs = [];
+      for (let j = 0; j < p.perPage; j++) probs.push(printProblem(p, seen));
+      const wps = []; for (let j = 0; j < p.words; j++) wps.push(wordProblem(p));
+      pages.push({ probs, wps });
+    }
+    return pages;
+  }
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  function bookletHtml(p, pages) {
+    const H = p.paper === "Letter" ? 279 : 297, W = p.paper === "Letter" ? 216 : 210, M = 12;
+    const name = S().name;
+    const out = [];
+    if (p.cover) out.push(`<section class="pg cover"><div class="ctitle">${esc(p.title || "My Math Booklet")}</div><div class="cemo">✏️ ➕ ➖ ⭐</div>
+      <div class="cline">Name: <span>${esc(name)}</span></div><div class="cline">Started: <span></span></div><div class="cline">Finished: <span></span></div>
+      <div class="ctrack">${pages.map((_, i) => `<span>${i + 1}</span>`).join("")}</div><p class="chint">Colour a box when a page is done and signed.</p></section>`);
+    pages.forEach((pg, i) => {
+      const rows = Math.ceil(pg.probs.length / p.cols);
+      const wpH = pg.wps.length ? pg.wps.length * (p.pictures ? 34 : 22) : 0;
+      const avail = H - 2 * M - 20 - 24 - wpH - 6; // header and the signature line
+      const rowH = rows ? avail / rows : 0;
+      const fs = rows ? Math.max(9, Math.min(26, (p.style === "stacked" ? rowH / 4.1 : rowH * 0.42) * 2.835, ((W - 2 * M) / p.cols) * (p.style === "stacked" ? 0.9 : 0.42) / 3.2 * 2.835)) : 14;
+      const cell = (q) => p.style === "stacked"
+        ? `<div class="q st"><div class="qa">${q.a}</div><div class="qb"><span>${q.sign}</span>${q.b}</div><div class="qr"></div></div>`
+        : `<div class="q ac"><span>${q.a}</span><span class="op">${q.sign}</span><span>${q.b}</span><span>=</span><span class="blank"></span></div>`;
+      const pic = (w) => !p.pictures ? "" : `<div class="pic">${w.pic.map(([e, n, cross, box]) => (e === "+" ? `<b class="pplus">+</b>` :
+        `<span class="${box ? "pbox" : "pgrp"}">${Array.from({ length: n }, (_, k) => `<i class="${cross && k >= n - cross ? "x" : ""}">${e}</i>`).join("")}</span>`)).join("")}</div>`;
+      out.push(`<section class="pg"><header><b>${esc(p.title || "My Math Booklet")}</b><span>Name: <u>${esc(name) || "&nbsp;".repeat(24)}</u></span><span>Page ${i + 1} of ${pages.length}</span></header>
+        ${pg.probs.length ? `<div class="grid" style="grid-template-columns:repeat(${p.cols},1fr);grid-template-rows:repeat(${rows},1fr);font-size:${fs.toFixed(1)}pt">${pg.probs.map((q, k) => `<div class="cell"><em>${k + 1}</em>${cell(q)}</div>`).join("")}</div>` : `<div class="grid"></div>`}
+        ${pg.wps.length ? `<div class="wps">${pg.wps.map((w, k) => `<div class="wp"><div class="wt"><em>${String.fromCharCode(65 + k)}</em> ${esc(w.text)}</div>${pic(w)}<div class="wa">Answer: <span></span></div></div>`).join("")}</div>` : ""}
+        <footer><span>✅ All done! Parent's signature:</span><span class="sig"></span><span>Date:</span><span class="sig short"></span></footer></section>`);
+    });
+    if (p.key) {
+      out.push(`<section class="pg key"><header><b>Answer key — ${esc(p.title || "My Math Booklet")}</b><span></span><span></span></header><div class="keys">${pages.map((pg, i) =>
+        `<div class="kp"><b>Page ${i + 1}</b> ${pg.probs.map((q, k) => `<span>${k + 1}) ${q.ans}</span>`).join(" ")}${pg.wps.map((w, k) => ` <span>${String.fromCharCode(65 + k)}) ${w.ans}</span>`).join("")}</div>`).join("")}</div></section>`);
+    }
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(p.title || "Math booklet")}</title><style>
+      @page { size: ${p.paper === "Letter" ? "letter" : "A4"} portrait; margin: ${M}mm; }
+      * { box-sizing: border-box; }
+      body { margin: 0; font-family: ui-rounded, "Hiragino Maru Gothic ProN", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif; color: #111; background: #e5e7eb; }
+      .bar { position: sticky; top: 0; z-index: 2; display: flex; gap: 10px; align-items: center; padding: 10px 16px; background: #312e81; color: #fff; font: 600 15px system-ui, sans-serif; }
+      .bar button { font: 700 15px system-ui, sans-serif; padding: 8px 18px; border-radius: 10px; border: 0; background: #22c55e; color: #fff; cursor: pointer; }
+      .pg { width: ${W}mm; height: ${H}mm; padding: ${M}mm; margin: 14px auto; background: #fff; box-shadow: 0 4px 18px rgba(0,0,0,.2); display: flex; flex-direction: column; overflow: hidden; }
+      header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; height: 14mm; border-bottom: 2px solid #111; font-size: 12pt; }
+      header b { font-size: 15pt; } header u { text-decoration: none; border-bottom: 1px solid #111; display: inline-block; min-width: 45mm; }
+      .grid { flex: 1; display: grid; gap: 0 4mm; padding: 3mm 0; min-height: 0; }
+      .cell { position: relative; display: flex; align-items: center; justify-content: center; border-bottom: 1px dashed #ccc; }
+      .cell em { position: absolute; left: 0; top: 1mm; font-size: 8pt; color: #888; font-style: normal; }
+      .q.ac { display: flex; align-items: baseline; gap: .3em; font-weight: 700; white-space: nowrap; }
+      .q .op { color: #111; } .blank { display: inline-block; width: 2.2em; border-bottom: 2px solid #111; }
+      .q.st { display: grid; justify-items: end; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+      .q.st .qb { border-bottom: 2px solid #111; padding-left: .2em; } .q.st .qb span { margin-right: .35em; } .q.st .qr { height: 1.2em; }
+      .wps { display: flex; flex-direction: column; border-top: 2px solid #111; }
+      .wp { height: ${p.pictures ? 34 : 22}mm; padding: 2mm 0; border-bottom: 1px dashed #ccc; display: grid; grid-template-columns: 1fr 34mm; grid-template-rows: auto 1fr; column-gap: 4mm; }
+      .wt { grid-column: 1; font-size: 13pt; line-height: 1.3; } .wt em { font-style: normal; font-weight: 800; border: 1.5px solid #111; border-radius: 50%; display: inline-block; width: 1.5em; text-align: center; margin-right: .25em; }
+      .pic { grid-column: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 2mm 4mm; font-size: 15pt; line-height: 1; }
+      .pgrp, .pbox { display: inline-flex; flex-wrap: wrap; gap: 1mm; } .pbox { border: 1.5px solid #555; border-radius: 3mm; padding: 1mm 1.5mm; }
+      .pic i { font-style: normal; position: relative; } .pic i.x::after { content: "✕"; position: absolute; inset: 0; color: #c00; font-weight: 900; text-align: center; font-size: 1.1em; line-height: .9; }
+      .pplus { font-size: 16pt; }
+      .wa { grid-column: 2; grid-row: 1 / 3; align-self: center; font-size: 12pt; display: flex; align-items: flex-end; gap: 2mm; } .wa span { display: inline-block; width: 14mm; height: 11mm; border: 2px solid #111; border-radius: 2mm; }
+      footer { height: 18mm; display: flex; align-items: flex-end; gap: 3mm; border-top: 2px solid #111; font-size: 12pt; padding-bottom: 2mm; }
+      .sig { flex: 1; border-bottom: 1.5px solid #111; height: 9mm; } .sig.short { flex: 0 0 30mm; }
+      .cover { align-items: center; justify-content: center; gap: 10mm; text-align: center; }
+      .ctitle { font-size: 34pt; font-weight: 900; } .cemo { font-size: 40pt; letter-spacing: 6mm; }
+      .cline { font-size: 16pt; width: 120mm; display: flex; gap: 3mm; } .cline span { flex: 1; border-bottom: 1.5px solid #111; text-align: left; padding-left: 2mm; }
+      .ctrack { display: flex; flex-wrap: wrap; justify-content: center; gap: 3mm; max-width: 160mm; } .ctrack span { width: 14mm; height: 14mm; border: 2px solid #111; border-radius: 3mm; display: flex; align-items: center; justify-content: center; font-weight: 800; }
+      .chint { font-size: 11pt; color: #555; margin: 0; }
+      .keys { padding-top: 4mm; font-size: 10pt; line-height: 1.6; } .kp { margin-bottom: 3mm; } .kp span { display: inline-block; min-width: 13mm; }
+      @media print { body { background: #fff; } .bar { display: none; } .pg { margin: 0; box-shadow: none; width: auto; height: ${H - 2 * M - 0.5}mm; padding: 0; break-after: page; } .pg:last-child { break-after: auto; } }
+    </style></head><body><div class="bar">🖨 ${esc(p.title || "Math booklet")} · ${pages.length} page${pages.length === 1 ? "" : "s"}${p.cover ? " + cover" : ""}${p.key ? " + answer key" : ""} <button onclick="print()">Print</button></div>${out.join("")}</body></html>`;
+  }
+  function showPrint() {
+    const p = JSON.parse(JSON.stringify(normPrint(S().print)));
+    panel("🖨 Print a booklet", (body) => {
+      const row = (label, ...els) => { const r = mk("div", "row"); r.append(mk("label", "", label), ...els); body.appendChild(r); return r; };
+      const sel = (vals, cur, fn, fmt) => { const x = mk("select"); vals.forEach((v) => { const o = mk("option", "", fmt ? fmt(v) : String(v)); o.value = String(v); x.appendChild(o); }); x.value = String(cur); x.addEventListener("change", () => { fn(/^\d+$/.test(x.value) ? Number(x.value) : x.value); sum(); }); return x; };
+      const chks = (obj) => [["add", "+ Add"], ["sub", "− Take away"], ["mul", "× Times"], ["div", "÷ Divide"]].map(([k, l]) => { const c = mk("label", "chk"), i = mk("input"); i.type = "checkbox"; i.checked = !!obj[k]; i.addEventListener("change", () => { obj[k] = i.checked; }); c.append(i, l); return c; });
+      const tg = (k, l) => { const c = mk("label", "chk"), i = mk("input"); i.type = "checkbox"; i.checked = !!p[k]; i.addEventListener("change", () => { p[k] = i.checked; sum(); }); c.append(i, l); return c; };
+      const t = mk("input"); t.type = "text"; t.value = p.title; t.maxLength = 60; t.addEventListener("input", () => { p.title = t.value; });
+      row("Title", t);
+      row("Pages", sel(Array.from({ length: 40 }, (_, i) => i + 1), p.pages, (v) => { p.pages = v; }));
+      row("Problems on a page", sel([0, 6, 8, 10, 12, 15, 16, 20, 24, 25, 30, 36, 40, 50], p.perPage, (v) => { p.perPage = v; }, (v) => (v ? String(v) : "none (word problems only)")),
+        mk("span", "hint", "in"), sel([1, 2, 3, 4, 5], p.cols, (v) => { p.cols = v; }, (v) => `${v} column${v === 1 ? "" : "s"}`));
+      row("Problems", ...chks(p.ops));
+      row("Add / take away with numbers up to", sel([5, 10, 20, 50, 100], p.addMax, (v) => { p.addMax = v; }));
+      row("Times / divide tables up to", sel([5, 10, 12], p.mulMax, (v) => { p.mulMax = v; }, (v) => `${v} × ${v}`));
+      row("Written", sel(["across", "stacked"], p.style, (v) => { p.style = v; }, (v) => (v === "stacked" ? "Up and down (numbers on top of each other)" : "Across (3 + 4 = ___)")));
+      body.appendChild(mk("h3", "set-h", "🐶 Word problems (pre-school)"));
+      row("Word problems on a page", sel([0, 1, 2, 3, 4, 5, 6], p.words, (v) => { p.words = v; }, (v) => (v ? String(v) : "none")));
+      row("Kinds", ...chks(p.wordOps));
+      row("Numbers up to", sel([5, 10, 20], p.wordMax, (v) => { p.wordMax = v; }));
+      row("Pictures", tg("pictures", "Show pictures to count (🍎🍎🍎 + 🍎🍎)"));
+      body.appendChild(mk("p", "hint", "Short sentences with easy words: \"Mia has 3 apples. Mia gets 2 more. How many apples now?\""));
+      body.appendChild(mk("h3", "set-h", "📄 The booklet"));
+      row("Extras", tg("cover", "Cover page (name, dates, a box to colour for each page)"), tg("key", "Answer key at the end"));
+      row("Paper", sel(["A4", "Letter"], p.paper, (v) => { p.paper = v; }));
+      const s = mk("p", "hint print-sum"); body.appendChild(s);
+      const sum = () => { s.textContent = `${p.pages} page${p.pages === 1 ? "" : "s"} · ${p.pages * p.perPage} problems${p.words ? ` and ${p.pages * p.words} word problems` : ""}${p.cover ? " · cover" : ""}${p.key ? " · answer key" : ""}. Every page ends with a line for a parent's signature. Each booklet has new problems.`; };
+      sum();
+    }, (f, close) => {
+      f.append(button("Cancel", close), button("🖨 Make the booklet", () => {
+        const q = normPrint(p);
+        S().print = q; save();
+        const w = window.open("", "_blank");
+        if (!w) { alert("The booklet window was blocked. Allow pop-ups for this page, then try again."); return; }
+        w.document.open(); w.document.write(bookletHtml(q, buildBooklet(q))); w.document.close();
+        close();
+      }, "primary"));
+    });
+  }
+
   // ---------------------------------------------------------------- fireworks
   let fxRun = 0;
   function fireworks(big) {
@@ -1148,6 +1334,7 @@ var storage = null;
     $("learn").addEventListener("click", () => { if (!game && !tutor && !chant) { tone(1, 0.01, "sine", 0.0001); runTutor(false); } });
     $("b-settings").addEventListener("click", showSettings);
     $("b-log").addEventListener("click", showLog);
+    $("b-print").addEventListener("click", showPrint);
     $("garage").addEventListener("click", showRewards);
     $("garage").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showRewards(); } });
     document.addEventListener("keydown", (e) => {
