@@ -1167,7 +1167,7 @@ var storage = null;
     pages.forEach((pg, i) => {
       const rows = Math.ceil(pg.probs.length / p.cols);
       const wpH = pg.wps.length ? pg.wps.length * (p.pictures ? 34 : 22) : 0;
-      const avail = H - 2 * M - 20 - 24 - wpH - 6; // header and the signature line
+      const avail = H - 2 * M - 14 - 18 - wpH - 4; // the header (14 mm) and the signature line (18 mm)
       const rowH = rows ? avail / rows : 0;
       const fs = rows ? Math.max(9, Math.min(26, (p.style === "stacked" ? rowH / 4.1 : rowH * 0.42) * 2.835, ((W - 2 * M) / p.cols) * (p.style === "stacked" ? 0.9 : 0.42) / 3.2 * 2.835)) : 14;
       const cell = (q) => p.style === "stacked"
@@ -1176,7 +1176,7 @@ var storage = null;
       const pic = (w) => !p.pictures ? "" : `<div class="pic">${w.pic.map(([e, n, cross, box]) => (e === "+" ? `<b class="pplus">+</b>` :
         `<span class="${box ? "pbox" : "pgrp"}">${Array.from({ length: n }, (_, k) => `<i class="${cross && k >= n - cross ? "x" : ""}">${e}</i>`).join("")}</span>`)).join("")}</div>`;
       out.push(`<section class="pg"><header><b>${esc(p.title || "My Math Booklet")}</b><span>Name: <u>${esc(name) || "&nbsp;".repeat(24)}</u></span><span>Page ${i + 1} of ${pages.length}</span></header>
-        ${pg.probs.length ? `<div class="grid" style="grid-template-columns:repeat(${p.cols},1fr);grid-template-rows:repeat(${rows},1fr);font-size:${fs.toFixed(1)}pt">${pg.probs.map((q, k) => `<div class="cell"><em>${k + 1}</em>${cell(q)}</div>`).join("")}</div>` : `<div class="grid"></div>`}
+        ${pg.probs.length ? `<div class="grid" style="height:${avail.toFixed(1)}mm;grid-template-columns:repeat(${p.cols},1fr);grid-template-rows:repeat(${rows},1fr);font-size:${fs.toFixed(1)}pt">${pg.probs.map((q, k) => `<div class="cell"><em>${k + 1}</em>${cell(q)}</div>`).join("")}</div>` : `<div class="grid" style="height:${avail.toFixed(1)}mm"></div>`}
         ${pg.wps.length ? `<div class="wps">${pg.wps.map((w, k) => `<div class="wp"><div class="wt"><em>${String.fromCharCode(65 + k)}</em> ${esc(w.text)}</div>${pic(w)}<div class="wa">Answer: <span></span></div></div>`).join("")}</div>` : ""}
         <footer><span>✅ All done! Parent's signature:</span><span class="sig"></span><span>Date:</span><span class="sig short"></span></footer></section>`);
     });
@@ -1193,7 +1193,7 @@ var storage = null;
       .pg { width: ${W}mm; height: ${H}mm; padding: ${M}mm; margin: 14px auto; background: #fff; box-shadow: 0 4px 18px rgba(0,0,0,.2); display: flex; flex-direction: column; overflow: hidden; }
       header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; height: 14mm; border-bottom: 2px solid #111; font-size: 12pt; }
       header b { font-size: 15pt; } header u { text-decoration: none; border-bottom: 1px solid #111; display: inline-block; min-width: 45mm; }
-      .grid { flex: 1; display: grid; gap: 0 4mm; padding: 3mm 0; min-height: 0; }
+      .grid { display: grid; gap: 0 4mm; padding: 3mm 0; }
       .cell { position: relative; display: flex; align-items: center; justify-content: center; border-bottom: 1px dashed #ccc; }
       .cell em { position: absolute; left: 0; top: 1mm; font-size: 8pt; color: #888; font-style: normal; }
       .q.ac { display: flex; align-items: baseline; gap: .3em; font-weight: 700; white-space: nowrap; }
@@ -1216,7 +1216,9 @@ var storage = null;
       .ctrack { display: flex; flex-wrap: wrap; justify-content: center; gap: 3mm; max-width: 160mm; } .ctrack span { width: 14mm; height: 14mm; border: 2px solid #111; border-radius: 3mm; display: flex; align-items: center; justify-content: center; font-weight: 800; }
       .chint { font-size: 11pt; color: #555; margin: 0; }
       .keys { padding-top: 4mm; font-size: 10pt; line-height: 1.6; } .kp { margin-bottom: 3mm; } .kp span { display: inline-block; min-width: 13mm; }
-      @media print { body { background: #fff; } .bar { display: none; } .pg { margin: 0; box-shadow: none; width: auto; height: ${H - 2 * M - 0.5}mm; padding: 0; break-after: page; } .pg:last-child { break-after: auto; } }
+      /* printing: plain blocks with fixed sizes (no flex box or hidden overflow: some browsers print those blank) */
+      @media print { body { background: #fff; } .bar { display: none; } .pg { display: block; margin: 0; box-shadow: none; width: auto; height: auto; overflow: visible; padding: 0; page-break-after: always; break-after: page; }
+        .pg:last-child { page-break-after: auto; break-after: auto; } .pg.cover { display: flex; height: ${H - 2 * M - 2}mm; } .pg.key { height: auto; } }
     </style></head><body><div class="bar">🖨 ${esc(p.title || "Math booklet")} · ${pages.length} page${pages.length === 1 ? "" : "s"}${p.cover ? " + cover" : ""}${p.key ? " + answer key" : ""} <button onclick="print()">Print</button></div>${out.join("")}</body></html>`;
   }
   function showPrint() {
