@@ -784,11 +784,7 @@
     qrs.appendChild(qfField);
     qrHost.replaceWith(qrs.sec); qrs.sec.querySelector(".pg-quadnum").textContent = "4"; // fourth: 1 Bridge · 2 Questions · 3 Quiz Formatting · 4 QR Forms · 5 Results · 6 Sharing
 
-    if (metaOpen === it.id && !isSurvey) { // Quiz game settings open in place of the four quadrants
-      const ms = section("Quiz game settings", b("Done", () => { metaOpen = null; model = null; draw(host); }, "btn btn-primary btn-small"), "cmq-meta-sec");
-      ms.appendChild(metaEditor(host, it));
-      body.appendChild(ms);
-    } else body.appendChild(grid);
+    body.appendChild(grid); // (Quiz game settings: their own window — ⚙ on ▶ Quiz game)
 
 
     // housekeeping
@@ -797,7 +793,7 @@
       const n = QuizGame.usable(quiz).list.length, mo = metaOpen === it.id;
       const split = mk("span", "cmq-split");
       const play = b("▶ Quiz game", () => QuizGame.open(here.toolId, here.id), "btn btn-ghost btn-small cmq-split-main", n ? `Play this quiz live: ${n} question${n === 1 ? "" : "s"} on the big screen, answers on students' phones` : "Needs multiple-choice or multiple-select questions");
-      const set = b(mo ? "✓ Done" : "⚙", () => { metaOpen = mo ? null : it.id; model = null; draw(host); }, `btn btn-small cmq-split-side ${mo ? "btn-primary" : "btn-ghost"}`, mo ? "Close the Quiz game settings" : "Quiz game settings: textbook, unit, topic, difficulty, CEFR level, grammar… (used by Class Material → Quiz Game)");
+      const set = b("⚙", () => openGameSettings(host, it), "btn btn-small cmq-split-side btn-ghost", "Quiz game settings (in its own window): Metadata — textbook, chapter, unit, topic… — and Settings — gameplay, backgrounds, fonts, colours");
       set.setAttribute("aria-label", "Quiz game settings");
       split.append(play, set);
       foot.appendChild(split);
@@ -915,6 +911,16 @@
     box.appendChild(foot);
     return box;
   }
+  /** The Quiz game settings window (js/quizgamestyle.js): Metadata + Settings (gameplay, style), saved with the quiz in the Library. */
+  function openGameSettings(host, it) {
+    if (!window.QuizGameStyle) return;
+    const c = core();
+    QuizGameStyle.open(it, {
+      metaEditor: (x) => metaEditor(host, x),
+      saveItem: async (fn) => { await c.libLoad(true); const item = c.getLib().items.find((x) => x.id === it.id); if (!item) throw new Error("This quiz is gone."); fn(item); await c.libSave(); },
+      onClose: () => { model = null; try { draw(host); } catch (e) {} },
+    });
+  }
   /** The quiz's game settings as one line of facts (Quiz Game's information screen). */
   function metaLine(it) {
     const parts = META.filter(([k]) => k !== "notes").map(([k, label]) => { const v = metaShow(it, k); return v ? [label, v] : null; }).filter(Boolean);
@@ -928,8 +934,7 @@
     const body = mk("div", "cmq-det cmq-game");
     quizHead(body, c, it, uses, live());
     const here = hereOf(it.id), game = isGame(it);
-    const mo = metaOpen === it.id;
-    body.appendChild(mo ? metaEditor(host, it) : metaLine(it));
+    body.appendChild(metaLine(it));
     const choiceQs = (it.sections || []).reduce((a, sec) => a + (sec.questions || []).filter((q) => (q.type === "mc" || q.type === "multi") && (q.choices || []).length >= 2).length, 0);
     body.appendChild(mk("p", "hint", game
       ? `A Quiz Game: played live on students' phones and not graded in a course. ${choiceQs} multiple-choice question${choiceQs === 1 ? "" : "s"} can be played.`
@@ -939,7 +944,7 @@
     if (!window.QuizGame) play.disabled = true;
     steps.appendChild(play);
     steps.appendChild(step(host, it, "✎", "Edit questions", "build"));
-    steps.appendChild(b(mo ? "Done" : "Quiz game settings", () => { metaOpen = mo ? null : it.id; model = null; draw(host); }, mo ? "btn btn-primary" : "btn btn-ghost", "Textbook, unit, topic, difficulty, CEFR level, grammar… (used for sorting)"));
+    steps.appendChild(b("⚙ Quiz game settings", () => openGameSettings(host, it), "btn btn-ghost", "In its own window: Metadata (textbook, chapter, unit, topic…) and Settings (gameplay, backgrounds, fonts, colours)"));
     if (!game && here) steps.appendChild(b("Quiz information", () => { if (gm) CMX.openQuiz(it.id); else { selCourse = live(); draw(host, true); } }, "btn btn-ghost"));
     else if (!game && gm) steps.appendChild(b("Open in Quizzes", () => { sel = it.id; selCourse = null; gm = false; CMX.show("quiz"); }, "btn btn-ghost"));
     body.appendChild(steps);
