@@ -18,21 +18,40 @@
   const plain = (html) => { const d = document.createElement("div"); d.innerHTML = String(html || ""); return (d.textContent || "").replace(/\s+/g, " ").trim(); };
   const joinUrl = (code) => new URL(`game.html?g=${encodeURIComponent(code)}`, location.href).href;
 
-  /** The quiz's questions a game can use (multiple choice / multiple select with at least 2 choices). */
+  /** The quiz's questions a game can use (multiple choice / multiple select with at least 2 choices), each with its
+   *  instruction group (.grp): an Instructions note starts a group for the questions after it (a Paragraph joins it);
+   *  a new section starts a new group too. groups: [{ title, html }] (html: the instructions, "" if none). */
   function usable(quiz) {
-    const out = []; let skipped = 0;
-    (quiz.sections || []).forEach((s) => (s.questions || []).forEach((q) => {
+    const out = [], groups = []; let skipped = 0;
+    const noteHtml = (n) => (n.rich ? n.rich : esc(n.text || "").replace(/\n/g, "<br>"));
+    (quiz.sections || []).forEach((s) => {
+      let g = -1, hasQ = false;
+      const newGroup = () => { groups.push({ title: s.title || "", html: "" }); g = groups.length - 1; hasQ = false; };
+      newGroup();
+      const items = window.QuizRich && QuizRich.flow ? QuizRich.flow(s) : (s.questions || []).map((q) => ({ q }));
+      items.forEach((x) => {
+        if (x.note) {
+          if (x.note.hide || !["instructions", "passage"].includes(x.note.kind)) return;
+          if (hasQ) newGroup(); // Instructions (or a Paragraph) after questions: the questions after it are a new group
+          if (String(x.note.text || "").trim() || x.note.rich) groups[g].html += `<div class="qg-note qg-note-${x.note.kind}">${noteHtml(x.note)}</div>`;
+          return;
+        }
+        hasQ = true;
+        add(x.q, g);
+      });
+    });
+    function add(q, grp) {
       const ok = (q.type === "mc" || q.type === "multi") && (q.choices || []).length >= 2; // choices may be just letters (the question is on a slide / paper)
       if (!ok) { skipped++; return; }
       let html = ""; try { html = window.QuizRich && QuizRich.show ? QuizRich.show(q) : esc(q.text); } catch (e) { html = esc(q.text); } // every kind of quiz shows its question text (Answer Collection too)
-      out.push({ q, qid: q.id, type: q.type, html, text: plain(html), choices: q.choices.map((c) => plain(c)), key: q.type === "multi" ? multiSet(q.correctSet) : [Number(q.correct) || 0] });
-    }));
-    return { list: out, skipped };
+      out.push({ q, qid: q.id, type: q.type, html, text: plain(html), choices: q.choices.map((c) => plain(c)), key: q.type === "multi" ? multiSet(q.correctSet) : [Number(q.correct) || 0], grp });
+    }
+    return { list: out, skipped, groups };
   }
   const people = () => (window.RosterModule ? RosterModule.students : []).filter((s) => String(s.schoolId || "").trim()).map((s) => ({ sid: String(s.schoolId).trim(), name: s.name || "" }));
 
   // ---------- setup ----------
-  const DEFAULTS = { time: 20, scoring: "speed", points: 1000, names: "nick", teamCount: 0, teamNames: "", teamScore: "avg", showText: true, shuffle: false };
+  const DEFAULTS = { time: 20, scoring: "speed", points: 1000, names: "nick", teamCount: 0, teamNames: "", teamScore: "avg", showText: true, shuffle: false, groupKeep: true, groupIntro: true };
   const loadOpts = () => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem("ggo-game-opts") || "{}") }; } catch (e) { return { ...DEFAULTS }; } };
   const saveOpts = (o) => { try { localStorage.setItem("ggo-game-opts", JSON.stringify(o)); } catch (e) {} };
   const teamList = (o) => { if (!o.teamCount) return []; const typed = String(o.teamNames || "").split(",").map((x) => x.trim()).filter(Boolean); return Array.from({ length: o.teamCount }, (_, i) => typed[i] || `Group ${i + 1}`); };
@@ -69,7 +88,7 @@
   }
   function openSetup(src) {
     const { quiz } = src, test = { name: src.title };
-    const { list, skipped } = usable(quiz);
+    const { list, skipped, groups } = usable(quiz);
     if (!list.length) return notice("No game questions", "A quiz game uses multiple-choice and multiple-select questions (with at least 2 choices). This quiz has none.");
     const ppl = people();
     const o = { ...loadOpts(), ...((src.gs && src.gs.play) || {}) }; // the quiz's own gameplay settings come first
@@ -108,12 +127,17 @@
     const cb = (label, key) => { const l = mk("label", "qg-check"); const c = mk("input"); c.type = "checkbox"; c.checked = !!o[key]; c.addEventListener("change", () => { o[key] = c.checked; }); l.append(c, document.createTextNode(" " + label)); grid.appendChild(l); };
     cb("Show the question text on phones too (otherwise only the answer buttons)", "showText");
     cb("Shuffle the question order", "shuffle");
+    const withIntro = groups.filter((g, i) => g.html && list.some((x) => x.grp === i)).length;
+    if (groups.length > 1 || withIntro) {
+      cb("Keep questions in their instruction groups (shuffling mixes them only inside a group)", "groupKeep");
+      cb(`Show a group's instructions on the big screen before its questions${withIntro ? ` (${withIntro} group${withIntro === 1 ? "" : "s"} with instructions)` : " (this quiz has no instructions)"}`, "groupIntro");
+    }
     const foot = mk("div", "qg-foot"); win.appendChild(foot);
     const note = mk("span", "qg-hint"); foot.appendChild(note);
     foot.appendChild(btn("Cancel", close, "qg-btn qg-ghost"));
     const go = btn("Start the game ▶", async () => {
       go.disabled = true; note.textContent = "Starting…"; saveOpts(o);
-      try { const game = await create(src, list, ppl, o); close(); stage(game); }
+      try { const game = await create(src, list, ppl, o, groups); close(); stage(game); }
       catch (e) { note.textContent = explain(e).message; go.disabled = false; }
     }, "qg-btn qg-primary");
     foot.appendChild(go);
@@ -121,11 +145,13 @@
     document.body.appendChild(ov);
   }
 
-  async function create(src, list, ppl, o) {
+  async function create(src, list, ppl, o, groups) {
     const { toolId, testId, title, libId } = src;
     const c = client();
     let qs = list.slice();
-    if (o.shuffle) for (let i = qs.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [qs[i], qs[j]] = [qs[j], qs[i]]; }
+    const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const keep = o.groupKeep !== false;
+    if (o.shuffle) qs = keep ? [...new Set(qs.map((x) => x.grp))].flatMap((g) => shuffle(qs.filter((x) => x.grp === g))) : shuffle(qs); // in groups: mixed only inside each one
     const open = !!o.open || !ppl.length;
     const settings = { time: o.time, scoring: o.scoring, points: 1000, names: open ? "nick" : o.names, teams: teamList(o), teamScore: o.teamScore, showText: !!o.showText, open };
     const row = {
@@ -140,7 +166,8 @@
       const b = new Uint8Array(6); crypto.getRandomValues(b);
       const code = Array.from(b, (x) => A[x % A.length]).join("");
       const { data, error } = await c.from("game_sessions").insert({ ...row, code }).select("id, code").single();
-      if (!error) return { id: data.id, code: data.code, title, qs, settings, toolId, testId, libId, style: (src.gs && src.gs.style) || {} };
+      if (!error) return { id: data.id, code: data.code, title, qs, settings, toolId, testId, libId, style: (src.gs && src.gs.style) || {},
+        groups: groups || [], intro: o.groupIntro !== false && (keep || !o.shuffle) }; // instructions screens only when groups stay together
       if (error.code !== "23505") throw explain(error); // 23505: that code is taken — try another
     }
     throw new Error("Couldn't make a game code. Try again.");
@@ -149,7 +176,14 @@
   // ---------- the big screen ----------
   function stage(game) {
     const c = client();
-    const S = { phase: "lobby", q: -1, started: 0, ends: 0, offset: 0, players: [], answers: [], saved: false, busy: false };
+    const S = { phase: "lobby", q: -1, started: 0, ends: 0, offset: 0, players: [], answers: [], saved: false, busy: false, intro: null };
+    // a group's instructions come up on the big screen before its first question (phones wait on their last screen)
+    const grpOf = (q) => (game.qs[q] ? game.qs[q].grp : undefined);
+    const needIntro = (q) => !!game.intro && q < game.qs.length && !!(game.groups[grpOf(q)] || {}).html && (q === 0 || grpOf(q - 1) !== grpOf(q));
+    function toQuestion(q) {
+      if (S.intro === null && needIntro(q)) { S.intro = q; draw(); return; }
+      S.intro = null; advance("question", q);
+    }
     const channel = c.channel(`game-${game.code}`);
     let chOk = false;
     channel.subscribe((s) => { chOk = s === "SUBSCRIBED"; });
@@ -205,15 +239,16 @@
     function drawFoot() {
       foot.innerHTML = "";
       const n = game.qs.length, last = S.q >= n - 1;
-      const main = {
-        lobby: ["Start ▶", () => advance("question", 0), !active().length],
+      let main = {
+        lobby: ["Start ▶", () => toQuestion(0), !active().length],
         question: ["Show answer ▶", () => advance("reveal")],
         reveal: ["Leaderboard ▶", () => advance("board")],
-        board: last ? ["Final results ▶", () => advance("end")] : [`Next question (${S.q + 2}/${n}) ▶`, () => advance("question", S.q + 1)],
+        board: last ? ["Final results ▶", () => advance("end")] : [`Next question (${S.q + 2}/${n}) ▶`, () => toQuestion(S.q + 1)],
         end: null,
       }[S.phase];
+      if (S.intro !== null) main = ["Start the questions ▶", () => toQuestion(S.intro)];
       const l = mk("span", "qg-bar-l");
-      l.textContent = S.phase === "lobby" ? `${active().length} player${active().length === 1 ? "" : "s"} in` : S.phase === "end" ? "Game over" : `Question ${S.q + 1} of ${n}`;
+      l.textContent = S.intro !== null ? `Instructions · question ${S.intro + 1} of ${n} is next` : S.phase === "lobby" ? `${active().length} player${active().length === 1 ? "" : "s"} in` : S.phase === "end" ? "Game over" : `Question ${S.q + 1} of ${n}`;
       foot.appendChild(l);
       if (S.phase === "end") {
         if (game.settings.open) foot.appendChild(mk("span", "qg-join", "Open game — answers aren't saved to Results"));
@@ -240,7 +275,19 @@
 
     // ----- screens -----
     let colors = COLORS;
-    function draw() { if (window.QuizGameStyle) colors = QuizGameStyle.apply(el, game.style || {}, S.phase); drawTop(); drawFoot(); body.innerHTML = ""; body.className = `qg-body qg-ph-${S.phase}`; ({ lobby: drawLobby, question: drawQuestion, reveal: drawReveal, board: drawBoard, end: drawEnd })[S.phase](); }
+    function draw() {
+      const ph = S.intro !== null ? "intro" : S.phase;
+      if (window.QuizGameStyle) colors = QuizGameStyle.apply(el, game.style || {}, ph === "intro" ? "question" : ph);
+      drawTop(); drawFoot(); body.innerHTML = ""; body.className = `qg-body qg-ph-${ph}`;
+      ({ intro: drawIntro, lobby: drawLobby, question: drawQuestion, reveal: drawReveal, board: drawBoard, end: drawEnd })[ph]();
+    }
+    function drawIntro() {
+      const g = game.groups[grpOf(S.intro)] || {};
+      let last = S.intro; while (last + 1 < game.qs.length && grpOf(last + 1) === grpOf(S.intro)) last++;
+      body.appendChild(mk("div", "qg-qhead", last > S.intro ? `Questions ${S.intro + 1}–${last + 1}` : `Question ${S.intro + 1}`));
+      body.appendChild(mk("h2", "qg-h qg-intro-h", "📋 Instructions"));
+      const box = mk("div", "qg-intro"); box.innerHTML = g.html; body.appendChild(box);
+    }
     const tiles = (q, opt) => {
       const g = mk("div", `qg-tiles${q.choices.length > 4 ? " qg-many" : ""}`);
       q.choices.forEach((ch, i) => {
@@ -497,6 +544,11 @@
 .qg-stage .qg-pod2 { animation-delay:.3s; } .qg-stage .qg-pod3 { animation-delay:.15s; } .qg-stage .qg-pod1 { animation-delay:.6s; }
 .qg-stage .qg-rest { text-align:center; font-size:1.05rem; }
 @media (max-width:900px) { .qg-stage .qg-ph-lobby, .qg-stage .qg-reveal { grid-template-columns:1fr; } .qg-stage .qg-body { padding:10px 16px; } }
+.qg-stage .qg-ph-intro { justify-content:center; } .qg-stage .qg-ph-intro .qg-qhead { justify-content:center; }
+.qg-stage .qg-intro { font-size:clamp(1.4rem, 2.6vw, 2.2rem); font-weight:700; line-height:1.45; background:var(--qg-panel, rgba(255,255,255,.07)); border-radius:16px; padding:24px 32px; max-width:1100px; margin:0 auto; width:100%; box-sizing:border-box; }
+.qg-stage .qg-intro .qg-note + .qg-note { margin-top:14px; padding-top:14px; border-top:1px solid rgba(127,127,127,.35); }
+.qg-stage .qg-intro .qg-note-passage { font-weight:500; font-size:.85em; }
+.qg-stage .qg-intro img { max-width:100%; max-height:40vh; }
 /* the quiz's style (Quiz game settings → Style; js/quizgamestyle.js) */
 .qg-stage .qg-body { zoom:var(--qg-scale, 1); }
 .qg-stage .qg-title, .qg-stage .qg-qtext, .qg-stage .qg-h, .qg-stage h2, .qg-stage h3, .qg-stage .qg-bigcode, .qg-stage .qg-podname { font-family:var(--qg-hfont, inherit); color:var(--qg-head, inherit); }

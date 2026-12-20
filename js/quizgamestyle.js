@@ -7,7 +7,7 @@
 // Saved with the quiz in the Library: item.gameMeta (metadata) and item.gameSettings = { play, style }.
 // The quiz game (js/quizgame.js) starts from the quiz's gameplay settings and draws the big screen in its style.
 (function () {
-  const PLAY_DEF = { time: 20, scoring: "speed", names: "nick", open: false, teamCount: 0, teamNames: "", teamScore: "avg", showText: true, shuffle: false };
+  const PLAY_DEF = { time: 20, scoring: "speed", names: "nick", open: false, teamCount: 0, teamNames: "", teamScore: "avg", showText: true, shuffle: false, groupKeep: true, groupIntro: true };
   const SCREENS = [["lobby", "Welcome (join)"], ["question", "Question"], ["reveal", "Answer"], ["board", "Leaderboard"], ["end", "Final results"]];
   const PRESETS = {
     night: ["Night (standard)", "radial-gradient(1200px 700px at 20% 0%, #26345a 0%, #121826 60%)", "dark"],
@@ -214,6 +214,8 @@
     showTeams();
     check(g, "Show the question text on phones too", play, "showText");
     check(g, "Shuffle the question order", play, "shuffle");
+    check(g, "Keep questions in their instruction groups (shuffling mixes them only inside a group)", play, "groupKeep");
+    check(g, "Show a group's instructions on the big screen before its questions", play, "groupIntro");
 
     // ---- Settings: style
     const s = sec("Settings — Style", "backgrounds, fonts, headings, colours", true);
@@ -289,13 +291,13 @@
     // ---- preview (the right side): the big screen, small
     const ptabs = mk("div", "qgs-tabs"), box = mk("div", "qgs-prev");
     pv.append(mk("b", "", "Preview"), ptabs, box, mk("p", "qgs-note", "What the big screen looks like (with made-up players)."));
-    SCREENS.forEach(([k, label]) => { const b = mk("button", "", label); b.type = "button"; b.dataset.k = k; b.addEventListener("click", () => { pscr = k; preview(); }); ptabs.appendChild(b); });
+    [SCREENS[0], ["intro", "Instructions"], ...SCREENS.slice(1)].forEach(([k, label]) => { const b = mk("button", "", label); b.type = "button"; b.dataset.k = k; b.addEventListener("click", () => { pscr = k; preview(); }); ptabs.appendChild(b); });
     function preview() {
       const k = pscr;
       ptabs.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.k === k));
       box.textContent = "";
       const stg = mk("div", "qg-stage"); box.appendChild(stg);
-      const colors = apply(stg, style, k);
+      const colors = apply(stg, style, k === "intro" ? "question" : k); // instructions: the Question background
       sample(doc, stg, k, colors, it);
       const fit = () => { stg.style.transform = `scale(${box.clientWidth / 1280})`; };
       fit(); (win.requestAnimationFrame || setTimeout)(fit);
@@ -332,6 +334,9 @@
       r.appendChild(mk("h2", "", "Players"));
       const chips = mk("div", "qg-chips"); names.forEach((n) => chips.appendChild(mk("span", "qg-chip", n))); r.appendChild(chips);
       body.append(l, r);
+    } else if (phase === "intro") {
+      body.append(mk("div", "qg-qhead", "Questions 1–3"), mk("h2", "qg-h qg-intro-h", "📋 Instructions"));
+      const bx = mk("div", "qg-intro"); bx.appendChild(mk("div", "qg-note", "Listen and choose the right animal.")); body.appendChild(bx);
     } else if (phase === "question" || phase === "reveal") {
       const qh = mk("div", "qg-qhead"); qh.append(mk("span", "", "Question 2 of 10"), mk("span", "qg-clock", phase === "question" ? "14" : ""));
       const bar = mk("div", "qg-timebar"), i = mk("i"); i.style.width = phase === "question" ? "65%" : "0"; bar.appendChild(i);
