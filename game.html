@@ -139,10 +139,11 @@
         try {
           const r = await rpc("game_join", { p_code: code, p_sid: sid, p_nick: nick, p_team: team });
           if (r.status === "nick_taken" || r.status === "need_nick" || r.status === "bad_team") return askNick(sid, { ...info, team }, MSG[r.status]);
-          if (r.status !== "ok") return askId(MSG[r.status] || MSG.network);
-          me = { secret: r.secret, sid }; store((l) => l.setItem(keyOf(), JSON.stringify(me)));
+          if (r.status !== "ok") return /^guest-/.test(sid) ? page(`<div class="center"><p>${esc(MSG[r.status] || MSG.network)}</p></div>`) : askId(MSG[r.status] || MSG.network);
+          me = { secret: r.secret, sid };
+          if (/^guest-/.test(sid)) tabStore((t) => t.setItem(keyOf(), JSON.stringify(me))); else store((l) => l.setItem(keyOf(), JSON.stringify(me)));
           connect(); refresh();
-        } catch (e) { askId(MSG.network); }
+        } catch (e) { if (/^guest-/.test(sid)) askNick(sid, info, MSG.network); else askId(MSG.network); }
       }
 
       // ----- live: the big screen pokes this channel; the phone then asks the server for the real state -----
@@ -178,7 +179,7 @@
         if (!me || busy) return; busy = true;
         try {
           const r = await rpc("game_state", { p_code: code, p_secret: me.secret });
-          if (r.status === "not_joined") { store((l) => l.removeItem(keyOf())); me = null; return askId(); }
+          if (r.status === "not_joined") { store((l) => l.removeItem(keyOf())); tabStore((t) => t.removeItem(keyOf())); me = null; return start(); }
           if (r.status === "kicked") { st = null; header(); return page(`<div class="center"><div class="verdict no">Removed</div><p>${MSG.kicked}</p></div>`); }
           if (r.status !== "ok") { st = null; header(); return page(`<div class="center"><p>${MSG.closed}</p></div>`); }
           offset = Date.parse(r.now) - Date.now();
@@ -247,11 +248,24 @@
           <span class="pill">${Number(st.score).toLocaleString()} points · #${st.rank} of ${st.players}</span></div>`);
       }
 
+      // An open game (no list of students) lets anyone in: the phone joins as a guest (an id of its own, kept for this
+      // tab only, so a teacher can test with several tabs) and only chooses a nickname. Other games ask for the School ID.
+      const tabStore = (fn) => { try { return fn(window.sessionStorage); } catch (e) { return null; } };
+      const guestId = () => {
+        let g = tabStore((t) => t.getItem("ggo-game-guest"));
+        if (!g) { const b = new Uint8Array(6); crypto.getRandomValues(b); g = "guest-" + Array.from(b, (x) => x.toString(36).padStart(2, "0")).join("").slice(0, 10); tabStore((t) => t.setItem("ggo-game-guest", g)); }
+        return g;
+      };
       async function start() {
         if (!cfg.url) return page(`<div class="center"><p>${MSG.closed}</p></div>`);
         if (!code) return askCode();
-        me = JSON.parse(store((l) => l.getItem(keyOf())) || "null");
+        me = JSON.parse(tabStore((t) => t.getItem(keyOf())) || store((l) => l.getItem(keyOf())) || "null");
         if (me && me.secret) { connect(); return refresh(); }
+        try {
+          const g = guestId(), r = await rpc("game_check", { p_code: code, p_sid: g });
+          if (r.status === "ok") { $("title").textContent = r.title || "Quiz game"; return r.joined ? join(g, "", r.team || "", r) : askNick(g, { ...r, guest: true }); }
+          if (r.status === "closed" || r.status === "kicked") return page(`<div class="center"><p>${esc(MSG[r.status])}</p></div>`);
+        } catch (e) { /* ask for the School ID */ }
         askId();
       }
       start();

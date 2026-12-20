@@ -291,6 +291,7 @@
 <ul>
 <li>In Quiz information, <b>▶ Quiz game</b> plays the quiz's multiple-choice and multiple-select questions live. Choose the time per question, points (faster correct answers get more, or every correct answer the same), nicknames or real names, and optional groups.</li>
 <li>The big screen shows a QR code and a game code. Students log in with their School ID, pick a nickname (and group), and appear on the screen. Click a name to rename or remove them. Press <b>Start</b>.</li>
+<li><b>Who can play</b> (in the game's setup): <b>Students on the roster</b> (they log in with their School ID) or <b>Anyone — no School ID</b>, for testing a quiz yourself or playing for fun: phones skip the School ID and only choose a nickname (each browser tab is its own player, so you can test with several tabs). An open game's answers aren't saved to Results.</li>
 <li>Each question shows on the screen; phones show the answer buttons. When everyone has answered or the time runs out, the screen shows the right answer, how many chose each answer, and who got it right with their points. Then the leaderboard (and group standings), and a podium at the end. Enter or → moves on.</li>
 <li>A phone that reloads or loses Wi-Fi rejoins where the game is. Answers are timed by the server.</li>
 <li><b>Save answers to Results</b> (at the end) adds everyone's answers to the quiz as a form in QR Form Details. It doesn't count toward scores until you tick it.</li>

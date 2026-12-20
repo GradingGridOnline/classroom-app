@@ -68,20 +68,31 @@
     const { list, skipped } = usable(quiz);
     if (!list.length) return notice("No game questions", "A quiz game uses multiple-choice and multiple-select questions (with at least 2 choices). This quiz has none.");
     const ppl = people();
-    if (!ppl.length) return notice("No School IDs", "No students on this course's roster have a School ID yet. Students log in to the game with their School ID — add them in Roster.");
     const o = loadOpts();
+    // Open game: anyone plays without a School ID (a teacher testing it, or for fun) — the server lets anyone in when the
+    // game has no list of students; phones then join as a guest with a nickname, and the answers aren't saved to Results.
+    if (!ppl.length) o.open = true;
     document.getElementById("qg-setup")?.remove();
     const ov = mk("div"); ov.id = "qg-setup";
     const win = mk("div", "qg-win"); ov.appendChild(win);
     const close = () => ov.remove();
     win.appendChild(mk("h2", "", `Quiz game — ${test.name}`));
-    win.appendChild(mk("p", "qg-hint", `${list.length} question${list.length === 1 ? "" : "s"}${skipped ? ` (${skipped} skipped: only multiple choice and multiple select work in a game)` : ""} · ${ppl.length} students can join with their School ID.`));
+    const intro = mk("p", "qg-hint"); win.appendChild(intro);
     const grid = mk("div", "qg-form"); win.appendChild(grid);
     const field = (label, el, hint) => { const l = mk("label", "", label); l.appendChild(el); if (hint) l.appendChild(mk("span", "qg-hint", hint)); grid.appendChild(l); return l; };
     const select = (pairs, value, onPick) => { const s = mk("select"); pairs.forEach(([v, t]) => { const x = mk("option", "", t); x.value = String(v); s.appendChild(x); }); s.value = String(value); s.addEventListener("change", () => onPick(s.value)); return s; };
     field("Time per question", select([[10, "10 seconds"], [15, "15 seconds"], [20, "20 seconds"], [30, "30 seconds"], [45, "45 seconds"], [60, "1 minute"], [90, "90 seconds"], [120, "2 minutes"]], o.time, (v) => { o.time = Number(v); }));
     field("Points", select([["speed", "Faster correct answers get more (500–1000)"], ["equal", "Every correct answer gets 1000"]], o.scoring, (v) => { o.scoring = v; }));
-    field("Names on the screen", select([["nick", "Nicknames (students choose one)"], ["real", "Real names (from the roster)"]], o.names, (v) => { o.names = v; }));
+    const who = select([["roster", "Students on the roster (they log in with their School ID)"], ["open", "Anyone — no School ID (for testing or for fun)"]], o.open ? "open" : "roster", (v) => { o.open = v === "open"; showOpen(); });
+    if (!ppl.length) who.disabled = true;
+    field("Who can play", who, ppl.length ? "" : "No students on this course's roster have a School ID yet, so only an open game is possible.");
+    const namesLabel = field("Names on the screen", select([["nick", "Nicknames (students choose one)"], ["real", "Real names (from the roster)"]], o.names, (v) => { o.names = v; }));
+    const showOpen = () => {
+      namesLabel.hidden = !!o.open;
+      intro.textContent = `${list.length} question${list.length === 1 ? "" : "s"}${skipped ? ` (${skipped} skipped: only multiple choice and multiple select work in a game)` : ""} · `
+        + (o.open ? "Open game: anyone with the code joins with just a nickname. The answers aren't saved to Results." : `${ppl.length} students can join with their School ID.`);
+    };
+    showOpen();
     const tn = mk("input"); tn.type = "text"; tn.placeholder = "Group 1, Group 2, …"; tn.value = o.teamNames; tn.addEventListener("input", () => { o.teamNames = tn.value; });
     const tnLabel = field("Group names (optional, separated by commas)", tn);
     const ts = select([["avg", "Group score = average of its members (fair to small groups)"], ["sum", "Group score = total of its members"]], o.teamScore, (v) => { o.teamScore = v; });
@@ -111,9 +122,10 @@
     const c = client();
     let qs = list.slice();
     if (o.shuffle) for (let i = qs.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [qs[i], qs[j]] = [qs[j], qs[i]]; }
-    const settings = { time: o.time, scoring: o.scoring, points: 1000, names: o.names, teams: teamList(o), teamScore: o.teamScore, showText: !!o.showText };
+    const open = !!o.open || !ppl.length;
+    const settings = { time: o.time, scoring: o.scoring, points: 1000, names: open ? "nick" : o.names, teams: teamList(o), teamScore: o.teamScore, showText: !!o.showText, open };
     const row = {
-      title, people: ppl, settings,
+      title, people: open ? [] : ppl, settings, // no list of students = anyone may join (sql/quiz-game.sql)
       questions: qs.map((x) => ({ type: x.type, text: x.text, choices: x.choices })),
       keys: qs.map((x) => ({ type: x.type, correct: x.key })),
     };
@@ -200,7 +212,8 @@
       l.textContent = S.phase === "lobby" ? `${active().length} player${active().length === 1 ? "" : "s"} in` : S.phase === "end" ? "Game over" : `Question ${S.q + 1} of ${n}`;
       foot.appendChild(l);
       if (S.phase === "end") {
-        if (game.toolId) foot.appendChild(btn(S.saved ? "✓ Saved to Results" : "Save answers to Results", saveToResults, "qg-btn qg-ghost", "Adds everyone's answers to this quiz as a form (in QR Form Details). It doesn't count toward scores until you tick it."));
+        if (game.settings.open) foot.appendChild(mk("span", "qg-join", "Open game — answers aren't saved to Results"));
+        else if (game.toolId) foot.appendChild(btn(S.saved ? "✓ Saved to Results" : "Save answers to Results", saveToResults, "qg-btn qg-ghost", "Adds everyone's answers to this quiz as a form (in QR Form Details). It doesn't count toward scores until you tick it."));
       }
       foot.appendChild(btn("⛶ Full screen", () => { if (document.fullscreenElement) document.exitFullscreen(); else el.requestFullscreen && el.requestFullscreen().catch(() => {}); }, "qg-btn qg-ghost"));
       foot.appendChild(btn(S.phase === "end" ? "Close" : "End game", async () => {
@@ -250,7 +263,7 @@
         } catch (e) { qrBox.textContent = "QR code unavailable"; }
       })();
       l.appendChild(mk("div", "qg-bigcode", game.code));
-      l.appendChild(mk("p", "qg-sub", "Scan the code, or open the link above and type the code. Log in with your School ID."));
+      l.appendChild(mk("p", "qg-sub", game.settings.open ? "Scan the code, or open the link above and type the code. No School ID needed — just choose a nickname." : "Scan the code, or open the link above and type the code. Log in with your School ID."));
       r.appendChild(mk("h2", "", "Players"));
       const chips = mk("div", "qg-chips"); r.appendChild(chips);
       const drawChips = () => {
