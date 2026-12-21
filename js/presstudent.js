@@ -21,6 +21,7 @@ function buildPresStudentTable(tool, project, container, columns) {
   const peerCol = columns.find((c) => c.kind === "peer");
   const projMax = (ScoringModule.presentationTotalColumn(tool.id, project.id) || {}).maxPoints || 0;
   const maxMode = projMax > 0;
+  const ownPeer = project.templateSettings.peerCounts === "own"; // each student's own peer rating counts, not the group's
   const fmt = (v) => (v === null || v === undefined ? "—" : String(Math.round(v * 100) / 100));
   const attLabel = presAttendanceLabel(project);
   const peerAverages = ScoringModule.presentationPeerAverages(tool.id, project.id);
@@ -34,12 +35,15 @@ function buildPresStudentTable(tool, project, container, columns) {
     const st = who(entry);
     const groupSum = ScoringModule.computePresentationSum(tool.id, project.id, entry.group);
     const info = ScoringModule.presentationPenaltyInfo(project, entry.studentId);
-    const deduction = groupSum === null ? 0 : ScoringModule.presentationAbsenceDeduction(project, groupSum, entry.studentId);
+    const own = ScoringModule.presentationStudentScore(tool.id, project.id, entry.studentId); // before the penalty
+    const deduction = own.sum === null ? 0 : ScoringModule.presentationAbsenceDeduction(project, own.sum, entry.studentId);
     const mine = peerAverages[entry.studentId];
-    const peerRaw = ScoringModule.getPresentationValue(tool.id, project.id, entry.group, "peer");
+    let peerRaw = ScoringModule.getPresentationValue(tool.id, project.id, entry.group, "peer");
+    if (ScoringModule.isPeerExempt(project, entry.studentId)) peerRaw = "E";
+    else if (ownPeer && String(peerRaw).toUpperCase() !== "E" && !ScoringModule.isPresentationOverride(project, entry.group, "peer")) peerRaw = ""; // not rated: left out
     const vals = {};
     rubricCols.forEach((c) => { vals[`col:${c.entryId}`] = ScoringModule.getPresentationValue(tool.id, project.id, entry.group, c.entryId); });
-    return { entry, st, groupSum, info, deduction, mine, peerRaw, vals, total: ScoringModule.computePresentationStudentSum(tool.id, project.id, entry.studentId) };
+    return { entry, st, groupSum, info, deduction, mine, peerRaw, vals, max: own.max, total: ScoringModule.computePresentationStudentSum(tool.id, project.id, entry.studentId) };
   });
   const num = (r) => { const n = Number(r.st.classNumber); return Number.isFinite(n) && n > 0 ? n : Infinity; };
   const text = (v) => String(v || "").trim();
@@ -120,7 +124,7 @@ function buildPresStudentTable(tool, project, container, columns) {
     head(attLabel ? `Attendance (${attLabel})` : "Attendance");
     head("Penalty", "penalty");
     head("Override");
-    head(maxMode ? `Student Total (/${projMax})` : "Student Total", "studentTotal");
+    head(maxMode && !ownPeer ? `Student Total (/${projMax})` : "Student Total", "studentTotal"); // with own peer ratings the maximum is shown on each line
     const thead = document.createElement("thead"); thead.appendChild(hr); table.appendChild(thead);
 
     const tbody = document.createElement("tbody");
@@ -153,7 +157,7 @@ function buildPresStudentTable(tool, project, container, columns) {
       ov.title = "Automatic uses the attendance record of the penalty dates. Penalize applies the penalty for A on each of them; Waive removes any penalty (an excused absence, say).";
       ov.addEventListener("change", () => { ScoringModule.setPresentationAbsenceOverride(tool.id, project.id, entry.studentId, ov.value); renderScoringToolView(tool, container); });
       ovTd.appendChild(ov); tr.appendChild(ovTd);
-      cell(r.total === null ? "—" : maxMode ? `${fmt(r.total)}/${(ScoringModule.presentationTotalColumn(tool.id, project.id, entry.group) || { maxPoints: projMax }).maxPoints}` : fmt(r.total), "attendance-stat-cell");
+      cell(r.total === null ? "—" : maxMode ? `${fmt(r.total)}/${fmt(r.max || projMax)}` : fmt(r.total), "attendance-stat-cell");
       tbody.appendChild(tr);
     });
     table.appendChild(tbody);

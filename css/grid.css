@@ -1564,6 +1564,8 @@ html.pcc-open, html.pcc-open body { overflow: hidden; }
 /* Peer evaluation: who students rate */
 .pres-peer-pickrow { flex-direction: column; align-items: stretch !important; }
 .pres-peer-pick[hidden] { display: none; }
+.pres-peer-count label { width: auto !important; display: inline-flex; align-items: center; gap: 4px; }
+.pres-peer-exline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .pres-peer-pickgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 2px 12px; margin-top: 6px; max-height: 260px; overflow: auto; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; }
 .pres-peer-pickgrid label { display: flex; align-items: center; gap: 4px; font-size: .9rem; width: auto !important; }
 

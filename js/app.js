@@ -5263,7 +5263,9 @@ function buildPresentationScoresPage(tool, cfg, container) {
     hint.textContent = 'No score columns yet — open "Rubrics" and activate at least one Teacher or Audience rubric.';
   } else {
     hint.textContent =
-      "Enter one score per group for each rubric; the Total Score column adds up each row (weighted by the Weight row — enter percentages that add up to 100; with none entered the scores are simply added), and every student in a group shares their group's total. The Peer Evaluation column is each group's average peer rating — the Teacher, Audience and Peer cells are loaded automatically from the data sets in use on the QR Forms tab, and you can also type scores in. To use it in Main Scores, open an item's Sources panel, give this tool a weight, and choose this project.";
+      "Enter one score per group for each rubric; the Total Score column adds up each row (weighted by the Weight row — enter percentages that add up to 100; with none entered the scores are simply added), and every student in a group shares their group's total" +
+      (cfg.templateSettings.peerCounts === "own" ? " — except peer evaluation: each student's own rating counts only in their own total (see By student). The Peer Evaluation column shows each group's average rating and isn't part of its Total Score. " : ". The Peer Evaluation column is each group's average peer rating. ") +
+      "The Teacher, Audience and Peer cells are loaded automatically from the data sets in use on the QR Forms tab, and you can also type scores in. To use it in Main Scores, open an item's Sources panel, give this tool a weight, and choose this project.";
   }
   scoresSection.body.appendChild(hint);
 
@@ -7110,6 +7112,8 @@ function buildPresGatewayScores(tool, project, kind) {
   return box;
 }
 
+const presPeerExemptOpen = new Set(); // "toolId|projectId" whose "Exempt from peer evaluation" list is open
+
 /** What comes through the Peer evaluation gateway: each student's peer rating under the scoring mode, and each
  *  group's peer score (the average of its members' ratings — what fills the Scores grid's Peer Evaluation column). */
 function buildPresGatewayPeer(tool, project) {
@@ -7151,7 +7155,7 @@ function buildPresGatewayPeer(tool, project) {
       if (i === 0) { const c = td(`Group ${g}`); c.rowSpan = members.length; }
       const v = avgs[e.studentId];
       td(e.name || (e.classNumber ? `#${e.classNumber}` : "(unnamed)"));
-      td(v ? fmt(Math.min(highest, v.avg)) : "—");
+      td(ScoringModule.isPeerExempt(project, e.studentId) ? "Exempt" : v ? fmt(Math.min(highest, v.avg)) : "—");
       if (v) any = true;
       if (i === 0) { const c = td(gv === null ? "—" : fmt(gv), "attendance-stat-cell"); c.rowSpan = members.length; }
       tb.appendChild(tr);
@@ -7190,10 +7194,10 @@ function buildPresProjectGateway(tool, project, container) {
   const totals = () => roster.slice().sort((a, z) => (Number(a.classNumber) || 1e9) - (Number(z.classNumber) || 1e9)).map((st) => {
     const entry = (project.roster || []).find((e) => e.studentId === st.id), g = entry && entry.group;
     const value = g ? ScoringModule.computePresentationStudentSum(tool.id, project.id, st.id) : null;
-    const tc = g ? ScoringModule.presentationTotalColumn(tool.id, project.id, g) : null;
+    const tc = g ? ScoringModule.presentationStudentTotalColumn(tool.id, project.id, st.id) : null;
     let note = "";
     if (value !== null && ScoringModule.isPresentationPenalized(project, st.id)) {
-      const gs = ScoringModule.computePresentationSum(tool.id, project.id, g), d = gs === null ? 0 : ScoringModule.presentationAbsenceDeduction(project, gs, st.id);
+      const gs = ScoringModule.presentationStudentScore(tool.id, project.id, st.id).sum, d = gs === null ? 0 : ScoringModule.presentationAbsenceDeduction(project, gs, st.id);
       if (d) note = `attendance penalty −${Math.round(d * 100) / 100}`;
     }
     return { st, value, max: tc && tc.mode === "max" ? tc.maxPoints : 0, cells: [g ? `Group ${g}` : "—"], note };
@@ -7427,6 +7431,68 @@ function buildPresentationTemplatesPage(tool, cfg, container) {
     const pickRow = document.createElement("div"); pickRow.className = "mapping-row pres-qf-peerset pres-peer-pickrow"; pickRow.append(pickBox, note);
     peer.body.appendChild(pickRow);
     drawPick();
+  }
+  // Does peer evaluation count in the group's score, or only for each student? And who is exempt from it?
+  {
+    const applied = (text) => { // recount the grid's Peer Evaluation column, then redraw every total
+      if (ScoringModule.presentationSelectedSet(tool.id, cfg.id, "peer") || ScoringModule.presDataMode(cfg, "peer").type !== "standard") ScoringModule.presLoadDataSet(tool.id, cfg.id, "peer");
+      presFormStatus.set(`${tool.id}|${cfg.id}|peer`, text);
+      presFormsSave();
+      rerender();
+    };
+    const countRow = document.createElement("div");
+    countRow.className = "mapping-row pres-qf-peerset pres-peer-count";
+    const cl = document.createElement("label"), cb = document.createElement("input");
+    cb.type = "checkbox"; cb.checked = settings.peerCounts !== "own";
+    cl.append(cb, document.createTextNode(" Peer evaluation counts in the group's score"));
+    cb.addEventListener("change", () => {
+      settings.peerCounts = cb.checked ? "group" : "own";
+      applied(cb.checked ? "Peer evaluation counts in the group's score again." : "Peer evaluation no longer affects group scores: each student's own rating counts only in their own total.");
+    });
+    const ch = document.createElement("span"); ch.className = "hint";
+    ch.textContent = cb.checked
+      ? "On: the average of the members' ratings is part of the group's score, so everyone in the group gets the same."
+      : "Off: group scores leave peer evaluation out. Each student's own rating counts only in their own total (a student nobody rated has it left out).";
+    countRow.append(cl, ch);
+    peer.body.appendChild(countRow);
+
+    const exRow = document.createElement("div");
+    exRow.className = "mapping-row pres-qf-peerset pres-peer-pickrow pres-peer-exempt";
+    const openKey = `${tool.id}|${cfg.id}`, ids = () => new Set(settings.peerExemptIds || []);
+    const students = ((window.RosterModule && RosterModule.students) || []).slice().sort((a, b) => (Number(a.classNumber) || 1e9) - (Number(b.classNumber) || 1e9));
+    const line = document.createElement("div"); line.className = "pres-peer-exline";
+    const names = students.filter((s) => ids().has(s.id)).map((s) => s.name || (s.classNumber ? `#${s.classNumber}` : "(unnamed)"));
+    const txt = document.createElement("span"); txt.textContent = `Exempt from peer evaluation: ${names.length ? names.join(", ") : "nobody"}`;
+    const btn = document.createElement("button"); btn.type = "button"; btn.className = "btn btn-ghost btn-small";
+    const box = document.createElement("div"); box.className = "pres-peer-pick";
+    const showBox = () => { box.hidden = !presPeerExemptOpen.has(openKey); btn.textContent = box.hidden ? "Choose students" : "Done"; btn.setAttribute("aria-expanded", String(!box.hidden)); };
+    btn.addEventListener("click", () => { if (presPeerExemptOpen.has(openKey)) presPeerExemptOpen.delete(openKey); else presPeerExemptOpen.add(openKey); showBox(); });
+    line.append(txt, btn);
+    const eh = document.createElement("div"); eh.className = "hint";
+    eh.textContent = "A ticked student isn't on the form for others to rate, has nobody to rate, isn't listed under “Not yet”, and has peer evaluation left out of their total. Ratings they already received don't count while they're ticked.";
+    const grid = document.createElement("div"); grid.className = "pres-peer-pickgrid";
+    students.forEach((st) => {
+      const l = document.createElement("label"), x = document.createElement("input"); x.type = "checkbox"; x.checked = ids().has(st.id);
+      x.addEventListener("change", async () => {
+        const now = ids(); if (x.checked) now.add(st.id); else now.delete(st.id);
+        settings.peerExemptIds = [...now];
+        const what = `${st.name || "The student"} is ${x.checked ? "now exempt from" : "back in"} peer evaluation.`;
+        const top = grid.scrollTop;
+        applied(what);
+        const again = document.querySelector(".pres-peer-exempt .pres-peer-pickgrid"); // drawn again: same place in the list
+        if (again) { again.scrollTop = top; const y = [...again.querySelectorAll("input")][students.indexOf(st)]; if (y) y.focus({ preventScroll: true }); }
+        // an open Peer form takes the change at once
+        for (const set of ScoringModule.presentationDataSets(tool.id, cfg.id, "peer").filter((s) => s.token)) {
+          try { await PresentationFormsModule.refresh(tool.id, cfg.id, set.id); } catch (e) { alert(`The open Peer form couldn't be updated (${e.message}). Click Get Responses to try again.`); }
+        }
+      });
+      l.append(x, document.createTextNode(` ${st.classNumber ? `#${st.classNumber} ` : ""}${st.name || "(unnamed)"}`));
+      grid.appendChild(l);
+    });
+    box.append(eh, students.length ? grid : Object.assign(document.createElement("div"), { className: "hint", textContent: "No students on the Roster yet." }));
+    exRow.append(line, box);
+    showBox();
+    peer.body.appendChild(exRow);
   }
   finishSection(peer);
 
@@ -7691,7 +7757,7 @@ function buildScoreSheetDetails(tool, project, upload) {
       const t = totals[e.studentId];
       const tr = document.createElement("tr");
       [`Group ${e.group}`, st.classNumber || e.classNumber || "", st.name || e.name || "(unnamed)", st.pronunciation || "", st.schoolId || "",
-        t ? String(Math.round((t.sum / t.count) * 100) / 100) : "—", t ? String(t.count) : "0"].forEach((x, i) => {
+        ScoringModule.isPeerExempt(project, e.studentId) ? "Exempt" : t ? String(Math.round((t.sum / t.count) * 100) / 100) : "—", t ? String(t.count) : "0"].forEach((x, i) => {
         const td = document.createElement("td"); td.textContent = x;
         if (i >= 5) td.className = "attendance-stat-cell";
         tr.appendChild(td);

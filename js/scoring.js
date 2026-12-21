@@ -1015,6 +1015,8 @@ const ScoringModule = {
     if (typeof ts.peerInstructions !== "string") ts.peerInstructions = "";
     if (!["group", "all", "some"].includes(ts.peerScope)) ts.peerScope = "group"; // who each student rates: their own group (standard), the whole class, or the whole class for chosen students
     if (!Array.isArray(ts.peerScopeIds)) ts.peerScopeIds = [];
+    if (ts.peerCounts !== "own") ts.peerCounts = "group"; // "group": the group's peer average is part of the group's score (standard); "own": each student's own peer rating counts only for them
+    if (!Array.isArray(ts.peerExemptIds)) ts.peerExemptIds = []; // students exempt from peer evaluation (not rated, don't rate, left out of their total)
     if (typeof ts.emailSubject !== "string") ts.emailSubject = "";
     if (typeof ts.emailMessage !== "string") ts.emailMessage = "";
     ts.deliveries = window.DeliveryLog ? DeliveryLog.clean(ts.deliveries) : Array.isArray(ts.deliveries) ? ts.deliveries : []; // emailed / printed log
@@ -1351,6 +1353,7 @@ const ScoringModule = {
     const columns = this.presentationColumns(toolId, projectId);
     if (!columns.some((c) => c.kind !== "peer")) return null; // no rubrics yet
     const result = this._weightedTotal(columns, (col) => {
+      if (col.kind === "peer" && this.presPeerOutOfGroup(project, group)) return "E";
       const raw = project.values[`${group}|${col.entryId}`];
       if (raw === undefined) return null;
       if (String(raw).toUpperCase() === "E") return "E";
@@ -1358,6 +1361,64 @@ const ScoringModule = {
       return Number.isNaN(num) ? null : num;
     });
     return result.total === null ? 0 : result.total;
+  },
+
+  /** True if this student is exempt from peer evaluation (Peer evaluation forms → Settings). */
+  isPeerExempt(project, studentId) {
+    return ((project && project.templateSettings && project.templateSettings.peerExemptIds) || []).includes(studentId);
+  },
+
+  /** True when peer evaluation is no part of this GROUP's total: it counts only for each student, or every member is exempt from it. */
+  presPeerOutOfGroup(project, group) {
+    if (project.templateSettings.peerCounts === "own") return true;
+    const members = project.roster.filter((e) => e.group === group);
+    return members.length > 0 && members.every((e) => this.isPeerExempt(project, e.studentId));
+  },
+
+  /**
+   * One column's score in a STUDENT's own total: a number, null (blank) or "E" (left out of the score and the maximum).
+   * Rubrics are the group's. Peer evaluation: "E" for an exempt student; the group's score in the standard setting; with
+   * "own", the student's own average rating — or, if nobody rated them, a number the teacher typed in the group's box,
+   * or else left out.
+   */
+  _presStudentCell(project, entry, col, peerAverages) {
+    const raw = project.values[`${entry.group}|${col.entryId}`];
+    const cell = raw === undefined || String(raw).trim() === "" ? null : String(raw).toUpperCase() === "E" ? "E" : Number.isNaN(Number(raw)) ? null : Number(raw);
+    if (col.kind !== "peer" || cell === "E") return cell;
+    if (this.isPeerExempt(project, entry.studentId)) return "E";
+    if (project.templateSettings.peerCounts !== "own") return cell;
+    const mine = peerAverages[entry.studentId];
+    if (mine) return Math.max(0, Math.min(col.points, mine.avg));
+    return this.isPresentationOverride(project, entry.group, col.entryId) && cell !== null ? cell : "E";
+  },
+
+  /** A student's own total before any attendance penalty, with its maximum: { sum, max } (sum null = no group / no rubrics yet). */
+  presentationStudentScore(toolId, projectId, studentId) {
+    const none = { sum: null, max: 0 };
+    const project = this.getPresentationProject(toolId, projectId);
+    const entry = project && project.roster.find((e) => e.studentId === studentId);
+    if (!entry || !entry.group) return none;
+    let columns = this.presentationColumns(toolId, projectId);
+    if (!columns.some((c) => c.kind !== "peer")) return none;
+    const avgs = project.templateSettings.peerCounts === "own" ? this.presentationPeerAverages(toolId, projectId) : {};
+    const total = this._weightedTotal(columns, (col) => this._presStudentCell(project, entry, col, avgs)).total;
+    // a column nobody has a score in yet doesn't count toward the maximum (as in presentationTotalColumn)
+    const used = this._presUsedColumns(project, columns, avgs);
+    const max = this._weightedTotal(used, (col) => (this._presStudentCell(project, entry, col, avgs) === "E" ? "E" : null)).max;
+    return { sum: total === null ? 0 : total, max };
+  },
+
+  /** The columns somebody has a score in (all of them when there are no scores at all). */
+  _presUsedColumns(project, columns, peerAverages) {
+    const keys = Object.keys(project.values || {});
+    const used = columns.filter((c) => keys.some((k) => k.endsWith(`|${c.entryId}`) && String(project.values[k]).trim() !== "") || (c.kind === "peer" && Object.keys(peerAverages || {}).length > 0));
+    return used.length ? used : columns;
+  },
+
+  /** Like presentationTotalColumn, for one STUDENT's own total. */
+  presentationStudentTotalColumn(toolId, projectId, studentId) {
+    const { max } = this.presentationStudentScore(toolId, projectId, studentId);
+    return max > 0 ? { mode: "max", maxPoints: Math.round(max * 100) / 100 } : { mode: "raw", maxPoints: 0 };
   },
 
   /** True if this group is exempt ("E") from the rubric/column with this entryId. */
@@ -1377,26 +1438,23 @@ const ScoringModule = {
     if (!project) return null;
     let columns = this.presentationColumns(toolId, projectId);
     // a column nobody has a score in yet (e.g. Peer Evaluation when it isn't used) doesn't count toward the maximum
-    const keys = Object.keys(project.values || {});
-    const used = columns.filter((c) => keys.some((k) => k.endsWith(`|${c.entryId}`) && String(project.values[k]).trim() !== ""));
-    if (used.length) columns = used;
-    const r = this._weightedTotal(columns, (col) => (group && this.isPresentationExempt(project, group, col.entryId) ? "E" : null));
+    if (project.templateSettings.peerCounts === "own") columns = columns.filter((c) => c.kind !== "peer"); // it counts for each student, not the group
+    columns = this._presUsedColumns(project, columns);
+    const r = this._weightedTotal(columns, (col) => (group && (this.isPresentationExempt(project, group, col.entryId) || (col.kind === "peer" && this.presPeerOutOfGroup(project, group))) ? "E" : null));
     const max = group ? r.max : r.fullMax;
     return max > 0 ? { mode: "max", maxPoints: Math.round(max * 100) / 100 } : { mode: "raw", maxPoints: 0 };
   },
 
-  /** True when a student's group is exempt (E) from every rubric that counts in the project: the project then
+  /** True when a student is exempt (E) from every column that counts in the project: the project then
    *  exempts the student from the Main Scores item it feeds (not a 0). */
   presentationStudentExempt(toolId, projectId, studentId) {
     const project = this.getPresentationProject(toolId, projectId);
     const entry = project && project.roster.find((e) => e.studentId === studentId);
     if (!entry || !entry.group) return false;
-    let columns = this.presentationColumns(toolId, projectId);
-    const keys = Object.keys(project.values || {});
-    const used = columns.filter((c) => keys.some((k) => k.endsWith(`|${c.entryId}`) && String(project.values[k]).trim() !== ""));
-    if (used.length) columns = used;
+    const avgs = project.templateSettings.peerCounts === "own" ? this.presentationPeerAverages(toolId, projectId) : {};
+    const columns = this._presUsedColumns(project, this.presentationColumns(toolId, projectId), avgs);
     if (!columns.length) return false;
-    return columns.every((c) => this.isPresentationExempt(project, entry.group, c.entryId));
+    return columns.every((c) => this._presStudentCell(project, entry, c, avgs) === "E");
   },
 
   /** The class dates that carry a penalty for this project, in attendance-sheet order: [{ id, label, mode, amounts }]. */
@@ -1482,13 +1540,11 @@ const ScoringModule = {
     }
   },
 
-  /** A student's Total Score: their group's total, less the absence penalty if they were marked absent. Null if there is no group total. */
+  /** A student's Total Score (their group's rubric scores and their peer evaluation, see _presStudentCell), less the absence penalty if they were marked absent. Null if there is no total. */
   computePresentationStudentSum(toolId, projectId, studentId) {
     const project = this.getPresentationProject(toolId, projectId);
     if (!project) return null;
-    const entry = project.roster.find((e) => e.studentId === studentId);
-    if (!entry || !entry.group) return null;
-    const sum = this.computePresentationSum(toolId, projectId, entry.group);
+    const { sum } = this.presentationStudentScore(toolId, projectId, studentId);
     if (sum === null) return null;
     return sum - this.presentationAbsenceDeduction(project, sum, studentId);
   },
@@ -1547,7 +1603,7 @@ const ScoringModule = {
       groups.forEach((group) => {
         put(row, 0, `Group ${group}`);
         const members = project.roster
-          .filter((entry) => entry.group === group)
+          .filter((entry) => entry.group === group && !this.isPeerExempt(project, entry.studentId))
           .sort((a, b) => (a.classNumber || 0) - (b.classNumber || 0));
         let studentRow = row + 1;
         members.forEach((entry) => {
@@ -1865,9 +1921,11 @@ const ScoringModule = {
   presentationCountedRatings(upload) {
     const counted = [];
     let excluded = 0;
+    const raters = new Map(); // each rater is looked up once
     upload.ratings.forEach((record) => {
       const [raterKey, studentId] = record;
-      const rater = this.studentBySchoolId(raterKey);
+      if (!raters.has(raterKey)) raters.set(raterKey, this.studentBySchoolId(raterKey));
+      const rater = raters.get(raterKey);
       if (rater && rater.id === studentId) excluded++;
       else counted.push(record);
     });
@@ -1956,8 +2014,16 @@ const ScoringModule = {
    * student's group (In use for the rest); Fill in the blank — the first ticked form that rated the student;
    * Comparative — first vs last ticked form (learning gain, or shifted scale with half the highest score = no change);
    * Averaged — the ticked forms averaged (a form that didn't rate the student skipped, or counted 0).
+   * Students exempt from peer evaluation are left out: ratings they received before that don't count.
    */
   presentationPeerAverages(toolId, projectId) {
+    const project = this.getPresentationProject(toolId, projectId);
+    const all = this._presAllPeerAverages(toolId, projectId), out = {};
+    Object.keys(all).forEach((id) => { if (!this.isPeerExempt(project, id)) out[id] = all[id]; });
+    return out;
+  },
+
+  _presAllPeerAverages(toolId, projectId) {
     const project = this.getPresentationProject(toolId, projectId);
     if (!project) return {};
     const mode = this.presDataMode(project, "peer");
@@ -2067,12 +2133,14 @@ const ScoringModule = {
    * student's own average peer rating (self-ratings excluded) — falling
    * back to their group's Peer Evaluation cell if they have none — so
    * students in the same group can differ. On a GROUP page it is the
-   * group's Peer Evaluation cell.
+   * group's Peer Evaluation cell — or no Peer Evaluation row when it isn't part of the group's score.
+   * A student exempt from peer evaluation has no score there, and it is left out of their total.
    */
   presentationScoreRows(toolId, projectId, { group, studentId }) {
     const project = this.getPresentationProject(toolId, projectId);
     if (!project) return { rows: [] };
-    const columns = this.presentationColumns(toolId, projectId);
+    const own = project.templateSettings.peerCounts === "own"; // peer evaluation is each student's own, not part of the group's score
+    const columns = this.presentationColumns(toolId, projectId).filter((c) => !(c.kind === "peer" && !studentId && own));
     const roster = project.roster.filter((e) => e.group);
     const peerAverages = this.presentationPeerAverages(toolId, projectId);
     const perStudentPeer = !!studentId;
@@ -2085,12 +2153,15 @@ const ScoringModule = {
     };
     const scoreFor = (entry, col) => {
       if (col.kind === "peer" && perStudentPeer) {
+        if (this.isPeerExempt(project, entry.studentId)) return null;
+        if (own) { const v = this._presStudentCell(project, entry, col, peerAverages); return v === "E" ? null : v; }
         const mine = peerAverages[entry.studentId];
         if (mine) return mine.avg;
       }
       return groupValue(entry.group, col);
     };
-    const exemptFor = (entry, col) => this.isPresentationExempt(project, entry.group, col.entryId);
+    const exemptFor = (entry, col) => this.isPresentationExempt(project, entry.group, col.entryId) ||
+      (col.kind === "peer" && (perStudentPeer ? this.isPeerExempt(project, entry.studentId) || (own && this._presStudentCell(project, entry, col, peerAverages) === "E") : this.presPeerOutOfGroup(project, entry.group)));
     const totalFor = (entry) => this._weightedTotal(columns, (col) => (exemptFor(entry, col) ? "E" : scoreFor(entry, col))).total;
     const average = (values) => {
       const present = values.filter((v) => v !== null);
@@ -2131,7 +2202,7 @@ const ScoringModule = {
     if (!entry || !entry.group) return null;
     const sum = this.computePresentationStudentSum(tool.id, projectId, studentId);
     if (sum === null) return null;
-    return this._totalContribution({ ...project, totalColumn: this.presentationTotalColumn(tool.id, projectId, entry.group) }, sum);
+    return this._totalContribution({ ...project, totalColumn: this.presentationStudentTotalColumn(tool.id, projectId, studentId) }, sum);
   },
 
   // ----- Test & Quiz Bank tool (type "testbank") -----
@@ -2434,7 +2505,7 @@ const ScoringModule = {
         if (this.presentationStudentExempt(toolId, projectId, studentId)) { exemptBy.push(label); return; } // exempt, not 0
         const sum = this.computePresentationStudentSum(toolId, projectId, studentId);
         if (sum === null) return;
-        const pPoints = this._scaleToItem(sum, this.presentationTotalColumn(toolId, projectId, entry.group), item);
+        const pPoints = this._scaleToItem(sum, this.presentationStudentTotalColumn(toolId, projectId, studentId), item);
         if (pPoints === null) return;
         sources.push({ key: toolId, label, weight, points: pPoints });
         return;

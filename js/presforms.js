@@ -83,17 +83,19 @@ const PresentationFormsModule = {
         `Rate how much each member of your group contributed to your presentation. If a member did a good job and worked hard, rate them a ${highest}. If they didn't work hard, give them a 0. Only the teacher can see your answer.`,
       highest,
     };
+    // Students exempt from peer evaluation go on the list with no group: nobody gets them to rate, and they have nobody to rate.
+    const exempt = (id) => ScoringModule.isPeerExempt(project, id);
     // Who students rate: their own group (the server's list), or the whole class — for everyone or for chosen students.
     // The class list goes with the form (names only, no School IDs); the form shows it to the students it's for.
     if (ts.peerScope === "all" || ts.peerScope === "some") {
       const sorted = courseStudents.slice().sort((a, b) => (Number(a.classNumber) || 1e9) - (Number(b.classNumber) || 1e9) || String(a.name).localeCompare(String(b.name)));
       config.peerAll = {
-        to: ts.peerScope === "all" ? "all" : sorted.filter((s) => ts.peerScopeIds.includes(s.id)).map((s) => s.name || ""),
-        members: sorted.map((s) => ({ id: s.id, name: s.name || (s.classNumber ? `#${s.classNumber}` : "(unnamed)") })),
+        to: ts.peerScope === "all" ? "all" : sorted.filter((s) => ts.peerScopeIds.includes(s.id) && !exempt(s.id)).map((s) => s.name || ""),
+        members: sorted.filter((s) => !exempt(s.id)).map((s) => ({ id: s.id, name: s.name || (s.classNumber ? `#${s.classNumber}` : "(unnamed)") })),
       };
     }
     const people = project.roster
-      .filter((e) => e.group)
+      .filter((e) => e.group && !exempt(e.studentId))
       .map((e) => {
         const live = byId.get(e.studentId);
         return {
@@ -107,7 +109,7 @@ const PresentationFormsModule = {
       .filter((p) => p.sid);
 
     // Students who aren't in a group can still type their ID and are told there is nothing for them to rate.
-    const inGroups = new Set(project.roster.filter((e) => e.group).map((e) => e.studentId));
+    const inGroups = new Set(project.roster.filter((e) => e.group && !exempt(e.studentId)).map((e) => e.studentId));
     courseStudents.forEach((s) => {
       const sid = String(s.schoolId || "").trim();
       if (sid && !inGroups.has(s.id)) people.push({ sid, name: s.name || "", studentId: s.id, group: null });
@@ -212,7 +214,12 @@ const PresentationFormsModule = {
     if (error) throw this._explain(error);
     const { data: form, error: formError } = await client.from("pres_forms").select("people").eq("token", set.token).maybeSingle();
     if (formError) throw this._explain(formError);
-    const people = (form && form.people) || [];
+    let people = (form && form.people) || [];
+    if (kind === "peer") { // students with nobody to rate (exempt, or in no group) aren't waited for
+      const key = (v) => ScoringModule._matchKey(v);
+      const none = new Set(this.build(toolId, projectId, kind, set).people.filter((p) => !p.group).map((p) => key(p.sid)));
+      people = people.filter((p) => !none.has(key(p.sid)));
+    }
 
     const scores = [];
     const comments = [];
