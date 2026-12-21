@@ -404,7 +404,7 @@
 
   // ---------- slide types ("Basic" slideshow = Title + Today's goals + Calendar) ----------
   /** Lessons per calendar slide (Slideshow editor → Class calendar). */
-  const calRows = (ctx) => Math.max(6, Math.min(20, parseInt(ctx.opts.calendar.rows, 10) || 12));
+  const calRows = (ctx) => Math.max(6, Math.min(16, parseInt(ctx.opts.calendar.rows, 10) || 12));
   /** The calendar's slides: "scroll" = one slide that moves with this lesson (2 lessons above it stay in view, then the
    *  ones after it); "split" = every lesson, over as many slides as needed. [{ from, part, n, of }] */
   function calendarPages(ctx) {
@@ -533,7 +533,10 @@
       const pages = calendarPages(ctx); if (!pages.length) return false;
       const { from, part, n, of } = pages[ctx.page || 0] || pages[0];
       const L = cal().lessons, rows0 = calRows(ctx), cur = ctx.lesson ? L.findIndex((x) => x.id === ctx.lesson.id) : -1;
-      const fs = Math.max(8, Math.min(14, Math.floor((405 / (rows0 + 1) - 12) / 1.25))); // sized to the lessons per slide
+      // Sized so the header row + the lessons per slide all fit: Google Slides gives every table row ~14pt of padding
+      // plus 1.2× the font size (the header is 1pt bigger), and a row never shrinks below that — too big a font pushed
+      // the last lesson off the slide, as if the header were one of the lessons.
+      const fs = Math.max(7, Math.min(14, Math.floor(((400 - 1.2) / (rows0 + 1) - 14.4) / 1.2)));
       const hw = !!ctx.opts.calendar.homework, one = (t) => String(t || "").split("\n").map((x) => x.trim()).filter(Boolean).join(" · ");
       const ctx2 = document.createElement("canvas").getContext("2d"); ctx2.font = `bold ${fs}px Arial, sans-serif`;
       const fit = (t, w) => { // cut to one line in a column w pt wide (measured in bold, so the highlighted row fits too)
@@ -1061,9 +1064,9 @@ body.cs-popwin #cm-setup .cs-win { width:100vw; height:100vh; border:0; border-r
         const fitSel = mk("select"); fitSel.append(opt("scroll", "One slide that moves with the lesson (2 lessons above it, then the rest)"), opt("split", "All lessons, split over two or more slides"));
         fitSel.value = O.calendar.fit || "scroll"; fitSel.addEventListener("change", () => { O.calendar.fit = fitSel.value; drawRight(); });
         right.appendChild(f("When the lessons don't fit one slide", fitSel));
-        const rowsIn = mk("input"); rowsIn.type = "number"; rowsIn.min = 6; rowsIn.max = 20; rowsIn.value = O.calendar.rows || 12;
-        rowsIn.addEventListener("change", () => { O.calendar.rows = Math.max(6, Math.min(20, parseInt(rowsIn.value, 10) || 12)); rowsIn.value = O.calendar.rows; drawRight(); });
-        right.appendChild(f("Lessons per slide (6–20; the text gets smaller with more)", rowsIn));
+        const rowsIn = mk("input"); rowsIn.type = "number"; rowsIn.min = 6; rowsIn.max = 16; rowsIn.value = O.calendar.rows || 12;
+        rowsIn.addEventListener("change", () => { O.calendar.rows = Math.max(6, Math.min(16, parseInt(rowsIn.value, 10) || 12)); rowsIn.value = O.calendar.rows; drawRight(); });
+        right.appendChild(f("Lessons per slide, not counting the header row (6–16; the text gets smaller with more)", rowsIn));
         { const nL = cal().lessons.length, R = O.calendar.rows || 12;
           right.appendChild(mk("p", "hint", nL <= R ? `All ${nL} lessons fit one slide.` : (O.calendar.fit === "split" ? `${nL} lessons → ${Math.ceil(nL / R)} slides of up to ${R}, one after another. The header row is on each.` : `${nL} lessons, ${R} at a time: the slide shows this lesson with the 2 before it at the top and the ones after it below (at the end of the term, the last ${R}). The header row always shows.`))); }
         const hs = mk("select"); Object.entries(HILITES).forEach(([k, v]) => hs.appendChild(opt(k, v.label))); hs.value = O.calendar.highlight; hs.addEventListener("change", () => { O.calendar.highlight = hs.value; });
