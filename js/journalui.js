@@ -257,14 +257,14 @@
 [data-theme="tron-legacy"] #journal-panel .jr-pad-empty { padding:12px 14px; font-size:.8rem; }
 [data-theme="tron-legacy"] #journal-panel .jr-pad-row { display:grid; gap:3px; width:100%; text-align:left; padding:9px 14px 10px; background:transparent; border:0; border-bottom:1px solid rgba(0,217,255,.12); color:#bff3ff; cursor:pointer; font:inherit; }
 [data-theme="tron-legacy"] #journal-panel .jr-pad-row:hover:not(:disabled) { background:rgba(0,217,255,.07); }
-[data-theme="tron-legacy"] #journal-panel .jr-pad-row.on { background:linear-gradient(90deg, rgba(0,217,255,.22), rgba(0,217,255,.04)); box-shadow:inset 3px 0 0 #00d9ff; }
+[data-theme="tron-legacy"] #journal-panel .jr-pad-row.on { background:linear-gradient(90deg, rgba(150,62,0,.6), rgba(70,26,0,.3)); box-shadow:inset 3px 0 0 #ff9a2e; } /* every pad's picked index item: orange glass with an orange bar */
 [data-theme="tron-legacy"] #journal-panel .jr-pad-row:disabled { cursor:default; opacity:.55; }
 [data-theme="tron-legacy"] #journal-panel .jr-pad-rowtop { display:flex; gap:10px; align-items:center; font-family:"Share Tech Mono",ui-monospace,monospace; font-size:.74rem; color:#4fe0ff; }
 [data-theme="tron-legacy"] #journal-panel .jr-pad-n { color:#7fb0bc; }
 [data-theme="tron-legacy"] #journal-panel .jr-pad-row.on .jr-pad-d { color:#06121a; background:#f2d33c; padding:0 5px; }
 [data-theme="tron-legacy"] #journal-panel .jr-pad-task { margin-left:auto; color:#7fe9ff; }
 [data-theme="tron-legacy"] #journal-panel .jr-pad-t { font-family:var(--font-heading); font-size:.76rem; letter-spacing:.08em; text-transform:uppercase; color:#eaffff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-[data-theme="tron-legacy"] #journal-panel .jr-pad-row.on .jr-pad-t { text-shadow:0 0 8px rgba(0,217,255,.7); }
+[data-theme="tron-legacy"] #journal-panel .jr-pad-row.on .jr-pad-t { text-shadow:0 0 8px rgba(255,140,20,.85), 0 0 2px rgba(255,190,120,.9); }
 [data-theme="tron-legacy"] #journal-panel .jr-pad-row.jr-isdone .jr-pad-t { text-decoration:line-through; opacity:.7; }
 [data-theme="tron-legacy"] #journal-panel .jr-pad-s { font-size:.82rem; line-height:1.4; color:#9fd8e3; display:-webkit-box; -webkit-box-orient:vertical; overflow:hidden; white-space:pre-line; }
 [data-theme="tron-legacy"] #journal-panel .jr-pad-s-full { -webkit-line-clamp:10; line-clamp:10; }

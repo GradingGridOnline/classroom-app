@@ -444,26 +444,13 @@
 .pcp-host .pcp-sec .pres-section .pres-section > .pres-section-head { padding:5px 10px !important; border-radius:4px; border:0 !important; }
 .pcp-host .pcp-ptitle { display:block; white-space:normal !important; overflow:visible !important; text-overflow:clip !important; overflow-wrap:anywhere; }
 .pcp-host .pcp-prow { cursor:pointer; }
-/* Tron: the picked project is a block of Tron orange (75% solid) with dark lettering, so it stands out */
-[data-theme="tron-legacy"] .pcp-host .cmq-card > .cmq-entry.on { --pk-ink:#0a1a2b;
-  background:linear-gradient(180deg, rgba(255,140,20,.94), rgba(240,100,0,.9)) !important; border-left-color:#fff2d0 !important;
-  box-shadow:0 0 0 1px #ffc266, 0 0 14px 2px rgba(255,160,40,.9), 0 0 38px 8px rgba(255,140,26,.55), inset 0 0 18px rgba(255,200,120,.35);
-  animation:pk-glow 2.4s ease-in-out infinite; position:relative; z-index:1; }
-@keyframes pk-glow { 50% { box-shadow:0 0 0 1px #ffd28a, 0 0 20px 4px rgba(255,170,50,1), 0 0 52px 12px rgba(255,140,26,.7), inset 0 0 22px rgba(255,210,140,.45); } }
-@media (prefers-reduced-motion: reduce) { [data-theme="tron-legacy"] .pcp-host .cmq-card > .cmq-entry.on { animation:none; } }
-[data-theme="tron-legacy"] .pcp-host .cmq-card:has(> .cmq-entry.on) { overflow:visible !important; }
+/* Tron: the picked project looks like every pad's picked index item — orange glass with an orange bar, a glowing title */
+[data-theme="tron-legacy"] .pcp-host .cmq-card > .cmq-entry.on { border-left-color:#ff9a2e !important; background:linear-gradient(90deg, rgba(150,62,0,.6), rgba(70,26,0,.3)) !important; box-shadow:inset 3px 0 0 #ff9a2e !important; animation:none !important; }
 [data-theme="tron-legacy"] .pcp-host .cmq-entry.on .pcp-prow.on { background:transparent !important; box-shadow:none !important; border-color:transparent !important; }
 [data-theme="tron-legacy"] .pcp-host .cmq-entry.on .pcp-prow.on::before, [data-theme="tron-legacy"] .pcp-host .cmq-entry.on .pcp-prow.on::after { display:none !important; }
-[data-theme="tron-legacy"] .pcp-host .cmq-entry.on .pcp-prow .jr-pad-t { color:var(--pk-ink) !important; text-shadow:none !important; }
-[data-theme="tron-legacy"] .pcp-host .cmq-entry.on .pcp-prow .jr-pad-n { color:#22303f !important; text-shadow:none !important; }
-[data-theme="tron-legacy"] .pcp-host .cmq-entry.on .pcp-prow .jr-pad-s { color:#1d2b3a !important; text-shadow:none !important; }
-[data-theme="tron-legacy"] .pcp-host .cmq-entry.on .pcp-prow .jr-pad-d { background:var(--pk-ink) !important; color:#ffe14d !important; border-color:var(--pk-ink) !important; text-shadow:none !important; }
-[data-theme="tron-legacy"] .pcp-host .cmq-entry.on .pcp-prow .cmq-qr { color:var(--pk-ink) !important; text-shadow:none !important; }
-[data-theme="tron-legacy"] .pcp-host .cmq-entry.on .cmq-manage-row { background:transparent !important; border-color:rgba(10,26,43,.25) !important; }
-[data-theme="tron-legacy"] .pcp-host .cmq-entry.on .cmq-manage-row .btn { background:rgba(10,26,43,.12) !important; color:var(--pk-ink) !important; border-color:var(--pk-ink) !important; box-shadow:none !important; text-shadow:none !important; }
-[data-theme="tron-legacy"] .pcp-host .cmq-entry.on .cmq-manage-row .btn:hover { background:var(--pk-ink) !important; color:#ffe14d !important; }
-[data-theme="tron-legacy"] .pcp-host .cmq-entry.on .cmq-manage-row .btn.cmq-danger { color:#7a0d0d !important; border-color:#7a0d0d !important; }
-[data-theme="tron-legacy"] .pcp-host .cmq-entry.on .cmq-manage-row .btn.cmq-danger:hover { background:#7a0d0d !important; color:#fff !important; }
+[data-theme="tron-legacy"] .pcp-host .jr-pad-row.on .jr-pad-t { text-shadow:0 0 8px rgba(255,140,20,.85), 0 0 2px rgba(255,190,120,.9) !important; }
+[data-theme="tron-legacy"] .pcp-host .jr-pad-row.on .jr-pad-d { color:#06121a !important; background:#f2d33c !important; padding:0 5px; }
+[data-theme="tron-legacy"] .pcp-host .cmq-entry.on > .cmq-manage-row { background:transparent !important; }
 [data-theme="tron-legacy"] .pcp-host .cmq-entry.on > .cmq-tabs { background:#07131d; } /* the section tabs keep their own colours */
 .pcp-host .pcp-backbtn { margin-left:auto; }
 .pcp-host .pcp-cat { position:sticky; top:0; z-index:1; display:flex; gap:8px; padding:6px 12px; border-bottom:1px solid var(--line); background:var(--paper); font-size:.78rem; font-weight:700; }
