@@ -28,7 +28,9 @@
   }
   const sortLessons = () => {
     const L = cal().lessons, linked = L.some((l) => l.sessionId);
-    L.sort(linked ? (a, b) => (a.sessionId ? a.sn : 1e6) - (b.sessionId ? b.sn : 1e6) || (a.date || "9999").localeCompare(b.date || "9999") : (a, b) => (a.date || "9999").localeCompare(b.date || "9999"));
+    // lessons made without dates keep the order you gave them (dates can come later); once every lesson has a date they go by date
+    if (linked) L.sort((a, b) => (a.sessionId ? a.sn : 1e6) - (b.sessionId ? b.sn : 1e6) || (a.date || "9999").localeCompare(b.date || "9999"));
+    else if (L.every((l) => parse(l.date))) L.sort((a, b) => a.date.localeCompare(b.date));
     L.forEach((l, i) => { l.n = l.sessionId ? l.sn : i + 1; });
   };
   const follows = () => cal().follow !== "manual"; // the Lesson calendar follows Attendance's classes unless set by hand
@@ -104,13 +106,14 @@
     if (!s || !e || e < s) throw new Error("Set the term start and end dates first.");
     if (!c.weekdays.length) throw new Error("Tick at least one meeting weekday.");
     if ((e - s) / 86400000 > 400) throw new Error("A term can be at most about 13 months.");
-    const have = new Map(c.lessons.map((l) => [l.date, l])), out = [];
+    const have = new Map(c.lessons.filter((l) => l.date).map((l) => [l.date, l])), out = [];
+    const undated = c.lessons.filter((l) => !parse(l.date)); // lessons made without dates get the meeting dates, in their order
     for (let d = new Date(s); d <= e; d.setDate(d.getDate() + 1)) {
       const k = ymd(d); if (!c.weekdays.includes(d.getDay()) || c.skip.includes(k)) continue;
-      out.push(have.get(k) || { id: uid(), n: 0, date: k, title: "", goals: "", materials: "", homework: "" });
+      out.push(have.get(k) || (undated.length ? Object.assign(undated.shift(), { date: k }) : { id: uid(), n: 0, date: k, title: "", goals: "", materials: "", homework: "" }));
     }
-    const extra = c.lessons.filter((l) => !out.includes(l) && l.date && !(c.weekdays.includes(parse(l.date).getDay())) && (l.title || l.goals)); // manual lessons with content survive
-    c.lessons = [...out, ...extra]; sortLessons(); applyPlanned();
+    const extra = c.lessons.filter((l) => !out.includes(l) && parse(l.date) && !(c.weekdays.includes(parse(l.date).getDay())) && (l.title || l.goals)); // manual lessons with content survive
+    c.lessons = [...out, ...extra, ...undated]; sortLessons(); applyPlanned(); // more lessons than dates: the rest stay undated, at the end
   }
   let saveT = null;
   const saveSoon = () => { clearTimeout(saveT); saveT = setTimeout(() => CM.save().catch((e) => CMX.say(e.message)), 700); };
@@ -150,10 +153,25 @@
     const sk = mk("textarea"); sk.rows = 2; sk.placeholder = "e.g. 2026-11-03, 2026-12-29"; sk.value = c.skip.join(", ");
     sk.addEventListener("change", () => { c.skip = sk.value.split(/[\s,;]+/).filter((x) => parse(x)); saveSoon(); });
     field("No class on (dates)", sk);
-    setup.appendChild(btn("Make lessons from these dates", "btn btn-primary btn-small", () => {
-      try { if (c.lessons.length && !confirm("Rebuild the lesson list from these dates? Lessons you wrote on dates that still meet are kept.")) return; generate(); saveSoon(); CMX.render(); } catch (e) { CMX.say(e.message); }
+    const undatedN = c.lessons.filter((l) => !parse(l.date)).length;
+    setup.appendChild(btn(undatedN ? `Give the ${undatedN} lesson${undatedN === 1 ? "" : "s"} without a date these dates` : "Make lessons from these dates", "btn btn-primary btn-small", () => {
+      try { if (c.lessons.length && !confirm(undatedN ? "Give the lessons without a date the meeting dates, in order? Lessons that already have a date keep it (and what you wrote)." : "Rebuild the lesson list from these dates? Lessons you wrote on dates that still meet are kept.")) return; generate(); saveSoon(); CMX.render(); } catch (e) { CMX.say(e.message); }
     }));
     if (!linked()) host.appendChild(setup);
+    // lessons first, dates later: make a number of lessons with no dates
+    if (!linked()) {
+      const nd = mk("div", "cm-row cm-setup");
+      const num = mk("input"); num.type = "number"; num.min = "1"; num.max = "60"; num.value = "15"; num.style.width = "80px";
+      const nl = mk("label", "", "Lessons without dates"); nl.style.cssText = "display:flex;flex-direction:column;font-size:.78rem;gap:2px"; nl.appendChild(num); nd.appendChild(nl);
+      nd.appendChild(btn("+ Add these lessons (dates later)", "btn btn-ghost btn-small", () => {
+        const n = Math.max(1, Math.min(60, Math.round(Number(num.value) || 0)));
+        c.follow = "manual"; c.lessons.forEach((l) => { delete l.sessionId; delete l.sn; delete l.dateFromAttendance; delete l.periodId; });
+        for (let i = 0; i < n; i++) c.lessons.push({ id: uid(), n: 0, date: "", title: "", goals: "", materials: "", homework: "" });
+        sortLessons(); saveSoon(); CMX.render();
+      }));
+      nd.appendChild(mk("span", "hint", "Plan the lessons now; give them dates later (type a date on each, or fill the term dates above and press the button)."));
+      host.appendChild(nd);
+    }
     // Labels used on slides (cover: term name + unit label; calendar slide; lesson lists)
     const lab = mk("div", "cm-row cm-setup cm-labels");
     const lf = (label, el, hint) => { const l = mk("label", "", label); l.style.cssText = "display:flex;flex-direction:column;font-size:.78rem;gap:2px"; l.appendChild(el); if (hint) l.title = hint; lab.appendChild(l); return el; };
@@ -178,7 +196,7 @@
     const list = mk("div"); host.appendChild(list);
     const draw = () => {
       list.innerHTML = "";
-      if (!c.lessons.length) { list.appendChild(mk("p", "hint", "No lessons yet. Fill in the term dates above and press “Make lessons”, or add one by hand.")); }
+      if (!c.lessons.length) { list.appendChild(mk("p", "hint", "No lessons yet. Fill in the term dates above and press “Make lessons”, or make lessons without dates (dates later), or add one by hand.")); }
       const today = ymd(new Date());
       c.lessons.forEach((l) => {
         const row = mk("div", "cm-lesson" + (l.date === today ? " today" : ""));
@@ -197,6 +215,12 @@
         const t = (k, ph, tag) => { const i = mk(tag || "input"); if (tag) i.rows = k === "homework" ? 2 : 3; i.placeholder = ph; i.value = l[k]; i.addEventListener("input", () => { l[k] = i.value; saveSoon(); }); return i; };
         const mid = mk("div"); mid.append(t("title", "Lesson title / topic"), t("goals", "Goals — one per line", "textarea")); row.appendChild(mid);
         const right = mk("div"); right.append(t("materials", "Materials"), t("homework", "Homework — appears in the calendar slide’s Homework column", "textarea")); row.appendChild(right);
+        if (!l.sessionId && !c.lessons.every((x) => parse(x.date))) { // order by hand until every lesson has a date
+          const k = c.lessons.indexOf(l), mv = (dir) => { const j = k + dir; if (j < 0 || j >= c.lessons.length) return; [c.lessons[k], c.lessons[j]] = [c.lessons[j], c.lessons[k]]; sortLessons(); saveSoon(); CMX.render(); };
+          const ud = mk("div"); ud.style.cssText = "display:flex;flex-direction:column;gap:2px";
+          const up = btn("↑", "btn btn-ghost btn-small", () => mv(-1)), dn = btn("↓", "btn btn-ghost btn-small", () => mv(1)); up.title = "Earlier"; dn.title = "Later";
+          ud.append(up, dn); row.appendChild(ud);
+        }
         if (!l.sessionId) row.appendChild(btn("✕", "btn btn-ghost btn-small", () => { if (confirm(`Delete Lesson ${l.n}? Slideshows tied to it become unlinked.`)) { c.lessons = c.lessons.filter((x) => x !== l); CM.items.forEach((it) => { if (it.lessonId === l.id) it.lessonId = null; }); sortLessons(); saveSoon(); CMX.render(); } }));
         list.appendChild(row);
       });
@@ -206,7 +230,7 @@
   }
   const css = mk("style");
   css.textContent = `
-#classmaterial-panel .cm-lesson { display:grid; grid-template-columns:70px 150px 1fr 1fr auto; gap:8px 12px; align-items:start; background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:8px; }
+#classmaterial-panel .cm-lesson { display:grid; grid-template-columns:70px 150px 1fr 1fr auto auto; gap:8px 12px; align-items:start; background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:8px; }
 #classmaterial-panel .cm-lesson.today { border-color:var(--green); box-shadow:0 0 0 2px color-mix(in srgb, var(--green) 25%, transparent); }
 #classmaterial-panel .cm-lesson input, #classmaterial-panel .cm-lesson textarea { width:100%; margin:0 0 4px; font:inherit; }
 #classmaterial-panel .cm-lesson input, #classmaterial-panel .cm-lesson textarea, #classmaterial-panel .cm-setup input, #classmaterial-panel .cm-setup textarea, #classmaterial-panel .cm-setup select { padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--paper); color:var(--ink); box-sizing:border-box; }
@@ -867,6 +891,7 @@ body.cs-popwin #cm-setup .cs-win { width:100vw; height:100vh; border:0; border-r
         });
       }
       if (CMX.qrNew) left.appendChild(btn("＋ QR slide that follows a quiz, project, paper or poll", "btn btn-ghost btn-small", () => { const type = CMX.qrNew(O); if (type) { st.sel = type; draw(); } }));
+      if (CMX.qrNew) left.appendChild(btn("＋ QR placeholder (choose the QR form later)", "btn btn-ghost btn-small", () => { const type = CMX.qrNew(O, { kind: "placeholder" }); if (type) { st.sel = type; draw(); } }));
     }
 
     function drawRight() {
