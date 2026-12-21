@@ -2688,14 +2688,34 @@ function renderAttendanceSettings() {
     if (calLinked) sel.title = "Follows the Lesson calendar's “Lessons are” setting";
     sel.addEventListener("change", async () => { AttendanceModule.settings.classLabels = sel.value; await saveAttendanceThen(); renderAttendance(); renderAttendanceSettings(); });
     lab2.appendChild(sel);
-    box.append(lab, n);
-    if (!calLinked) box.appendChild(lab2); // linked: numbers / dates follow the Lesson calendar
+    const head = document.createElement("h4"); head.textContent = "Classes and dates";
+    box.append(head, lab, n);
+    if (!calLinked) { // not linked: this course's own classes — a sub-menu of the link
+      const sub = document.createElement("div"); sub.className = "att-linksub";
+      sub.appendChild(lab2);
+      const termRow = document.createElement("div");
+      termRow.className = "mapping-row att-termrow";
+      const tl = document.createElement("label"); tl.textContent = "Number of classes in this term ";
+      if (attendanceSettingsEditing) {
+        const termInput = document.createElement("input");
+        termInput.type = "text"; termInput.inputMode = "numeric"; termInput.size = 4;
+        termInput.value = AttendanceModule.settings.termClassCount;
+        termInput.addEventListener("change", async () => {
+          AttendanceModule.setTermClassCount(termInput.value);
+          await saveAttendanceThen(renderAttendance);
+        });
+        tl.appendChild(termInput);
+      } else tl.appendChild(document.createTextNode(String(AttendanceModule.settings.termClassCount)));
+      termRow.appendChild(tl);
+      sub.appendChild(termRow);
+      if (attendanceSettingsEditing && AttendanceModule.settings.classLabels !== "number") sub.appendChild(buildClassSchedule()); // numbers only: no dates
+      box.appendChild(sub);
+    }
     el.attendanceSettingsBody.appendChild(box);
   }
 
   if (!attendanceSettingsEditing) {
     const lines = [
-      ...(calLinked ? [] : [`Classes in term: ${AttendanceModule.settings.termClassCount}`]),
       `Participation types (points · attended · absent): ${AttendanceModule.settings.participationTypes
         .map(
           (t) =>
@@ -2714,31 +2734,6 @@ function renderAttendanceSettings() {
     });
     return;
   }
-
-  // ----- Edit mode: number of classes in term -----
-  const termWrap = document.createElement("div");
-  termWrap.className = "attendance-settings-block";
-  const termLabel = document.createElement("h4");
-  termLabel.textContent = "Number of classes in this term";
-  termWrap.appendChild(termLabel);
-
-  const termRow = document.createElement("div");
-  termRow.className = "mapping-row";
-  const termInput = document.createElement("input");
-  termInput.type = "text";
-  termInput.inputMode = "numeric";
-  termInput.value = AttendanceModule.settings.termClassCount;
-  termInput.disabled = calLinked; if (calLinked) termInput.title = "Set in Class Material → Lesson calendar";
-  termInput.addEventListener("change", async () => {
-    AttendanceModule.setTermClassCount(termInput.value);
-    await saveAttendanceThen(renderAttendance);
-  });
-  const termHint = document.createElement("label");
-  termHint.textContent = "Sets how many class-session columns appear in the table.";
-  termRow.append(termInput, termHint);
-  termWrap.appendChild(termRow);
-  if (!calLinked && AttendanceModule.settings.classLabels !== "number") termWrap.appendChild(buildClassSchedule()); // linked: dates come from the Lesson calendar; numbers only: no dates
-  if (!calLinked) el.attendanceSettingsBody.appendChild(termWrap); // linked: classes and dates are set in the Lesson calendar
 
   // ----- Edit mode: absence color limit -----
   const limitWrap = document.createElement("div");

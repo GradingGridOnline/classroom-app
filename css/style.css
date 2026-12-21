@@ -2510,3 +2510,8 @@ input.roster-sn-cb, [data-theme] input.roster-sn-cb { display: inline-block; wid
 .scoring-table .cat-start { border-left: 3px solid color-mix(in srgb, var(--ink) 38%, transparent) !important; }
 .scoring-table th.nt-col, .scoring-table td.nt-col { border-left-width: 3px !important; }
 [data-theme="tron-legacy"] .scoring-table .cat-start { border-left-color: rgba(0, 217, 255, 0.55) !important; }
+
+/* Attendance Settings → Classes and dates: the course's own classes, a sub-menu of the Lesson calendar link */
+.att-callink > label { display: block; margin: 4px 0; }
+.att-linksub { margin: 10px 0 4px 26px; padding: 10px 0 4px 16px; border-left: 2px solid rgba(0, 217, 255, 0.35); display: grid; gap: 10px; }
+.att-linksub .att-termrow input { width: 5em; margin-left: 6px; }
