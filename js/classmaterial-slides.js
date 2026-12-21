@@ -775,7 +775,7 @@
       if (CMX.qrOpenForms) {
         const forms = CMX.qrOpenForms(O);
         left.appendChild(mk("div", "cs-h", "Open QR forms — click to add a slide"));
-        if (!forms.length) left.appendChild(mk("p", "hint", "No QR forms are open in this course right now. Launch one (Class Material → Quizzes, or Scoring → Presentation Calc → QR Forms) and it appears here."));
+        if (!forms.length) left.appendChild(mk("p", "hint", "No QR forms are open in this course right now. Launch one (Scoring → Quiz Bank, or Scoring → Presentation Calc → QR Forms) and it appears here."));
         forms.forEach((x) => {
           const row = mk("button", `cs-slide cs-qrform${x.added ? " added" : ""}`); row.type = "button";
           row.title = x.added ? "Already in this slideshow (click to see it)" : "Add a slide with this form's QR code";

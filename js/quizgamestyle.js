@@ -1,5 +1,5 @@
 // ===== Quiz game settings window =====
-// ⚙ on a quiz's ▶ Quiz game button (Class Material → Quizzes / Quiz Game) opens this in its own browser window
+// ⚙ on a quiz's ▶ Quiz game button (Scoring → Quiz Bank / Quiz Game) opens this in its own browser window
 // (over the page if pop-ups are blocked). Two sections:
 //   • Metadata — textbook, chapter / unit, topic, grammar, vocabulary, difficulty, CEFR level, tags, notes (sorting, Quiz Game index)
 //   • Settings — Gameplay (time, points, who can play, names, groups, shuffle, question text on phones) and

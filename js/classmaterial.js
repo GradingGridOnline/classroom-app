@@ -234,7 +234,7 @@
   }
 
   let view = "materials", section = "slides";
-  const SECTIONS = [["quiz", "Quizzes"], ["slides", "Slideshows"], ["worksheets", "Worksheets"], ["game", "Quiz Game"]];
+  const SECTIONS = [["slides", "Slideshows"], ["worksheets", "Worksheets"], ["game", "Quiz Game"]]; // quizzes: Scoring → Quiz Bank
   /** The pad's top-left label: the main selector (Quizzes · Slideshows · Worksheets). */
   function padSelector() {
     const sp = mk("span", "cm-selector");
@@ -407,6 +407,6 @@
   tabBtn.addEventListener("click", () => window.showTab("classmaterial"));
   // Other files (classmaterial-slides.js) plug in through this object.
   const API = { views: {}, newSlideshow: null, itemMeta: null, itemActions: null, afterMaterials: null, quizLibrary: null };
-  Object.assign(API, { copyFile: ownCopy, padSelector, show(k) { section = k; render(); }, showView(k) { section = "slides"; view = k; render(); }, render, run, say, ensureLoaded, G, CM, KINDS, mk, btn, courseTitle, createItem, fmt, courseFolder });
+  Object.assign(API, { copyFile: ownCopy, padSelector, show(k) { if (k === "quiz" && API.openQuizBank) return API.openQuizBank(); section = k; render(); }, showView(k) { section = "slides"; view = k; render(); }, render, run, say, ensureLoaded, G, CM, KINDS, mk, btn, courseTitle, createItem, fmt, courseFolder });
   window.ClassMaterial = API;
 })();

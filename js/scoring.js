@@ -50,7 +50,7 @@ const MAX_TABLE_SUBROWS = 20;
 const SCORING_TOOL_TYPES = {
   table: "Progress Tracker",
   presentation: "Presentation Calc",
-  testbank: "Quiz Bridge",
+  testbank: "Quiz Bank", // the course's quizzes and uploaded tests (one per course)
 };
 
 function defaultScoringWeights(categories) {
@@ -316,14 +316,14 @@ const ScoringModule = {
   // ----- Scoring tools (extra tabs alongside Main Scores) -----
 
   /** What a tool is called in Sources and score breakdowns. The quizzes & uploads store (type "testbank") has no tab of its
-   *  own any more (they live in Class Material → Quizzes), so it is named for what it holds. */
-  toolLabel(tool) { return tool && tool.type === "testbank" ? "Quizzes & uploaded tests" : (tool && tool.name) || ""; },
+   *  own any more (they live in Scoring → Quiz Bank), so it is named for what it holds. */
+  toolLabel(tool) { return tool && tool.type === "testbank" ? tool.name || "Quiz Bank" : (tool && tool.name) || ""; },
   /** Main Scores items taking scores from a quiz or uploaded test (its Bridge). */
   itemsUsingTest(toolId, testId) {
     return this.categories.flatMap((c) => c.items || []).filter((i) => { const src = this.getItemScoreSources(i.id); return (src.toolWeights[toolId] || 0) > 0 && src.testSelections[toolId] === testId; });
   },
-  /** Scoring tools that have a tab in Scoring (everything but the quizzes & uploads store). */
-  visibleTools() { return this.tools.filter((t) => t.type !== "testbank"); },
+  /** Scoring tools with a tab in Scoring (all of them, the Quiz Bank included). */
+  visibleTools() { return this.tools.slice(); },
   /** Adds a new tool of the given type (must be a key in SCORING_TOOL_TYPES) and returns it. Auto-numbers the name when more than one of the same type exists. */
   addTool(type) {
     if (!SCORING_TOOL_TYPES[type]) {
@@ -333,7 +333,7 @@ const ScoringModule = {
       throw new Error(`You've reached the limit of ${MAX_SCORING_TOOLS} scoring tools.`);
     }
     if (type === "testbank" && this.tools.some((t) => t.type === "testbank")) {
-      throw new Error("This course already has a Quiz Bridge tab: everything goes in that one.");
+      throw new Error("This course already has a Quiz Bank: every quiz goes in that one.");
     }
     const label = SCORING_TOOL_TYPES[type];
     const countOfType = this.tools.filter((t) => t.type === type).length;
@@ -381,7 +381,7 @@ const ScoringModule = {
     if (tool) tool.name = (name || "").trim() || tool.name;
   },
 
-  /** Scratch tools: a quiz opened for editing outside any course (Class Material → Quizzes, a quiz this course doesn't use).
+  /** Scratch tools: a quiz opened for editing outside any course (Scoring → Quiz Bank, a quiz this course doesn't use).
    *  Found by id like any tool, but never in `tools`, so they are not saved, scored, listed or synced. */
   scratch: [],
   findTool(toolId) {

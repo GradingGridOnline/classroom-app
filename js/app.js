@@ -3733,7 +3733,7 @@ function buildScoringToolsManageBlock() {
   menu.className = "theme-list settings-panel";
   menu.hidden = true;
   Object.entries(SCORING_TOOL_TYPES).forEach(([type, label]) => {
-    if (type === "testbank") return; // quizzes and uploaded tests live in Class Material → Quizzes
+    if (type === "testbank") return; // every course has exactly one Quiz Bank (made by itself)
     const li = document.createElement("li");
     li.className = "theme-item";
     li.textContent = label;
@@ -4124,7 +4124,10 @@ const SCORING_MODE_RENDERERS = {
 const SCORING_TOOL_RENDERERS = {
   table: renderScoringToolTableView,
   presentation: renderScoringToolPresentationView,
-  testbank: renderScoringToolTestBankView,
+  testbank: (tool, container) => { // the Quiz Bank: the quiz pad (js/classmaterial-quiz.js)
+    if (window.ClassMaterial && ClassMaterial.quizLibrary) ClassMaterial.quizLibrary(container, { game: false });
+    else renderScoringToolTestBankView(tool, container);
+  },
 };
 
 function showScoringMode(mode) {
@@ -4159,6 +4162,8 @@ function setScoringTabLabel(btn, tool) {
 
 /** Rebuilds the tool tab buttons and their view containers from ScoringModule.tools — call after loading a course's scoring data, and after adding/removing a tool. Safe to call repeatedly: previously-built tool buttons/views are removed first. */
 function renderScoringToolTabs() {
+  // every course has a Quiz Bank (its quizzes and uploaded tests): made here if missing (saved with the next change)
+  if (ScoringModule.currentCourseId && !ScoringModule.tools.some((t) => t.type === "testbank")) { try { ScoringModule.addTool("testbank"); } catch (e) { /* the tool limit */ } }
   el.scoringModeRow.querySelectorAll("[data-dynamic-tool]").forEach((btn) => btn.remove());
   el.scoringModeRow.hidden = ScoringModule.tools.length === 0; // the tool-tab bar only shows when there are tools
   el.scoringPanel.querySelectorAll(".scoring-tool-view").forEach((view) => view.remove());

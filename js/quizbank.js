@@ -37,7 +37,7 @@
   const viewOf = new Map(); // toolId -> "build" | "results" ("review" opens Results in Edit mode)
   const resultMode = new Map(); // testId -> "view" | "edit": the one Results screen has two modes
   window.QuizBankUI = { open(toolId, testId, view) { editing.set(toolId, testId); viewOf.set(toolId, view || "build"); } };
-  // The quiz page (Questions · Results, and the QR Form Details screen) can be shown in any container: Class Material → Quizzes mounts it in
+  // The quiz page (Questions · Results, and the QR Form Details screen) can be shown in any container: Scoring → Quiz Bank mounts it in
   // its own screen (QuizPage.mount). Redraws go back to whoever shows the page: the hosting screen, or Scoring.
   const hosts = new WeakMap(); // container -> { draw(), back() }
   function redraw(tool, container) { const ho = hosts.get(container); if (ho) return ho.draw(); renderScoringToolView(tool, container); }
@@ -2101,7 +2101,7 @@
   function parseSheet(rows) {
     const warnings = [];
     const hi = rows.findIndex((r) => sheetNorm(r[0]).toLowerCase() === "kind");
-    if (hi < 0) throw new Error("couldn't find the header row (its first cell must say “Kind”). Use “Download as sheet” (or “Example sheet” in Class Material → Quizzes) to get a sheet with the right layout.");
+    if (hi < 0) throw new Error("couldn't find the header row (its first cell must say “Kind”). Use “Download as sheet” (or “Example sheet” in Scoring → Quiz Bank) to get a sheet with the right layout.");
     const head = rows[hi].map(sheetNorm), col = (re) => head.findIndex((x) => re.test(x));
     const C = { text: col(/^text$/i), type: col(/^type/i), pts: col(/^points?$/i), ok: col(/^correct/i), more: col(/^other/i), nopt: col(/^number of options/i), lines: col(/^lines?$/i), line: col(/^line below/i), grp: col(/^in paragraph/i), border: col(/^border/i), hide: col(/^hide/i) };
     const optCols = []; head.forEach((x, i) => { const m = /^option\s*(\d+)$/i.exec(x); if (m) optCols.push([Number(m[1]), i]); }); optCols.sort((a, b) => a[0] - b[0]);
@@ -2878,7 +2878,7 @@
   }
   document.addEventListener("click", (e) => { if (openMenu && !openMenu.list.contains(e.target)) closeMenu(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
-  // a menu shown inside a pad (Class Material → Quizzes) scrolls with it, so scrolling doesn't close it
+  // a menu shown inside a pad (Scoring → Quiz Bank) scrolls with it, so scrolling doesn't close it
   const closeFloating = () => { if (openMenu && openMenu.list.classList.contains("cmq-inline-menu")) return; closeMenu(); };
   window.addEventListener("resize", closeFloating);
   window.addEventListener("scroll", closeFloating, true);
@@ -2926,7 +2926,7 @@
     container.appendChild(section);
 
     const hint = body.querySelector("p.hint");
-    if (hint) hint.textContent = "Upload a CSV or Excel file of scores, or manage the quizzes, answer collections and surveys of this course (new ones are made in Class Material → Quizzes). Collect answers from students' phones by QR code. Everything listed here can be used in Main Scores (Sources) and Progress Tracker columns.";
+    if (hint) hint.textContent = "Upload a CSV or Excel file of scores, or manage the quizzes, answer collections and surveys of this course (new ones are made in Scoring → Quiz Bank). Collect answers from students' phones by QR code. Everything listed here can be used in Main Scores (Sources) and Progress Tracker columns.";
 
     const create = (kind, label) => () => {
       const count = tests.filter((t) => t.quiz).length + 1;
@@ -2949,9 +2949,9 @@
       } catch (err) { alert(`Couldn't make the quiz: ${err.message}`); return; }
       rerender();
     });
-    // Quizzes are made in Class Material → Quizzes; this tool only manages them (and feeds Main Scores).
+    // Quizzes are made in Scoring → Quiz Bank; this tool only manages them (and feeds Main Scores).
     const btns = body.querySelector(".panel-toolbar-buttons");
-    if (btns) btns.appendChild(button("Open Quizzes", "btn btn-ghost", () => { window.showTab("classmaterial"); if (window.ClassMaterial && ClassMaterial.show) ClassMaterial.show("quiz"); }));
+    if (btns) btns.appendChild(button("Open Quizzes", "btn btn-ghost", () => { if (window.ClassMaterial && ClassMaterial.openQuizBank) ClassMaterial.openQuizBank(); }));
 
     // status line for the QR buttons
     const statKey = `${tool.id}|bank`;
@@ -3026,20 +3026,20 @@
       if (at >= 0) bucket = tests[at] && tests[at].quiz ? quizRows : fileRows;
       if (bucket) bucket.push(tr); else tr.remove(); // (the old "nothing yet" row)
     });
-    // The quizzes: where each one's scores go. Making, giving and results live in Class Material → Quizzes.
+    // The quizzes: where each one's scores go. Making, giving and results live in Scoring → Quiz Bank.
     const qTable = h("table", "roster-table qz-quiz-table"), qHead = h("thead"), qhr = h("tr"), qBody = h("tbody");
     ["Quiz", "Students", "Average", "QR", "Bridge", "Scoring mode", ""].forEach((x) => qhr.appendChild(h("th", "", x)));
     qHead.appendChild(qhr); qTable.append(qHead, qBody);
     const quizTests = tests.filter((t) => t.quiz);
-    if (!quizTests.length) { const tr = h("tr"), td = h("td", "hint", "No quizzes in this course yet. Make one, or add one you already have, in Class Material → Quizzes."); td.colSpan = 7; tr.appendChild(td); qBody.appendChild(tr); }
-    const toMaterial = (libId) => { window.showTab("classmaterial"); if (window.ClassMaterial) { if (libId && ClassMaterial.openQuiz) ClassMaterial.openQuiz(libId, null); else if (ClassMaterial.show) ClassMaterial.show("quiz"); } };
+    if (!quizTests.length) { const tr = h("tr"), td = h("td", "hint", "No quizzes in this course yet. Make one, or add one you already have, in Scoring → Quiz Bank."); td.colSpan = 7; tr.appendChild(td); qBody.appendChild(tr); }
+    const toMaterial = (libId) => { if (window.ClassMaterial) { if (libId && ClassMaterial.openQuiz) ClassMaterial.openQuiz(libId, null); else if (ClassMaterial.show) ClassMaterial.show("quiz"); } };
     quizTests.forEach((t) => {
       const quiz = ScoringModule.normalizeQuiz(t), survey = isSurveyKind(quiz.kind), sm = window.QuizPage.summary(tool.id, t.id) || {};
       const tr = h("tr");
       const name = h("td", "qz-open-name");
       name.append(h("strong", "", t.name || "Untitled"), h("div", "hint", kindName(quiz)));
       (window.QTSBank ? QTSBank.statusButtons(RosterModule.currentCourseId, tool.id, t, say, rerender) : []).forEach((x) => name.appendChild(x));
-      name.title = "Open this quiz in Class Material → Quizzes";
+      name.title = "Open this quiz in Scoring → Quiz Bank";
       name.addEventListener("click", (e) => { if (!e.target.closest("button")) toMaterial(t.libId); });
       tr.appendChild(name);
       tr.appendChild(h("td", "", String(sm.students || 0)));
@@ -3051,17 +3051,17 @@
       tr.appendChild(ct);
       const at = h("td");
       at.appendChild(h("span", survey ? "hint" : "", survey ? "—" : ScoringModule.quizModeLabel(quiz)));
-      if (!survey) at.title = "Change it in Class Material → Quizzes → QR Form Details → Scoring mode";
+      if (!survey) at.title = "Change it in Scoring → Quiz Bank → QR Form Details → Scoring mode";
       tr.appendChild(at);
       const acts = h("td", "qz-actions-cell");
       acts.appendChild(button("Open in Class Material", "btn btn-ghost btn-small", () => toMaterial(t.libId)));
       const rm = button("Remove", "btn btn-ghost btn-small", () => {
-        if (quiz.token || quiz.forms.some((f) => f.open)) { alert("Close its QR code first (Class Material → Quizzes → QR forms → Close QR)."); return; }
+        if (quiz.token || quiz.forms.some((f) => f.open)) { alert("Close its QR code first (Scoring → Quiz Bank → QR forms → Close QR)."); return; }
         const n = new Set(quiz.submissions.map((x) => x.sid)).size;
-        if (!confirm(`Remove “${t.name}” from this course?${n ? `\n\n${n} student(s)' answers and scores for it here will be deleted.` : ""}\nThe quiz stays in Class Material → Quizzes, and other courses keep using it.`)) return;
+        if (!confirm(`Remove “${t.name}” from this course?${n ? `\n\n${n} student(s)' answers and scores for it here will be deleted.` : ""}\nThe quiz stays in Scoring → Quiz Bank, and other courses keep using it.`)) return;
         ScoringModule.removeTest(tool.id, t.id); flush(); rerender();
       });
-      rm.title = "Take this quiz out of this course (it stays in Class Material → Quizzes)";
+      rm.title = "Take this quiz out of this course (it stays in Scoring → Quiz Bank)";
       acts.appendChild(rm);
       tr.appendChild(acts);
       qBody.appendChild(tr);
@@ -3075,7 +3075,7 @@
 
     const { section: qs, body: qb } = makePresSection("Quizzes");
     qs.classList.add("qz-sec-list");
-    qb.appendChild(h("p", "hint", "Where this course's quiz scores go. Make quizzes, give them by QR code and see the results in Class Material → Quizzes; here you choose which Main Scores items each one counts toward."));
+    qb.appendChild(h("p", "hint", "Where this course's quiz scores go. Make quizzes, give them by QR code and see the results in Scoring → Quiz Bank; here you choose which Main Scores items each one counts toward."));
     const qbar = h("div", "panel-toolbar-buttons");
     const openQ = Array.from(body.querySelectorAll("button")).find((b) => b.textContent.trim() === "Open Quizzes");
     if (openQ) { openQ.textContent = "Make & give quizzes in Class Material"; qbar.appendChild(openQ); }
@@ -3088,7 +3088,7 @@
   // ---------- the Bridge: which Main Scores items a quiz / upload feeds, and each item's Sources ----------
   // The same system as an item's Sources box in Main Scores, laid out for one quiz across every item: tick an item to
   // use this quiz in it (as many items as you like), then set that item's blend: this quiz, typed-in scores (Manual)
-  // and any other scoring tool, adding up to 100%. Used by the Quiz Bridge and by Class Material → Quizzes.
+  // and any other scoring tool, adding up to 100%. Used by the Quiz Bridge and by Scoring → Quiz Bank.
   function bridgeEditorBox(tool, test, onChange) {
     const tg = asTarget(test); test = { id: tg.id, name: tg.name };
     const box = h("div", "qbe");
@@ -3182,7 +3182,7 @@
     bridgeSel.set(tool.id, selId);
     const sel = tests.find((t) => t.id === selId) || null;
     const statKey = `${tool.id}|bank`;
-    const toMaterial = (libId) => { window.showTab("classmaterial"); if (window.ClassMaterial) { if (libId && ClassMaterial.openQuiz) ClassMaterial.openQuiz(libId, null); else if (ClassMaterial.show) ClassMaterial.show("quiz"); } };
+    const toMaterial = (libId) => { if (window.ClassMaterial) { if (libId && ClassMaterial.openQuiz) ClassMaterial.openQuiz(libId, null); else if (ClassMaterial.show) ClassMaterial.show("quiz"); } };
     const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
     const wrap = h("div", "jr-bookwrap jr-pad cmq-pad pcp-pad qbp-pad");
@@ -3218,9 +3218,9 @@
         sg.appendChild(button("Open in Class Material", "btn btn-ghost btn-small", () => toMaterial(sel.libId)));
         sg.appendChild(button("Remove", "btn btn-ghost btn-small cmq-danger", () => {
           const quiz = ScoringModule.normalizeQuiz(sel);
-          if (quiz.token || quiz.forms.some((f) => f.open)) { alert("Close its QR code first (Class Material → Quizzes → QR forms → Close QR)."); return; }
+          if (quiz.token || quiz.forms.some((f) => f.open)) { alert("Close its QR code first (Scoring → Quiz Bank → QR forms → Close QR)."); return; }
           const n = new Set(quiz.submissions.map((x) => x.sid)).size;
-          if (!confirm(`Remove “${sel.name}” from this course?${n ? `\n\n${n} student(s)' answers and scores for it here will be deleted.` : ""}\nThe quiz stays in Class Material → Quizzes, and other courses keep using it.`)) return;
+          if (!confirm(`Remove “${sel.name}” from this course?${n ? `\n\n${n} student(s)' answers and scores for it here will be deleted.` : ""}\nThe quiz stays in Scoring → Quiz Bank, and other courses keep using it.`)) return;
           ScoringModule.removeTest(tool.id, sel.id); flush(); rerender();
         }));
       } else {
@@ -3253,7 +3253,7 @@
       rowsEl.appendChild(r);
     };
     cat("Quizzes", quizzes.length);
-    if (!quizzes.length) rowsEl.appendChild(h("div", "jr-blank jr-pad-empty", "No quizzes in this course yet: make one in Class Material → Quizzes."));
+    if (!quizzes.length) rowsEl.appendChild(h("div", "jr-blank jr-pad-empty", "No quizzes in this course yet: make one in Scoring → Quiz Bank."));
     quizzes.forEach((t, i) => {
       const quiz = ScoringModule.normalizeQuiz(t), sm = window.QuizPage.summary(tool.id, t.id) || {}, survey = isSurveyKind(quiz.kind);
       const links = bridgeLinks(tool, t).length;
@@ -3287,7 +3287,7 @@
         const ph = panel.querySelector(":scope > h3, :scope > h4"); if (ph && /match your file/i.test(ph.textContent)) ph.remove();
         b.appendChild(panel);
       } else if (!sel) {
-        listEl.appendChild(h("p", "hint", "Quizzes made in Class Material → Quizzes appear here, and so do scores you upload from a CSV or Excel file. Choose one in the Index to set where its scores go (its Bridge to Main Scores)."));
+        listEl.appendChild(h("p", "hint", "Quizzes made in Scoring → Quiz Bank appear here, and so do scores you upload from a CSV or Excel file. Choose one in the Index to set where its scores go (its Bridge to Main Scores)."));
       } else if (sel.quiz) {
         const quiz = ScoringModule.normalizeQuiz(sel), survey = isSurveyKind(quiz.kind), sm = window.QuizPage.summary(tool.id, sel.id) || {};
         const links = bridgeLinks(tool, sel);
@@ -3295,7 +3295,7 @@
         if (survey) b1.appendChild(h("p", "hint", "Surveys aren't scored, so they don't send anything to Main Scores."));
         else {
           const mode = h("p", "qbe-mode");
-          mode.append(h("strong", "", "Scoring mode: "), document.createTextNode(`${ScoringModule.quizModeLabel(quiz)} — which attempt's score is sent. Change it in Class Material → Quizzes → QR Form Details.`));
+          mode.append(h("strong", "", "Scoring mode: "), document.createTextNode(`${ScoringModule.quizModeLabel(quiz)} — which attempt's score is sent. Change it in Scoring → Quiz Bank → QR Form Details.`));
           b1.append(mode, bridgeEditorBox(tool, sel, rerender));
         }
         (window.QTSBank ? QTSBank.statusButtons(RosterModule.currentCourseId, tool.id, sel, (t) => { statusMsg.set(statKey, t); }, rerender) : []).forEach((x) => b1.insertBefore(x, b1.firstChild));
@@ -3353,8 +3353,8 @@
   ScoringModule.mergeTestBanks = function () {
     let changed = false;
     const banks = this.tools.filter((t) => t.type === "testbank");
-    banks.forEach((b, i) => { // earlier default names → "Quiz Bridge" (a name the teacher typed is kept)
-      if (/^(Test & Quiz Bank|Quizzes & Tests)( \d+)?$/.test(b.name || "")) { b.name = i === 0 ? "Quiz Bridge" : `Quiz Bridge ${i + 1}`; changed = true; }
+    banks.forEach((b, i) => { // earlier default names → "Quiz Bank" (a name the teacher typed is kept)
+      if (/^(Test & Quiz Bank|Quizzes & Tests|Quiz Bridge)( \d+)?$/.test(b.name || "")) { b.name = i === 0 ? "Quiz Bank" : `Quiz Bank ${i + 1}`; changed = true; }
     });
     if (banks.length < 2) return changed;
     const keep = banks[0], keepCfg = this.getTestBankConfig(keep.id);
@@ -3387,7 +3387,7 @@
     };
   }
 
-  // ---------- the quiz page in another screen (Class Material → Quizzes) ----------
+  // ---------- the quiz page in another screen (Scoring → Quiz Bank) ----------
   function drawPage(tool, container, testId) {
     const view = viewOf.get(tool.id);
     if (view === "review") { resultMode.set(testId, "edit"); return renderResults(tool, container, testId); }
@@ -3475,13 +3475,14 @@
   SCORING_TOOL_RENDERERS.testbank = function (tool, container) {
     const testId = editing.get(tool.id);
     if (testId && ScoringModule.quizOf(tool.id, testId) && isTmpCourse()) return drawPage(tool, container, testId); // editing a quiz with no students
-    // Quizzes are opened in Class Material → Quizzes; Scoring lists them and where their scores go.
+    // Quizzes are opened in Scoring → Quiz Bank; Scoring lists them and where their scores go.
     const there = shownElsewhere.get(tool.id);
     if (!(there && there.isConnected)) { shownElsewhere.delete(tool.id); editing.delete(tool.id); } // keep a page open in Class Material
     ScoringModule.testBankTests(tool.id).forEach((t) => { if (t.quiz) ScoringModule.normalizeQuiz(t); });
-    if (window.PCPad) bridgePad(tool, container);
+    if (window.ClassMaterial && ClassMaterial.quizLibrary) original(tool, container); // the Quiz Bank: the quiz pad (js/classmaterial-quiz.js)
+    else if (window.PCPad) bridgePad(tool, container);
     else { original(tool, container); mergeBankView(tool, container); }
-    // Keeps this course's quizzes in step with Class Material → Quizzes (a quiz fixed elsewhere arrives here).
+    // Keeps this course's quizzes in step with Scoring → Quiz Bank (a quiz fixed elsewhere arrives here).
     if (window.QTSBank && QTSBank.buildSection) QTSBank.buildSection(tool, container);
   };
 })();

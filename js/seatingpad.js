@@ -1,4 +1,4 @@
-// ===== Seating Chart as a datapad (same layout and look as the journal pad and Class Material → Quizzes) =====
+// ===== Seating Chart as a datapad (same layout and look as the journal pad and Scoring → Quiz Bank) =====
 // Index (left): the unseated students. Information (right): the desks and the seating arrangement.
 // The screen at the bottom always holds the Memory Banks. The pills along the bottom edge switch the big screen between
 // the seating chart, Group Assignments and Seating Settings. The existing parts are MOVED into the pad (not rebuilt), so everything that draws them by id

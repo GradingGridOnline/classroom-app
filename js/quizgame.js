@@ -1,5 +1,5 @@
 // ===== Quiz game: a live quiz on students' phones, run from the big screen =====
-// Started from Class Material → Quizzes → Quiz information → "▶ Quiz game". Uses the quiz's multiple-choice and
+// Started from Scoring → Quiz Bank → Quiz information → "▶ Quiz game". Uses the quiz's multiple-choice and
 // multiple-select questions. Students open game.html (QR code / code on the screen), log in with their School ID,
 // pick a nickname (and group), and answer on their phones; the screen shows the question, then who got it right,
 // the points, a leaderboard, and a podium at the end. The server (sql/quiz-game.sql) keeps the answer key, times

@@ -1602,7 +1602,7 @@
 [data-theme="tron-legacy"] .pg-switch input:checked + .pg-track { background:#00d9ff; }
 [data-theme="tron-legacy"] .pg-onnote { color:#7fe6ff; }
 [data-theme="tron-legacy"] .pg-rubtable td { border-top-color:rgba(0,217,255,.18); }
-/* sections run edge to edge (like Class Material → Quizzes and the Presentation Calc): thick coloured left edge against
+/* sections run edge to edge (like Scoring → Quiz Bank and the Presentation Calc): thick coloured left edge against
    the index, thin lines above and below, a dark see-through tint of the section's colour, one scrollbar (the screen's) */
 .pg-q-rub { --qc:#3d6fb6; } .pg-q-text { --qc:#2f8f6b; } .pg-q-photo { --qc:#c07a1c; } .pg-q-fb { --qc:#8a4fbf; } .pg-q-qr { --qc:#b4443c; }
 [data-theme="tron-legacy"] .pg-q-rub { --qc:#00d9ff; } [data-theme="tron-legacy"] .pg-q-text { --qc:#3dffb0; } [data-theme="tron-legacy"] .pg-q-photo { --qc:#ffb347; } [data-theme="tron-legacy"] .pg-q-fb { --qc:#c792ff; } [data-theme="tron-legacy"] .pg-q-qr { --qc:#ff6b6b; }

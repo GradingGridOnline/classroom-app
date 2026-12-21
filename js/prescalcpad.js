@@ -1,4 +1,4 @@
-// ===== Presentation Calc as a datapad (same layout and look as Class Material → Quizzes) =====
+// ===== Presentation Calc as a datapad (same layout and look as Scoring → Quiz Bank) =====
 // Index on the left: the projects (click one to open it), then Shared Projects.
 // A project is one scrolling list of numbered, coloured sections, like the Paper Grader's paper information:
 // Student Groups, Rubrics, QR Forms, Scores (each collapsible). View ▾: Normal (index + screen), Expanded (the screen
@@ -13,7 +13,7 @@
 
   const PAGES = { bridge: "Bridge", print: "Print/Email Scores", scores: "Scores", groups: "Student Groups", rubrics: "Rubrics", templates: "QR Forms", videos: "Videos", shared: "Shared Projects", settings: "Project settings" };
   const SEC_CLASS = { bridge: "pcp-sec-bridge", groups: "pcp-sec-groups", rubrics: "pcp-sec-rubrics", templates: "pcp-sec-qr", videos: "pcp-sec-videos", scores: "pcp-sec-scores", print: "pcp-sec-print" };
-  // Views (as in Class Material → Quizzes): Expanded — every project listed full width as a card, its sections as coloured
+  // Views (as in Scoring → Quiz Bank): Expanded — every project listed full width as a card, its sections as coloured
   // tabs that open underneath; Focused — the Index beside the picked project with all its sections at once.
   const VIEWS = [["normal", "Expanded view", "Every project listed full width; its coloured tabs open its sections underneath"], ["focused", "Focused view", "The Index beside the picked project, with all its sections"]];
   // Expanded view is put away until it's redesigned: always the Focused view, no view menu (set EXPANDED_OFF false to bring it back)
@@ -487,7 +487,7 @@
 [data-theme="tron-legacy"] .pcp-host .pcp-sec .pres-section > .pres-section-head, [data-theme="tron-legacy"] .pcp-host .pcp-sec .pres-subhead { background:color-mix(in srgb, var(--sc) 24%, #071319) !important; color:var(--sc) !important; border-color:color-mix(in srgb, var(--sc) 40%, transparent) !important; }
 [data-theme="tron-legacy"] .pcp-host .pcp-row.pcp-drop-above { box-shadow:inset 0 3px 0 #00d9ff; }
 [data-theme="tron-legacy"] .pcp-host .pcp-row.pcp-drop-below { box-shadow:inset 0 -3px 0 #00d9ff; }
-/* sections run edge to edge (like Class Material → Quizzes): thick coloured left edge against the index, thin lines
+/* sections run edge to edge (like Scoring → Quiz Bank): thick coloured left edge against the index, thin lines
    above and below, and a dark see-through tint of the section's colour */
 .pcp-host .pcp-list { padding:14px 0 24px; gap:10px; }
 .pcp-host .pcp-foldhead { cursor:pointer; user-select:none; }

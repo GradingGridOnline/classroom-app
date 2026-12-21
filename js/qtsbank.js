@@ -2,7 +2,7 @@
 // Rules (Nov 2026): a quiz exists once and has no per-course versions. Every course quiz is linked to a Library item;
 // an edit made anywhere reaches every course using it, and answers already given are re-graded (a course whose QR code
 // is open waits until it closes). A variation is a separate quiz (Duplicate). The notes below describe the engine.
-// Shown in Class Material → Quizzes (js/classmaterial-quiz.js). A course "uses" a Library item:
+// Shown in Scoring → Quiz Bank (js/classmaterial-quiz.js). A course "uses" a Library item:
 // it keeps its own students' answers, scores, QR code and name, plus a working copy of the questions (libId / libRev /
 // libHash). Editing a used quiz's questions in a course (or "Edit questions…" in the Library) updates the item; courses
 // with no student answers follow automatically, courses with answers show "Update available" and one "Update (re-grade)"
@@ -303,7 +303,7 @@ table.qts-grid .qts-link { cursor:pointer; text-decoration:underline; }
     if (toolId === "__new") {
       if (data.tools.length >= MAX_SCORING_TOOLS) throw new Error(`That course already has ${MAX_SCORING_TOOLS} scoring tabs.`);
       const n = data.tools.filter((t) => t.type === "testbank").length;
-      tool = { id: rid("tool"), type: "testbank", name: n === 0 ? "Quiz Bridge" : `Quiz Bridge ${n + 1}`, config: { tests: [] } };
+      tool = { id: rid("tool"), type: "testbank", name: n === 0 ? "Quiz Bank" : `Quiz Bank ${n + 1}`, config: { tests: [] } };
       data.tools.push(tool);
     } else tool = data.tools.find((t) => t.id === toolId);
     if (!tool) throw new Error("That course's quizzes store no longer exists.");
@@ -520,7 +520,7 @@ table.qts-grid .qts-link { cursor:pointer; text-decoration:underline; }
     if (!lib.migrated) await migrate();
     if (!lib.oneQuiz) { // Nov 2026: every course quiz gets a Library item (once; later orphans are caught by adoptOrphans)
       lib.oneQuiz = true; await libSave(); // saved first: adoptOrphans reloads the Library and calls loadModel → libEnsure
-      try { await adoptOrphans(); } catch (e) { /* any quiz missed here is picked up when Class Material → Quizzes opens */ }
+      try { await adoptOrphans(); } catch (e) { /* any quiz missed here is picked up when Scoring → Quiz Bank opens */ }
     }
     return lib;
   }
@@ -530,7 +530,7 @@ table.qts-grid .qts-link { cursor:pointer; text-decoration:underline; }
   const closeMenu = () => { if (openMenu) { openMenu.remove(); openMenu = null; } };
   document.addEventListener("click", (e) => { if (openMenu && !openMenu.contains(e.target)) closeMenu(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
-  // a menu shown inside a pad (Class Material → Quizzes) scrolls with it, so scrolling doesn't close it
+  // a menu shown inside a pad (Scoring → Quiz Bank) scrolls with it, so scrolling doesn't close it
   const closeFloating = () => { if (openMenu && openMenu.classList.contains("cmq-inline-menu")) return; closeMenu(); };
   window.addEventListener("resize", closeFloating);
   window.addEventListener("scroll", closeFloating, true);
@@ -602,7 +602,7 @@ table.qts-grid .qts-link { cursor:pointer; text-decoration:underline; }
   const qCount = (item) => (item.sections || []).reduce((a, sec) => a + (sec.questions || []).length, 0);
   const courseWord = (n) => `${n} course${n === 1 ? "" : "s"}`;
 
-  // ---------- editing a Library quiz without leaving the course (Class Material → Quizzes) ----------
+  // ---------- editing a Library quiz without leaving the course (Scoring → Quiz Bank) ----------
   /** Loads a Library quiz into a scratch tool (not part of the course): { toolId, testId, hash, name }. */
   async function scratchOpen(libId) {
     const item = await fullOf({ courseId: LIB, id: libId });
@@ -651,7 +651,7 @@ table.qts-grid .qts-link { cursor:pointer; text-decoration:underline; }
       const item = itemById(t.libId);
       if (!item || (Number(t.libRev) || 0) >= item.rev) return [];
       const b = mk("span", "qts-badge qts-stale", t.quiz.token ? "Changes waiting — close the QR code to apply them" : "Updating…");
-      b.title = "This quiz was changed in another course or in Class Material → Quizzes.";
+      b.title = "This quiz was changed in another course or in Scoring → Quiz Bank.";
       return [b];
     },
     /** Every course quiz that uses a Library quiz (from the index: no course files are opened). */
@@ -672,9 +672,9 @@ table.qts-grid .qts-link { cursor:pointer; text-decoration:underline; }
     buildSection(tool, container) {
       const { section, body } = makePresSection("Quizzes");
       section.classList.add("qz-sec-shared");
-      body.appendChild(mk("p", "hint", "Quizzes are made and shared between courses in Class Material → Quizzes. Each quiz exists once; editing it changes it in every course that uses it."));
+      body.appendChild(mk("p", "hint", "Quizzes are made and shared between courses in Scoring → Quiz Bank. Each quiz exists once; editing it changes it in every course that uses it."));
       const go = mk("button", "btn btn-ghost", "Open Quizzes"); go.type = "button";
-      go.addEventListener("click", () => { window.showTab("classmaterial"); if (window.ClassMaterial && ClassMaterial.show) ClassMaterial.show("quiz"); });
+      go.addEventListener("click", () => { if (window.ClassMaterial && ClassMaterial.openQuizBank) ClassMaterial.openQuizBank(); });
       body.appendChild(go);
       const cid = ScoringModule.currentCourseId;
       if (firstLoad) { firstLoad = false; libEnsure().catch(() => {}); }

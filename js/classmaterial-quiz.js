@@ -1,4 +1,4 @@
-// ===== Class Material → Quizzes =====
+// ===== Scoring → Quiz Bank =====
 // The one place to make, give and look at quizzes. Laid out like the teaching journal's pad: an index on the left,
 // the open quiz on the right, a command strip on top, and Control / Stats / Settings at the bottom. A quiz's own
 // page (1 Questions · 2 Results, and the QR Form Details screen, from quizbank.js) opens full width inside the pad. Scoring only
@@ -242,7 +242,6 @@
     if (!co) throw new Error("that course isn't available");
     if (window.GGOAutosave && GGOAutosave.enabled()) await GGOAutosave.flush();
     await openCourseDetail(co);
-    window.showTab("classmaterial");
     model = null; F.show = "courses";
     CMX.openQuiz(libId, null);
     return "";
@@ -280,7 +279,7 @@
     if (!src || !src.sheet) return;
     const want = /\.jr-(pad|stage|bookwrap|sf|blank)/;
     const conv = (rules) => [...rules].map((r) => {
-      if (r.type === 1) return r.selectorText.includes("#journal-panel") && r.selectorText.includes("tron-legacy") && want.test(r.selectorText) ? `${r.selectorText.replace(/#journal-panel/g, "#classmaterial-panel .cmq-host")} { ${r.style.cssText} }` : "";
+      if (r.type === 1) return r.selectorText.includes("#journal-panel") && r.selectorText.includes("tron-legacy") && want.test(r.selectorText) ? `${r.selectorText.replace(/#journal-panel/g, ":is(#classmaterial-panel, #scoring-panel) .cmq-host")} { ${r.style.cssText} }` : "";
       if (r.type === 4) { const inner = conv(r.cssRules); return inner ? `@media ${r.conditionText} { ${inner} }` : ""; }
       return "";
     }).filter(Boolean).join("\n");
@@ -946,7 +945,7 @@
     steps.appendChild(step(host, it, "✎", "Edit questions", "build"));
     steps.appendChild(b("⚙ Quiz game settings", () => openGameSettings(host, it), "btn btn-ghost", "In its own window: Metadata (textbook, chapter, unit, topic…) and Settings (gameplay, backgrounds, fonts, colours)"));
     if (!game && here) steps.appendChild(b("Quiz information", () => { if (gm) CMX.openQuiz(it.id); else { selCourse = live(); draw(host, true); } }, "btn btn-ghost"));
-    else if (!game && gm) steps.appendChild(b("Open in Quizzes", () => { sel = it.id; selCourse = null; gm = false; CMX.show("quiz"); }, "btn btn-ghost"));
+    else if (!game && gm) steps.appendChild(b("Open in the Quiz Bank", () => { sel = it.id; selCourse = null; gm = false; CMX.openQuizBank(); }, "btn btn-ghost"));
     body.appendChild(steps);
     body.appendChild(mk("h4", "cmq-h4", "Games played"));
     const g = it.games || [];
@@ -1222,7 +1221,7 @@
     const head = mk("div", "jr-stage-head");
     const nOpen = all.filter((x) => { const h = hereOf(x.it.id); const sm = h && QuizPage.summary(h.toolId, h.id); return sm && sm.openForms.length; }).length;
     const nGames = all.filter((x) => isGame(x.it)).length, nPlayed = all.reduce((a, x) => a + ((x.it.games || []).length), 0);
-    head.append(CMX.padSelector ? CMX.padSelector() : mk("span", "", "Quizzes"), mk("span", "", gm
+    head.append(gm && CMX.padSelector ? CMX.padSelector() : mk("span", "", "Quiz Bank"), mk("span", "", gm
       ? `${nGames} Quiz Game${nGames === 1 ? "" : "s"} · ${nPlayed} game${nPlayed === 1 ? "" : "s"} played`
       : `${all.filter(inHere).length} in this course${nOpen ? ` · ${nOpen} QR open` : ""} · ${all.length} in all`));
     const stack = mk("div", "jr-pad-stack");
@@ -1440,8 +1439,15 @@
   window.addEventListener("resize", fitSoon);
 
   CMX.quizLibrary = (host, opts) => { const g = !!(opts && opts.game); if (g !== gm) { page = null; padCtl = "filter"; } gm = g; host.classList.add("qts-root"); model = null; draw(host); };
-  /** Opens a quiz in Class Material → Quizzes (view: "build" | "give" | "results", or null for its summary). */
-  CMX.openQuiz = (libId, view) => { gm = false; sel = libId; selCourse = ScoringModule.currentCourseId; page = view ? { libId, view } : null; padCtl = "filter"; CMX.show("quiz"); };
+  /** Opens a quiz in Scoring → Quiz Bank (view: "build" | "give" | "results", or null for its summary). */
+  CMX.openQuiz = (libId, view) => { gm = false; sel = libId; selCourse = ScoringModule.currentCourseId; page = view ? { libId, view } : null; padCtl = "filter"; CMX.openQuizBank(); };
+  /** Scoring → Quiz Bank (the quizzes moved there from Class Material). */
+  CMX.openQuizBank = () => {
+    const tool = liveTool();
+    gm = false;
+    window.showTab("scoring");
+    if (typeof showScoringMode === "function") showScoringMode(tool.id);
+  };
   // ---------- menus open inside the pad, under their button (not floating over the page) ----------
   // The dropdowns come from three places (quiz engine, quiz page, Style); each adds a floating list to the page.
   // One opened from a button in the pad is moved straight back into the pad, just below that button.
