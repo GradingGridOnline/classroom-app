@@ -82,6 +82,9 @@
     CM.items.forEach((it) => { if (it.lessonN && !it.lessonId) { const l = c.lessons.find((x) => x.n === it.lessonN); if (l) { it.lessonId = l.id; changed = true; } } });
     return changed;
   }
+  /** A lesson's date as used (labels, units, slides, Attendance): none while lessons are "Numbered only" — the dates
+   *  stay saved and come back when the lessons are tied to dates again. */
+  const dateOf = (l) => (l && cal().mode !== "number" ? l.date || "" : "");
   function dayLabel(l) { const d = parse(l.date); return d ? `${DAYS[d.getDay()]} ${d.getMonth() + 1}/${d.getDate()}` : "no date"; }
   /** The calendar's unit label (set in Lesson calendar → Labels): a word ("Week", "Unit", …) and a number taken from the
    *  week of the term, the lesson number, or typed per lesson. */
@@ -95,12 +98,12 @@
     if (m === "lesson") return l.n ? String(l.n) : "";
     if (m === "class") { const n = l.n; return n ? String(n) : ""; }
     if (m === "day") { // the nth date with a class (two lessons on one date share a day)
-      if (!l.date) return "";
-      const dates = [...new Set(cal().lessons.map((x) => x.date).filter(Boolean))].sort();
+      if (!dateOf(l)) return "";
+      const dates = [...new Set(cal().lessons.map(dateOf).filter(Boolean))].sort();
       return String(dates.indexOf(l.date) + 1);
     }
     if (m === "manual") return l.unit ? String(l.unit).trim() : "";
-    const w = l.date ? weekOf(l.date) : ""; return w ? String(w) : "";
+    const w = dateOf(l) ? weekOf(l.date) : ""; return w ? String(w) : "";
   }
   const unitLabel = (l) => { const n = unitOf(l); return n ? [unitWord().trim(), n].filter(Boolean).join(" ") : ""; };
   const termName = () => String(cal().termName || "").trim();
@@ -225,7 +228,7 @@
       if (!c.lessons.length) list.appendChild(mk("p", "hint", "No lessons yet. Set the number of classes above (or the dates, and press “Make lessons from these dates”)."));
       const today = ymd(new Date()), byDate = c.mode !== "number" && c.lessons.length && c.lessons.every((x) => parse(x.date));
       c.lessons.forEach((l, k) => {
-        const r = mk("div", "cm-lesson" + (l.date === today ? " today" : ""));
+        const r = mk("div", "cm-lesson" + (dateOf(l) === today ? " today" : ""));
         r.appendChild(mk("div", "cm-ln", c.mode === "date" && parse(l.date) ? dayLabel(l) : `Lesson ${l.n}`));
         const per = l.periodId && window.PeriodsModule ? PeriodsModule.find(l.periodId) : null;
         const wk = mk("div", "cm-lw", unitMode() === "manual" ? "" : [unitLabel(l) !== `Lesson ${l.n}` ? unitLabel(l) : "", per ? per.name : ""].filter(Boolean).join(" · "));
@@ -497,7 +500,7 @@
       if (L.length > MAX) from = Math.max(0, Math.min(L.length - MAX, (cur < 0 ? 0 : cur) - 4));
       const part = L.slice(from, from + MAX);
       const hw = !!ctx.opts.calendar.homework, one = (t) => String(t || "").split("\n").map((x) => x.trim()).filter(Boolean).join(" · ");
-      const rows = [["#", `${unitMode() === "lesson" ? "" : (unitWord().trim() || "Unit") + " · "}Date`, "Class calendar — what we do"].concat(hw ? ["Homework"] : [])].concat(part.map((l) => [String(l.n), [unitMode() !== "lesson" ? unitOf(l) : "", parse(l.date) ? dayLabel(l) : ""].filter(Boolean).join(" · "), clip([l.title, ctx.opts.calendar.goals ? one(l.goals) : ""].filter(Boolean).join(" — "), hw ? 62 : 90)].concat(hw ? [clip(one(l.homework), 48)] : [])));
+      const rows = [["#", `${unitMode() === "lesson" ? "" : (unitWord().trim() || "Unit") + (cal().mode === "number" ? "" : " · ")}${cal().mode === "number" ? "" : "Date"}`, "Class calendar — what we do"].concat(hw ? ["Homework"] : [])].concat(part.map((l) => [String(l.n), [unitMode() !== "lesson" ? unitOf(l) : "", parse(dateOf(l)) ? dayLabel(l) : ""].filter(Boolean).join(" · "), clip([l.title, ctx.opts.calendar.goals ? one(l.goals) : ""].filter(Boolean).join(" — "), hw ? 62 : 90)].concat(hw ? [clip(one(l.homework), 48)] : [])));
       b.table(page, 0, 0, hw ? [44, 128, 344, 204] : [48, 150, 522], rows, cur < 0 ? -1 : cur - from + 1, 405, 13, (HILITES[ctx.opts.calendar.highlight] || HILITES.amber).hex, part.map((l) => !!l.thick));
     },
   };
