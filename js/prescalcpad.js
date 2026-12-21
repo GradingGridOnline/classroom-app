@@ -444,26 +444,15 @@
 .pcp-host .pcp-sec .pres-section .pres-section > .pres-section-head { padding:5px 10px !important; border-radius:4px; border:0 !important; }
 .pcp-host .pcp-ptitle { display:block; white-space:normal !important; overflow:visible !important; text-overflow:clip !important; overflow-wrap:anywhere; }
 .pcp-host .pcp-prow { cursor:pointer; }
-/* Tron: the picked project is a block of Tron orange (75% solid) with dark lettering, so it stands out */
-[data-theme="tron-legacy"] .pcp-host .cmq-card > .cmq-entry.on { --pk-ink:#0a1a2b;
-  background:linear-gradient(180deg, rgba(255,140,20,.94), rgba(240,100,0,.9)) !important; border-left-color:#fff2d0 !important;
-  box-shadow:0 0 0 1px #ffc266, 0 0 14px 2px rgba(255,160,40,.9), 0 0 38px 8px rgba(255,140,26,.55), inset 0 0 18px rgba(255,200,120,.35);
-  animation:pk-glow 2.4s ease-in-out infinite; position:relative; z-index:1; }
-@keyframes pk-glow { 50% { box-shadow:0 0 0 1px #ffd28a, 0 0 20px 4px rgba(255,170,50,1), 0 0 52px 12px rgba(255,140,26,.7), inset 0 0 22px rgba(255,210,140,.45); } }
-@media (prefers-reduced-motion: reduce) { [data-theme="tron-legacy"] .pcp-host .cmq-card > .cmq-entry.on { animation:none; } }
+/* Tron: the picked project glows like the picked quiz (Quiz Bank) — a glowing neon orange light bar on the side shining into a darker orange glass sheet */
+[data-theme="tron-legacy"] .pcp-host .cmq-card > .cmq-entry.on { position:relative; border-left-color:#ff9a2e !important; background:linear-gradient(90deg, rgba(150,62,0,.62), rgba(110,42,0,.42) 45%, rgba(70,26,0,.30)) !important; box-shadow:inset 0 0 0 1px rgba(255,140,20,.28), 0 0 18px rgba(255,120,0,.18); }
+[data-theme="tron-legacy"] .pcp-host .cmq-card > .cmq-entry.on::before { content:""; position:absolute; left:-4px; top:0; bottom:0; width:4px; background:#ffb15a; box-shadow:0 0 6px 1px #ff8c1a, 0 0 16px 3px rgba(255,120,0,.85), 0 0 32px 6px rgba(255,100,0,.45), 14px 0 26px 2px rgba(255,130,20,.35); animation:cmq-bar-glow 2.6s ease-in-out infinite; pointer-events:none; z-index:2; }
+@keyframes cmq-bar-glow { 50% { box-shadow:0 0 8px 2px #ff9a2e, 0 0 22px 5px rgba(255,130,0,.95), 0 0 40px 9px rgba(255,100,0,.5), 16px 0 30px 3px rgba(255,140,30,.42); } }
+@media (prefers-reduced-motion: reduce) { [data-theme="tron-legacy"] .pcp-host .cmq-card > .cmq-entry.on::before { animation:none; } }
 [data-theme="tron-legacy"] .pcp-host .cmq-card:has(> .cmq-entry.on) { overflow:visible !important; }
 [data-theme="tron-legacy"] .pcp-host .cmq-entry.on .pcp-prow.on { background:transparent !important; box-shadow:none !important; border-color:transparent !important; }
 [data-theme="tron-legacy"] .pcp-host .cmq-entry.on .pcp-prow.on::before, [data-theme="tron-legacy"] .pcp-host .cmq-entry.on .pcp-prow.on::after { display:none !important; }
-[data-theme="tron-legacy"] .pcp-host .cmq-entry.on .pcp-prow .jr-pad-t { color:var(--pk-ink) !important; text-shadow:none !important; }
-[data-theme="tron-legacy"] .pcp-host .cmq-entry.on .pcp-prow .jr-pad-n { color:#22303f !important; text-shadow:none !important; }
-[data-theme="tron-legacy"] .pcp-host .cmq-entry.on .pcp-prow .jr-pad-s { color:#1d2b3a !important; text-shadow:none !important; }
-[data-theme="tron-legacy"] .pcp-host .cmq-entry.on .pcp-prow .jr-pad-d { background:var(--pk-ink) !important; color:#ffe14d !important; border-color:var(--pk-ink) !important; text-shadow:none !important; }
-[data-theme="tron-legacy"] .pcp-host .cmq-entry.on .pcp-prow .cmq-qr { color:var(--pk-ink) !important; text-shadow:none !important; }
-[data-theme="tron-legacy"] .pcp-host .cmq-entry.on .cmq-manage-row { background:transparent !important; border-color:rgba(10,26,43,.25) !important; }
-[data-theme="tron-legacy"] .pcp-host .cmq-entry.on .cmq-manage-row .btn { background:rgba(10,26,43,.12) !important; color:var(--pk-ink) !important; border-color:var(--pk-ink) !important; box-shadow:none !important; text-shadow:none !important; }
-[data-theme="tron-legacy"] .pcp-host .cmq-entry.on .cmq-manage-row .btn:hover { background:var(--pk-ink) !important; color:#ffe14d !important; }
-[data-theme="tron-legacy"] .pcp-host .cmq-entry.on .cmq-manage-row .btn.cmq-danger { color:#7a0d0d !important; border-color:#7a0d0d !important; }
-[data-theme="tron-legacy"] .pcp-host .cmq-entry.on .cmq-manage-row .btn.cmq-danger:hover { background:#7a0d0d !important; color:#fff !important; }
+[data-theme="tron-legacy"] .pcp-host .cmq-entry.on > .cmq-manage-row { background:transparent !important; }
 [data-theme="tron-legacy"] .pcp-host .cmq-entry.on > .cmq-tabs { background:#07131d; } /* the section tabs keep their own colours */
 .pcp-host .pcp-backbtn { margin-left:auto; }
 .pcp-host .pcp-cat { position:sticky; top:0; z-index:1; display:flex; gap:8px; padding:6px 12px; border-bottom:1px solid var(--line); background:var(--paper); font-size:.78rem; font-weight:700; }
