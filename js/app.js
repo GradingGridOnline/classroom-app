@@ -2683,10 +2683,10 @@ function renderAttendanceSettings() {
       : "Not linked: set the classes and their dates here yourself. Linking gives one class per lesson in the Lesson calendar (attendance already taken is kept).";
     const lab2 = document.createElement("label"); lab2.textContent = "Classes shown as ";
     const sel = document.createElement("select");
-    [["number", "Numbers only"], ["date", "Dates"], ["both", "Numbers and dates"]].forEach(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.appendChild(o); });
+    [["number", "Numbers only (no dates)"], ["date", "Dates only"], ["both", "Numbers and dates"]].forEach(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.appendChild(o); });
     sel.value = AttendanceModule.settings.classLabels || "both"; sel.disabled = calLinked;
     if (calLinked) sel.title = "Follows the Lesson calendar's “Lessons are” setting";
-    sel.addEventListener("change", async () => { AttendanceModule.settings.classLabels = sel.value; await saveAttendanceThen(); renderAttendance(); });
+    sel.addEventListener("change", async () => { AttendanceModule.settings.classLabels = sel.value; await saveAttendanceThen(); renderAttendance(); renderAttendanceSettings(); });
     lab2.appendChild(sel);
     box.append(lab, n);
     if (!calLinked) box.appendChild(lab2); // linked: numbers / dates follow the Lesson calendar
@@ -2737,7 +2737,7 @@ function renderAttendanceSettings() {
   termHint.textContent = "Sets how many class-session columns appear in the table.";
   termRow.append(termInput, termHint);
   termWrap.appendChild(termRow);
-  if (!calLinked) termWrap.appendChild(buildClassSchedule()); // linked: the dates come from the Lesson calendar
+  if (!calLinked && AttendanceModule.settings.classLabels !== "number") termWrap.appendChild(buildClassSchedule()); // linked: dates come from the Lesson calendar; numbers only: no dates
   if (!calLinked) el.attendanceSettingsBody.appendChild(termWrap); // linked: classes and dates are set in the Lesson calendar
 
   // ----- Edit mode: absence color limit -----
