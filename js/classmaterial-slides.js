@@ -966,6 +966,7 @@ body.cs-popwin #cm-setup .cs-win { width:100vw; height:100vh; border:0; border-r
         tp.addEventListener("change", () => { st.tpl = tp.value; draw(); }); left.appendChild(f("Start from", tp));
       }
       if (st.tpl !== "basic") return;
+      left.appendChild(mk("p", "hint cs-split", "GGO makes and keeps up to date the cover and the slides tied to your schedule and scores (goals, seating, calendar, QR forms). Your lesson content goes on your own slides in Google Slides — GGO never changes them."));
       const sty = mk("select"); Object.entries(STYLES).forEach(([k, v]) => sty.appendChild(opt(k, v.label))); sty.value = O.style;
       sty.addEventListener("change", () => { O.style = sty.value; if (!coverSet(O)[O.title.variant]) O.title.variant = Object.keys(coverSet(O))[0]; draw(); });
       left.appendChild(f("Style", sty));
