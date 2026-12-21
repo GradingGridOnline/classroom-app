@@ -2062,6 +2062,13 @@ el.saveAttendanceBtn.addEventListener("click", async () => {
 
 function renderAttendance() {
   el.attendanceTable.innerHTML = "";
+  { // linked to the Lesson calendar: a note above the table
+    let bar = document.getElementById("att-callink-bar");
+    const on = !!(AttendanceModule.settings && AttendanceModule.settings.calendarLink);
+    const wrapEl = el.attendanceTable.closest(".table-wrap, .attendance-table-wrap") || el.attendanceTable;
+    if (on && !bar) { bar = document.createElement("p"); bar.id = "att-callink-bar"; bar.className = "hint"; bar.style.cssText = "margin:0 0 8px;font-weight:600"; wrapEl.parentNode.insertBefore(bar, wrapEl); }
+    if (bar) { bar.hidden = !on; bar.textContent = "🔗 This course's classes and their dates follow Class Material → Lesson calendar. Change them there."; }
+  }
 
   const thead = document.createElement("thead");
   thead.appendChild(buildAttendanceHeaderRow());
@@ -2108,6 +2115,7 @@ function buildAttendanceHeaderRow() {
     dateInput.type = "date";
     dateInput.className = "session-date-input";
     dateInput.value = session.date || "";
+    if (AttendanceModule.settings.calendarLink) { dateInput.disabled = true; dateInput.title = "Set in Class Material → Lesson calendar"; }
     dateInput.addEventListener("change", async () => {
       AttendanceModule.setSessionDate(session.id, dateInput.value);
       await saveAttendanceThen();
@@ -2649,6 +2657,13 @@ function buildClassSchedule() {
 
 function renderAttendanceSettings() {
   el.attendanceSettingsBody.innerHTML = "";
+  const calLinked = !!AttendanceModule.settings.calendarLink;
+  if (calLinked) { // the Lesson calendar leads: classes and dates are set there
+    const n = document.createElement("p");
+    n.className = "hint att-callink";
+    n.textContent = "🔗 Linked to Class Material → Lesson calendar: the number of classes and their dates are set there (one class per lesson). To edit them here, unlink it in the Lesson calendar.";
+    el.attendanceSettingsBody.appendChild(n);
+  }
 
   if (!attendanceSettingsEditing) {
     const lines = [
@@ -2685,6 +2700,7 @@ function renderAttendanceSettings() {
   termInput.type = "text";
   termInput.inputMode = "numeric";
   termInput.value = AttendanceModule.settings.termClassCount;
+  termInput.disabled = calLinked; if (calLinked) termInput.title = "Set in Class Material → Lesson calendar";
   termInput.addEventListener("change", async () => {
     AttendanceModule.setTermClassCount(termInput.value);
     await saveAttendanceThen(renderAttendance);
@@ -2693,7 +2709,7 @@ function renderAttendanceSettings() {
   termHint.textContent = "Sets how many class-session columns appear in the table.";
   termRow.append(termInput, termHint);
   termWrap.appendChild(termRow);
-  termWrap.appendChild(buildClassSchedule());
+  if (!calLinked) termWrap.appendChild(buildClassSchedule()); // linked: the dates come from the Lesson calendar
   el.attendanceSettingsBody.appendChild(termWrap);
 
   // ----- Edit mode: absence color limit -----

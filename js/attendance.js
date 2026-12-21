@@ -92,6 +92,7 @@ const AttendanceModule = {
         termClassCount:
           typeof saved.termClassCount === "number" ? saved.termClassCount : this.sessions.length,
         absenceLimit: typeof saved.absenceLimit === "number" ? saved.absenceLimit : null,
+        calendarLink: !!saved.calendarLink, // Class Material → Lesson calendar sets the classes and their dates (js/classmaterial-slides.js)
         exportTemplate: saved.exportTemplate || null,
         schedule: saved.schedule && typeof saved.schedule === "object" ? saved.schedule : null,
         // labels for your own codes (older files kept them as "paper codes" meanings)

@@ -18,7 +18,12 @@
       const c = window.CoursesModule && CoursesModule.find ? CoursesModule.find(CM.courseId) : null;
       CM.calendar = { start: "", end: "", weekdays: c && c.weekday >= 0 && c.weekday !== null ? [c.weekday] : [], skip: [], lessons: [] };
     }
-    return CM.calendar;
+    const k = CM.calendar;
+    // the calendar leads: lessons are numbered, dated, or both (mode), and Attendance can follow it (attLink).
+    // Older calendars that followed Attendance's classes become linked the other way round (the calendar leads).
+    if (!k.mode) k.mode = k.lessons.some((l) => l.date) ? "both" : "number";
+    if (k.follow !== "manual") { if (k.lessons.some((l) => l.sessionId)) k.attLink = true; k.follow = "manual"; }
+    return k;
   }
   /** Week number counted from the week (Mon–Sun) that contains the term start. */
   function weekOf(dateStr) {
@@ -27,39 +32,39 @@
     return Math.floor((d - mon) / 604800000) + 1;
   }
   const sortLessons = () => {
-    const L = cal().lessons, linked = L.some((l) => l.sessionId);
-    // lessons made without dates keep the order you gave them (dates can come later); once every lesson has a date they go by date
-    if (linked) L.sort((a, b) => (a.sessionId ? a.sn : 1e6) - (b.sessionId ? b.sn : 1e6) || (a.date || "9999").localeCompare(b.date || "9999"));
-    else if (L.every((l) => parse(l.date))) L.sort((a, b) => a.date.localeCompare(b.date));
-    L.forEach((l, i) => { l.n = l.sessionId ? l.sn : i + 1; });
+    const c = cal(), L = c.lessons;
+    // lessons keep the order you gave them; when they're tied to dates and every lesson has one, they go by date
+    if (c.mode !== "number" && L.length && L.every((l) => parse(l.date))) L.sort((a, b) => a.date.localeCompare(b.date));
+    L.forEach((l, i) => { l.n = i + 1; });
   };
-  const follows = () => cal().follow !== "manual"; // the Lesson calendar follows Attendance's classes unless set by hand
-  const linked = () => follows() && cal().lessons.some((l) => l.sessionId);
-  /** Makes the calendar follow the Attendance module: one lesson per attendance class meeting. Content you wrote is kept. */
-  async function syncAttendance() {
-    if (!follows()) return false;
-    let sessions = null;
-    if (window.AttendanceModule && AttendanceModule.currentCourseId === CM.courseId && Array.isArray(AttendanceModule.sessions)) sessions = AttendanceModule.sessions;
-    else { try { const d = await storage.loadFile(`attendance-${CM.courseId}.json`); if (d && Array.isArray(d.sessions)) sessions = d.sessions; } catch (e) {} }
-    if (!sessions || !sessions.length) return false;
-    const c = cal(), before = JSON.stringify(c.lessons);
-    const bySession = new Map(c.lessons.filter((l) => l.sessionId).map((l) => [l.sessionId, l]));
-    const loose = c.lessons.filter((l) => !l.sessionId), used = new Set();
-    const out = sessions.slice().sort((a, b) => (a.number || 0) - (b.number || 0)).map((ss, i) => {
-      let l = bySession.get(ss.id);
-      if (!l) { // first time: adopt a lesson already planned for that date (or at that position), so nothing written is lost
-        l = loose.find((x) => !used.has(x) && ss.date && x.date === ss.date);
-        if (!l && loose[i] && !used.has(loose[i])) l = loose[i];
-        if (l) used.add(l);
-      }
-      if (!l) l = { id: uid(), title: "", goals: "", materials: "", homework: "" };
-      l.sessionId = ss.id; l.sn = ss.number || i + 1; l.dateFromAttendance = !!ss.date; if (ss.date) l.date = ss.date; else if (l.date === undefined) l.date = "";
-      if (ss.periodId) l.periodId = ss.periodId; else delete l.periodId;
-      return l;
-    });
-    const keep = loose.filter((x) => !used.has(x) && (x.title || x.goals || x.materials || x.homework)); // planned lessons with no matching class stay at the end
-    c.lessons = [...out, ...keep]; sortLessons(); applyPlanned();
-    return JSON.stringify(c.lessons) !== before;
+  const follows = () => false; // (the calendar no longer follows Attendance: Attendance can follow the calendar)
+  const linked = () => !!cal().attLink;
+  async function syncAttendance() { return false; }
+  /** Attendance follows the calendar (when linked): one class per lesson, in the lessons' order, with their dates.
+   *  A lesson keeps its class (and so its attendance records) when lessons move; a deleted lesson's class goes. */
+  async function pushAttendance() {
+    const c = cal(); if (!c.attLink || !CM.courseId) return;
+    const A = window.AttendanceModule, live = !!(A && A.currentCourseId === CM.courseId && Array.isArray(A.sessions));
+    let d = null;
+    if (live) d = A; else { try { d = await storage.loadFile(`attendance-${CM.courseId}.json`); } catch (e) {} d = d || { sessions: [], records: {}, notes: {}, settings: {} }; }
+    d.sessions = Array.isArray(d.sessions) ? d.sessions : []; d.records = d.records || {}; d.settings = d.settings || {};
+    const byId = new Map(d.sessions.map((x) => [x.id, x])), claimed = new Set();
+    const out = c.lessons.map((l) => { const x = l.sessionId && byId.get(l.sessionId); if (x && !claimed.has(x)) { claimed.add(x); return x; } return null; });
+    const free = d.sessions.filter((x) => !claimed.has(x));
+    out.forEach((x, i) => { if (!x) { x = free.shift() || { id: `session-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, number: 0, date: "" }; out[i] = x; } });
+    free.forEach((x) => Object.keys(d.records).forEach((key) => { if (key.endsWith(`|${x.id}`)) delete d.records[key]; })); // classes of deleted lessons
+    out.forEach((x, i) => { const l = c.lessons[i]; l.sessionId = x.id; delete l.sn; delete l.dateFromAttendance; x.number = i + 1; x.date = c.mode !== "number" && parse(l.date) ? l.date : ""; });
+    d.sessions = out;
+    d.settings.termClassCount = out.length; d.settings.schedule = null; d.settings.calendarLink = true;
+    if (live) await A.save(); else await storage.saveFile(`attendance-${CM.courseId}.json`, d);
+  }
+  let pushT = null;
+  const pushSoon = () => { if (!cal().attLink) return; clearTimeout(pushT); pushT = setTimeout(() => pushAttendance().then(() => CM.save()).catch((e) => CMX.say(e.message)), 900); };
+  /** Unlinks: Attendance's classes and dates are its own again. */
+  async function unlinkAttendance() {
+    const A = window.AttendanceModule;
+    if (A && A.currentCourseId === CM.courseId && A.settings) { A.settings.calendarLink = false; await A.save(); }
+    else { try { const d = await storage.loadFile(`attendance-${CM.courseId}.json`); if (d && d.settings) { d.settings.calendarLink = false; await storage.saveFile(`attendance-${CM.courseId}.json`, d); } } catch (e) {} }
   }
   const lessonById = (id) => cal().lessons.find((l) => l.id === id);
   /** A template's lesson plans (calendar.planned, by lesson number) fill this course's own lessons — only what's empty,
@@ -88,7 +93,7 @@
     if (!l) return "";
     const m = unitMode();
     if (m === "lesson") return l.n ? String(l.n) : "";
-    if (m === "class") { const n = l.sessionId ? l.sn : l.n; return n ? String(n) : ""; }
+    if (m === "class") { const n = l.n; return n ? String(n) : ""; }
     if (m === "day") { // the nth date with a class (two lessons on one date share a day)
       if (!l.date) return "";
       const dates = [...new Set(cal().lessons.map((x) => x.date).filter(Boolean))].sort();
@@ -99,134 +104,154 @@
   }
   const unitLabel = (l) => { const n = unitOf(l); return n ? [unitWord().trim(), n].filter(Boolean).join(" ") : ""; };
   const termName = () => String(cal().termName || "").trim();
-  const lessonLabel = (l) => [`Lesson ${l.n}`, unitMode() !== "lesson" && unitLabel(l) !== `Lesson ${l.n}` ? unitLabel(l) : "", parse(l.date) ? dayLabel(l) : ""].filter(Boolean).join(" · ");
+  const lessonLabel = (l) => { // numbered, dated or both (Lesson calendar → Settings → Lessons are)
+    const m = cal().mode, d = parse(l.date) && m !== "number" ? dayLabel(l) : "";
+    return [m !== "date" || !d ? `Lesson ${l.n}` : "", unitMode() !== "lesson" && unitLabel(l) !== `Lesson ${l.n}` ? unitLabel(l) : "", d].filter(Boolean).join(" · ");
+  };
   /** Makes a lesson for every meeting date in the term (keeps what you already wrote for dates that still exist). */
   function generate() {
     const c = cal(), s = parse(c.start), e = parse(c.end);
     if (!s || !e || e < s) throw new Error("Set the term start and end dates first.");
     if (!c.weekdays.length) throw new Error("Tick at least one meeting weekday.");
     if ((e - s) / 86400000 > 400) throw new Error("A term can be at most about 13 months.");
-    const have = new Map(c.lessons.filter((l) => l.date).map((l) => [l.date, l])), out = [];
-    const undated = c.lessons.filter((l) => !parse(l.date)); // lessons made without dates get the meeting dates, in their order
-    for (let d = new Date(s); d <= e; d.setDate(d.getDate() + 1)) {
-      const k = ymd(d); if (!c.weekdays.includes(d.getDay()) || c.skip.includes(k)) continue;
-      out.push(have.get(k) || (undated.length ? Object.assign(undated.shift(), { date: k }) : { id: uid(), n: 0, date: k, title: "", goals: "", materials: "", homework: "" }));
-    }
-    const extra = c.lessons.filter((l) => !out.includes(l) && parse(l.date) && !(c.weekdays.includes(parse(l.date).getDay())) && (l.title || l.goals)); // manual lessons with content survive
-    c.lessons = [...out, ...extra, ...undated]; sortLessons(); applyPlanned(); // more lessons than dates: the rest stay undated, at the end
+    const dates = [];
+    for (let d = new Date(s); d <= e; d.setDate(d.getDate() + 1)) { const k = ymd(d); if (c.weekdays.includes(d.getDay()) && !(c.skip || []).includes(k)) dates.push(k); }
+    const meet = new Set(dates), have = new Map(c.lessons.filter((l) => meet.has(l.date)).map((l) => [l.date, l]));
+    const extra = c.lessons.filter((l) => !meet.has(l.date) && parse(l.date) && (l.title || l.goals)); // a lesson with content on another day keeps its date
+    const rest = c.lessons.filter((l) => !meet.has(l.date) && !extra.includes(l)); // the others get the free meeting dates, in their order (none is dropped)
+    const had = c.lessons.length > 0; // the number of classes is set: the dates go on those lessons (no new ones); none yet: one lesson per date
+    const out = dates.map((k) => have.get(k) || (rest.length ? Object.assign(rest.shift(), { date: k }) : had ? null : { id: uid(), n: 0, date: k, title: "", goals: "", materials: "", homework: "" })).filter(Boolean);
+    rest.forEach((l) => { l.date = ""; });
+    c.lessons = [...out, ...extra, ...rest]; sortLessons(); applyPlanned(); // more lessons than dates: the rest stay undated, at the end
   }
   let saveT = null;
   const saveSoon = () => { clearTimeout(saveT); saveT = setTimeout(() => CM.save().catch((e) => CMX.say(e.message)), 700); };
 
   // ---------- the calendar screen ----------
-  let syncing = false;
+  // 1 Settings (labels, number of classes, how lessons are known: numbers, dates or both) → 2 Dates (when tied to
+  // dates) → 3 Attendance (link: Attendance follows this calendar) → the lessons.
+  const blank = () => ({ id: uid(), n: 0, date: "", title: "", goals: "", materials: "", homework: "" });
+  const hasContent = (l) => !!(String(l.title || "").trim() || String(l.goals || "").trim() || String(l.materials || "").trim() || String(l.homework || "").trim());
   function renderCalendar(host) {
     const c = cal();
-    if (!syncing) { syncing = true; syncAttendance().then((changed) => { syncing = false; if (changed) { saveSoon(); CMX.render(); } }, () => { syncing = false; }); }
     if (applyPlanned()) saveSoon();
-    // Lessons: follow Attendance's classes, or set by hand here
-    const fw = mk("div", "cm-row cm-setup cm-follow");
-    const fs = mk("select");
-    [["attendance", "Follow the Attendance calendar (one lesson per class)"], ["manual", "Set by hand here"]].forEach(([k, v]) => { const o = mk("option", "", v); o.value = k; fs.appendChild(o); });
-    fs.value = follows() ? "attendance" : "manual";
-    fs.addEventListener("change", async () => {
-      if (fs.value === "manual") {
-        c.follow = "manual";
-        c.lessons.forEach((l) => { delete l.sessionId; delete l.sn; delete l.dateFromAttendance; delete l.periodId; }); // dates stay; now editable
-        sortLessons();
-      } else {
-        delete c.follow;
-        try { await syncAttendance(); } catch (e) {}
-      }
-      saveSoon(); CMX.render();
-    });
-    const fl = mk("label", "", "Lessons"); fl.style.cssText = "display:flex;flex-direction:column;font-size:.78rem;gap:2px"; fl.appendChild(fs); fw.appendChild(fl);
-    host.appendChild(fw);
-    host.appendChild(mk("p", "hint", follows() && !linked() ? "Following Attendance, but it has no classes yet: set the number of classes (and their dates) in Attendance → Settings — or make lessons from term dates below." : linked() ? "This calendar follows the Attendance module: one lesson for each class meeting there. Change the number of classes or the dates in Attendance; plan each lesson here." : "Plan each lesson here. Slideshows tied to a lesson show it highlighted on their Calendar slide."));
-    const setup = mk("div", "cm-row cm-setup");
-    const field = (label, el) => { const l = mk(el.tagName === "DIV" ? "div" : "label", "", label); l.style.cssText = "display:flex;flex-direction:column;font-size:.78rem;gap:2px"; l.appendChild(el); setup.appendChild(l); return el; };
-    const date = (k) => { const i = mk("input"); i.type = "date"; i.value = c[k]; i.addEventListener("change", () => { c[k] = i.value; saveSoon(); }); return i; };
-    field("Term starts", date("start")); field("Term ends", date("end"));
-    const wd = mk("div"); wd.style.cssText = "display:flex;gap:8px;flex-wrap:wrap";
-    DAYS.forEach((n, i) => { const l = mk("label", "", ""); const cb = mk("input"); cb.type = "checkbox"; cb.checked = c.weekdays.includes(i); l.append(cb, " " + n); cb.addEventListener("change", () => { c.weekdays = DAYS.map((_, k) => k).filter((k) => (k === i ? cb.checked : c.weekdays.includes(k))); saveSoon(); }); wd.appendChild(l); });
-    field("Meets on", wd);
-    const sk = mk("textarea"); sk.rows = 2; sk.placeholder = "e.g. 2026-11-03, 2026-12-29"; sk.value = c.skip.join(", ");
-    sk.addEventListener("change", () => { c.skip = sk.value.split(/[\s,;]+/).filter((x) => parse(x)); saveSoon(); });
-    field("No class on (dates)", sk);
-    const undatedN = c.lessons.filter((l) => !parse(l.date)).length;
-    setup.appendChild(btn(undatedN ? `Give the ${undatedN} lesson${undatedN === 1 ? "" : "s"} without a date these dates` : "Make lessons from these dates", "btn btn-primary btn-small", () => {
-      try { if (c.lessons.length && !confirm(undatedN ? "Give the lessons without a date the meeting dates, in order? Lessons that already have a date keep it (and what you wrote)." : "Rebuild the lesson list from these dates? Lessons you wrote on dates that still meet are kept.")) return; generate(); saveSoon(); CMX.render(); } catch (e) { CMX.say(e.message); }
-    }));
-    if (!linked()) host.appendChild(setup);
-    // lessons first, dates later: make a number of lessons with no dates
-    if (!linked()) {
-      const nd = mk("div", "cm-row cm-setup");
-      const num = mk("input"); num.type = "number"; num.min = "1"; num.max = "60"; num.value = "15"; num.style.width = "80px";
-      const nl = mk("label", "", "Lessons without dates"); nl.style.cssText = "display:flex;flex-direction:column;font-size:.78rem;gap:2px"; nl.appendChild(num); nd.appendChild(nl);
-      nd.appendChild(btn("+ Add these lessons (dates later)", "btn btn-ghost btn-small", () => {
-        const n = Math.max(1, Math.min(60, Math.round(Number(num.value) || 0)));
-        c.follow = "manual"; c.lessons.forEach((l) => { delete l.sessionId; delete l.sn; delete l.dateFromAttendance; delete l.periodId; });
-        for (let i = 0; i < n; i++) c.lessons.push({ id: uid(), n: 0, date: "", title: "", goals: "", materials: "", homework: "" });
-        sortLessons(); saveSoon(); CMX.render();
-      }));
-      nd.appendChild(mk("span", "hint", "Plan the lessons now; give them dates later (type a date on each, or fill the term dates above and press the button)."));
-      host.appendChild(nd);
-    }
-    // Labels used on slides (cover: term name + unit label; calendar slide; lesson lists)
-    const lab = mk("div", "cm-row cm-setup cm-labels");
-    const lf = (label, el, hint) => { const l = mk("label", "", label); l.style.cssText = "display:flex;flex-direction:column;font-size:.78rem;gap:2px"; l.appendChild(el); if (hint) l.title = hint; lab.appendChild(l); return el; };
+    const changed = () => { sortLessons(); saveSoon(); pushSoon(); CMX.render(); };
+    const sec = (num, title, note) => { const b = mk("div", "cm-calsec"); const h = mk("h4", "cm-calh"); h.append(mk("span", "cm-calnum", String(num)), document.createTextNode(title)); b.appendChild(h); if (note) b.appendChild(mk("p", "hint", note)); host.appendChild(b); return b; };
+    const row = (box) => { const r = mk("div", "cm-row cm-setup"); box.appendChild(r); return r; };
+    const fld = (r, label, el, hint) => { const l = mk("label", "", label); l.style.cssText = "display:flex;flex-direction:column;font-size:.78rem;gap:2px"; l.appendChild(el); if (hint) l.title = hint; r.appendChild(l); return el; };
+
+    // ----- 1 Settings -----
+    const s1 = sec(1, "Settings");
+    const r1 = row(s1);
     const tn = mk("input"); tn.type = "text"; tn.placeholder = "e.g. Semester 2"; tn.value = c.termName || "";
     tn.addEventListener("input", () => { c.termName = tn.value; saveSoon(); });
-    lf("Term name", tn, "Shown at the top of the “Week + picture” cover");
+    fld(r1, "Semester / term name", tn, "Shown at the top of the “Week + picture” cover");
     const uw = mk("input"); uw.type = "text"; uw.placeholder = "Week"; uw.value = unitWord(); uw.setAttribute("list", "cm-unit-words"); uw.style.width = "110px";
     const dl = mk("datalist"); dl.id = "cm-unit-words"; ["Week", "Unit", "Lesson", "Class", "Chapter", "Day"].forEach((w) => { const o = mk("option"); o.value = w; dl.appendChild(o); });
-    uw.addEventListener("input", () => { c.unitWord = uw.value; saveSoon(); draw(); });
-    lf("Unit label", uw, "The word before the number, e.g. Week 7 or Unit 3").after(dl);
+    uw.addEventListener("input", () => { c.unitWord = uw.value; saveSoon(); drawList(); });
+    fld(r1, "Unit label", uw, "The word before the number, e.g. Week 7 or Unit 3").after(dl);
     const um = mk("select"); Object.entries(UNIT_MODES).forEach(([k, v]) => { const o = mk("option", "", v); o.value = k; um.appendChild(o); }); um.value = unitMode();
     um.addEventListener("change", () => {
       const was = unitWord().trim();
       c.unitMode = um.value;
       if (UNIT_WORDS[um.value] && (!was || Object.values(UNIT_WORDS).includes(was))) { c.unitWord = UNIT_WORDS[um.value]; uw.value = c.unitWord; } // the word follows unless you typed your own
-      saveSoon(); draw();
+      saveSoon(); drawList();
     });
-    lf("Label by", um);
-    host.appendChild(lab);
-    host.appendChild(mk("span", "result cm-note", ""));
+    fld(r1, "Label by", um);
+    const r2 = row(s1);
+    const cnt = mk("input"); cnt.type = "number"; cnt.min = "0"; cnt.max = "100"; cnt.value = String(c.lessons.length); cnt.style.width = "90px";
+    cnt.addEventListener("change", () => {
+      const n = Math.max(0, Math.min(100, Math.round(Number(cnt.value) || 0)));
+      if (n < c.lessons.length) {
+        const gone = c.lessons.slice(n), full = gone.filter(hasContent).length;
+        if (!confirm(`Remove the last ${gone.length} lesson${gone.length === 1 ? "" : "s"}${full ? ` (${full} with something written in ${full === 1 ? "it" : "them"})` : ""}?${c.attLink ? " Their classes in Attendance (and attendance taken in them) go too." : ""}`)) { cnt.value = String(c.lessons.length); return; }
+        const ids = new Set(gone.map((l) => l.id)); c.lessons = c.lessons.slice(0, n); CM.items.forEach((it) => { if (ids.has(it.lessonId)) it.lessonId = null; });
+      } else while (c.lessons.length < n) c.lessons.push(blank());
+      changed();
+    });
+    fld(r2, "Number of classes", cnt, "How many lessons the term has (more can be added below)");
+    const md = mk("select"); [["number", "Numbered only (Lesson 1, 2, 3…)"], ["date", "Tied to a date only (Mon 4/7…)"], ["both", "Numbered and dated (Lesson 1 · Mon 4/7)"]].forEach(([k, v]) => { const o = mk("option", "", v); o.value = k; md.appendChild(o); }); md.value = c.mode;
+    md.addEventListener("change", () => { c.mode = md.value; changed(); });
+    fld(r2, "Lessons are", md);
 
-    const list = mk("div"); host.appendChild(list);
-    const draw = () => {
+    // ----- 2 Dates (tied to dates) -----
+    if (c.mode !== "number") {
+      const s2 = sec(2, "Dates", "The term's meeting days give the lessons their dates, in order (lessons without a date get the next ones). With no lessons yet, it makes one lesson per meeting date. You can also type a date on any lesson below.");
+      const r3 = row(s2);
+      const date = (k) => { const x = mk("input"); x.type = "date"; x.value = c[k] || ""; x.addEventListener("change", () => { c[k] = x.value; saveSoon(); }); return x; };
+      fld(r3, "Term starts", date("start")); fld(r3, "Term ends", date("end"));
+      const wd = mk("div"); wd.style.cssText = "display:flex;gap:8px;flex-wrap:wrap";
+      DAYS.forEach((n, i) => { const l = mk("label", "", ""); const cb = mk("input"); cb.type = "checkbox"; cb.checked = c.weekdays.includes(i); l.append(cb, " " + n); cb.addEventListener("change", () => { c.weekdays = DAYS.map((_, k) => k).filter((k) => (k === i ? cb.checked : c.weekdays.includes(k))); saveSoon(); }); wd.appendChild(l); });
+      const wl = mk("div", "", "Meets on"); wl.style.cssText = "display:flex;flex-direction:column;font-size:.78rem;gap:2px"; wl.appendChild(wd); r3.appendChild(wl);
+      const sk = mk("textarea"); sk.rows = 2; sk.placeholder = "e.g. 2026-11-03, 2026-12-29"; sk.value = (c.skip || []).join(", ");
+      sk.addEventListener("change", () => { c.skip = sk.value.split(/[\s,;]+/).filter((x) => parse(x)); saveSoon(); });
+      fld(r3, "No class on (dates)", sk);
+      const undatedN = c.lessons.filter((l) => !parse(l.date)).length;
+      r3.appendChild(btn(c.lessons.length ? (undatedN ? `Give the ${undatedN === c.lessons.length ? "" : `${undatedN} `}lessons ${undatedN === c.lessons.length ? "" : "without a date "}these dates` : "Update the dates") : "Make lessons from these dates", "btn btn-primary btn-small", () => {
+        try {
+          if (c.lessons.length && !confirm("Put the meeting dates on the lessons, in order? Lessons that already have a meeting date keep it (and what you wrote); lessons without a date get the next ones.")) return;
+          generate(); changed();
+        } catch (e) { CMX.say(e.message); }
+      }));
+    }
+
+    // ----- 3 Attendance -----
+    const s3 = sec(c.mode !== "number" ? 3 : 2, "Attendance");
+    const al = mk("label", "cm-calchk"), ac = mk("input"); ac.type = "checkbox"; ac.checked = !!c.attLink;
+    al.append(ac, document.createTextNode(" Link with Attendance — Attendance follows this calendar"));
+    ac.addEventListener("change", async () => {
+      if (ac.checked) {
+        // Attendance's classes (and the attendance taken in them) become this calendar's lessons, in order
+        let have = 0;
+        try { const A = window.AttendanceModule; have = A && A.currentCourseId === CM.courseId ? A.sessions.length : (((await storage.loadFile(`attendance-${CM.courseId}.json`)) || {}).sessions || []).length; } catch (e) {}
+        if (have > c.lessons.length) { if (!confirm(`Attendance has ${have} classes and this calendar ${c.lessons.length} lessons: ${have - c.lessons.length} empty lesson${have - c.lessons.length === 1 ? "" : "s"} will be added so no class (or its attendance) is lost.`)) { ac.checked = false; return; } while (c.lessons.length < have) c.lessons.push(blank()); }
+        c.attLink = true; sortLessons();
+        try { await pushAttendance(); await CM.save(); CMX.say("Linked: Attendance now follows this calendar."); } catch (e) { CMX.say(e.message); }
+      } else {
+        c.attLink = false; await CM.save(); await unlinkAttendance(); CMX.say("Unlinked: Attendance's classes and dates are its own again.");
+      }
+      CMX.render();
+    });
+    s3.appendChild(al);
+    s3.appendChild(mk("p", "hint", c.attLink
+      ? "Linked: Attendance has one class per lesson here, in this order, with these dates. Change the number of classes and the dates here (not in Attendance). Attendance already taken stays with its lesson."
+      : "When linked, Attendance gets one class per lesson, with the lessons' dates, and its classes and dates are edited here instead of in Attendance."));
+
+    // ----- the lessons -----
+    const s4 = sec(c.mode !== "number" ? 4 : 3, "Lessons");
+    const list = mk("div"); s4.appendChild(list);
+    function drawList() {
       list.innerHTML = "";
-      if (!c.lessons.length) { list.appendChild(mk("p", "hint", "No lessons yet. Fill in the term dates above and press “Make lessons”, or make lessons without dates (dates later), or add one by hand.")); }
-      const today = ymd(new Date());
-      c.lessons.forEach((l) => {
-        const row = mk("div", "cm-lesson" + (l.date === today ? " today" : ""));
-        row.appendChild(mk("div", "cm-ln", `Lesson ${l.n}`));
+      if (!c.lessons.length) list.appendChild(mk("p", "hint", "No lessons yet. Set the number of classes above (or the dates, and press “Make lessons from these dates”)."));
+      const today = ymd(new Date()), byDate = c.mode !== "number" && c.lessons.length && c.lessons.every((x) => parse(x.date));
+      c.lessons.forEach((l, k) => {
+        const r = mk("div", "cm-lesson" + (l.date === today ? " today" : ""));
+        r.appendChild(mk("div", "cm-ln", c.mode === "date" && parse(l.date) ? dayLabel(l) : `Lesson ${l.n}`));
         const per = l.periodId && window.PeriodsModule ? PeriodsModule.find(l.periodId) : null;
         const wk = mk("div", "cm-lw", unitMode() === "manual" ? "" : [unitLabel(l) !== `Lesson ${l.n}` ? unitLabel(l) : "", per ? per.name : ""].filter(Boolean).join(" · "));
-        if (unitMode() === "manual") { // the unit number is typed for each lesson
-          const ui = mk("input"); ui.type = "text"; ui.value = l.unit || ""; ui.placeholder = `${unitWord().trim() || "Unit"} #`; ui.style.cssText = "width:100%;margin:0 0 4px";
-          ui.addEventListener("input", () => { l.unit = ui.value; saveSoon(); }); wk.appendChild(ui);
-        }
-        const d = mk("input"); d.type = "date"; d.value = l.date || ""; if (l.sessionId && l.dateFromAttendance) { d.disabled = true; d.title = "Set in Attendance"; }
-        d.addEventListener("change", () => { l.date = d.value; sortLessons(); saveSoon(); CMX.render(); });
-        const left = mk("div"); left.append(wk, d);
+        if (unitMode() === "manual") { const ui = mk("input"); ui.type = "text"; ui.value = l.unit || ""; ui.placeholder = `${unitWord().trim() || "Unit"} #`; ui.style.cssText = "width:100%;margin:0 0 4px"; ui.addEventListener("input", () => { l.unit = ui.value; saveSoon(); }); wk.appendChild(ui); }
+        const left = mk("div"); left.appendChild(wk);
+        if (c.mode !== "number") { const d = mk("input"); d.type = "date"; d.value = l.date || ""; d.addEventListener("change", () => { l.date = d.value; changed(); }); left.appendChild(d); }
         const th = mk("label", "", ""); th.style.cssText = "display:flex;gap:6px;align-items:center;font-size:.78rem;margin-top:4px"; const tc = mk("input"); tc.type = "checkbox"; tc.checked = !!l.thick; tc.style.width = "auto";
-        tc.addEventListener("change", () => { l.thick = tc.checked; saveSoon(); }); th.append(tc, "Thick lines in calendar"); left.appendChild(th); row.appendChild(left);
-        const t = (k, ph, tag) => { const i = mk(tag || "input"); if (tag) i.rows = k === "homework" ? 2 : 3; i.placeholder = ph; i.value = l[k]; i.addEventListener("input", () => { l[k] = i.value; saveSoon(); }); return i; };
-        const mid = mk("div"); mid.append(t("title", "Lesson title / topic"), t("goals", "Goals — one per line", "textarea")); row.appendChild(mid);
-        const right = mk("div"); right.append(t("materials", "Materials"), t("homework", "Homework — appears in the calendar slide’s Homework column", "textarea")); row.appendChild(right);
-        if (!l.sessionId && !c.lessons.every((x) => parse(x.date))) { // order by hand until every lesson has a date
-          const k = c.lessons.indexOf(l), mv = (dir) => { const j = k + dir; if (j < 0 || j >= c.lessons.length) return; [c.lessons[k], c.lessons[j]] = [c.lessons[j], c.lessons[k]]; sortLessons(); saveSoon(); CMX.render(); };
-          const ud = mk("div"); ud.style.cssText = "display:flex;flex-direction:column;gap:2px";
-          const up = btn("↑", "btn btn-ghost btn-small", () => mv(-1)), dn = btn("↓", "btn btn-ghost btn-small", () => mv(1)); up.title = "Earlier"; dn.title = "Later";
-          ud.append(up, dn); row.appendChild(ud);
+        tc.addEventListener("change", () => { l.thick = tc.checked; saveSoon(); }); th.append(tc, "Thick lines in calendar"); left.appendChild(th); r.appendChild(left);
+        const t = (key, ph, tag) => { const x = mk(tag || "input"); if (tag) x.rows = key === "homework" ? 2 : 3; x.placeholder = ph; x.value = l[key] || ""; x.addEventListener("input", () => { l[key] = x.value; saveSoon(); }); return x; };
+        const mid = mk("div"); mid.append(t("title", "Lesson title / topic"), t("goals", "Goals — one per line", "textarea")); r.appendChild(mid);
+        const right = mk("div"); right.append(t("materials", "Materials"), t("homework", "Homework — appears in the calendar slide’s Homework column", "textarea")); r.appendChild(right);
+        const ud = mk("div"); ud.style.cssText = "display:flex;flex-direction:column;gap:2px";
+        if (!byDate) { // in order by hand (when they go by date, the dates decide)
+          const mv = (dir) => { const j = k + dir; if (j < 0 || j >= c.lessons.length) return; [c.lessons[k], c.lessons[j]] = [c.lessons[j], c.lessons[k]]; changed(); };
+          const up = btn("↑", "btn btn-ghost btn-small", () => mv(-1)), dn = btn("↓", "btn btn-ghost btn-small", () => mv(1)); up.title = "Earlier"; dn.title = "Later"; ud.append(up, dn);
         }
-        if (!l.sessionId) row.appendChild(btn("✕", "btn btn-ghost btn-small", () => { if (confirm(`Delete Lesson ${l.n}? Slideshows tied to it become unlinked.`)) { c.lessons = c.lessons.filter((x) => x !== l); CM.items.forEach((it) => { if (it.lessonId === l.id) it.lessonId = null; }); sortLessons(); saveSoon(); CMX.render(); } }));
-        list.appendChild(row);
+        r.appendChild(ud);
+        r.appendChild(btn("✕", "btn btn-ghost btn-small", () => {
+          if (!confirm(`Delete ${lessonLabel(l)}? Slideshows tied to it become unlinked.${c.attLink ? " Its class in Attendance (and attendance taken in it) goes too." : ""}`)) return;
+          c.lessons = c.lessons.filter((x) => x !== l); CM.items.forEach((it) => { if (it.lessonId === l.id) it.lessonId = null; }); changed();
+        }));
+        list.appendChild(r);
       });
-      if (!linked()) list.appendChild(btn("+ Add a lesson", "btn btn-ghost btn-small", () => { c.lessons.push({ id: uid(), n: 0, date: "", title: "", goals: "", materials: "", homework: "" }); sortLessons(); saveSoon(); CMX.render(); }));
-    };
-    draw();
+      list.appendChild(btn("+ Add a lesson", "btn btn-ghost btn-small", () => { c.lessons.push(blank()); changed(); }));
+    }
+    drawList();
   }
   const css = mk("style");
   css.textContent = `
@@ -236,6 +261,12 @@
 #classmaterial-panel .cm-lesson input, #classmaterial-panel .cm-lesson textarea, #classmaterial-panel .cm-setup input, #classmaterial-panel .cm-setup textarea, #classmaterial-panel .cm-setup select { padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--paper); color:var(--ink); box-sizing:border-box; }
 #classmaterial-panel .cm-ln { font-family:var(--font-heading); font-weight:700; }
 #classmaterial-panel .cm-labels { margin-top:8px; }
+#classmaterial-panel .cm-calsec { border:1px solid var(--line); border-radius:10px; padding:10px 14px; margin:0 0 12px; }
+#classmaterial-panel .cm-calh { display:flex; align-items:center; gap:8px; margin:0 0 6px; font-family:var(--font-heading); }
+#classmaterial-panel .cm-calnum { display:inline-grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--green); color:#fff; font-size:.8rem; }
+#classmaterial-panel .cm-calchk { display:flex; align-items:center; gap:6px; font-weight:600; }
+[data-theme="tron-legacy"] #classmaterial-panel .cm-calsec { border-color:rgba(0,217,255,.3); }
+[data-theme="tron-legacy"] #classmaterial-panel .cm-calnum { background:#00d9ff; color:#01070d; }
 #classmaterial-panel .cm-lw { font-size:.8rem; color:var(--ink-soft,#777); }
 #cm-modal { position:fixed; inset:0; z-index:20003; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; padding:16px; }
 #cm-modal > div { background:var(--card,#fff); color:var(--ink,#222); width:min(460px,100%); border-radius:10px; border:2px solid var(--green); padding:16px 18px; box-shadow:0 12px 40px rgba(0,0,0,.5); display:grid; gap:10px; }
