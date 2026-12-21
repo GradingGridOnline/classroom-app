@@ -337,7 +337,7 @@
     { const o = mk("option", "", "— A placeholder: choose the QR form later —"); o.value = "placeholder"; sel.appendChild(o); }
     grp("One QR form (open now)", forms);
     grp("Follow a quiz / project / paper / poll (its newest QR code)", srcs);
-    if (![...srcs, ...forms].some((x) => x.key === refKey(e.ref))) { const o = mk("option", "", "(this quiz or project no longer exists)"); o.value = refKey(e.ref); sel.prepend(o); }
+    if (e.ref.kind !== "placeholder" && ![...srcs, ...forms].some((x) => x.key === refKey(e.ref))) { const o = mk("option", "", "(this quiz or project no longer exists)"); o.value = refKey(e.ref); sel.prepend(o); }
     sel.value = refKey(e.ref);
     const redraw = () => preview(prev, e, resolve(e.ref));
     sel.addEventListener("change", () => { e.ref = keyRef(sel.value); memoL.hidden = false; redraw(); if (onChange) onChange(); });
