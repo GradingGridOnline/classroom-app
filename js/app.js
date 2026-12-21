@@ -3703,6 +3703,13 @@ function buildScoringToolsManageBlock() {
       removeBtn.className = "btn btn-ghost btn-small";
       removeBtn.textContent = "Remove";
       removeBtn.addEventListener("click", async () => {
+        if (tool.type === "testbank") { // the Quiz Bank holds the course's quizzes: only its tab goes
+          if (!confirm(`Remove the "${tool.name}" tab? The quizzes, their QR forms and scores stay — add the Quiz Bank again to see them.`)) return;
+          tool.shown = false;
+          if (scoringMode === tool.id) scoringMode = "entry";
+          await saveScoringThen(() => { renderScoringToolTabs(); showScoringMode(scoringMode); });
+          return;
+        }
         if (!confirm(`Remove the "${tool.name}" tab? This can't be undone.`)) return;
         ScoringModule.removeTool(tool.id);
         delete SCORING_MODE_RENDERERS[tool.id];
@@ -3733,14 +3740,17 @@ function buildScoringToolsManageBlock() {
   menu.className = "theme-list settings-panel";
   menu.hidden = true;
   Object.entries(SCORING_TOOL_TYPES).forEach(([type, label]) => {
-    if (type === "testbank") return; // every course has exactly one Quiz Bank (made by itself)
     const li = document.createElement("li");
     li.className = "theme-item";
     li.textContent = label;
     li.addEventListener("click", async () => {
       let tool;
       try {
-        tool = ScoringModule.addTool(type);
+        // one Quiz Bank per course: the course's quizzes may already be there (made by a quiz) — its tab is just shown
+        const bank = type === "testbank" && ScoringModule.tools.find((t) => t.type === "testbank");
+        if (bank && bank.shown) throw new Error("This course already has a Quiz Bank.");
+        tool = bank || ScoringModule.addTool(type);
+        if (type === "testbank") tool.shown = true;
       } catch (err) {
         alert(err.message);
         return;
@@ -4162,8 +4172,6 @@ function setScoringTabLabel(btn, tool) {
 
 /** Rebuilds the tool tab buttons and their view containers from ScoringModule.tools — call after loading a course's scoring data, and after adding/removing a tool. Safe to call repeatedly: previously-built tool buttons/views are removed first. */
 function renderScoringToolTabs() {
-  // every course has a Quiz Bank (its quizzes and uploaded tests): made here if missing (saved with the next change)
-  if (ScoringModule.currentCourseId && !ScoringModule.tools.some((t) => t.type === "testbank")) { try { ScoringModule.addTool("testbank"); } catch (e) { /* the tool limit */ } }
   el.scoringModeRow.querySelectorAll("[data-dynamic-tool]").forEach((btn) => btn.remove());
   el.scoringModeRow.hidden = ScoringModule.tools.length === 0; // the tool-tab bar only shows when there are tools
   el.scoringPanel.querySelectorAll(".scoring-tool-view").forEach((view) => view.remove());

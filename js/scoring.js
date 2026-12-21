@@ -322,8 +322,9 @@ const ScoringModule = {
   itemsUsingTest(toolId, testId) {
     return this.categories.flatMap((c) => c.items || []).filter((i) => { const src = this.getItemScoreSources(i.id); return (src.toolWeights[toolId] || 0) > 0 && src.testSelections[toolId] === testId; });
   },
-  /** Scoring tools with a tab in Scoring (all of them, the Quiz Bank included). */
-  visibleTools() { return this.tools.slice(); },
+  /** Scoring tools with a tab in Scoring. The Quiz Bank (type "testbank": the course's quizzes and uploaded tests) has
+   *  one only once it's added from "+ Add Scoring Tool" (tool.shown); removing its tab hides it, its quizzes stay. */
+  visibleTools() { return this.tools.filter((t) => t.type !== "testbank" || t.shown); },
   /** Adds a new tool of the given type (must be a key in SCORING_TOOL_TYPES) and returns it. Auto-numbers the name when more than one of the same type exists. */
   addTool(type) {
     if (!SCORING_TOOL_TYPES[type]) {

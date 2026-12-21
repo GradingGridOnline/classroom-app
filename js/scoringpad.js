@@ -60,7 +60,7 @@
 
   // ----- the selector: Main Scores · tools -----
   const modes = () => { const ts = (window.ScoringModule && ScoringModule.tools) || []; // the Quiz Bank comes right after Main Scores
-    return [{ id: "entry", name: "Main Scores", sub: "gradebook" }].concat([...ts.filter((t) => t.type === "testbank"), ...ts.filter((t) => t.type !== "testbank")].map((t) => ({ id: t.id, name: t.name, sub: TYPE[t.type] || "" }))); };
+    return [{ id: "entry", name: "Main Scores", sub: "gradebook" }].concat([...ts.filter((t) => t.type === "testbank" && t.shown), ...ts.filter((t) => t.type !== "testbank")].map((t) => ({ id: t.id, name: t.name, sub: TYPE[t.type] || "" }))); };
   const sel = mk("span", "sg-selector");
   let sig = "";
   function drawSel() {

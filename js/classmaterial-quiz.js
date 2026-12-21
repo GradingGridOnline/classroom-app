@@ -1444,6 +1444,7 @@
   /** Scoring → Quiz Bank (the quizzes moved there from Class Material). */
   CMX.openQuizBank = () => {
     const tool = liveTool();
+    if (!tool.shown) { tool.shown = true; try { renderScoringToolTabs(); } catch (e) {} } // going to a quiz adds the Quiz Bank tab
     gm = false;
     window.showTab("scoring");
     if (typeof showScoringMode === "function") showScoringMode(tool.id);
