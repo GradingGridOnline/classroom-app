@@ -2688,13 +2688,14 @@ function renderAttendanceSettings() {
     if (calLinked) sel.title = "Follows the Lesson calendar's “Lessons are” setting";
     sel.addEventListener("change", async () => { AttendanceModule.settings.classLabels = sel.value; await saveAttendanceThen(); renderAttendance(); });
     lab2.appendChild(sel);
-    box.append(lab, n, lab2);
+    box.append(lab, n);
+    if (!calLinked) box.appendChild(lab2); // linked: numbers / dates follow the Lesson calendar
     el.attendanceSettingsBody.appendChild(box);
   }
 
   if (!attendanceSettingsEditing) {
     const lines = [
-      `Classes in term: ${AttendanceModule.settings.termClassCount}`,
+      ...(calLinked ? [] : [`Classes in term: ${AttendanceModule.settings.termClassCount}`]),
       `Participation types (points · attended · absent): ${AttendanceModule.settings.participationTypes
         .map(
           (t) =>
@@ -2737,7 +2738,7 @@ function renderAttendanceSettings() {
   termRow.append(termInput, termHint);
   termWrap.appendChild(termRow);
   if (!calLinked) termWrap.appendChild(buildClassSchedule()); // linked: the dates come from the Lesson calendar
-  el.attendanceSettingsBody.appendChild(termWrap);
+  if (!calLinked) el.attendanceSettingsBody.appendChild(termWrap); // linked: classes and dates are set in the Lesson calendar
 
   // ----- Edit mode: absence color limit -----
   const limitWrap = document.createElement("div");
