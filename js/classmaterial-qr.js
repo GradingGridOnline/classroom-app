@@ -1,5 +1,6 @@
 // ===== Class Material: QR slides (a slide type in the slideshow Setup window) =====
-// A slide that shows the QR code of a quiz (Test & Quiz Bank) or a Presentation Calc project, big on
+// A slide that shows the QR code of any QR form — a quiz, a Presentation Calc project (teacher / audience / peer),
+// a Video Presentations Video links form, a Paper Grader upload form, or a class poll (Interactives) — big on
 // the right half, with the course and quiz name on the top left and a drawing of the student login
 // screen (School ID box with an example ID) on the bottom left. The background color is chosen per slide.
 //
@@ -12,16 +13,21 @@
   const CMX = window.ClassMaterial; if (!CMX || !CMX.Builder) return;
   const { mk, btn, G, CM } = CMX;
   const QR_FOLDER = "QR codes";
-  const PRES_KINDS = { audience: "Audience scores", peer: "Peer evaluation" }; // forms a slide can follow (student-facing)
+  const PRES_KINDS = { teacher: "Teacher scores", audience: "Audience scores", peer: "Peer evaluation" }; // forms a slide can follow
   const SET_KINDS = { teacher: "Teacher scores", audience: "Audience scores", peer: "Peer evaluation" }; // one open form of any kind
   const SWATCHES = ["#1f3b57", "#2f5233", "#222831", "#4b2c83", "#b3261e", "#f5b400", "#f6f5f1", "#ffffff"];
 
   // ---------- what a QR slide points at ----------
   // A ref follows a quiz / project form (its newest open QR code), or — with formId / uploadId — one QR form.
-  const refKey = (r) => (r.kind === "quiz" ? `quiz|${r.toolId}|${r.testId}|${r.formId || ""}` : `pres|${r.toolId}|${r.projectId}|${r.setKind}|${r.uploadId || ""}`);
+  // Also: { kind: "video", toolId, projectId } (Video Presentations' Video links form), { kind: "paper", toolId, paperId }
+  // (Paper Grader's upload form) and { kind: "poll", pollId } (Class Material → Interactives: a class poll, no login).
+  const refKey = (r) => (r.kind === "quiz" ? `quiz|${r.toolId}|${r.testId}|${r.formId || ""}` : r.kind === "video" ? `video|${r.toolId}|${r.projectId}` : r.kind === "paper" ? `paper|${r.toolId}|${r.paperId}` : r.kind === "poll" ? `poll|${r.pollId}` : `pres|${r.toolId}|${r.projectId}|${r.setKind}|${r.uploadId || ""}`);
   const keyRef = (k) => {
     const p = k.split("|");
     if (p[0] === "quiz") { const r = { kind: "quiz", toolId: p[1], testId: p[2] }; if (p[3]) r.formId = p[3]; return r; }
+    if (p[0] === "video") return { kind: "video", toolId: p[1], projectId: p[2] };
+    if (p[0] === "paper") return { kind: "paper", toolId: p[1], paperId: p[2] };
+    if (p[0] === "poll") return { kind: "poll", pollId: p[1] };
     const r = { kind: "pres", toolId: p[1], projectId: p[2], setKind: p[3] }; if (p[4]) r.uploadId = p[4]; return r;
   };
   /** Every QR form open right now in the course (quiz forms and Presentation Calc data sets): [{ key, ref, label }]. */
@@ -36,6 +42,18 @@
         const ref = { kind: "pres", toolId: t.id, projectId: p.id, setKind: u.kind, uploadId: u.id };
         out.push({ key: refKey(ref), ref, label: `Project — ${p.name} · ${SET_KINDS[u.kind]} · ${u.name}` });
       }));
+      if (t.type === "presentation" && t.video) ScoringModule.presentationProjects(t.id).filter((p) => p.videoForm && p.videoForm.token).forEach((p) => {
+        const ref = { kind: "video", toolId: t.id, projectId: p.id };
+        out.push({ key: refKey(ref), ref, label: `Video links — ${p.name}` });
+      });
+      if (t.type === "paper") ((t.config && t.config.papers) || []).filter((x) => x.collect && x.collect.token && x.collect.open !== false).forEach((x) => {
+        const ref = { kind: "paper", toolId: t.id, paperId: x.id };
+        out.push({ key: refKey(ref), ref, label: `Paper — ${x.name || x.title || "Paper"} · Upload` });
+      });
+    });
+    (CM.interactives || []).filter((x) => x.kind === "poll" && x.token && x.open).forEach((x) => {
+      const ref = { kind: "poll", pollId: x.id };
+      out.push({ key: refKey(ref), ref, label: `Class poll — ${x.title || x.question}` });
     });
     return out;
   }
@@ -52,6 +70,18 @@
         const ref = { kind: "pres", toolId: t.id, projectId: p.id, setKind: k }, info = resolve(ref);
         out.push({ key: refKey(ref), label: `Project — ${p.name} · ${PRES_KINDS[k]}${info && info.url ? "  (QR open)" : ""}` });
       }));
+      if (t.type === "presentation" && t.video) ScoringModule.presentationProjects(t.id).forEach((p) => {
+        const ref = { kind: "video", toolId: t.id, projectId: p.id }, info = resolve(ref);
+        out.push({ key: refKey(ref), label: `Video links — ${p.name}${info && info.url ? "  (QR open)" : ""}` });
+      });
+      if (t.type === "paper") ((t.config && t.config.papers) || []).forEach((x) => {
+        const ref = { kind: "paper", toolId: t.id, paperId: x.id }, info = resolve(ref);
+        out.push({ key: refKey(ref), label: `Paper — ${x.name || x.title || "Paper"} · Upload${info && info.url ? "  (QR open)" : ""}` });
+      });
+    });
+    (CM.interactives || []).filter((x) => x.kind === "poll").forEach((x) => {
+      const ref = { kind: "poll", pollId: x.id }, info = resolve(ref);
+      out.push({ key: refKey(ref), label: `Class poll — ${x.title || x.question}${info && info.url ? "  (QR open)" : ""}` });
     });
     return out;
   }
@@ -70,7 +100,22 @@
         const f = open[open.length - 1];
         return { title: test.name || "Quiz", sub: "", kind: "quiz", token: f ? f.token : null, url: f ? window.QuizFormsModule.urlFor(f.token) + (window.QRStyles ? QRStyles.query(q.style) : "") : null };
       }
+      const here = (u) => new URL(u, location.href).href;
+      if (ref.kind === "poll") {
+        const x = (CM.interactives || []).find((y) => y.id === ref.pollId); if (!x) return null;
+        const live = !!(x.token && x.open);
+        return { title: x.question || x.title || "Class poll", sub: "Class poll", kind: "poll", closed: !live, token: live ? x.token : null, url: live ? here(`poll.html?c=${encodeURIComponent(x.token)}`) : null, options: x.options || [] };
+      }
+      if (ref.kind === "paper") {
+        const t = ScoringModule.tools.find((y) => y.id === ref.toolId), x = t && ((t.config && t.config.papers) || []).find((y) => y.id === ref.paperId); if (!x) return null;
+        const live = !!(x.collect && x.collect.token && x.collect.open !== false);
+        return { title: x.name || x.title || "Paper", sub: "Upload your work", kind: "paper", closed: !live, token: live ? x.collect.token : null, url: live ? here(`paperform.html?c=${encodeURIComponent(x.collect.token)}`) : null };
+      }
       const p = ScoringModule.getPresentationProject(ref.toolId, ref.projectId); if (!p) return null;
+      if (ref.kind === "video") {
+        const tk = p.videoForm && p.videoForm.token;
+        return { title: p.name || "Project", sub: "Video links", kind: "video", closed: !tk, token: tk || null, url: tk ? here(`videoform.html?c=${encodeURIComponent(tk)}`) : null };
+      }
       if (ref.uploadId) { // one QR form (data set)
         const u = (p.scoreUploads || []).find((x) => x.id === ref.uploadId); if (!u) return null;
         return { title: p.name || "Project", sub: SET_KINDS[u.kind] || "", form: u.name || "", kind: u.kind, closed: !u.token, token: u.token || null, url: u.token ? PresentationFormsModule.urlFor(u.token) + (window.QRStyles ? QRStyles.query(u.style) : "") : null };
@@ -122,6 +167,9 @@
     audience: { say: "Score each group", head: "Group 2", rows: ["Message clarity", "Creativity & design", "Presentation skills"], mark: "dots", btn: "Submit" },
     peer: { say: "Rate your group members", head: "Your group", rows: ["Member 1", "Member 2", "Member 3"], mark: "boxes", btn: "Submit" },
     teacher: { say: "Score each group", head: "Group 2", rows: ["Message clarity", "Creativity & design", "Presentation skills"], mark: "dots", btn: "Submit" },
+    video: { say: "Paste your video link", head: "Group 3", rows: ["Your group's YouTube link", "https://youtu.be/…", "One link per group"], mark: "boxes", btn: "Send link" },
+    paper: { say: "Upload your work", head: "Your paper", rows: ["Choose a file or take photos", "Page 1 ✓", "Page 2 ✓"], mark: "boxes", btn: "Send" },
+    poll: { say: "Tap your answer", head: "Class poll", rows: ["Answer 1", "Answer 2", "Answer 3"], mark: "boxes", btn: "Done!" },
   };
 
   // ---------- drawing the slide (720 × 405 pt) ----------
@@ -136,14 +184,16 @@
     b.text(page, 36, 58, 330, 66, t, { size: t.length > 34 ? 22 : t.length > 20 ? 26 : 32, bold: true, color: c.ink, font: head });
     b.text(page, 36, 126, 330, 20, info.sub ? `${info.sub}  ·  Scan the QR code →` : "Scan the QR code with your phone →", { size: 13, color: c.soft });
     // bottom left: (1) the login screen (School ID, or a name for teachers) with an example typed in
-    const k = STEPS[info.kind] || STEPS.quiz, teacher = info.kind === "teacher";
+    const k = Object.assign({}, STEPS[info.kind] || STEPS.quiz), teacher = info.kind === "teacher", noLogin = info.kind === "poll";
+    if (noLogin && info.options && info.options.length) k.rows = info.options.slice(0, 3); // the poll's own answers
     const X = 36, Y = 178, W = 196, H = 200;
-    b.text(page, X + 18, Y - 26, W, 22, teacher ? "Type your name" : "Type your School ID", { size: 11, bold: true, color: c.ink });
+    b.text(page, X + 18, Y - 26, W, 22, noLogin ? "Scan — no login needed" : teacher ? "Type your name" : "Type your School ID", { size: 11, bold: true, color: c.ink });
     b.shape(page, "ROUND_RECTANGLE", X, Y, W, H, { fill: "#ffffff", line: "#b8bcc6", lineW: 1.5 });
     b.text(page, X + 12, Y + 10, W - 24, 22, info.title || "", { size: 11, bold: true, color: "#14161a" });
-    b.text(page, X + 12, Y + 40, W - 24, 18, teacher ? "Your name" : "Your School ID", { size: 10, bold: true, color: "#14161a" });
-    b.shape(page, "RECTANGLE", X + 12, Y + 60, W - 24, 32, { fill: "#ffffff", line: "#2a6df4", lineW: 2, text: `${teacher ? "Ms. Tanaka" : e.example || ""}|`, size: 15, color: "#14161a", align: "START" });
-    b.shape(page, "ROUND_RECTANGLE", X + 12, Y + 128, W - 24, 32, { fill: "#2f5233", text: "Continue", size: 12, bold: true, color: "#ffffff" });
+    if (noLogin) b.text(page, X + 12, Y + 60, W - 24, 90, "Just scan the code with your phone.\nNo School ID, no name:\nyour answer is anonymous.", { size: 11, color: "#14161a" });
+    else b.text(page, X + 12, Y + 40, W - 24, 18, teacher ? "Your name" : "Your School ID", { size: 10, bold: true, color: "#14161a" });
+    if (!noLogin) b.shape(page, "RECTANGLE", X + 12, Y + 60, W - 24, 32, { fill: "#ffffff", line: "#2a6df4", lineW: 2, text: `${teacher ? "Ms. Tanaka" : e.example || ""}|`, size: 15, color: "#14161a", align: "START" });
+    if (!noLogin) b.shape(page, "ROUND_RECTANGLE", X + 12, Y + 128, W - 24, 32, { fill: "#2f5233", text: "Continue", size: 12, bold: true, color: "#ffffff" });
     b.shape(page, "ELLIPSE", X - 8, Y - 26, 22, 22, { fill: accent, text: "1", size: 10, bold: true, color: "#14161a" });
     // (2) what they fill in next
     const X2 = X + W + 16, W2 = 134, Y2 = Y, H2 = H;
@@ -186,7 +236,7 @@
     put(36, 58, 330, 66, `color:${c.ink};font-size:${px(28)};font-weight:700;line-height:1.1;overflow:hidden`, info ? info.title : "");
     const teacher = info && info.kind === "teacher", k2 = STEPS[(info && info.kind) || "quiz"] || STEPS.quiz;
     put(28, 152, 22, 22, "background:#f5b400;border-radius:50%");
-    put(54, 152, 190, 22, `color:${c.ink};font-size:${px(11)};font-weight:700`, teacher ? "Type your name" : "Type your School ID");
+    put(54, 152, 190, 22, `color:${c.ink};font-size:${px(11)};font-weight:700`, info && info.kind === "poll" ? "Scan — no login needed" : teacher ? "Type your name" : "Type your School ID");
     put(36, 178, 196, 200, "background:#fff;border:1px solid #b8bcc6;border-radius:6px");
     put(48, 238, 172, 32, `border:1.5px solid #2a6df4;background:#fff;color:#14161a;font-size:${px(15)};padding-left:3px;box-sizing:border-box;line-height:${px(30)};overflow:hidden;white-space:nowrap`, (teacher ? "Ms. Tanaka" : e.example || "") + "|");
     put(48, 306, 172, 32, "background:#2f5233;border-radius:3px");
@@ -211,7 +261,7 @@
   };
   /** Adds a QR slide to Setup's options; returns its slide type. */
   CMX.qrNew = (opts, ref) => {
-    const src = sources(); if (!ref && !src.length) { alert("This course has no quizzes or Presentation Calc projects yet. Add one in Scoring first."); return null; }
+    const src = sources(); if (!ref && !src.length) { alert("This course has nothing with a QR form yet: a quiz, a Presentation Calc / Video Presentations project, a Paper Grader paper, or a class poll (Class Material → Interactives)."); return null; }
     const id = newId(), open = src.find((x) => /QR open/.test(x.label)) || src[0];
     opts.qr[id] = { ref: ref || keyRef(open.key), bg: SWATCHES[0], example: exampleId() };
     opts.order.push({ type: `qr:${id}`, on: true });

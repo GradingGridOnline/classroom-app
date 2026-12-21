@@ -854,7 +854,7 @@ body.cs-popwin #cm-setup .cs-win { width:100vw; height:100vh; border:0; border-r
       if (CMX.qrOpenForms) {
         const forms = CMX.qrOpenForms(O);
         left.appendChild(mk("div", "cs-h", "Open QR forms — click to add a slide"));
-        if (!forms.length) left.appendChild(mk("p", "hint", "No QR forms are open in this course right now. Launch one (Scoring → Quiz Bank, or Scoring → Presentation Calc → QR Forms) and it appears here."));
+        if (!forms.length) left.appendChild(mk("p", "hint", "No QR forms are open in this course right now. Open one — a quiz (Scoring → Quiz Bank), a Presentation Calc or Video Presentations form, a Paper Grader upload form, or a class poll (Class Material → Interactives) — and it appears here."));
         forms.forEach((x) => {
           const row = mk("button", `cs-slide cs-qrform${x.added ? " added" : ""}`); row.type = "button";
           row.title = x.added ? "Already in this slideshow (click to see it)" : "Add a slide with this form's QR code";
@@ -866,7 +866,7 @@ body.cs-popwin #cm-setup .cs-win { width:100vw; height:100vh; border:0; border-r
           left.appendChild(row);
         });
       }
-      if (CMX.qrNew) left.appendChild(btn("＋ QR slide that follows a quiz or project", "btn btn-ghost btn-small", () => { const type = CMX.qrNew(O); if (type) { st.sel = type; draw(); } }));
+      if (CMX.qrNew) left.appendChild(btn("＋ QR slide that follows a quiz, project, paper or poll", "btn btn-ghost btn-small", () => { const type = CMX.qrNew(O); if (type) { st.sel = type; draw(); } }));
     }
 
     function drawRight() {
