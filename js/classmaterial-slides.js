@@ -403,6 +403,23 @@
   }
 
   // ---------- slide types ("Basic" slideshow = Title + Today's goals + Calendar) ----------
+  /** Lessons per calendar slide (Slideshow editor → Class calendar). */
+  const calRows = (ctx) => Math.max(6, Math.min(20, parseInt(ctx.opts.calendar.rows, 10) || 12));
+  /** The calendar's slides: "scroll" = one slide that moves with this lesson (2 lessons above it stay in view, then the
+   *  ones after it); "split" = every lesson, over as many slides as needed. [{ from, part, n, of }] */
+  function calendarPages(ctx) {
+    const L = cal().lessons; if (!L.length) return [];
+    const R = calRows(ctx), cur = ctx.lesson ? L.findIndex((x) => x.id === ctx.lesson.id) : -1;
+    if (ctx.opts.calendar.fit === "split") {
+      const of = Math.ceil(L.length / R);
+      return Array.from({ length: of }, (_, k) => ({ from: k * R, part: L.slice(k * R, (k + 1) * R), n: k + 1, of }));
+    }
+    const from = Math.max(0, Math.min(L.length - R, cur < 0 ? 0 : cur - 2));
+    return [{ from, part: L.slice(from, from + R), n: 1, of: 1 }];
+  }
+  /** How many slides a GGO slide type makes (only the calendar can make more than one). */
+  const pagesOf = (type, ctx) => (type === "calendar" ? Math.max(1, calendarPages(ctx).length) : 1);
+  const extraKeys = (by, type) => Object.keys(by || {}).filter((k) => k.startsWith(type + "#"));
   const clip = (s, n) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
   /** Cover slide templates. To add one: add an entry here (bg + draw) and a preview in COVER_PREVIEW. */
   const COVERS = {
@@ -513,14 +530,10 @@
       if (l.homework && ctx.opts.goals.homework) { b.rect(page, 380, 295, 300, 90, PAL.white); b.text(page, 390, 300, 280, 80, "Homework\n" + l.homework, { size: 13, color: PAL.soft }); }
     },
     calendar(b, page, ctx) {
-      const L = cal().lessons; if (!L.length) return false;
-      // Every lesson on one slide: one table up to 12 lessons, two side by side up to 36 (beyond that, the 36 around this lesson).
-      // Rows get a font size that fits the slide's 405pt, and each cell is cut to one line so no row grows.
-      const ONE = 12, MAX = 36; let from = 0;
-      const cur = ctx.lesson ? L.findIndex((x) => x.id === ctx.lesson.id) : -1;
-      if (L.length > MAX) from = Math.max(0, Math.min(L.length - MAX, (cur < 0 ? 0 : cur) - 4));
-      const part = L.slice(from, from + MAX), cols = part.length > ONE ? 2 : 1, per = Math.ceil(part.length / cols);
-      const rowH = 405 / (per + 1), fs = Math.max(7, Math.min(cols > 1 ? 11 : 13, Math.floor((rowH - 12) / 1.25)));
+      const pages = calendarPages(ctx); if (!pages.length) return false;
+      const { from, part, n, of } = pages[ctx.page || 0] || pages[0];
+      const L = cal().lessons, rows0 = calRows(ctx), cur = ctx.lesson ? L.findIndex((x) => x.id === ctx.lesson.id) : -1;
+      const fs = Math.max(8, Math.min(14, Math.floor((405 / (rows0 + 1) - 12) / 1.25))); // sized to the lessons per slide
       const hw = !!ctx.opts.calendar.homework, one = (t) => String(t || "").split("\n").map((x) => x.trim()).filter(Boolean).join(" · ");
       const ctx2 = document.createElement("canvas").getContext("2d"); ctx2.font = `bold ${fs}px Arial, sans-serif`;
       const fit = (t, w) => { // cut to one line in a column w pt wide (measured in bold, so the highlighted row fits too)
@@ -528,18 +541,14 @@
         while (x.length > 1 && ctx2.measureText(x + "…").width > room) x = x.slice(0, -1);
         return x.trimEnd() + "…";
       };
-      const W = 720 / cols, gap = cols > 1 ? 4 : 0;
-      const widths = (cols > 1 ? (hw ? [30, 94, 134, 98] : [30, 100, 226]) : (hw ? [44, 128, 344, 204] : [48, 150, 522])).map((w) => (w * (W - gap)) / (cols > 1 ? 356 : 720));
+      const widths = hw ? [44, 128, 344, 204] : [48, 150, 522];
       const unitHead = `${unitMode() === "lesson" ? "" : (unitWord().trim() || "Unit") + (cal().mode === "number" ? "" : " · ")}${cal().mode === "number" ? "" : "Date"}`;
-      const head = ["#", fit(unitHead, widths[1]), fit(cols > 1 ? "What we do" : "Class calendar — what we do", widths[2])].concat(hw ? [fit("Homework", widths[3])] : []);
-      for (let k = 0; k < cols; k++) {
-        const chunk = part.slice(k * per, (k + 1) * per); if (!chunk.length) break;
-        const rows = [head].concat(chunk.map((l) => [String(l.n),
+      const rows = [["#", fit(unitHead, widths[1]), fit(`Class calendar — what we do${of > 1 ? ` (${n}/${of})` : ""}`, widths[2])].concat(hw ? [fit("Homework", widths[3])] : [])]
+        .concat(part.map((l) => [String(l.n),
           fit([unitMode() !== "lesson" ? unitOf(l) : "", parse(dateOf(l)) ? dayLabel(l) : ""].filter(Boolean).join(" · "), widths[1]),
           fit([l.title, ctx.opts.calendar.goals ? one(l.goals) : ""].filter(Boolean).join(" — "), widths[2])].concat(hw ? [fit(one(l.homework), widths[3])] : [])));
-        const at = cur - from - k * per;
-        b.table(page, k * (W + gap / 2), 0, widths, rows, at >= 0 && at < chunk.length ? at + 1 : -1, 405, fs, (HILITES[ctx.opts.calendar.highlight] || HILITES.amber).hex, chunk.map((l) => !!l.thick));
-      }
+      const at = cur - from;
+      b.table(page, 0, 0, widths, rows, at >= 0 && at < part.length ? at + 1 : -1, Math.min(405, (part.length + 1) * (405 / (rows0 + 1))), fs, (HILITES[ctx.opts.calendar.highlight] || HILITES.amber).hex, part.map((l) => !!l.thick));
     },
   };
   /** Reads the course's current seating chart + roster straight from storage, so every rebuild is up to date. */
@@ -578,7 +587,7 @@
   const isQr = (type) => /^qr:/.test(type);
   /** The draw function of a slide type (QR slides come from classmaterial-qr.js). */
   const typeFn = (type) => (isQr(type) ? (b, page, ctx) => (CMX.qrDraw ? CMX.qrDraw(b, page, ctx, type.slice(3)) : false) : SLIDE_TYPES[type]);
-  const typeLabel = (type, opts) => (isQr(type) ? (CMX.qrLabel ? CMX.qrLabel(opts && opts.qr && opts.qr[type.slice(3)]) : "QR code") : TYPE_LABELS[type]);
+  const typeLabel = (type, opts) => (/#\d+$/.test(type) ? `${TYPE_LABELS[type.split("#")[0]] || type} (${type.split("#")[1]})` : isQr(type) ? (CMX.qrLabel ? CMX.qrLabel(opts && opts.qr && opts.qr[type.slice(3)]) : "QR code") : TYPE_LABELS[type]);
   const TYPE_LABELS = { title: "Cover slide", goals: "Today’s goals", seating: "Seating chart", seatingGroups: "Seating chart — groups", calendar: "Class calendar" };
   const HILITES = { amber: { label: "Style default", get hex() { return PAL.amber; } }, green: { label: "Green", hex: "#bfe3bd" }, blue: { label: "Blue", hex: "#b9d7f2" }, pink: { label: "Pink", hex: "#f6c6d8" } };
   const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -588,7 +597,7 @@
     title: { variant: "week", showCourse: true, showLesson: true, subtitle: "" },
     goals: { materials: true, homework: true },
     seating: { names: "full" },
-    calendar: { goals: true, homework: false, highlight: "amber" },
+    calendar: { goals: true, homework: false, highlight: "amber", fit: "scroll", rows: 12 },
     qr: {}, // QR slides: { [id]: { ref, bg, example, fileId, sig } } (classmaterial-qr.js)
   });
   /** Options saved with a slideshow, filled in with defaults for anything missing (so adding options later is safe). */
@@ -640,14 +649,20 @@
           if (k < 0) for (let m = n + 1; m < on.length && k < 0; m++) { const id = oldBy[on[m].type]; if (id && deck.includes(id)) k = deck.indexOf(id); }
           at = k < 0 ? 0 : k;
         }
-        const probe = Builder(), pid = sid("p");
-        probe.slide(pid, at, bgFor(type, opts));
-        if (decoFor(type)) probe.rect(pid, 0, 0, 720, 5, PAL.accent);
-        if (typeFn(type)(probe, pid, ctx) === false) { if (old) del(old); return; } // nothing to show (e.g. no lesson): its old slide goes
-        b.r.push(...probe.r); deck.splice(at, 0, pid); by[type] = pid;
-        if (old) del(old);
+        const probe = Builder(), pids = [], np = pagesOf(type, ctx);
+        let empty = false;
+        for (let pg = 0; pg < np && !empty; pg++) { // the calendar split over several slides: they go one after another
+          const pid = sid("p"); probe.slide(pid, at + pg, bgFor(type, opts));
+          if (decoFor(type)) probe.rect(pid, 0, 0, 720, 5, PAL.accent);
+          ctx.page = pg; if (typeFn(type)(probe, pid, ctx) === false) empty = true; else pids.push(pid);
+        }
+        ctx.page = 0;
+        const oldExtra = extraKeys(oldBy, type).map((k) => oldBy[k]);
+        if (empty) { if (old) del(old); oldExtra.forEach(del); return; } // nothing to show (e.g. no lesson): its old slides go
+        b.r.push(...probe.r); deck.splice(at, 0, ...pids); by[type] = pids[0]; pids.slice(1).forEach((id, k) => { by[`${type}#${k + 2}`] = id; });
+        if (old) del(old); oldExtra.forEach(del);
       });
-      Object.entries(oldBy).forEach(([type, id]) => { if (!on.some((x) => x.type === type)) del(id); }); // switched off
+      Object.entries(oldBy).forEach(([type, id]) => { if (!on.some((x) => x.type === type.split("#")[0])) del(id); }); // switched off
       return { b, by };
     };
     try {
@@ -680,10 +695,20 @@
     if (qrJob) ctx.qr = qrJob.map;
     let pid;
     try {
-      applyStyle(ctx.opts); const b = Builder(); pid = sid("p"); b.slide(pid, at, bgFor(type, ctx.opts)); if (decoFor(type)) b.rect(pid, 0, 0, 720, 5, PAL.accent);
-      if (typeFn(type)(b, pid, ctx) === false) return false;
+      applyStyle(ctx.opts); const b = Builder(), pids = [], np = pagesOf(type, ctx);
+      for (let pg = 0; pg < np; pg++) {
+        const p2 = sid("p"); b.slide(p2, at + pg, bgFor(type, ctx.opts)); if (decoFor(type)) b.rect(p2, 0, 0, 720, 5, PAL.accent);
+        ctx.page = pg; if (typeFn(type)(b, p2, ctx) === false) return false; pids.push(p2);
+      }
+      pid = pids[0];
+      const oldExtra = extraKeys(it.source.byType, type);
       b.r.push({ deleteObject: { objectId: old } });
+      oldExtra.forEach((k) => { if (ids.includes(it.source.byType[k])) b.r.push({ deleteObject: { objectId: it.source.byType[k] } }); });
       await G.call(`${SLIDES}${it.fileId}:batchUpdate`, { method: "POST", body: { requests: b.r } });
+      const gone = new Set([old, ...oldExtra.map((k) => it.source.byType[k])]);
+      oldExtra.forEach((k) => delete it.source.byType[k]);
+      pids.slice(1).forEach((id, k) => { it.source.byType[`${type}#${k + 2}`] = id; });
+      it.source.slideIds = it.source.slideIds.filter((x) => !gone.has(x) || x === old).concat(pids.slice(1));
     } finally { if (qrJob) await qrJob.done(); }
     if (qrJob) { qrJob.commit(); it.source.options = ctx.opts; if (qrJob.warn) CMX.say(qrJob.warn); }
     it.source.byType[type] = pid; it.source.slideIds = it.source.slideIds.map((x) => (x === old ? pid : x));
@@ -901,6 +926,16 @@ body.cs-popwin #cm-setup .cs-win { width:100vw; height:100vh; border:0; border-r
     /** Moves one of GGO's slides one place up (-1) or down (+1) in the slideshow (only that slide moves). */
     async function moveSlide(id, dir) {
       const k = deck.findIndex((d) => d.id === id), j = k + dir; if (k < 0 || j < 0 || j >= deck.length) return;
+      const t = ggoType(id), by = (it.source && it.source.byType) || {};
+      const group = t && !t.includes("#") ? [id, ...extraKeys(by, t).sort((a, b2) => parseInt(a.split("#")[1], 10) - parseInt(b2.split("#")[1], 10)).map((x) => by[x]).filter((x) => deck.some((d) => d.id === x))] : [id];
+      if (group.length > 1) { // the calendar's slides move together
+        const nb = deck[dir < 0 ? k - 1 : k + group.length]; if (!nb) return; // the slide it jumps over
+        const rest = deck.filter((d) => !group.includes(d.id)), k2 = rest.findIndex((d) => d.id === nb.id);
+        const ins = dir < 0 ? k2 : k2 + 1;
+        // the API counts the position in the slideshow as it is before the move
+        await G.call(`${SLIDES}${it.fileId}:batchUpdate`, { method: "POST", body: { requests: [{ updateSlidesPosition: { slideObjectIds: group, insertionIndex: dir < 0 ? k - 1 : k + group.length + 1 } }] } });
+        const moved = deck.filter((d) => group.includes(d.id)); rest.splice(ins, 0, ...moved); deck = rest; drawRight(); return;
+      }
       await G.call(`${SLIDES}${it.fileId}:batchUpdate`, { method: "POST", body: { requests: [{ updateSlidesPosition: { slideObjectIds: [id], insertionIndex: dir < 0 ? j : j + 1 } }] } });
       const [d] = deck.splice(k, 1); deck.splice(j, 0, d);
       drawRight();
@@ -1023,6 +1058,14 @@ body.cs-popwin #cm-setup .cs-win { width:100vw; height:100vh; border:0; border-r
         right.appendChild(mk("p", "hint", "A full-page table of the class calendar. The lesson this slideshow is for is highlighted."));
         right.appendChild(check("Include each lesson’s goals next to its title", O.calendar, "goals"));
         right.appendChild(check("Add a Homework column", O.calendar, "homework"));
+        const fitSel = mk("select"); fitSel.append(opt("scroll", "One slide that moves with the lesson (2 lessons above it, then the rest)"), opt("split", "All lessons, split over two or more slides"));
+        fitSel.value = O.calendar.fit || "scroll"; fitSel.addEventListener("change", () => { O.calendar.fit = fitSel.value; drawRight(); });
+        right.appendChild(f("When the lessons don't fit one slide", fitSel));
+        const rowsIn = mk("input"); rowsIn.type = "number"; rowsIn.min = 6; rowsIn.max = 20; rowsIn.value = O.calendar.rows || 12;
+        rowsIn.addEventListener("change", () => { O.calendar.rows = Math.max(6, Math.min(20, parseInt(rowsIn.value, 10) || 12)); rowsIn.value = O.calendar.rows; drawRight(); });
+        right.appendChild(f("Lessons per slide (6–20; the text gets smaller with more)", rowsIn));
+        { const nL = cal().lessons.length, R = O.calendar.rows || 12;
+          right.appendChild(mk("p", "hint", nL <= R ? `All ${nL} lessons fit one slide.` : (O.calendar.fit === "split" ? `${nL} lessons → ${Math.ceil(nL / R)} slides of up to ${R}, one after another. The header row is on each.` : `${nL} lessons, ${R} at a time: the slide shows this lesson with the 2 before it at the top and the ones after it below (at the end of the term, the last ${R}). The header row always shows.`))); }
         const hs = mk("select"); Object.entries(HILITES).forEach(([k, v]) => hs.appendChild(opt(k, v.label))); hs.value = O.calendar.highlight; hs.addEventListener("change", () => { O.calendar.highlight = hs.value; });
         right.appendChild(f("Highlight color", hs));
       }
@@ -1071,7 +1114,7 @@ body.cs-popwin #cm-setup .cs-win { width:100vw; height:100vh; border:0; border-r
         if (d.type) {
           const a = mk("div", "acts");
           a.append(btn("↑", "btn btn-ghost btn-small", () => moveSlide(d.id, -1).catch((e) => CMX.say(e.message))), btn("↓", "btn btn-ghost btn-small", () => moveSlide(d.id, 1).catch((e) => CMX.say(e.message))),
-            btn("Set up", "btn btn-ghost btn-small", () => { st.sel = d.type; drawLeft(); drawRight(); }));
+            btn("Set up", "btn btn-ghost btn-small", () => { st.sel = d.type.split("#")[0]; drawLeft(); drawRight(); }));
           c.appendChild(a);
         }
         g.appendChild(c);
