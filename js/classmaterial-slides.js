@@ -507,48 +507,68 @@
   const bgFor = (type, opts) => (type === "title" ? coverOf(opts).bg : isQr(type) ? ((opts.qr[type.slice(3)] || {}).bg || PAL.cream) : PAL.cream);
   const decoFor = (type) => DECO && type !== "title" && type !== "calendar" && !isQr(type); // the thin accent bar on top
 
-  /** (Re)builds the generated slides of a Basic slideshow. First time: replaces the blank starter slide. Later: replaces the generated slides only. */
+  /** (Re)builds GGO's slides in a slideshow — and only those. Slides made in Google Slides are never touched.
+   *  Each GGO slide already in the deck is rebuilt where it is now (wherever it was moved to in Slides); a slide
+   *  switched on for the first time goes where its "Put it" choice says (by default after the GGO slide before it
+   *  in Setup's list, or at the start); a slide switched off is removed. A brand-new slideshow's blank starter slide
+   *  is replaced. Slides after an added or removed one simply move up or down by one. */
   async function buildBasic(it, opts) {
     opts = opts || getOpts(it);
     try { if (await syncAttendance()) await CM.save(); } catch (e) {}
     const pres = await G.call(`${SLIDES}${it.fileId}?fields=slides.objectId`);
-    const oldIds = it.source && it.source.slideIds ? it.source.slideIds : (pres.slides || []).map((s) => s.objectId);
+    const deck0 = (pres.slides || []).map((s) => s.objectId);
+    const fresh = !(it.source && it.source.template === "basic"); // a new slideshow: its blank starter slide goes
+    const oldBy = {}; Object.entries((it.source && it.source.byType) || {}).forEach(([k, v]) => { if (v && deck0.includes(v)) oldBy[k] = v; });
     const ctx = { title: it.title, course: CMX.courseTitle(), lesson: it.lessonId ? lessonById(it.lessonId) : null, seating: await loadSeating(), opts };
     let warn = "";
     const wantsImage = opts.order.some((x) => x.on && x.type === "title") && (opts.title.variant === "textbook" || coverOf(opts).needsPicture) && CM.textbook;
     const qrIds = opts.order.filter((x) => x.on && isQr(x.type)).map((x) => x.type.slice(3));
     const qrJob = qrIds.length && CMX.qrPrepare ? await CMX.qrPrepare(it, opts, qrIds) : null; // QR pictures made + shared for the build
     if (qrJob) ctx.qr = qrJob.map;
-    const made = [], byType = {};
-    try {
+    let byType = {};
+    /** The requests for the whole build (made twice if the cover picture can't be shared). */
+    const plan = () => {
       applyStyle(opts); // palette + fonts for everything built below (sync from here to the request)
-      const b = Builder(); let idx = 0;
-      const url = wantsImage ? `https://drive.google.com/uc?export=download&id=${CM.textbook.fileId}` : "";
-      if (wantsImage) ctx.image = { url, w: CM.textbook.w || 3, h: CM.textbook.h || 4 };
-      opts.order.filter((x) => x.on).map((x) => x.type).forEach((type) => {
+      const b = Builder(), deck = deck0.slice(), by = {}, on = opts.order.filter((x) => x.on);
+      const del = (id) => { const k = deck.indexOf(id); if (k >= 0) { b.r.push({ deleteObject: { objectId: id } }); deck.splice(k, 1); } };
+      if (fresh) deck0.forEach(del);
+      on.forEach((x, n) => {
+        const type = x.type, old = oldBy[type];
+        let at;
+        if (old) at = deck.indexOf(old); // rebuilt where it is now
+        else if (x.at === "start") at = 0;
+        else if (x.at === "end") at = deck.length;
+        else if (x.at && x.at.startsWith("after:") && deck.includes(x.at.slice(6))) at = deck.indexOf(x.at.slice(6)) + 1;
+        else { // after the GGO slide before it in Setup's list, or before the next one, or at the start
+          let k = -1; for (let m = n - 1; m >= 0 && k < 0; m--) { const id = by[on[m].type] || oldBy[on[m].type]; if (id && deck.includes(id)) k = deck.indexOf(id) + 1; }
+          if (k < 0) for (let m = n + 1; m < on.length && k < 0; m++) { const id = oldBy[on[m].type]; if (id && deck.includes(id)) k = deck.indexOf(id); }
+          at = k < 0 ? 0 : k;
+        }
         const probe = Builder(), pid = sid("p");
-        probe.slide(pid, idx, bgFor(type, opts));
+        probe.slide(pid, at, bgFor(type, opts));
         if (decoFor(type)) probe.rect(pid, 0, 0, 720, 5, PAL.accent);
-        if (typeFn(type)(probe, pid, ctx) === false) return;
-        b.r.push(...probe.r); made.push(pid); byType[type] = pid; idx++;
+        if (typeFn(type)(probe, pid, ctx) === false) { if (old) del(old); return; } // nothing to show (e.g. no lesson): its old slide goes
+        b.r.push(...probe.r); deck.splice(at, 0, pid); by[type] = pid;
+        if (old) del(old);
       });
-      oldIds.forEach((id) => b.r.push({ deleteObject: { objectId: id } }));
-      const send = (reqs) => G.call(`${SLIDES}${it.fileId}:batchUpdate`, { method: "POST", body: { requests: reqs } });
+      Object.entries(oldBy).forEach(([type, id]) => { if (!on.some((x) => x.type === type)) del(id); }); // switched off
+      return { b, by };
+    };
+    try {
+      const send = (reqs) => (reqs.length ? G.call(`${SLIDES}${it.fileId}:batchUpdate`, { method: "POST", body: { requests: reqs } }) : null);
       if (wantsImage) {
+        ctx.image = { url: `https://drive.google.com/uc?export=download&id=${CM.textbook.fileId}`, w: CM.textbook.w || 3, h: CM.textbook.h || 4 };
         await withSharedImage(CM.textbook, async (ok, msg) => {
-          if (ok) return send(b.r);
-          warn = msg; // rebuild the same slides without the picture
-          ctx.image = null; const nb = Builder(); let k = 0, m2 = [], bt2 = {};
-          opts.order.filter((x) => x.on).map((x) => x.type).forEach((type) => { const pr = Builder(), pid = sid("p"); pr.slide(pid, k, bgFor(type, opts)); if (decoFor(type)) pr.rect(pid, 0, 0, 720, 5, PAL.accent); if (typeFn(type)(pr, pid, ctx) === false) return; nb.r.push(...pr.r); m2.push(pid); bt2[type] = pid; k++; });
-          oldIds.forEach((id) => nb.r.push({ deleteObject: { objectId: id } })); made.length = 0; made.push(...m2); Object.keys(byType).forEach((k2) => delete byType[k2]); Object.assign(byType, bt2);
-          return send(nb.r);
+          if (!ok) { warn = msg; ctx.image = null; } // the same slides without the picture
+          const { b, by } = plan(); byType = by; return send(b.r);
         });
-      } else await send(b.r);
+      } else { const { b, by } = plan(); byType = by; await send(b.r); }
     } finally { if (qrJob) await qrJob.done(); }
     if (qrJob) qrJob.commit();
     warn = [warn, qrJob && qrJob.warn].filter(Boolean).join(" ");
     if (warn) CMX.say(warn);
-    it.source = { template: "basic", slideIds: made, byType, options: opts };
+    opts.order.forEach((x) => { delete x.at; }); // a "Put it" choice is used once; after that the slide stays where it is
+    it.source = { template: "basic", slideIds: Object.values(byType), byType, options: opts };
     it.updatedAt = new Date().toISOString();
     await CM.save();
   }
@@ -712,6 +732,21 @@
 #cm-setup .cs-qrform .nm { font-weight:500; }
 #cm-setup .cs-qrform.added { border-style:solid; opacity:.75; }
 #cm-setup .cs-qrplus { font-weight:700; width:1.2em; text-align:center; color:var(--green); }
+/* the editor in its own window */
+body.cs-popwin { margin:0; background:var(--paper); }
+body.cs-popwin #cm-setup { position:static; inset:auto; padding:0; background:none; display:block; height:100vh; }
+body.cs-popwin #cm-setup .cs-win { width:100vw; height:100vh; border:0; border-radius:0; box-shadow:none; }
+/* the deck: every slide of the slideshow, GGO's marked */
+#cm-setup .cs-deck { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:12px; }
+#cm-setup .cs-dk { border:1.5px solid var(--line); border-radius:8px; padding:6px; display:flex; flex-direction:column; gap:4px; font-size:.82rem; }
+#cm-setup .cs-dk.ggo { border-color:var(--green); background:color-mix(in srgb, var(--green) 7%, transparent); }
+#cm-setup .cs-dk.ggo.sel { box-shadow:0 0 0 2px var(--green); }
+#cm-setup .cs-dk .th { aspect-ratio:16 / 9; background:var(--paper); border-radius:4px; overflow:hidden; display:flex; align-items:center; justify-content:center; color:var(--ink-soft,#888); font-size:.75rem; }
+#cm-setup .cs-dk .th img { width:100%; height:100%; object-fit:cover; }
+#cm-setup .cs-dk .who { font-weight:700; } #cm-setup .cs-dk.mine .who { font-weight:400; color:var(--ink-soft,#777); }
+#cm-setup .cs-dk .acts { display:flex; gap:4px; flex-wrap:wrap; }
+#cm-setup .cs-where { border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin:0 0 14px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+#cm-setup .cs-where b { margin-right:4px; }
 #cm-setup .cs-covers { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:12px; margin:8px 0 14px; }
 #cm-setup .cs-cover { border:2px solid var(--line); border-radius:8px; padding:6px; cursor:pointer; text-align:center; font-size:.85rem; background:transparent; color:inherit; font:inherit; }
 #cm-setup .cs-cover.sel { border-color:var(--green); box-shadow:0 0 0 2px color-mix(in srgb, var(--green) 30%, transparent); }
@@ -732,8 +767,46 @@
     const st = { name: it ? it.title : `${CMX.courseTitle()} – Slideshow`, lesson: it ? it.lessonId || "" : "", tpl: "basic", sel: "title" };
     const ov = mk("div"); ov.id = "cm-setup";
     const win = mk("div", "cs-win"); ov.appendChild(win);
-    const close = () => ov.remove();
-    const head = mk("div", "cs-head"); head.append(mk("h2", "", it ? "Slideshow setup" : "New slideshow"), btn("✕", "btn btn-ghost btn-small", close)); win.appendChild(head);
+    // its own browser window (over the page if pop-ups are blocked)
+    let pop = null;
+    try { pop = window.open("", "ggo-slide-editor", `width=${Math.min(1440, screen.availWidth - 40)},height=${Math.min(960, screen.availHeight - 40)},resizable=yes,scrollbars=yes`); } catch (e) { pop = null; }
+    let mount = document.body;
+    if (pop && pop.document) {
+      const d = pop.document;
+      d.open(); d.write('<!doctype html><html><head><meta charset="utf-8"><title>Slideshow editor</title></head><body class="cs-popwin"></body></html>'); d.close();
+      document.querySelectorAll('link[rel="stylesheet"], style').forEach((n) => d.head.appendChild(d.importNode(n, true)));
+      ["data-theme", "data-textsize"].forEach((a) => { const v = document.documentElement.getAttribute(a); if (v) d.documentElement.setAttribute(a, v); });
+      d.title = it ? `Slideshow editor — ${it.title}` : "New slideshow";
+      mount = d.body;
+    }
+    const close = () => { ov.remove(); if (pop && !pop.closed) pop.close(); };
+    const ask = (q) => (pop && !pop.closed ? pop.confirm(q) : confirm(q));
+    // the slideshow as it is in Google Slides: [{ id, type (GGO's) or null (yours) }] — loaded on demand
+    let deck = null, deckMsg = "";
+    const ggoType = (id) => { const by = (it && it.source && it.source.byType) || {}; return Object.keys(by).find((k) => by[k] === id) || null; };
+    async function loadDeck() {
+      if (!it) return;
+      deckMsg = "Loading the slideshow…"; drawRight();
+      try {
+        await G.connect();
+        const pres = await G.call(`${SLIDES}${it.fileId}?fields=slides.objectId`);
+        deck = (pres.slides || []).map((x) => ({ id: x.objectId, type: ggoType(x.objectId), thumb: null }));
+        deckMsg = "";
+      } catch (e) { deckMsg = e.message; }
+      drawLeft(); drawRight();
+      for (const d of deck || []) { // pictures of the slides, one by one
+        try { const t = await G.call(`${SLIDES}${it.fileId}/pages/${d.id}/thumbnail?thumbnailProperties.thumbnailSize=SMALL`); d.thumb = t.contentUrl; const im = ov.querySelector(`[data-th="${d.id}"]`); if (im) { im.innerHTML = ""; const i = mk("img"); i.src = d.thumb; i.alt = ""; im.appendChild(i); } } catch (e) { break; }
+      }
+    }
+    /** Moves one of GGO's slides one place up (-1) or down (+1) in the slideshow (only that slide moves). */
+    async function moveSlide(id, dir) {
+      const k = deck.findIndex((d) => d.id === id), j = k + dir; if (k < 0 || j < 0 || j >= deck.length) return;
+      await G.call(`${SLIDES}${it.fileId}:batchUpdate`, { method: "POST", body: { requests: [{ updateSlidesPosition: { slideObjectIds: [id], insertionIndex: dir < 0 ? j : j + 1 } }] } });
+      const [d] = deck.splice(k, 1); deck.splice(j, 0, d);
+      drawRight();
+    }
+    const deckLabel = (d, n) => (d.type ? `${n + 1}. ${typeLabel(d.type, O)}` : `${n + 1}. Your slide`);
+    const head = mk("div", "cs-head"); head.append(mk("h2", "", it ? `Slideshow editor — ${it.title}` : "New slideshow"), btn("✕", "btn btn-ghost btn-small", close)); win.appendChild(head);
     const body = mk("div", "cs-body"); win.appendChild(body);
     const left = mk("div", "cs-left"), right = mk("div", "cs-right"); body.append(left, right);
     const foot = mk("div", "cs-foot"); win.appendChild(foot);
@@ -761,7 +834,13 @@
         left.appendChild(f("Fonts (headings + text)", fo));
         left.appendChild(mk("p", "hint", "Candela Deck and Graphik show only if Google Slides has them for your account; otherwise Slides substitutes Arial. “Lora + Inter” always works."));
       }
-      left.appendChild(mk("div", "cs-h", "Slides — click one to set it up"));
+      if (it) {
+        const dk = mk("div", `cs-slide${st.sel === "__deck" ? " sel" : ""}`);
+        dk.append(mk("span", "nm", deck ? `🗂 The whole slideshow (${deck.length} slides, ${deck.filter((d) => d.type).length} by GGO)` : "🗂 The whole slideshow"));
+        dk.addEventListener("click", () => { st.sel = "__deck"; drawLeft(); if (!deck) loadDeck(); else drawRight(); });
+        left.appendChild(dk);
+      }
+      left.appendChild(mk("div", "cs-h", "GGO's slides — click one to set it up"));
       O.order.forEach((x, i) => {
         const row = mk("div", `cs-slide${st.sel === x.type ? " sel" : ""}${x.on ? "" : " off"}`);
         const c = mk("input"); c.type = "checkbox"; c.checked = x.on; c.title = "Include this slide";
@@ -793,11 +872,13 @@
     function drawRight() {
       right.innerHTML = "";
       if (st.tpl !== "basic") { right.appendChild(mk("p", "hint", "A blank slideshow is created in your Drive. Choose “Basic” to build the title, goals, seating and calendar slides.")); return; }
+      if (st.sel === "__deck") { drawDeck(); return; }
       right.appendChild(mk("h3", "", typeLabel(st.sel, O)));
+      drawWhere(st.sel);
       if (isQr(st.sel)) {
         const t = st.sel;
         CMX.qrPanel(right, O.qr[t.slice(3)], () => { drawLeft(); right.querySelector("h3").textContent = typeLabel(t, O); }, () => { // QR slides can be removed (the others are switched off instead)
-          if (!confirm("Remove this QR slide?")) return;
+          if (!ask("Remove this QR slide?")) return;
           const k = O.order.findIndex((x) => x.type === t); if (k >= 0) O.order.splice(k, 1); delete O.qr[t.slice(3)]; st.sel = "title"; draw();
         });
       }
@@ -843,9 +924,60 @@
         right.appendChild(f("Highlight color", hs));
       }
     }
+    /** Where this GGO slide is (or will go) in the slideshow. */
+    function drawWhere(type) {
+      const x = O.order.find((o) => o.type === type); if (!x || !it) return;
+      const box = mk("div", "cs-where");
+      const id = it.source && it.source.byType && it.source.byType[type];
+      const k = deck ? deck.findIndex((d) => d.id === id) : -1;
+      if (id && deck && k >= 0) {
+        box.append(mk("b", "", `Slide ${k + 1} of ${deck.length}`), mk("span", "hint", "Saving rebuilds it right here."));
+        box.append(btn("↑ Move up", "btn btn-ghost btn-small", () => moveSlide(id, -1).catch((e) => CMX.say(e.message))), btn("↓ Move down", "btn btn-ghost btn-small", () => moveSlide(id, 1).catch((e) => CMX.say(e.message))));
+        if (!isQr(type)) box.append(btn("Rebuild just this slide now", "btn btn-ghost btn-small", () => { CMX.run("Rebuilding the slide", async () => { it.source.options = O; await refreshType(it, type); await loadDeck(); }); }));
+      } else if (id && !deck) {
+        box.append(mk("b", "", "In the slideshow."), mk("span", "hint", "Saving rebuilds it where it is now (also if you moved it in Google Slides)."), btn("Show where", "btn btn-ghost btn-small", () => { st.sel = "__deck"; loadDeck(); }));
+      } else {
+        box.appendChild(mk("b", "", x.on ? "New: put it" : "Not in the slideshow (tick it to add it)"));
+        if (x.on) {
+          const w = mk("select");
+          w.append(opt("", "after GGO's slide before it in this list"), opt("start", "at the start"), opt("end", "at the end"));
+          (deck || []).forEach((d, n) => w.appendChild(opt(`after:${d.id}`, `after ${deckLabel(d, n)}`)));
+          w.value = x.at || ""; w.addEventListener("change", () => { x.at = w.value || undefined; });
+          box.appendChild(w);
+          if (!deck) box.appendChild(btn("Load the slideshow's slides", "btn btn-ghost btn-small", () => loadDeck()));
+        }
+      }
+      right.appendChild(box);
+    }
+    /** Every slide in the slideshow: GGO's (rebuilt by Setup) and yours (never touched). */
+    function drawDeck() {
+      right.appendChild(mk("h3", "", "The whole slideshow"));
+      right.appendChild(mk("p", "hint", "Your own slides — made or changed in Google Slides — are never changed by GGO. GGO only rebuilds its own slides (green), where they are; adding or removing one of them moves the slides after it up or down by one."));
+      const bar = mk("div", "cs-where");
+      bar.append(btn("↻ Reload from Google Slides", "btn btn-ghost btn-small", () => loadDeck()));
+      if (it) { const o = mk("a", "btn btn-ghost btn-small", "Open in Google Slides"); o.href = `https://docs.google.com/presentation/d/${it.fileId}/edit`; o.target = "_blank"; o.rel = "noopener"; bar.appendChild(o); }
+      if (deckMsg) bar.appendChild(mk("span", "hint", deckMsg));
+      right.appendChild(bar);
+      if (!deck) return;
+      const g = mk("div", "cs-deck");
+      deck.forEach((d, n) => {
+        const c = mk("div", `cs-dk ${d.type ? "ggo" : "mine"}`);
+        const th = mk("div", "th"); th.dataset.th = d.id;
+        if (d.thumb) { const i = mk("img"); i.src = d.thumb; i.alt = ""; th.appendChild(i); } else th.textContent = "…";
+        c.append(th, mk("span", "who", d.type ? `${n + 1}. GGO — ${typeLabel(d.type, O)}` : `${n + 1}. Your slide (GGO won't change it)`));
+        if (d.type) {
+          const a = mk("div", "acts");
+          a.append(btn("↑", "btn btn-ghost btn-small", () => moveSlide(d.id, -1).catch((e) => CMX.say(e.message))), btn("↓", "btn btn-ghost btn-small", () => moveSlide(d.id, 1).catch((e) => CMX.say(e.message))),
+            btn("Set up", "btn btn-ghost btn-small", () => { st.sel = d.type; drawLeft(); drawRight(); }));
+          c.appendChild(a);
+        }
+        g.appendChild(c);
+      });
+      right.appendChild(g);
+    }
     const draw = () => { drawLeft(); drawRight(); }; draw();
 
-    foot.appendChild(mk("span", "hint", it ? (wasBasic ? "Saving rebuilds the generated slides; edits you made to them are replaced." : "Ticked slides are added at the start; the slides already in this slideshow are kept.") : ""));
+    foot.appendChild(mk("span", "hint", it ? "Saving rebuilds only GGO's slides, each where it is now (changes made to those slides are replaced). Your own slides are never touched." : ""));
     foot.appendChild(btn("Use as this course's defaults", "btn btn-ghost", () => {
       const d = clone(O); d.qr = {}; d.order = d.order.filter((x) => !isQr(x.type)); // QR slides belong to one slideshow
       CM.slideDefaults = d; CM.slideDefaultsFromTemplate = false;
@@ -870,7 +1002,8 @@
         });
       }
     }));
-    document.body.appendChild(ov);
+    mount.appendChild(ov);
+    if (pop) { try { pop.focus(); } catch (e) {} pop.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); }); }
   }
   CMX.newSlideshow = () => setupDialog(null);
   Object.assign(CMX, { Pics, buildBasic, refreshType, getOpts, TYPE_LABELS, STYLES, FONT_SETS, COVERS, MODERN_COVERS, SLIDES, Builder, applyStyle, withSharedImage, sid, fonts: () => ({ head: HEAD, body: BODY }) });
@@ -895,7 +1028,7 @@
   CMX.itemActions = (it, acts) => {
     if (it.kind !== "slides") return;
     acts.appendChild(btn("▶ Present", "btn btn-primary btn-small", () => present(it)));
-    acts.appendChild(btn("Setup…", "btn btn-ghost btn-small", () => setupDialog(it)));
+    acts.appendChild(btn("✎ Slideshow editor", "btn btn-ghost btn-small", () => setupDialog(it)));
     acts.appendChild(btn("Lesson…", "btn btn-ghost btn-small", () => {
       sortLessons();
       modal("Tie this slideshow to a lesson", [{ key: "lesson", label: "Lesson", options: lessonOptions(), value: it.lessonId || "" }], "Save", (v) => {
