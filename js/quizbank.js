@@ -235,7 +235,8 @@
       q.sections.forEach((s) => {
         if (!Array.isArray(s.questions)) s.questions = [];
         if (!Array.isArray(s.notes)) s.notes = [];
-        s.notes = s.notes.filter((x) => x && typeof x === "object").map((x) => ({ id: x.id || newId("n"), text: String(x.text || ""), rich: window.QuizRich && x.rich ? QuizRich.clean(x.rich) : "", kind: ["text", "passage"].includes(x.kind) ? x.kind : "instructions", at: ["start", "end", "before", "after"].includes(x.at) ? x.at : "end", q: x.q || "", ...(x.hide ? { hide: true } : {}), ...(x.border ? { border: true } : {}) }));
+        s.notes = s.notes.filter((x) => x && typeof x === "object").map((x) => ({ id: x.id || newId("n"), text: String(x.text || ""), rich: window.QuizRich && x.rich ? QuizRich.clean(x.rich) : "", kind: ["text", "passage", "picture"].includes(x.kind) ? x.kind : "instructions", at: ["start", "end", "before", "after"].includes(x.at) ? x.at : "end", q: x.q || "", ...(x.hide ? { hide: true } : {}), ...(x.border ? { border: true } : {}),
+          ...(x.kind === "picture" ? { pic: x.pic && x.pic.fileId ? { fileId: String(x.pic.fileId), name: String(x.pic.name || ""), w: Number(x.pic.w) || 0, h: Number(x.pic.h) || 0 } : null, size: ["s", "m", "l"].includes(x.size) ? x.size : "m" } : {}) }));
         s.questions.forEach((x) => {
           if (x.group && !s.notes.some((nn) => nn.id === x.group && nn.kind === "passage")) delete x.group; // its Paragraph box was removed
           x.rich = window.QuizRich && x.rich ? QuizRich.clean(x.rich) : "";
@@ -587,7 +588,7 @@
         showAttempts: quiz.settings.showAttempts && quiz.settings.attemptsAllowed !== 1,
         sections: quiz.sections.map((s) => ({
           title: s.title,
-          notes: (s.notes || []).filter((x) => x.text.trim() && !x.hide).map((x) => ({ id: x.id, text: x.text, rich: x.rich || undefined, kind: x.kind, at: x.at, q: x.q, border: x.border ? true : undefined })),
+          notes: (s.notes || []).filter((x) => (x.text.trim() || (x.kind === "picture" && x.pic)) && !x.hide).map((x) => ({ id: x.id, text: x.text, rich: x.rich || undefined, kind: x.kind, at: x.at, q: x.q, border: x.border ? true : undefined, pic: x.kind === "picture" ? x.pic || undefined : undefined, size: x.kind === "picture" ? x.size : undefined })),
           questions: s.questions.map((x) => ({
             id: x.id, type: x.type, text: answersOnly ? "" : x.text, rich: answersOnly ? undefined : x.rich || undefined, points: isSurveyKind(quiz.kind) ? 0 : x.points,
             choices: isChoiceQ(x) ? (answersOnly ? x.choices.map(() => "") : x.choices) : undefined,
@@ -1070,6 +1071,13 @@
     if (window.QuizRich && QuizRich.refsFromQuiz) QuizRich.refsFromQuiz(quiz);
     const rerender = () => redraw(tool, container);
     const regrade = () => ScoringModule.regradeQuiz(tool.id, testId);
+    /** Puts a chosen picture on a Picture block (found again by id: a redraw may have reloaded the quiz meanwhile). */
+    const setPic = (id, pic) => {
+      const qz = ScoringModule.quizOf(tool.id, testId);
+      for (const sc of qz.sections || []) { const n = (sc.notes || []).find((x) => x.id === id); if (n) { n.pic = pic; break; } }
+      rerender();
+    };
+    const pickPic = (id) => { if (window.QuizPics) QuizPics.pick((pic) => setPic(id, pic)); };
 
     container.appendChild(editorHeader(tool, container, test, quiz, "build"));
     { const used = window.QTSBank && QTSBank.usedInNote ? QTSBank.usedInNote(test) : null; if (used) container.appendChild(used); }
@@ -1162,6 +1170,7 @@
         instructions: ["Instructions", "#b8860b", "Instructions for this unit's questions (shown to students and when printed). A thin line separates units."],
         text: ["Text box", "#6b7280", "Text for students: an explanation, a heading… (no question number)"],
         passage: ["Paragraph", "#7c3aed", "Paragraph for students to read (no question number); the questions attached below belong to it"],
+        picture: ["Picture", "#0e7490", "Caption (optional) — the picture comes from your Google Drive"],
       };
       let cur = body; // where the next box goes: the current instructions unit (or the section), or the Paragraph unit being drawn
       const lateFold = []; // fold functions to re-run once the whole unit has been drawn
@@ -1184,6 +1193,16 @@
         const anchor = last ? { at: "after", q: last.id } : { at: note.at, q: note.q };
         sec.notes.push({ id: newId("n"), text: "", kind, at: anchor.at, q: anchor.q });
         rerender();
+      };
+      const addPicToUnit = (note) => { // a Picture goes right under the instructions, above the unit's questions
+        const items = QuizRich.flow(sec); const k = items.findIndex((it) => it.note === note);
+        let first = null;
+        for (let i = k + 1; i < items.length; i++) { const it = items[i]; if (it.note && it.note.kind === "instructions") break; if (it.q) { first = it.q; break; } }
+        const pn = { id: newId("n"), text: "", kind: "picture", at: first ? "before" : note.at, q: first ? first.id : note.q, pic: null, size: "m" };
+        const same = sec.notes.filter((x) => x.at === pn.at && x.q === pn.q);
+        const after = same.length ? sec.notes.indexOf(same[same.length - 1]) + 1 : sec.notes.length;
+        sec.notes.splice(after, 0, pn);
+        rerender(); pickPic(pn.id);
       };
       const addToUnit = (note, type) => { // a new question goes at the end of the instructions box's unit
         try { ScoringModule.addQuizQuestion(quiz, sec, type); } catch (e) { alert(e.message); return; }
@@ -1217,6 +1236,16 @@
           sl.append(sc, document.createTextNode(" Show words")); sl.title = "Untick to hide the words from students and printouts (the unit and its dividing line stay)";
           nr.appendChild(sl);
         }
+        if (note.kind === "picture") { // the picture, its size, and Choose / Change
+          const pw = h("div"); pw.style.cssText = "display:flex;flex-direction:column;gap:6px;align-items:flex-start;min-width:12em";
+          const pv = h("div"); pv.style.cssText = "max-width:260px"; pv.innerHTML = note.pic ? QuizRich.picture({ ...note, size: "l" }).replace(/max-height:[^;]+;/, "max-height:160px;") : '<div class="hint" style="border:2px dashed #0e7490;border-radius:8px;padding:18px 14px;text-align:center">No picture yet</div>';
+          const chg = button(note.pic ? "Change picture…" : "Choose picture…", "btn btn-primary btn-small", () => pickPic(note.id));
+          const sz = h("select"); [["s", "Small"], ["m", "Medium"], ["l", "Large"]].forEach(([v, t]) => { const o = h("option"); o.value = v; o.textContent = `${t} picture`; sz.appendChild(o); }); sz.value = note.size || "m";
+          sz.addEventListener("change", () => { note.size = sz.value; });
+          pw.append(pv, chg, sz);
+          if (note.pic) pw.appendChild(h("span", "hint", note.pic.name || ""));
+          nr.insertBefore(pw, ned);
+        }
         if (note.kind === "text") {
           const bl = h("label", "hint"); const bc = h("input"); bc.type = "checkbox"; bc.checked = !!note.border;
           bc.addEventListener("change", () => { note.border = bc.checked; ned.style.outline = bc.checked ? "2px solid var(--ink, #555)" : ""; });
@@ -1224,7 +1253,7 @@
           bl.append(bc, document.createTextNode(" Border")); bl.title = "Draw a border around this text box (student form and printouts)";
           nr.appendChild(bl);
         }
-        if (note.kind === "instructions") nr.appendChild(menuButton("Add question", look[1], [...unitKinds.map(([id, lab]) => ({ label: lab, onClick: () => addToUnit(note, id) })), { label: "Paragraph", onClick: () => addNoteToUnit(note, "passage") }, { label: "Text box", onClick: () => addNoteToUnit(note, "text") }]));
+        if (note.kind === "instructions") nr.appendChild(menuButton("Add question", look[1], [...unitKinds.map(([id, lab]) => ({ label: lab, onClick: () => addToUnit(note, id) })), { label: "Paragraph", onClick: () => addNoteToUnit(note, "passage") }, { label: "Text box", onClick: () => addNoteToUnit(note, "text") }, { label: "🖼 Picture", onClick: () => addPicToUnit(note) }]));
         if (note.kind === "passage") {
           nr.appendChild(menuButton("Add question", look[1], [["mc", "Multiple choice"], ["multi", "Multiple select"], ["blank", "Fill in the blank"], ["para", "Long answer"]].map(([id, lab]) => ({ label: lab, onClick: () => attach(note, id) }))));
         }
@@ -1322,6 +1351,7 @@
             ...kinds.map(([id, lab]) => ({ label: lab, onClick: () => insertQ(id, below) })),
             { label: "Paragraph", onClick: () => addNote(at, q.id, "passage") },
             { label: "Text box", onClick: () => addNote(at, q.id, "text") },
+            { label: "🖼 Picture", onClick: () => { const id = newId("n"); sec.notes.push({ id, text: "", kind: "picture", at, q: q.id, pic: null, size: "m" }); rerender(); pickPic(id); } },
             { label: "Instructions (new unit)", onClick: () => addUnit(below) },
           ];
         };

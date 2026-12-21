@@ -31,9 +31,9 @@
       const items = window.QuizRich && QuizRich.flow ? QuizRich.flow(s) : (s.questions || []).map((q) => ({ q }));
       items.forEach((x) => {
         if (x.note) {
-          if (x.note.hide || !["instructions", "passage"].includes(x.note.kind)) return;
-          if (hasQ) newGroup(); // Instructions (or a Paragraph) after questions: the questions after it are a new group
-          if (String(x.note.text || "").trim() || x.note.rich) groups[g].html += `<div class="qg-note qg-note-${x.note.kind}">${noteHtml(x.note)}</div>`;
+          if (x.note.hide || !["instructions", "passage", "picture"].includes(x.note.kind)) return;
+          if (hasQ && x.note.kind !== "picture") newGroup(); // Instructions (or a Paragraph) after questions: the questions after it are a new group
+          if (x.note.kind === "picture" ? x.note.pic : String(x.note.text || "").trim() || x.note.rich) groups[g].html += `<div class="qg-note qg-note-${x.note.kind}">${x.note.kind === "picture" ? QuizRich.show(x.note) : noteHtml(x.note)}</div>`;
           return;
         }
         hasQ = true;

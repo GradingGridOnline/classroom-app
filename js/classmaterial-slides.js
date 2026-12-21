@@ -873,7 +873,7 @@
     document.body.appendChild(ov);
   }
   CMX.newSlideshow = () => setupDialog(null);
-  Object.assign(CMX, { buildBasic, refreshType, getOpts, TYPE_LABELS, STYLES, FONT_SETS, COVERS, MODERN_COVERS, SLIDES, Builder, applyStyle, withSharedImage, sid, fonts: () => ({ head: HEAD, body: BODY }) });
+  Object.assign(CMX, { Pics, buildBasic, refreshType, getOpts, TYPE_LABELS, STYLES, FONT_SETS, COVERS, MODERN_COVERS, SLIDES, Builder, applyStyle, withSharedImage, sid, fonts: () => ({ head: HEAD, body: BODY }) });
   CMX.itemMeta = (it) => { if (it.lessonN && !it.lessonId && applyPlanned()) saveSoon(); const l = it.lessonId ? lessonById(it.lessonId) : null; return l ? ` · ${lessonLabel(l)}` : ""; };
   /** A slideshow linked from a template becomes this course's own: a Drive copy, then its generated slides are rebuilt
    *  with this course's own name, lesson, date, unit and seating (hand-made slides are kept as they are). */

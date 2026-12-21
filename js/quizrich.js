@@ -109,7 +109,18 @@
   /** The html to show for something with { text, rich }: the cleaned rich version if present, otherwise the escaped text. */
   function show(item) {
     const r = item && item.rich ? clean(item.rich) : "";
-    return r ? labelize(r) : esc((item && item.text) || "").replace(/\n/g, "<br>");
+    const words = r ? labelize(r) : esc((item && item.text) || "").replace(/\n/g, "<br>");
+    if (item && item.kind === "picture") return picture(item) + (words ? `<div class="qpic-cap" style="text-align:center;font-size:.92em">${words}</div>` : "");
+    return words;
+  }
+  /** A Picture block's picture (js/quizpics.js): shared from the teacher's Google Drive with "anyone with the link". */
+  function picture(note) {
+    const p = note && note.pic;
+    if (!p || !p.fileId) return "";
+    const size = { s: ["40%", "28vh"], m: ["65%", "45vh"], l: ["100%", "70vh"] }[note.size] || ["65%", "45vh"];
+    const id = encodeURIComponent(String(p.fileId).replace(/[^\w-]/g, ""));
+    return `<figure class="qpic qpic-${note.size === "s" || note.size === "l" ? note.size : "m"}" style="margin:6px 0;text-align:center">`
+      + `<img src="https://drive.google.com/thumbnail?id=${id}&amp;sz=w1600" alt="${esc(p.name || "picture")}" referrerpolicy="no-referrer" style="max-width:${size[0]};max-height:${size[1]};width:auto;height:auto;border-radius:4px;vertical-align:top" onerror="if(!this.dataset.alt){this.dataset.alt=1;this.src='https://lh3.googleusercontent.com/d/${id}=w1600'}"></figure>`;
   }
 
   /** A small editor: toolbar + editable box. onChange(plainText, richHtmlOrEmpty). */
@@ -562,5 +573,5 @@
       onChange(toggleCheck(getRich(), Array.prototype.indexOf.call(el.querySelectorAll("span[data-ck]"), c)));
     });
   }
-  window.QuizRich = { refsFromQuiz, labelize, clean, plain, show, editor, esc, flow, topItems, regroup, move, canMove, dividers, ensureUnits, toggleCheck, bindChecks };
+  window.QuizRich = { picture, refsFromQuiz, labelize, clean, plain, show, editor, esc, flow, topItems, regroup, move, canMove, dividers, ensureUnits, toggleCheck, bindChecks };
 })();
