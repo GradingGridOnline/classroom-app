@@ -250,6 +250,7 @@
     };
   };
   /** Draws QR slide `id` (false = skip it: its quiz/project no longer exists). */
+  CMX.qrPng = qrPng; CMX.putPng = putPng; // also for Interactives (a poll slide's QR code)
   CMX.qrDraw = (b, page, ctx, id) => {
     const m = ctx.qr && ctx.qr[id]; if (!m) return false;
     draw(b, page, m.e, m.info, ctx.course || CMX.courseTitle(), m.url);

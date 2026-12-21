@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Class poll</title>
+  <style>
+    :root { --paper: #f6f5f1; --ink: #2b2a28; --soft: #6b6560; --green: #2f5233; --line: #ddd8cd; --card: #fff; --bad: #b3261e; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: var(--paper); color: var(--ink); font: 17px/1.45 -apple-system, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif; display: flex; justify-content: center; padding: 20px 12px 50px; }
+    .card { width: 100%; max-width: 540px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px 16px; }
+    .tag { font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--soft); margin: 0 0 6px; }
+    h1 { font-size: 1.35rem; margin: 0 0 16px; line-height: 1.3; }
+    .opts { display: flex; flex-direction: column; gap: 10px; }
+    .opt { font: inherit; font-weight: 700; font-size: 1.1rem; text-align: left; padding: 14px 16px; border-radius: 10px; border: 2px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; display: flex; align-items: center; gap: 12px; }
+    .opt .dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); flex: none; }
+    .opt.on { border-color: var(--green); background: #eef5ee; }
+    .opt.on .dot { border-color: var(--green); background: radial-gradient(circle, var(--green) 0 45%, transparent 50%); }
+    .opt:disabled { cursor: default; opacity: .6; }
+    .msg { min-height: 1.4em; margin: 14px 0 0; font-size: .95rem; color: var(--soft); text-align: center; }
+    .msg.bad { color: var(--bad); }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <p class="tag">📊 Class poll</p>
+    <h1 id="q">Loading…</h1>
+    <div class="opts" id="opts"></div>
+    <p class="msg" id="msg" aria-live="polite"></p>
+  </main>
+  <script src="js/config.js?v=3b907427"></script>
+  <script>
+    // Class Material → Interactives → a class poll (js/classmaterial-interactives.js; server: sql/class-polls.sql).
+    // No login: this phone keeps a random id, so it has one vote, which it can change while the poll is open.
+    (function () {
+      const cfg = (typeof APP_CONFIG !== "undefined" && APP_CONFIG.supabase) || {};
+      const token = new URLSearchParams(location.search).get("c") || "";
+      const $ = (id) => document.getElementById(id);
+      const say = (t, bad) => { $("msg").textContent = t || ""; $("msg").className = "msg" + (bad ? " bad" : ""); };
+      let voter = "";
+      try { voter = localStorage.getItem("ggo-poll-voter") || ""; } catch (e) {}
+      if (!voter) { const b = new Uint8Array(12); crypto.getRandomValues(b); voter = "v" + Array.from(b, (x) => x.toString(16).padStart(2, "0")).join(""); try { localStorage.setItem("ggo-poll-voter", voter); } catch (e) {} }
+      async function rpc(fn, args) {
+        const headers = { "Content-Type": "application/json", apikey: cfg.anonKey };
+        if (String(cfg.anonKey).startsWith("eyJ")) headers.Authorization = "Bearer " + cfg.anonKey;
+        const r = await fetch(cfg.url + "/rest/v1/rpc/" + fn, { method: "POST", headers, body: JSON.stringify(args) });
+        if (!r.ok) throw new Error("http " + r.status);
+        return r.json();
+      }
+      let mine = null, open = true, busy = false;
+      function draw(info) {
+        $("q").textContent = info.question || "Poll";
+        document.title = info.question || "Class poll";
+        open = !!info.open;
+        const box = $("opts"); box.textContent = "";
+        (info.options || []).forEach((label, i) => {
+          const b = document.createElement("button"); b.type = "button"; b.className = "opt" + (mine === i ? " on" : ""); b.disabled = !open;
+          const d = document.createElement("span"); d.className = "dot"; b.append(d, document.createTextNode(label));
+          b.addEventListener("click", () => vote(i, info));
+          box.appendChild(b);
+        });
+        if (!open) say("This poll is closed.", true);
+        else say(mine == null ? "Tap your answer." : "Thanks! You can change your answer while the poll is open.");
+      }
+      async function vote(i, info) {
+        if (busy || !open) return;
+        busy = true; const before = mine; mine = i; draw(info); say("Sending…");
+        try {
+          const r = await rpc("poll_vote", { p_token: token, p_voter: voter, p_choice: i });
+          if (r.status === "ok") say("Thanks! You can change your answer while the poll is open.");
+          else { mine = before; if (r.status === "closed") { info.open = false; } draw(info); if (r.status !== "closed") say("That didn't work. Try again.", true); }
+        } catch (e) { mine = before; draw(info); say("Couldn't reach the server. Check your connection and try again.", true); }
+        busy = false;
+      }
+      (async () => {
+        if (!token || !cfg.url) { $("q").textContent = "This poll isn't available."; return; }
+        try {
+          const info = await rpc("poll_info", { p_token: token, p_voter: voter });
+          if (!info) { $("q").textContent = "This poll is over."; say("Ask your teacher for the new QR code."); return; }
+          mine = info.mine == null ? null : Number(info.mine);
+          draw(info);
+        } catch (e) { $("q").textContent = "Couldn't load the poll."; say("Check your connection and reload.", true); }
+      })();
+    })();
+  </script>
+</body>
+</html>

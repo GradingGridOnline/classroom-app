@@ -22,7 +22,7 @@
 
   // ---------- data (one small file per course) ----------
   const CM = {
-    items: [], calendar: null, textbook: null, slideDefaults: null, slideDefaultsFromTemplate: false, courseId: null,
+    items: [], interactives: [], calendar: null, textbook: null, slideDefaults: null, slideDefaultsFromTemplate: false, courseId: null,
     file: (id) => `classmaterial-${id}.json`,
     async load(courseId) {
       this.courseId = courseId;
@@ -32,10 +32,11 @@
       this.textbook = d && d.textbook && d.textbook.fileId ? d.textbook : null;
       this.slideDefaults = d && d.slideDefaults && typeof d.slideDefaults === "object" ? d.slideDefaults : null; // Setup's starting choices for new slideshows
       this.slideDefaultsFromTemplate = !!(d && d.slideDefaultsFromTemplate);
+      this.interactives = d && Array.isArray(d.interactives) ? d.interactives : []; // Interactives: class polls (js/classmaterial-interactives.js)
     },
     async save() {
       if (!this.courseId) return;
-      const out = { items: this.items, calendar: this.calendar, textbook: this.textbook };
+      const out = { items: this.items, calendar: this.calendar, textbook: this.textbook, interactives: this.interactives || [] };
       if (this.slideDefaults) { out.slideDefaults = this.slideDefaults; out.slideDefaultsFromTemplate = this.slideDefaultsFromTemplate; }
       await storage.saveFile(this.file(this.courseId), out);
     },
@@ -234,7 +235,7 @@
   }
 
   let view = "materials", section = "slides";
-  const SECTIONS = [["slides", "Slideshows"], ["worksheets", "Worksheets"], ["game", "Quiz Game"]]; // quizzes: Scoring → Quiz Bank
+  const SECTIONS = [["slides", "Slideshows"], ["worksheets", "Worksheets"], ["interactives", "Interactives"], ["game", "Quiz Game"]]; // quizzes: Scoring → Quiz Bank
   /** The pad's top-left label: the main selector (Quizzes · Slideshows · Worksheets). */
   function padSelector() {
     const sp = mk("span", "cm-selector");
@@ -248,6 +249,7 @@
     panel.innerHTML = "";
     if (!CM.courseId) { panel.appendChild(mk("p", "hint", "Open a course to see its class material.")); return; }
     const body = mk("div"); panel.appendChild(body);
+    if (section === "interactives") { if (API.interactives) API.interactives(body); else body.appendChild(mk("p", "hint", "Interactives aren't available.")); return; }
     if (section === "quiz" || section === "game") { if (API.quizLibrary) API.quizLibrary(body, { game: section === "game" }); else body.appendChild(mk("p", "hint", "Quizzes aren't available.")); return; }
     filesPad(body);
   }
@@ -407,6 +409,6 @@
   tabBtn.addEventListener("click", () => window.showTab("classmaterial"));
   // Other files (classmaterial-slides.js) plug in through this object.
   const API = { views: {}, newSlideshow: null, itemMeta: null, itemActions: null, afterMaterials: null, quizLibrary: null };
-  Object.assign(API, { copyFile: ownCopy, padSelector, show(k) { if (k === "quiz" && API.openQuizBank) return API.openQuizBank(); section = k; render(); }, showView(k) { section = "slides"; view = k; render(); }, render, run, say, ensureLoaded, G, CM, KINDS, mk, btn, courseTitle, createItem, fmt, courseFolder });
+  Object.assign(API, { copyFile: ownCopy, padSelector, fitSoon, show(k) { if (k === "quiz" && API.openQuizBank) return API.openQuizBank(); section = k; render(); }, showView(k) { section = "slides"; view = k; render(); }, render, run, say, ensureLoaded, G, CM, KINDS, mk, btn, courseTitle, createItem, fmt, courseFolder });
   window.ClassMaterial = API;
 })();
