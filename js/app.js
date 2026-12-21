@@ -2116,6 +2116,9 @@ function buildAttendanceHeaderRow() {
     dateInput.className = "session-date-input";
     dateInput.value = session.date || "";
     if (AttendanceModule.settings.calendarLink) { dateInput.disabled = true; dateInput.title = "Set in Class Material → Lesson calendar"; }
+    const shownBy = AttendanceModule.settings.classLabels || "both";
+    if (shownBy === "number") dateInput.hidden = true; // numbers only: the date stays saved, just not shown
+    if (shownBy === "date" && session.date) numberEl.hidden = true;
     dateInput.addEventListener("change", async () => {
       AttendanceModule.setSessionDate(session.id, dateInput.value);
       await saveAttendanceThen();
@@ -2658,11 +2661,35 @@ function buildClassSchedule() {
 function renderAttendanceSettings() {
   el.attendanceSettingsBody.innerHTML = "";
   const calLinked = !!AttendanceModule.settings.calendarLink;
-  if (calLinked) { // the Lesson calendar leads: classes and dates are set there
-    const n = document.createElement("p");
-    n.className = "hint att-callink";
-    n.textContent = "🔗 Linked to Class Material → Lesson calendar: the number of classes and their dates are set there (one class per lesson). To edit them here, unlink it in the Lesson calendar.";
-    el.attendanceSettingsBody.appendChild(n);
+  { // the link with the Lesson calendar (the same switch as in the calendar) and how classes are shown
+    const box = document.createElement("div");
+    box.className = "attendance-settings-block att-callink";
+    const lab = document.createElement("label");
+    const x = document.createElement("input"); x.type = "checkbox"; x.checked = calLinked;
+    lab.append(x, document.createTextNode(" 🔗 Link with Class Material → Lesson calendar"));
+    x.disabled = !(window.ClassMaterial && ClassMaterial.calLinks);
+    x.addEventListener("change", async () => {
+      x.disabled = true;
+      try {
+        const msg = await ClassMaterial.calLinks.setAttendance(x.checked);
+        if (msg === false) x.checked = !x.checked;
+        else if (!x.checked) { AttendanceModule.settings.calendarLink = false; } // unlinked: this course's own classes again
+      } catch (e) { alert(e.message); x.checked = !x.checked; }
+      x.disabled = false; renderAttendance(); renderAttendanceSettings();
+    });
+    const n = document.createElement("p"); n.className = "hint";
+    n.textContent = calLinked
+      ? "Linked: one class per lesson. The number of classes, their dates, and numbers vs dates are set in the Lesson calendar."
+      : "Not linked: set the classes and their dates here yourself. Linking gives one class per lesson in the Lesson calendar (attendance already taken is kept).";
+    const lab2 = document.createElement("label"); lab2.textContent = "Classes shown as ";
+    const sel = document.createElement("select");
+    [["number", "Numbers only"], ["date", "Dates"], ["both", "Numbers and dates"]].forEach(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.appendChild(o); });
+    sel.value = AttendanceModule.settings.classLabels || "both"; sel.disabled = calLinked;
+    if (calLinked) sel.title = "Follows the Lesson calendar's “Lessons are” setting";
+    sel.addEventListener("change", async () => { AttendanceModule.settings.classLabels = sel.value; await saveAttendanceThen(); renderAttendance(); });
+    lab2.appendChild(sel);
+    box.append(lab, n, lab2);
+    el.attendanceSettingsBody.appendChild(box);
   }
 
   if (!attendanceSettingsEditing) {

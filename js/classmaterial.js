@@ -320,6 +320,14 @@
       if (t && t.trim()) run(`Creating ${v.label.toLowerCase()}`, () => createItem(k, t.trim()));
     })); });
     main.appendChild(nm);
+    if (slides && API.calLinks) { // the same switch as in the Lesson calendar's Links
+      const lk = mk("div", "pad-group"); lk.dataset.label = "Lesson calendar";
+      const l = mk("label", "cm-calchk"), x = mk("input"); x.type = "checkbox"; x.checked = API.calLinks.slidesOn();
+      l.append(x, document.createTextNode(" Link slideshows with lessons"));
+      l.title = "Linked: each lesson can have its slideshow (cover, goals and calendar slide follow the lesson); a unique slideshow with no lesson can still be made. Not linked: slideshows aren't tied to lessons.";
+      x.addEventListener("change", async () => { try { note = await API.calLinks.setSlides(x.checked); } catch (e) { note = e.message; } render(); });
+      lk.appendChild(l); main.appendChild(lk);
+    }
     const drive = mk("div", "pad-group"); drive.dataset.label = "Google Drive"; main.appendChild(drive);
     const linked = window.GoogleLink ? GoogleLink.email : "";
     drive.appendChild(mk("span", "cm-google", linked ? `Google: ${linked}` : "No Google account linked yet."));
@@ -430,4 +438,5 @@
   const API = { views: {}, newSlideshow: null, itemMeta: null, itemActions: null, afterMaterials: null, quizLibrary: null };
   Object.assign(API, { copyFile: ownCopy, padSelector, fitSoon, show(k) { if (k === "quiz" && API.openQuizBank) return API.openQuizBank(); section = k; render(); }, showView(k) { if (k === "calendar") { section = "calendar"; render(); return; } section = "slides"; view = k; render(); }, render, run, say, ensureLoaded, G, CM, KINDS, mk, btn, courseTitle, createItem, fmt, courseFolder });
   window.ClassMaterial = API;
+  API.ensureLoaded = ensureLoaded;
 })();

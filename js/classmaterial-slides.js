@@ -23,6 +23,7 @@
     // Older calendars that followed Attendance's classes become linked the other way round (the calendar leads).
     if (!k.mode) k.mode = k.lessons.some((l) => l.date) ? "both" : "number";
     if (k.follow !== "manual") { if (k.lessons.some((l) => l.sessionId)) k.attLink = true; k.follow = "manual"; }
+    if (k.slideLink === undefined) k.slideLink = CM.items.some((it) => it.kind === "slides" && it.lessonId); // slideshows tied to lessons before: linked
     return k;
   }
   /** Week number counted from the week (Mon–Sun) that contains the term start. */
@@ -55,11 +56,36 @@
     free.forEach((x) => Object.keys(d.records).forEach((key) => { if (key.endsWith(`|${x.id}`)) delete d.records[key]; })); // classes of deleted lessons
     out.forEach((x, i) => { const l = c.lessons[i]; l.sessionId = x.id; delete l.sn; delete l.dateFromAttendance; x.number = i + 1; x.date = c.mode !== "number" && parse(l.date) ? l.date : ""; });
     d.sessions = out;
-    d.settings.termClassCount = out.length; d.settings.schedule = null; d.settings.calendarLink = true;
+    d.settings.termClassCount = out.length; d.settings.schedule = null; d.settings.calendarLink = true; d.settings.classLabels = c.mode; // numbers, dates or both, as in the calendar
     if (live) await A.save(); else await storage.saveFile(`attendance-${CM.courseId}.json`, d);
   }
   let pushT = null;
   const pushSoon = () => { if (!cal().attLink) return; clearTimeout(pushT); pushT = setTimeout(() => pushAttendance().then(() => CM.save()).catch((e) => CMX.say(e.message)), 900); };
+  /** Links / unlinks Attendance (from the calendar, or from Attendance's own switch). Returns a message, or false (cancelled). */
+  async function setAttLink(on) {
+    const c = cal();
+    if (on) {
+      let have = 0;
+      try { const A = window.AttendanceModule; have = A && A.currentCourseId === CM.courseId ? A.sessions.length : (((await storage.loadFile(`attendance-${CM.courseId}.json`)) || {}).sessions || []).length; } catch (e) {}
+      if (have > c.lessons.length) { if (!confirm(`Attendance has ${have} classes and the Lesson calendar ${c.lessons.length} lessons: ${have - c.lessons.length} empty lesson${have - c.lessons.length === 1 ? "" : "s"} will be added so no class (or its attendance) is lost.`)) return false; while (c.lessons.length < have) c.lessons.push({ id: uid(), n: 0, date: "", title: "", goals: "", materials: "", homework: "" }); }
+      c.attLink = true; sortLessons(); await pushAttendance(); await CM.save();
+      return "Linked: Attendance now follows the Lesson calendar.";
+    }
+    c.attLink = false; await CM.save(); await unlinkAttendance();
+    return "Unlinked: Attendance's classes and dates are its own again.";
+  }
+  /** Links / unlinks Slideshows with the calendar (from the calendar, or from Slideshows' own switch). */
+  async function setSlideLink(on) {
+    cal().slideLink = !!on; await CM.save();
+    return on ? "Linked: slideshows are made for lessons (a unique one, for no lesson, too)." : "Unlinked: slideshows aren't tied to lessons (their old ties are kept for if you link again).";
+  }
+  /** For Attendance's and Slideshows' own switches: the open course's links (loads its class material if needed). */
+  CMX.calLinks = {
+    slidesOn: () => !!(CM.courseId && cal().slideLink),
+    async get() { await CMX.ensureLoaded(); const c = cal(); return { attendance: !!c.attLink, slides: !!c.slideLink, mode: c.mode }; },
+    async setAttendance(on) { await CMX.ensureLoaded(); return setAttLink(on); },
+    async setSlides(on) { await CMX.ensureLoaded(); return setSlideLink(on); },
+  };
   /** Unlinks: Attendance's classes and dates are its own again. */
   async function unlinkAttendance() {
     const A = window.AttendanceModule;
@@ -198,27 +224,20 @@
       }));
     }
 
-    // ----- 3 Attendance -----
-    const s3 = sec(c.mode !== "number" ? 3 : 2, "Attendance");
-    const al = mk("label", "cm-calchk"), ac = mk("input"); ac.type = "checkbox"; ac.checked = !!c.attLink;
-    al.append(ac, document.createTextNode(" Link with Attendance — Attendance follows this calendar"));
-    ac.addEventListener("change", async () => {
-      if (ac.checked) {
-        // Attendance's classes (and the attendance taken in them) become this calendar's lessons, in order
-        let have = 0;
-        try { const A = window.AttendanceModule; have = A && A.currentCourseId === CM.courseId ? A.sessions.length : (((await storage.loadFile(`attendance-${CM.courseId}.json`)) || {}).sessions || []).length; } catch (e) {}
-        if (have > c.lessons.length) { if (!confirm(`Attendance has ${have} classes and this calendar ${c.lessons.length} lessons: ${have - c.lessons.length} empty lesson${have - c.lessons.length === 1 ? "" : "s"} will be added so no class (or its attendance) is lost.`)) { ac.checked = false; return; } while (c.lessons.length < have) c.lessons.push(blank()); }
-        c.attLink = true; sortLessons();
-        try { await pushAttendance(); await CM.save(); CMX.say("Linked: Attendance now follows this calendar."); } catch (e) { CMX.say(e.message); }
-      } else {
-        c.attLink = false; await CM.save(); await unlinkAttendance(); CMX.say("Unlinked: Attendance's classes and dates are its own again.");
-      }
-      CMX.render();
-    });
-    s3.appendChild(al);
-    s3.appendChild(mk("p", "hint", c.attLink
-      ? "Linked: Attendance has one class per lesson here, in this order, with these dates. Change the number of classes and the dates here (not in Attendance). Attendance already taken stays with its lesson."
-      : "When linked, Attendance gets one class per lesson, with the lessons' dates, and its classes and dates are edited here instead of in Attendance."));
+    // ----- 3 Links: Attendance and Slideshows follow the calendar (each can also be switched in its own module) -----
+    const s3 = sec(c.mode !== "number" ? 3 : 2, "Links", "Each lesson can have its calendar entry, its slideshow (if you make one) and its class in Attendance. Link them here, or keep each organized your own way.");
+    const sw = (label, on, set, note) => {
+      const l = mk("label", "cm-calchk"), x = mk("input"); x.type = "checkbox"; x.checked = on;
+      l.append(x, document.createTextNode(" " + label));
+      x.addEventListener("change", async () => { try { const msg = await set(x.checked); if (msg === false) { x.checked = !x.checked; return; } if (msg) CMX.say(msg); } catch (e) { CMX.say(e.message); } CMX.render(); });
+      s3.append(l, mk("p", "hint", note));
+    };
+    sw("Link with Attendance — Attendance follows this calendar", !!c.attLink, setAttLink, c.attLink
+      ? "Linked: Attendance has one class per lesson here, in this order, with these dates (or numbers only, as set above). Change them here, not in Attendance. Attendance already taken stays with its lesson."
+      : "When linked, Attendance gets one class per lesson, with the lessons' dates, and its classes and dates are edited here.");
+    sw("Link with Slideshows — each lesson's slideshow", !!c.slideLink, setSlideLink, c.slideLink
+      ? "Linked: a slideshow is made for a lesson (its cover, goals and calendar slide follow the lesson). A unique slideshow with no lesson can still be made (a make-up class, a special event…)."
+      : "Not linked: slideshows aren't tied to lessons; name and organize them your own way.");
 
     // ----- the lessons -----
     const s4 = sec(c.mode !== "number" ? 4 : 3, "Lessons");
@@ -577,7 +596,7 @@
     const deck0 = (pres.slides || []).map((s) => s.objectId);
     const fresh = !(it.source && it.source.template === "basic"); // a new slideshow: its blank starter slide goes
     const oldBy = {}; Object.entries((it.source && it.source.byType) || {}).forEach(([k, v]) => { if (v && deck0.includes(v)) oldBy[k] = v; });
-    const ctx = { title: it.title, course: CMX.courseTitle(), lesson: it.lessonId ? lessonById(it.lessonId) : null, seating: await loadSeating(), opts };
+    const ctx = { title: it.title, course: CMX.courseTitle(), lesson: lessonOfItem(it), seating: await loadSeating(), opts };
     let warn = "";
     const wantsImage = opts.order.some((x) => x.on && x.type === "title") && (opts.title.variant === "textbook" || coverOf(opts).needsPicture) && CM.textbook;
     const qrIds = opts.order.filter((x) => x.on && isQr(x.type)).map((x) => x.type.slice(3));
@@ -637,7 +656,7 @@
     const pres = await G.call(`${SLIDES}${it.fileId}?fields=slides.objectId`);
     const ids = (pres.slides || []).map((x) => x.objectId), at = ids.indexOf(old);
     if (at < 0) return false; // the teacher deleted it — leave the deck alone
-    const ctx = { title: it.title, course: CMX.courseTitle(), lesson: it.lessonId ? lessonById(it.lessonId) : null, seating: isQr(type) ? null : await loadSeating(), opts: getOpts(it) };
+    const ctx = { title: it.title, course: CMX.courseTitle(), lesson: lessonOfItem(it), seating: isQr(type) ? null : await loadSeating(), opts: getOpts(it) };
     const qrJob = isQr(type) && CMX.qrPrepare ? await CMX.qrPrepare(it, ctx.opts, [type.slice(3)]) : null;
     if (qrJob) ctx.qr = qrJob.map;
     let pid;
@@ -754,6 +773,10 @@
     acts.append(btn("Cancel", "btn btn-ghost", close), btn(okLabel, "btn btn-primary", () => { const v = {}; Object.keys(els).forEach((k) => { v[k] = els[k].value; }); close(); onOk(v); }));
     box.appendChild(acts); document.body.appendChild(ov); const first = box.querySelector("input,select"); if (first) first.focus();
   }
+  /** A slideshow's lesson: only while slideshows are linked with the Lesson calendar (the tie is kept when unlinked). */
+  const lessonOfItem = (it) => (it && it.lessonId && cal().slideLink ? lessonById(it.lessonId) || null : null);
+  /** The first lesson with no slideshow yet (a new slideshow's lesson by default). */
+  const nextFreeLesson = () => { const used = new Set(CM.items.filter((x) => x.kind === "slides" && x.lessonId).map((x) => x.lessonId)); const l = cal().lessons.find((x) => !used.has(x.id)); return l ? l.id : ""; };
   const lessonOptions = () => [["", "No lesson"], ...cal().lessons.map((l) => [l.id, `${lessonLabel(l)}${l.title ? " — " + l.title : ""}`])];
 
   // ---------- the big slideshow setup window (new slideshow, or "Setup…" on an existing Basic one) ----------
@@ -822,7 +845,7 @@ body.cs-popwin #cm-setup .cs-win { width:100vw; height:100vh; border:0; border-r
     const wasBasic = !!(it && it.source && it.source.template === "basic");
     const O = it ? getOpts(it) : CM.slideDefaults ? getOpts({ source: { options: CM.slideDefaults } }) : defaultOpts(); // a new one starts from this course's defaults
     if (it && !wasBasic) O.order.forEach((x) => { x.on = false; }); // a blank slideshow: nothing is added until you tick it (your own slides are kept)
-    const st = { name: it ? it.title : `${CMX.courseTitle()} – Slideshow`, lesson: it ? it.lessonId || "" : "", tpl: "basic", sel: "title" };
+    const st = { name: it ? it.title : `${CMX.courseTitle()} – Slideshow`, lesson: it ? it.lessonId || "" : cal().slideLink ? nextFreeLesson() : "", tpl: "basic", sel: "title" };
     const ov = mk("div"); ov.id = "cm-setup";
     const win = mk("div", "cs-win"); ov.appendChild(win);
     // its own browser window (over the page if pop-ups are blocked)
@@ -877,8 +900,10 @@ body.cs-popwin #cm-setup .cs-win { width:100vw; height:100vh; border:0; border-r
       left.innerHTML = "";
       const nm = mk("input"); nm.type = "text"; nm.value = st.name; nm.addEventListener("input", () => { st.name = nm.value; });
       left.appendChild(f("Name", nm));
-      const ls = mk("select"); lessonOptions().forEach(([v, t]) => ls.appendChild(opt(v, t))); ls.value = st.lesson; ls.addEventListener("change", () => { st.lesson = ls.value; drawRight(); });
-      left.appendChild(f("For which lesson?", ls));
+      if (cal().slideLink) { // linked with the Lesson calendar: each lesson's slideshow — or a unique one, for no lesson
+        const ls = mk("select"); lessonOptions().forEach(([v, t]) => ls.appendChild(opt(v, v ? t : "— A unique slideshow (no lesson: a make-up class, a special event…) —"))); ls.value = st.lesson; ls.addEventListener("change", () => { st.lesson = ls.value; drawRight(); });
+        left.appendChild(f("For which lesson?", ls));
+      }
       if (!it) {
         const tp = mk("select"); tp.append(opt("basic", "Basic (set up slides below)"), opt("blank", "Blank (empty slideshow)")); tp.value = st.tpl;
         tp.addEventListener("change", () => { st.tpl = tp.value; draw(); }); left.appendChild(f("Start from", tp));
@@ -961,7 +986,7 @@ body.cs-popwin #cm-setup .cs-win { width:100vw; height:100vh; border:0; border-r
         }
         right.appendChild(check("Show the course name", O.title, "showCourse"));
         if (O.title.variant === "week") {
-          const l = st.lesson ? lessonById(st.lesson) : null;
+          const l = st.lesson && cal().slideLink ? lessonById(st.lesson) : null;
           right.appendChild(mk("p", "hint", `From the Lesson calendar (Labels): the term name at the top (${termName() ? `“${termName()}”` : "not set yet"}) and the unit label in the middle (${l ? `“${unitLabel(l) || "Lesson " + l.n}”` : `e.g. “${unitWord().trim() || "Week"} 7”`}). The lesson’s title goes at the bottom.`));
           { const ob = btn("Open the Lesson calendar…", "btn btn-ghost btn-small", () => { close(); CMX.showView("calendar"); }); ob.style.margin = "0 0 12px"; right.appendChild(ob); }
         } else right.appendChild(check("Show the lesson / week / date line", O.title, "showLesson"));
@@ -1066,7 +1091,7 @@ body.cs-popwin #cm-setup .cs-win { width:100vw; height:100vh; border:0; border-r
   }
   CMX.newSlideshow = () => setupDialog(null);
   Object.assign(CMX, { Pics, buildBasic, refreshType, getOpts, TYPE_LABELS, STYLES, FONT_SETS, COVERS, MODERN_COVERS, SLIDES, Builder, applyStyle, withSharedImage, sid, fonts: () => ({ head: HEAD, body: BODY }) });
-  CMX.itemMeta = (it) => { if (it.lessonN && !it.lessonId && applyPlanned()) saveSoon(); const l = it.lessonId ? lessonById(it.lessonId) : null; return l ? ` · ${lessonLabel(l)}` : ""; };
+  CMX.itemMeta = (it) => { if (it.lessonN && !it.lessonId && applyPlanned()) saveSoon(); const l = lessonOfItem(it); if (!l && cal().slideLink && it.kind === "slides") return " · unique (no lesson)"; return l ? ` · ${lessonLabel(l)}` : ""; };
   /** A slideshow linked from a template becomes this course's own: a Drive copy, then its generated slides are rebuilt
    *  with this course's own name, lesson, date, unit and seating (hand-made slides are kept as they are). */
   CMX.ownCopy = async (it) => {
@@ -1088,15 +1113,15 @@ body.cs-popwin #cm-setup .cs-win { width:100vw; height:100vh; border:0; border-r
     if (it.kind !== "slides") return;
     acts.appendChild(btn("▶ Present", "btn btn-primary btn-small", () => present(it)));
     acts.appendChild(btn("✎ Slideshow editor", "btn btn-ghost btn-small", () => setupDialog(it)));
-    acts.appendChild(btn("Lesson…", "btn btn-ghost btn-small", () => {
+    if (cal().slideLink) acts.appendChild(btn("Lesson…", "btn btn-ghost btn-small", () => {
       sortLessons();
-      modal("Tie this slideshow to a lesson", [{ key: "lesson", label: "Lesson", options: lessonOptions(), value: it.lessonId || "" }], "Save", (v) => {
+      modal("Tie this slideshow to a lesson", [{ key: "lesson", label: "Lesson", options: lessonOptions().map(([v, t]) => [v, v ? t : "— A unique slideshow (no lesson) —"]), value: it.lessonId || "" }], "Save", (v) => {
         it.lessonId = v.lesson || null;
         if (it.source && it.source.template === "basic" && confirm("Rebuild the generated slides for this lesson now? (Changes you made to those generated slides are replaced.)")) CMX.run("Rebuilding slides", () => buildBasic(it));
         else CM.save().then(CMX.render);
       });
     }));
-    if (it.source && it.source.template === "basic") acts.appendChild(btn("Update from calendar", "btn btn-ghost btn-small", () => {
+    if (it.source && it.source.template === "basic" && cal().slideLink) acts.appendChild(btn("Update from calendar", "btn btn-ghost btn-small", () => {
       if (confirm("Rebuild the generated slides (title, goals, calendar) from the current calendar? Edits you made to those slides are replaced; slides you added are kept.")) CMX.run("Updating slides", () => buildBasic(it));
     }));
   };
