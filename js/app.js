@@ -2326,7 +2326,7 @@ function buildAttendanceRecordControls(student, session) {
     await saveAttendanceThen();
   });
 
-  return [codeSelect, infractionStack, memoInput];
+  return AttendanceModule.settings.useInfractions === false ? [codeSelect, memoInput] : [codeSelect, infractionStack, memoInput];
 }
 
 // Highlight colours are chosen by palette name; the shade itself comes from the current theme (the .att-hl-* rules in css/grid.css).
@@ -2702,7 +2702,7 @@ function renderAttendanceSettings() {
             `${t} (${AttendanceModule.settings.points[t]} · ${AttendanceModule.settings.participationCounts[t] ?? "1"} · ${AttendanceModule.settings.absenceCounts[t] ?? "0"})`
         )
         .join(", ")}`,
-      `Infractions: ${AttendanceModule.settings.infractionOptions
+      AttendanceModule.settings.useInfractions === false ? "Infractions: not used" : `Infractions: ${AttendanceModule.settings.infractionOptions
         .map((o) => `${o} (${AttendanceModule.settings.infractionPoints[o]})`)
         .join(", ") || "(none)"}`,
     ];
@@ -2782,7 +2782,18 @@ function buildInfractionsBlock() {
   const h = document.createElement("h4"); h.textContent = "Infraction options";
   const hint = document.createElement("p"); hint.className = "hint";
   hint.textContent = "Points are taken off (or added) each time an infraction is recorded. The codes and labels are also what the printed seating chart lists.";
-  wrap.append(h, hint);
+  const useL = document.createElement("label"), use = document.createElement("input");
+  use.type = "checkbox"; use.checked = st.useInfractions !== false;
+  useL.append(use, document.createTextNode(" Use infractions in class"));
+  use.addEventListener("change", async () => { st.useInfractions = use.checked; await saveAttendanceThen(renderAttendance); renderAttendanceSettings(); });
+  wrap.append(h, useL);
+  if (st.useInfractions === false) {
+    const off = document.createElement("p"); off.className = "hint";
+    off.textContent = "Not used: the Table and the Seating Grid have no infraction choices, the printed seating chart doesn't list them, and infractions already recorded don't count toward scores (they're kept, and count again if you turn this back on).";
+    wrap.appendChild(off);
+    return wrap;
+  }
+  wrap.appendChild(hint);
   const grid = document.createElement("div");
   grid.className = "att-types-grid att-inf-grid";
   const cell = (node, cls) => { const d = document.createElement("div"); d.className = "att-tcell" + (cls ? " " + cls : ""); if (node) d.appendChild(node); grid.appendChild(d); return d; };

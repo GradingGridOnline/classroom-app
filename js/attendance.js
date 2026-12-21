@@ -93,7 +93,8 @@ const AttendanceModule = {
           typeof saved.termClassCount === "number" ? saved.termClassCount : this.sessions.length,
         absenceLimit: typeof saved.absenceLimit === "number" ? saved.absenceLimit : null,
         classLabels: ["number", "date", "both"].includes(saved.classLabels) ? saved.classLabels : "both", // classes shown by number, date or both
-        calendarLink: !!saved.calendarLink, // Class Material → Lesson calendar sets the classes and their dates (js/classmaterial-slides.js)
+        calendarLink: !!saved.calendarLink,
+        useInfractions: saved.useInfractions !== false, // off: no infraction controls, and recorded ones don't count (they stay saved) // Class Material → Lesson calendar sets the classes and their dates (js/classmaterial-slides.js)
         exportTemplate: saved.exportTemplate || null,
         schedule: saved.schedule && typeof saved.schedule === "object" ? saved.schedule : null,
         // labels for your own codes (older files kept them as "paper codes" meanings)
@@ -228,6 +229,7 @@ const AttendanceModule = {
   },
 
   infractionPointsFor(rec) {
+    if (this.settings.useInfractions === false) return 0;
     return this.infractionsOf(rec).reduce((a, i) => a + (this.settings.infractionPoints[i] ?? 0), 0);
   },
 
@@ -427,7 +429,7 @@ const AttendanceModule = {
     const inf = this.infractionCodes();
     return [
       ...this.settings.participationTypes.map((t) => ({ code: t, meaning: this.typeLabel(t), kind: "att" })),
-      ...this.settings.infractionOptions.map((n) => ({ code: inf[n] || "", meaning: n, kind: "inf" })),
+      ...(this.settings.useInfractions === false ? [] : this.settings.infractionOptions).map((n) => ({ code: inf[n] || "", meaning: n, kind: "inf" })),
     ];
   },
 
