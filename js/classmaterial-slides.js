@@ -514,13 +514,32 @@
     },
     calendar(b, page, ctx) {
       const L = cal().lessons; if (!L.length) return false;
-      const MAX = 14; let from = 0;
+      // Every lesson on one slide: one table up to 12 lessons, two side by side up to 36 (beyond that, the 36 around this lesson).
+      // Rows get a font size that fits the slide's 405pt, and each cell is cut to one line so no row grows.
+      const ONE = 12, MAX = 36; let from = 0;
       const cur = ctx.lesson ? L.findIndex((x) => x.id === ctx.lesson.id) : -1;
       if (L.length > MAX) from = Math.max(0, Math.min(L.length - MAX, (cur < 0 ? 0 : cur) - 4));
-      const part = L.slice(from, from + MAX);
+      const part = L.slice(from, from + MAX), cols = part.length > ONE ? 2 : 1, per = Math.ceil(part.length / cols);
+      const rowH = 405 / (per + 1), fs = Math.max(7, Math.min(cols > 1 ? 11 : 13, Math.floor((rowH - 12) / 1.25)));
       const hw = !!ctx.opts.calendar.homework, one = (t) => String(t || "").split("\n").map((x) => x.trim()).filter(Boolean).join(" · ");
-      const rows = [["#", `${unitMode() === "lesson" ? "" : (unitWord().trim() || "Unit") + (cal().mode === "number" ? "" : " · ")}${cal().mode === "number" ? "" : "Date"}`, "Class calendar — what we do"].concat(hw ? ["Homework"] : [])].concat(part.map((l) => [String(l.n), [unitMode() !== "lesson" ? unitOf(l) : "", parse(dateOf(l)) ? dayLabel(l) : ""].filter(Boolean).join(" · "), clip([l.title, ctx.opts.calendar.goals ? one(l.goals) : ""].filter(Boolean).join(" — "), hw ? 62 : 90)].concat(hw ? [clip(one(l.homework), 48)] : [])));
-      b.table(page, 0, 0, hw ? [44, 128, 344, 204] : [48, 150, 522], rows, cur < 0 ? -1 : cur - from + 1, 405, 13, (HILITES[ctx.opts.calendar.highlight] || HILITES.amber).hex, part.map((l) => !!l.thick));
+      const ctx2 = document.createElement("canvas").getContext("2d"); ctx2.font = `bold ${fs}px Arial, sans-serif`;
+      const fit = (t, w) => { // cut to one line in a column w pt wide (measured in bold, so the highlighted row fits too)
+        let x = String(t || ""); const room = w - 17; if (ctx2.measureText(x).width <= room) return x;
+        while (x.length > 1 && ctx2.measureText(x + "…").width > room) x = x.slice(0, -1);
+        return x.trimEnd() + "…";
+      };
+      const W = 720 / cols, gap = cols > 1 ? 4 : 0;
+      const widths = (cols > 1 ? (hw ? [30, 94, 134, 98] : [30, 100, 226]) : (hw ? [44, 128, 344, 204] : [48, 150, 522])).map((w) => (w * (W - gap)) / (cols > 1 ? 356 : 720));
+      const unitHead = `${unitMode() === "lesson" ? "" : (unitWord().trim() || "Unit") + (cal().mode === "number" ? "" : " · ")}${cal().mode === "number" ? "" : "Date"}`;
+      const head = ["#", fit(unitHead, widths[1]), fit(cols > 1 ? "What we do" : "Class calendar — what we do", widths[2])].concat(hw ? [fit("Homework", widths[3])] : []);
+      for (let k = 0; k < cols; k++) {
+        const chunk = part.slice(k * per, (k + 1) * per); if (!chunk.length) break;
+        const rows = [head].concat(chunk.map((l) => [String(l.n),
+          fit([unitMode() !== "lesson" ? unitOf(l) : "", parse(dateOf(l)) ? dayLabel(l) : ""].filter(Boolean).join(" · "), widths[1]),
+          fit([l.title, ctx.opts.calendar.goals ? one(l.goals) : ""].filter(Boolean).join(" — "), widths[2])].concat(hw ? [fit(one(l.homework), widths[3])] : [])));
+        const at = cur - from - k * per;
+        b.table(page, k * (W + gap / 2), 0, widths, rows, at >= 0 && at < chunk.length ? at + 1 : -1, 405, fs, (HILITES[ctx.opts.calendar.highlight] || HILITES.amber).hex, chunk.map((l) => !!l.thick));
+      }
     },
   };
   /** Reads the course's current seating chart + roster straight from storage, so every rebuild is up to date. */
