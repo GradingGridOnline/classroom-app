@@ -45,12 +45,20 @@
   // Main Scores: blue pills switch the screen between the gradebook and Scoring Settings
   const footMid = mk("span", "sg-footmid", "Scoring");
   const bars = mk("span", "jr-sf-bars jr-pad-bars sg-bars"); bars.setAttribute("role", "tablist");
-  const ENTRY_PAGES = [["scores", "Main Scores"], ["settings", "Settings"]];
+  const ENTRY_PAGES = [["scores", "Main Scores"], ["report", "Report Card"], ["settings", "Settings"]];
+  // The Report Card (Student Consultation + printing) is a page of Main Scores: its contents move here from its old tab
+  // (they keep their ids, so everything that draws them works as before); the old tab is hidden.
+  const rcPanel = document.getElementById("reportcard-panel"), rcBtn = document.getElementById("tab-reportcard-btn");
+  const rcPage = mk("div", "sg-rc-page");
+  if (rcPanel) { while (rcPanel.firstChild) rcPage.appendChild(rcPanel.firstChild); }
+  if (rcBtn) rcBtn.hidden = true;
+  const entryView0 = document.getElementById("scoring-mode-entry-view");
+  if (entryView0) entryView0.appendChild(rcPage);
   let entryPage = "scores";
   ENTRY_PAGES.forEach(([k, label]) => {
     const x = mk("button", "jr-pad-bar"); x.type = "button"; x.setAttribute("role", "tab"); x.dataset.page = k;
     x.append(mk("i"), mk("span", "", label));
-    x.addEventListener("click", () => { entryPage = k; sync(); window.scrollTo({ top: Math.min(window.scrollY, host.getBoundingClientRect().top + window.scrollY - 8) }); });
+    x.addEventListener("click", () => { entryPage = k; sync(); if (k === "report" && typeof renderConsultationStudentOptions === "function") renderConsultationStudentOptions(); /* the roster may have changed */ window.scrollTo({ top: Math.min(window.scrollY, host.getBoundingClientRect().top + window.scrollY - 8) }); });
     bars.appendChild(x);
   });
   foot.append(mk("span", "", "Link"), footMid, bars, footR);
@@ -96,11 +104,11 @@
       if (footMid.hidden !== entry) footMid.hidden = entry;
       if (bars.hidden !== !entry) bars.hidden = !entry;
       bars.querySelectorAll(".jr-pad-bar").forEach((x) => { const on = x.dataset.page === entryPage; x.classList.toggle("on", on); if (x.getAttribute("aria-selected") !== String(on)) x.setAttribute("aria-selected", String(on)); });
-      if (ev) { ev.classList.toggle("sg-page-settings", entryPage === "settings"); ev.classList.toggle("sg-page-scores", entryPage !== "settings"); }
+      if (ev) { ev.classList.toggle("sg-page-settings", entryPage === "settings"); ev.classList.toggle("sg-page-report", entryPage === "report"); ev.classList.toggle("sg-page-scores", entryPage === "scores"); }
       // text is only written when it changes: writing it again counts as a change to the page, which would wake the
       // observer below and run this again on the next frame (for ever: parts of the page flicker)
-      setText(dlabel, entry && entryPage === "settings" ? "Scoring Settings" : m.name);
-      setText(dsub, entry && entryPage === "settings" ? "" : m.sub ? `· ${m.sub}` : "");
+      setText(dlabel, entry && entryPage === "settings" ? "Scoring Settings" : entry && entryPage === "report" ? "Report Card" : m.name);
+      setText(dsub, entry && entryPage !== "scores" ? "" : m.sub ? `· ${m.sub}` : "");
       const course = window.CoursesModule && window.RosterModule ? CoursesModule.find(RosterModule.currentCourseId) : null;
       setText(footR, (course && course.name) || "");
       if (inner) { // a datapad tool: the selector replaces its title; Save goes on its right
@@ -140,8 +148,9 @@
 #scoring-panel > .scoring-tab-row[hidden] { display:none !important; }
 #scoring-panel .sg-footmid[hidden], #scoring-panel .sg-bars[hidden] { display:none !important; }
 /* Main Scores' two pages */
-#scoring-mode-entry-view.sg-page-scores > .attendance-settings { display:none !important; }
+#scoring-mode-entry-view.sg-page-scores > .attendance-settings, #scoring-mode-entry-view.sg-page-scores > .sg-rc-page { display:none !important; }
 #scoring-mode-entry-view.sg-page-settings > :not(.attendance-settings) { display:none !important; }
+#scoring-mode-entry-view.sg-page-report > :not(.sg-rc-page) { display:none !important; }
 #scoring-mode-entry-view.sg-page-settings > .attendance-settings { margin-top:0 !important; }
 #scoring-mode-entry-view #toggle-scoring-settings-btn { display:none !important; } /* Settings is its own page: always open */
 /* the selector: Main Scores · tools */
