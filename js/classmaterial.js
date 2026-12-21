@@ -235,7 +235,7 @@
   }
 
   let view = "materials", section = "slides";
-  const SECTIONS = [["slides", "Slideshows"], ["worksheets", "Worksheets"], ["interactives", "Interactives"], ["game", "Quiz Game"]]; // quizzes: Scoring → Quiz Bank
+  const SECTIONS = [["calendar", "Lesson calendar"], ["slides", "Slideshows"], ["worksheets", "Worksheets"], ["interactives", "Interactives"], ["game", "Quiz Game"]]; // quizzes: Scoring → Quiz Bank
   /** The pad's top-left label: the main selector (Quizzes · Slideshows · Worksheets). */
   function padSelector() {
     const sp = mk("span", "cm-selector");
@@ -249,6 +249,7 @@
     panel.innerHTML = "";
     if (!CM.courseId) { panel.appendChild(mk("p", "hint", "Open a course to see its class material.")); return; }
     const body = mk("div"); panel.appendChild(body);
+    if (section === "calendar") { calendarPad(body); return; }
     if (section === "interactives") { if (API.interactives) API.interactives(body); else body.appendChild(mk("p", "hint", "Interactives aren't available.")); return; }
     if (section === "quiz" || section === "game") { if (API.quizLibrary) API.quizLibrary(body, { game: section === "game" }); else body.appendChild(mk("p", "hint", "Quizzes aren't available.")); return; }
     filesPad(body);
@@ -273,12 +274,30 @@
     acts.appendChild(btn("Remove from list", "btn btn-ghost btn-small", () => { if (confirm("Remove from this list? The file stays in your Google Drive.")) { CM.items = CM.items.filter((x) => x !== it); CM.save().then(render); } }));
     acts.appendChild(btn("Delete", "btn btn-ghost btn-small cmq-danger", () => { if (confirm(`Move "${it.title}" to the Google Drive trash?`)) run("Deleting", () => trashItem(it)); }));
   }
+  /** The Lesson calendar (its own section in the selector, left of Slideshows): the whole screen. */
+  function calendarPad(body) {
+    if (API.mirrorPadCss) API.mirrorPadCss();
+    const host = mk("div", "cmq-host cmf-host"); body.appendChild(host);
+    const wrap = mk("div", "jr-bookwrap jr-pad cmq-pad cmf-pad");
+    const head = mk("div", "jr-stage-head");
+    const n = CM.calendar && Array.isArray(CM.calendar.lessons) ? CM.calendar.lessons.length : 0;
+    head.append(padSelector(), mk("span", "", `${n} lesson${n === 1 ? "" : "s"}`));
+    const stack = mk("div", "jr-pad-stack");
+    const screen = mk("div", "jr-pad-screen cmf-alt");
+    const dh = mk("div", "jr-pad-dethead"); dh.appendChild(mk("span", "jr-pad-dlabel", "Lesson calendar"));
+    const db = mk("div", "jr-pad-detbody cmf-altbody");
+    screen.append(dh, db); stack.appendChild(screen);
+    try { if (API.views && API.views.calendar) API.views.calendar.render(db); else db.appendChild(mk("p", "hint", "The Lesson calendar isn't available.")); } catch (e) { db.appendChild(mk("p", "hint", e.message)); }
+    const foot = mk("div", "jr-stage-foot"); foot.append(mk("span", "", "Lesson calendar"), mk("span", ""), mk("span", "", courseTitle()));
+    wrap.append(head, stack, foot); host.appendChild(wrap);
+    fitSoon();
+  }
   function filesPad(body) {
     if (API.mirrorPadCss) API.mirrorPadCss();
     const kinds = SECTION_KINDS[section] || ["slides"], slides = section === "slides";
     const host = mk("div", "cmq-host cmf-host"); body.appendChild(host);
     const mine = CM.items.filter((i) => kinds.includes(i.kind));
-    const views = slides ? Object.assign({ materials: { label: "Slideshows" } }, API.views, API.afterMaterials ? { bank: { label: "Materials Bank", render: (h) => API.afterMaterials(h) } } : {}) : { materials: { label: "Worksheets" } };
+    const views = slides ? Object.assign({ materials: { label: "Slideshows" } }, Object.fromEntries(Object.entries(API.views || {}).filter(([k]) => k !== "calendar")) /* the Lesson calendar has its own place in the selector */, API.afterMaterials ? { bank: { label: "Materials Bank", render: (h) => API.afterMaterials(h) } } : {}) : { materials: { label: "Worksheets" } };
     if (!views[view]) view = "materials";
 
     const wrap = mk("div", "jr-bookwrap jr-pad cmq-pad cmf-pad");
@@ -409,6 +428,6 @@
   tabBtn.addEventListener("click", () => window.showTab("classmaterial"));
   // Other files (classmaterial-slides.js) plug in through this object.
   const API = { views: {}, newSlideshow: null, itemMeta: null, itemActions: null, afterMaterials: null, quizLibrary: null };
-  Object.assign(API, { copyFile: ownCopy, padSelector, fitSoon, show(k) { if (k === "quiz" && API.openQuizBank) return API.openQuizBank(); section = k; render(); }, showView(k) { section = "slides"; view = k; render(); }, render, run, say, ensureLoaded, G, CM, KINDS, mk, btn, courseTitle, createItem, fmt, courseFolder });
+  Object.assign(API, { copyFile: ownCopy, padSelector, fitSoon, show(k) { if (k === "quiz" && API.openQuizBank) return API.openQuizBank(); section = k; render(); }, showView(k) { if (k === "calendar") { section = "calendar"; render(); return; } section = "slides"; view = k; render(); }, render, run, say, ensureLoaded, G, CM, KINDS, mk, btn, courseTitle, createItem, fmt, courseFolder });
   window.ClassMaterial = API;
 })();
