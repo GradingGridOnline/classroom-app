@@ -3223,7 +3223,7 @@ el.saveScoringBtn.addEventListener("click", async () => {
 function renderScoring() {
   el.scoringTable.innerHTML = "";
 
-  if (RosterModule.students.length === 0) {
+  if (false) { // the scoring table works with no students too (its tools and settings can be set up first)
     const emptyMsg = document.createElement("p");
     emptyMsg.className = "hint";
     emptyMsg.textContent = "Add students on the Roster tab first — the scoring table needs a roster to work from.";

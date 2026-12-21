@@ -184,9 +184,6 @@ const EmailCollectModule = {
   /** Opens a new collection for this course's roster and returns its QR link. */
   async createForm(students, courseName) {
     const label = this.effectiveLabel(students);
-    if (this._values(students).every((v) => !v)) {
-      throw new Error(`No students on the roster have a ${label} yet — add those first.`);
-    }
     const token = this._newToken();
     const client = this._client();
     const { error } = await client.from("collections").insert({ token, course_name: courseName || "Class" });

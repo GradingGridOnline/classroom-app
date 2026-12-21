@@ -105,7 +105,7 @@ const PresentationFormsModule = {
         };
       })
       .filter((p) => p.sid);
-    if (people.length === 0) throw new Error("None of the students in the groups have a School ID yet.");
+
     // Students who aren't in a group can still type their ID and are told there is nothing for them to rate.
     const inGroups = new Set(project.roster.filter((e) => e.group).map((e) => e.studentId));
     courseStudents.forEach((s) => {

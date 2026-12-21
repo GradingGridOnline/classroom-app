@@ -63,7 +63,6 @@
       this.published.set(c.token, sig);
     },
     async create() {
-      if (!this.people().length) throw new Error("No students on the Roster have a School ID yet.");
       const p = this.payload();
       let token = this.newToken(), error = null;
       for (let i = 0; i < 4; i++) {
@@ -207,6 +206,7 @@
     const c = CI.cfg(), box = mk("div", "attendance-settings-block ci-block");
     box.appendChild(mk("h4", "", "Phone check-in (students)"));
     box.appendChild(mk("p", "hint", "Students scan a QR code by the door and check in with their School ID. It's accepted only during each class's check-in time and only from the networks below (the school Wi-Fi) — from phone data or a train it's refused, and the try is still recorded. Check-ins show beside your own marks in the table (📱 time); they never change your marks."));
+    if (!CI.people().length) box.appendChild(mk("p", "hint", "No students with a School ID on the Roster yet. Everything can be set up now; check-ins are accepted once students are added (the check-in list updates by itself)."));
     statusEl = mk("p", "result ci-status");
     statusEl.textContent = lastStatus[0]; statusEl.classList.toggle("bad", lastStatus[1]); // (kept across redraws)
     if (!c.token) {

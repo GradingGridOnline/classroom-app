@@ -273,7 +273,6 @@
     title(paper) { const c = CoursesModule.find(RosterModule.currentCourseId); return `${c ? `${c.name} — ` : ""}${paper.name}`; },
     async open(paper, settings) {
       const people = this.people();
-      if (!people.length) throw new Error("No students on the Roster have a School ID yet.");
       let token = this.newToken(), error = null;
       for (let i = 0; i < 4; i++) {
         ({ error } = await this.db().from("paper_collections").insert({ token, title: this.title(paper), people, settings }));

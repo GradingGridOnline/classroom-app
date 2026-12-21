@@ -578,7 +578,6 @@
       const people = RosterModule.students
         .filter((s) => String(s.schoolId || "").trim())
         .map((s) => ({ sid: String(s.schoolId).trim(), name: s.name || "" }));
-      if (people.length === 0) throw new Error("No students on the roster have a School ID yet.");
       const answersOnly = quiz.kind === "answers";
       const config = {
         kind: quiz.kind === "formative" ? "survey" : quiz.kind, // the student form treats both survey types alike
