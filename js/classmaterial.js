@@ -383,7 +383,7 @@
         db.appendChild(mk("div", "cm-meta", `${K.label}${API.itemMeta ? API.itemMeta(it) : ""} · edited ${fmt(it.updatedAt)}${elsewhere(it) ? ` · in ${it.account}'s Drive (not the linked account)` : it.missing ? " · missing from Drive" : ""}`));
         if (it.shared) db.appendChild(mk("p", "cm-meta cm-sharedmeta", "Linked from the template: the same Google file as the template's other courses. Make this course's own copy to change its class, day or period labels."));
         const acts = mk("div", "cm-acts cmf-acts"); itemActions(it, acts); db.appendChild(acts);
-        if (API.itemPreview) API.itemPreview(it, db); // documents and spreadsheets (js/classmaterial-preview.js)
+        if (API.itemPreview) API.itemPreview(it, db); // its pages or slides (js/classmaterial-preview.js)
       }
       det.append(dh, db);
       screen.append(list, det);
