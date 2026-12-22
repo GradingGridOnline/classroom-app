@@ -22,7 +22,7 @@
 
   // ---------- data (one small file per course) ----------
   const CM = {
-    items: [], interactives: [], calendar: null, textbook: null, slideDefaults: null, slideDefaultsFromTemplate: false, courseId: null,
+    items: [], interactives: [], lessonQuizzes: {}, calendar: null, textbook: null, slideDefaults: null, slideDefaultsFromTemplate: false, courseId: null,
     file: (id) => `classmaterial-${id}.json`,
     async load(courseId) {
       this.courseId = courseId;
@@ -32,11 +32,13 @@
       this.textbook = d && d.textbook && d.textbook.fileId ? d.textbook : null;
       this.slideDefaults = d && d.slideDefaults && typeof d.slideDefaults === "object" ? d.slideDefaults : null; // Setup's starting choices for new slideshows
       this.slideDefaultsFromTemplate = !!(d && d.slideDefaultsFromTemplate);
+      this.lessonQuizzes = d && d.lessonQuizzes && typeof d.lessonQuizzes === "object" ? d.lessonQuizzes : {}; // Today's Lesson: { quizId: [lessonId] }
       this.interactives = d && Array.isArray(d.interactives) ? d.interactives : []; // Interactives: class polls (js/classmaterial-interactives.js)
     },
     async save() {
       if (!this.courseId) return;
       const out = { items: this.items, calendar: this.calendar, textbook: this.textbook, interactives: this.interactives || [] };
+      if (Object.keys(this.lessonQuizzes || {}).length) out.lessonQuizzes = this.lessonQuizzes;
       if (this.slideDefaults) { out.slideDefaults = this.slideDefaults; out.slideDefaultsFromTemplate = this.slideDefaultsFromTemplate; }
       await storage.saveFile(this.file(this.courseId), out);
     },
@@ -237,7 +239,7 @@
   }
 
   let view = "materials", section = "slides";
-  const SECTIONS = [["calendar", "Lesson calendar"], ["slides", "Slideshows"], ["worksheets", "Worksheets"], ["interactives", "Interactives"], ["game", "Quiz Game"]]; // quizzes: Scoring → Quiz Bank
+  const SECTIONS = [["today", "Today's Lesson"], ["calendar", "Lesson calendar"], ["slides", "Slideshows"], ["worksheets", "Worksheets"], ["interactives", "Interactives"], ["game", "Quiz Game"]]; // quizzes: Scoring → Quiz Bank
   /** The pad's top-left label: the main selector (Quizzes · Slideshows · Worksheets). */
   function padSelector() {
     const sp = mk("span", "cm-selector");
@@ -251,6 +253,7 @@
     panel.innerHTML = "";
     if (!CM.courseId) { panel.appendChild(mk("p", "hint", "Open a course to see its class material.")); return; }
     const body = mk("div"); panel.appendChild(body);
+    if (section === "today") { if (API.todayPad) API.todayPad(body); else body.appendChild(mk("p", "hint", "Today's Lesson isn't available.")); return; } // js/classmaterial-today.js
     if (section === "calendar") { calendarPad(body); return; }
     if (section === "interactives") { if (API.interactives) API.interactives(body); else body.appendChild(mk("p", "hint", "Interactives aren't available.")); return; }
     if (section === "quiz" || section === "game") { if (API.quizLibrary) API.quizLibrary(body, { game: section === "game" }); else body.appendChild(mk("p", "hint", "Quizzes aren't available.")); return; }
@@ -326,7 +329,7 @@
       const lk = mk("div", "pad-group"); lk.dataset.label = "Lesson calendar";
       const l = mk("label", "cm-calchk"), x = mk("input"); x.type = "checkbox"; x.checked = API.calLinks.slidesOn();
       l.append(x, document.createTextNode(" Link slideshows with lessons"));
-      l.title = "Linked: each lesson can have its slideshow (cover, goals and calendar slide follow the lesson); a unique slideshow with no lesson can still be made. Not linked: slideshows aren't tied to lessons.";
+      l.title = "Linked: each lesson can have its slideshow (cover, goals and calendar slide follow the lesson); a unique slideshow with no lesson can still be made. Not linked: those slides don't follow a lesson; you can still choose the lesson a slideshow is for.";
       x.addEventListener("change", async () => { try { note = await API.calLinks.setSlides(x.checked); } catch (e) { note = e.message; } render(); });
       lk.appendChild(l); main.appendChild(lk);
     }
@@ -383,6 +386,7 @@
         db.appendChild(mk("div", "cm-meta", `${K.label}${API.itemMeta ? API.itemMeta(it) : ""} · edited ${fmt(it.updatedAt)}${elsewhere(it) ? ` · in ${it.account}'s Drive (not the linked account)` : it.missing ? " · missing from Drive" : ""}`));
         if (it.shared) db.appendChild(mk("p", "cm-meta cm-sharedmeta", "Linked from the template: the same Google file as the template's other courses. Make this course's own copy to change its class, day or period labels."));
         const acts = mk("div", "cm-acts cmf-acts"); itemActions(it, acts); db.appendChild(acts);
+        if (API.itemLessons) db.appendChild(API.itemLessons(it)); // "For lesson" (js/classmaterial-today.js)
         if (API.itemPreview) API.itemPreview(it, db); // its pages or slides (js/classmaterial-preview.js)
       }
       det.append(dh, db);
@@ -444,4 +448,6 @@
   window.ClassMaterial = API;
   API.ensureLoaded = ensureLoaded;
   API.isElsewhere = elsewhere;
+  /** Opens a slideshow or worksheet in its section. */
+  API.showItem = (it) => { section = it.kind === "slides" ? "slides" : "worksheets"; view = "materials"; query = ""; selected[section] = it.id; render(); };
 })();

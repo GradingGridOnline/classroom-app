@@ -28,7 +28,7 @@
   }
   /** Week number counted from the week (Mon–Sun) that contains the term start. */
   function weekOf(dateStr) {
-    const c = cal(), d = parse(dateStr), first = c.lessons.map((l) => l.date).filter(Boolean).sort()[0], s = parse(c.start) || parse(first); if (!s || !d) return "";
+    const c = cal(), d = parse(dateStr), first = c.lessons.map((l) => l.date).filter(Boolean).sort()[0], f = parse(first), st = parse(c.start), s = st && f ? (f < st ? f : st) : st || f; if (!s || !d) return ""; // (a lesson before the term start: counted from the first lesson, never a negative week)
     const mon = new Date(s); mon.setDate(s.getDate() - ((s.getDay() + 6) % 7));
     return Math.floor((d - mon) / 604800000) + 1;
   }
@@ -77,7 +77,7 @@
   /** Links / unlinks Slideshows with the calendar (from the calendar, or from Slideshows' own switch). */
   async function setSlideLink(on) {
     cal().slideLink = !!on; await CM.save();
-    return on ? "Linked: slideshows are made for lessons (a unique one, for no lesson, too)." : "Unlinked: slideshows aren't tied to lessons (their old ties are kept for if you link again).";
+    return on ? "Linked: slideshows are made for lessons (a unique one, for no lesson, too)." : "Unlinked: slideshows' cover, goals and calendar slides don't follow the lessons any more. Their lessons in Today's Lesson are kept.";
   }
   /** For Attendance's and Slideshows' own switches: the open course's links (loads its class material if needed). */
   CMX.calLinks = {
@@ -106,6 +106,11 @@
       });
     }
     CM.items.forEach((it) => { if (it.lessonN && !it.lessonId) { const l = c.lessons.find((x) => x.n === it.lessonN); if (l) { it.lessonId = l.id; changed = true; } } });
+    CM.items.forEach((it) => { // a template's further lessons (and a worksheet's): each is tied once this course has that lesson
+      if (!Array.isArray(it.lessonNs)) return;
+      const left = it.lessonNs.filter((n) => { const l = c.lessons.find((x) => x.n === n); if (!l) return true; it.lessonIds = [...new Set([...(it.lessonIds || []), l.id])]; changed = true; return false; });
+      if (left.length) it.lessonNs = left; else delete it.lessonNs;
+    });
     return changed;
   }
   /** A lesson's date as used (labels, units, slides, Attendance): none while lessons are "Numbered only" — the dates
@@ -237,7 +242,7 @@
       : "When linked, Attendance gets one class per lesson, with the lessons' dates, and its classes and dates are edited here.");
     sw("Link with Slideshows — each lesson's slideshow", !!c.slideLink, setSlideLink, c.slideLink
       ? "Linked: a slideshow is made for a lesson (its cover, goals and calendar slide follow the lesson). A unique slideshow with no lesson can still be made (a make-up class, a special event…)."
-      : "Not linked: slideshows aren't tied to lessons; name and organize them your own way.");
+      : "Not linked: a slideshow's cover, goals and calendar slides don't follow a lesson. You can still choose the lesson a slideshow is for (in Slideshows), so it shows in Today's Lesson.");
 
     // ----- the lessons -----
     const s4 = sec(c.mode !== "number" ? 4 : 3, "Lessons");
@@ -254,24 +259,25 @@
       const today = ymd(new Date()), byDate = c.mode !== "number" && c.lessons.length && c.lessons.every((x) => parse(x.date));
       c.lessons.forEach((l, k) => {
         const r = mk("div", "cm-lesson" + (dateOf(l) === today ? " today" : ""));
-        r.appendChild(mk("div", "cm-ln", c.mode === "date" && parse(l.date) ? dayLabel(l) : `Lesson ${l.n}`));
+        const top = mk("div", "cm-lhead"); r.appendChild(top); // the lesson's name on its own line; under it: week, date, thick lines
+        top.appendChild(mk("div", "cm-ln", c.mode === "date" && parse(l.date) ? dayLabel(l) : `Lesson ${l.n}`));
         const per = l.periodId && window.PeriodsModule ? PeriodsModule.find(l.periodId) : null;
         const wk = mk("div", "cm-lw", unitMode() === "manual" ? "" : [unitLabel(l) !== `Lesson ${l.n}` ? unitLabel(l) : "", per ? per.name : ""].filter(Boolean).join(" · "));
-        if (unitMode() === "manual") { const ui = mk("input"); ui.type = "text"; ui.value = l.unit || ""; ui.placeholder = `${unitWord().trim() || "Unit"} #`; ui.style.cssText = "width:100%;margin:0 0 4px"; ui.addEventListener("input", () => { l.unit = ui.value; saveSoon(); }); wk.appendChild(ui); }
-        const left = mk("div"); left.appendChild(wk);
+        if (unitMode() === "manual") { const ui = mk("input"); ui.type = "text"; ui.value = l.unit || ""; ui.placeholder = `${unitWord().trim() || "Unit"} #`; ui.style.width = "90px"; ui.addEventListener("input", () => { l.unit = ui.value; saveSoon(); }); wk.appendChild(ui); }
+        const left = mk("div", "cm-lline"); if (wk.childNodes.length) left.appendChild(wk);
         if (c.mode !== "number") { const d = mk("input"); d.type = "date"; d.value = l.date || ""; d.addEventListener("change", () => { l.date = d.value; changed(); }); left.appendChild(d); }
-        const th = mk("label", "", ""); th.style.cssText = "display:flex;gap:6px;align-items:center;font-size:.78rem;margin-top:4px"; const tc = mk("input"); tc.type = "checkbox"; tc.checked = !!l.thick; tc.style.width = "auto";
+        const th = mk("label", "", ""); th.style.cssText = "display:flex;gap:6px;align-items:center;font-size:.78rem"; const tc = mk("input"); tc.type = "checkbox"; tc.checked = !!l.thick; tc.style.width = "auto";
         tc.addEventListener("change", () => { l.thick = tc.checked; saveSoon(); }); th.append(tc, "Thick lines in calendar"); left.appendChild(th); r.appendChild(left);
+        const btns = mk("div", "cm-lbtns"); top.appendChild(btns);
         const t = (key, ph, tag) => { const x = mk(tag || "input"); if (tag) x.rows = key === "homework" ? 2 : 3; x.placeholder = ph; x.value = l[key] || ""; x.addEventListener("input", () => { l[key] = x.value; saveSoon(); }); return x; };
         const mid = mk("div"); mid.append(t("title", "Lesson title / topic"), t("goals", "Goals — one per line", "textarea")); r.appendChild(mid);
         const right = mk("div"); right.append(t("materials", "Materials"), t("homework", "Homework — appears in the calendar slide’s Homework column", "textarea")); r.appendChild(right);
-        const ud = mk("div"); ud.style.cssText = "display:flex;flex-direction:column;gap:2px";
+        const ud = btns;
         if (!byDate) { // in order by hand (when they go by date, the dates decide)
           const mv = (dir) => { const j = k + dir; if (j < 0 || j >= c.lessons.length) return; [c.lessons[k], c.lessons[j]] = [c.lessons[j], c.lessons[k]]; changed(); };
           const up = btn("↑", "btn btn-ghost btn-small", () => mv(-1)), dn = btn("↓", "btn btn-ghost btn-small", () => mv(1)); up.title = "Earlier"; dn.title = "Later"; ud.append(up, dn);
         }
-        r.appendChild(ud);
-        r.appendChild(btn("✕", "btn btn-ghost btn-small", () => {
+        ud.appendChild(btn("✕", "btn btn-ghost btn-small", () => {
           if (!confirm(`Delete ${lessonLabel(l)}? Slideshows tied to it become unlinked.${c.attLink ? " Its class in Attendance (and attendance taken in it) goes too." : ""}`)) return;
           c.lessons = c.lessons.filter((x) => x !== l); CM.items.forEach((it) => { if (it.lessonId === l.id) it.lessonId = null; }); changed();
         }));
@@ -284,7 +290,10 @@
   }
   const css = mk("style");
   css.textContent = `
-#classmaterial-panel .cm-lesson { display:grid; grid-template-columns:70px 150px 1fr 1fr auto auto; gap:8px 12px; align-items:start; background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:8px; }
+#classmaterial-panel .cm-lesson { display:grid; grid-template-columns:1fr 1fr; gap:8px 12px; align-items:start; background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:8px; }
+#classmaterial-panel .cm-lhead, #classmaterial-panel .cm-lline { grid-column:1 / -1; display:flex; align-items:center; gap:6px 18px; flex-wrap:wrap; }
+#classmaterial-panel .cm-lbtns { margin-left:auto; display:flex; gap:4px; }
+#classmaterial-panel .cm-lesson .cm-lline input:not([type=checkbox]) { width:auto; margin:0; }
 #classmaterial-panel .cm-lesson.today { border-color:var(--green); box-shadow:0 0 0 2px color-mix(in srgb, var(--green) 25%, transparent); }
 #classmaterial-panel .cm-lesson input, #classmaterial-panel .cm-lesson textarea { width:100%; margin:0 0 4px; font:inherit; }
 #classmaterial-panel .cm-lesson textarea, #classmaterial-panel .cm-setup textarea { overflow:hidden; resize:none; box-sizing:border-box; }
@@ -1165,7 +1174,15 @@ body.cs-popwin #cm-setup .cs-win { width:100vw; height:100vh; border:0; border-r
   }
   CMX.newSlideshow = () => setupDialog(null);
   Object.assign(CMX, { Pics, buildBasic, refreshType, getOpts, TYPE_LABELS, STYLES, FONT_SETS, COVERS, MODERN_COVERS, SLIDES, Builder, applyStyle, withSharedImage, sid, fonts: () => ({ head: HEAD, body: BODY }) });
-  CMX.itemMeta = (it) => { if (it.lessonN && !it.lessonId && applyPlanned()) saveSoon(); const l = lessonOfItem(it); if (!l && cal().slideLink && it.kind === "slides") return " · unique (no lesson)"; return l ? ` · ${lessonLabel(l)}` : ""; };
+  CMX.itemMeta = (it) => {
+    if (((it.lessonN && !it.lessonId) || it.lessonNs) && applyPlanned()) saveSoon();
+    const ls = CMX.lessonsOf ? CMX.lessonsOf(it).map(lessonById) : [lessonOfItem(it)].filter(Boolean);
+    if (!ls.length) return cal().slideLink && it.kind === "slides" ? " · unique (no lesson)" : "";
+    return ` · ${ls.map(lessonLabel).join(", ")}`;
+  };
+  CMX.present = (it) => present(it);
+  /** The course's lessons, for the other Class Material files (Today's Lesson). date() is "" while lessons are numbered only. */
+  CMX.Lessons = { all: () => { cal(); if (applyPlanned()) saveSoon(); sortLessons(); return cal().lessons; }, byId: (id) => (id ? lessonById(id) : undefined), label: (l) => lessonLabel(l), date: (l) => dateOf(l), today: () => ymd(new Date()) };
   /** A slideshow linked from a template becomes this course's own: a Drive copy, then its generated slides are rebuilt
    *  with this course's own name, lesson, date, unit and seating (hand-made slides are kept as they are). */
   CMX.ownCopy = async (it) => {
@@ -1187,14 +1204,6 @@ body.cs-popwin #cm-setup .cs-win { width:100vw; height:100vh; border:0; border-r
     if (it.kind !== "slides") return;
     acts.appendChild(btn("▶ Present", "btn btn-primary btn-small", () => present(it)));
     acts.appendChild(btn("✎ Slideshow editor", "btn btn-ghost btn-small", () => setupDialog(it)));
-    if (cal().slideLink) acts.appendChild(btn("Lesson…", "btn btn-ghost btn-small", () => {
-      sortLessons();
-      modal("Tie this slideshow to a lesson", [{ key: "lesson", label: "Lesson", options: lessonOptions().map(([v, t]) => [v, v ? t : "— A unique slideshow (no lesson) —"]), value: it.lessonId || "" }], "Save", (v) => {
-        it.lessonId = v.lesson || null;
-        if (it.source && it.source.template === "basic" && confirm("Rebuild the generated slides for this lesson now? (Changes you made to those generated slides are replaced.)")) CMX.run("Rebuilding slides", () => buildBasic(it));
-        else CM.save().then(CMX.render);
-      });
-    }));
     if (it.source && it.source.template === "basic" && cal().slideLink) acts.appendChild(btn("Update from calendar", "btn btn-ghost btn-small", () => {
       if (confirm("Rebuild the generated slides (title, goals, calendar) from the current calendar? Edits you made to those slides are replaced; slides you added are kept.")) CMX.run("Updating slides", () => buildBasic(it));
     }));

@@ -245,9 +245,20 @@
     if (CMX.fitSoon) CMX.fitSoon();
   };
 
+  const showQr = (p) => window.open(`presqr.html?k=poll&u=${encodeURIComponent(urlFor(p.token))}`, "ggo-pres-qr", "width=480,height=620");
+  /** For Today's Lesson: what you do with a poll in class. */
+  CMX.pollButtons = (p) => (p.token && p.open
+    ? [btn("Show QR code", "btn btn-primary btn-small", () => showQr(p)), btn("📊 Live results window", "btn btn-ghost btn-small", () => openLive(p))]
+    : [btn(p.token ? "Open it again" : "▶ Open the poll (QR code)", "btn btn-primary btn-small", async (e) => {
+      const b = e.currentTarget; b.disabled = true;
+      try { if (p.token) await setOpen(p, true); else await openPoll(p); showQr(p); CMX.render(); } catch (err) { b.disabled = false; alert(err.message); }
+    })]);
+  CMX.showPoll = (id) => { sel = id; CMX.show("interactives"); };
+
   function detail(db, p) {
     const say = mk("p", "result cm-note");
     const act = (fn) => async (e) => { const b = e && e.currentTarget; if (b) b.disabled = true; say.textContent = "…"; try { await fn(); say.textContent = note; note = ""; } catch (err) { say.textContent = err.message; } if (b && b.isConnected) b.disabled = false; };
+    if (CMX.itemLessons) db.appendChild(CMX.itemLessons(p)); // "For lesson" (js/classmaterial-today.js)
     // the question
     const f = mk("div", "cmi-form");
     const title = mk("input"); title.type = "text"; title.value = p.title || ""; title.placeholder = "(optional) a name for the index";

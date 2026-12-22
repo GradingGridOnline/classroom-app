@@ -226,6 +226,7 @@ const TemplatesModule = {
     const items = (Array.isArray(d.items) ? d.items : []).filter((it) => it.fileId && !it.missing).map((it) => ({
       tid: it.fromTemplate || it.id, kind: it.kind, title: it.title, fileId: it.fileId, account: it.account,
       lessonN: it.lessonId ? nById.get(it.lessonId) || null : it.lessonN || null,
+      lessonNs: [...new Set([...(it.lessonIds || []).map((x) => nById.get(x)), ...(it.lessonNs || [])])].filter(Boolean), // (Today's Lesson) a worksheet's lessons, a slideshow's further ones
       source: it.source ? { ...this._clone(it.source), options: noQr(it.source.options) } : null,
     }));
     const basic = (Array.isArray(d.items) ? d.items : []).filter((it) => it.source && it.source.template === "basic" && it.source.options)
@@ -250,7 +251,7 @@ const TemplatesModule = {
       const mine = out.items.find((x) => x.fromTemplate === ti.tid);
       if (!mine) {
         out.items.push({ id: `cm-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, kind: ti.kind, title: ti.title, fileId: ti.fileId, account: ti.account,
-          createdAt: now, updatedAt: now, source: this._clone(ti.source), lessonId: null, lessonN: ti.lessonN || null, fromTemplate: ti.tid, shared: true });
+          createdAt: now, updatedAt: now, source: this._clone(ti.source), lessonId: null, lessonN: ti.lessonN || null, ...(ti.lessonNs && ti.lessonNs.length ? { lessonNs: [...ti.lessonNs] } : {}), fromTemplate: ti.tid, shared: true });
       } else if (mine.shared) { // still the template's file: follow it
         Object.assign(mine, { kind: ti.kind, title: ti.title, fileId: ti.fileId, account: ti.account, source: this._clone(ti.source) });
         if (!mine.lessonId) mine.lessonN = ti.lessonN || null;

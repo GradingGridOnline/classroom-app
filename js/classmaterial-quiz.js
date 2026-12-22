@@ -659,6 +659,7 @@
     const body = mk("div", "cmq-det cmq-info cmq-pg");
     quizHead(body, c, it, uses, live());
     { const hr = mk("div", "cmq-headrow"); hr.append(body.querySelector(".cmq-title"), body.querySelector(".cmq-meta")); body.prepend(hr); } // title and meta on one line
+    if (CMX.quizLessons) body.querySelector(".cmq-headrow").after(CMX.quizLessons(it.id)); // "For lesson" (js/classmaterial-today.js)
     const roster = (window.RosterModule && RosterModule.students) || [];
     const nOpenForms = ((quiz && quiz.forms) || []).filter((f) => f.open).length;
     const grid = mk("div", "pg-quads cmq-quads");
@@ -933,6 +934,7 @@
     const body = mk("div", "cmq-det cmq-game");
     quizHead(body, c, it, uses, live());
     const here = hereOf(it.id), game = isGame(it);
+    if (CMX.quizLessons) body.appendChild(CMX.quizLessons(it.id)); // "For lesson" (js/classmaterial-today.js)
     body.appendChild(metaLine(it));
     const choiceQs = (it.sections || []).reduce((a, sec) => a + (sec.questions || []).filter((q) => (q.type === "mc" || q.type === "multi") && (q.choices || []).length >= 2).length, 0);
     body.appendChild(mk("p", "hint", game
@@ -1439,6 +1441,19 @@
   window.addEventListener("resize", fitSoon);
 
   CMX.quizLibrary = (host, opts) => { const g = !!(opts && opts.game); if (g !== gm) { page = null; padCtl = "filter"; } gm = g; host.classList.add("qts-root"); model = null; draw(host); };
+  /** For Today's Lesson: a quiz's kind, what you do with it in class, and its own place (a game: Quiz Game; else the Quiz Bank). */
+  CMX.quizKind = (it) => { const c = core(); return `${c.KIND_LABEL[c.kindKey(it.kind)]} · ${c.qCount(it)} question${c.qCount(it) === 1 ? "" : "s"}`; };
+  CMX.quizButtons = (it) => {
+    const here = hereOf(it.id), quiz = here && ScoringModule.quizOf(here.toolId, here.id), out = [];
+    ((quiz && quiz.forms) || []).filter((f) => f.open && f.token).forEach((f) => out.push(b(`Show QR code${quiz.forms.length > 1 ? `: ${f.name}` : ""}`, () => QuizPage.showQr(here.toolId, here.id, f.id), "btn btn-primary btn-small")));
+    if (isGame(it) || playable(it)) out.push(b(isGame(it) ? "▶ Play" : "▶ Play as a game", () => { if (here && !isGame(it)) QuizGame.open(here.toolId, here.id); else QuizGame.openLib(it.id); }, `btn btn-small ${isGame(it) ? "btn-primary" : "btn-ghost"}`));
+    return out;
+  };
+  CMX.showQuiz = (it) => {
+    if (!isGame(it) && hereOf(it.id)) return CMX.openQuiz(it.id);
+    if (!isGame(it) && !played(it)) { G.show = "all"; saveG(); } // a quiz this course doesn't use: Quiz Game lists it under All quizzes
+    sel = it.id; selCourse = GAMES; page = null; padCtl = "filter"; F.q = ""; F.type = ""; CMX.show("game");
+  };
   /** Opens a quiz in Scoring → Quiz Bank (view: "build" | "give" | "results", or null for its summary). */
   CMX.openQuiz = (libId, view) => { gm = false; sel = libId; selCourse = ScoringModule.currentCourseId; page = view ? { libId, view } : null; padCtl = "filter"; CMX.openQuizBank(); };
   /** Scoring → Quiz Bank (the quizzes moved there from Class Material). */
