@@ -1047,7 +1047,7 @@ function makeEditableCell(student, field) {
   const td = document.createElement("td");
   const input = document.createElement("input");
   input.type = "text";
-  input.value = student[field];
+  input.value = student[field] ?? "";
   input.addEventListener("input", () => {
     RosterModule.updateStudent(student.id, { [field]: input.value });
   });
