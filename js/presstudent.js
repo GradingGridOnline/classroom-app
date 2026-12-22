@@ -119,7 +119,7 @@ function buildPresStudentTable(tool, project, container, columns) {
     head("Group", "group");
     head("Student", ["classNumber", "name", "pronunciation", "schoolId"].includes(sort.by) ? sort.by : "classNumber");
     rubricCols.forEach((c) => head(c.points > 0 ? `${c.label} (/${c.points})` : c.label, `col:${c.entryId}`));
-    if (peerCol) head("Peer Evaluation (own rating)", "peer");
+    if (peerCol) { head(`Peer Evaluation (own rating)${peerCol.points > 0 ? ` (/${peerCol.points})` : ""}`, "peer"); hr.lastChild.classList.add("pres-peer-col"); }
     head("Group Total", "groupTotal");
     head(attLabel ? `Attendance (${attLabel})` : "Attendance");
     head("Penalty", "penalty");
@@ -143,7 +143,8 @@ function buildPresStudentTable(tool, project, container, columns) {
       if (st.schoolId) add("attendance-schoolid", st.schoolId, nr);
       tr.appendChild(td);
       rubricCols.forEach((c) => { const v = r.vals[`col:${c.entryId}`]; cell(String(v).toUpperCase() === "E" ? "E" : fmt(v === "" ? null : Number(v))); });
-      if (peerCol) cell(r.mine ? fmt(r.mine.avg) : r.peerRaw === "" ? "—" : String(r.peerRaw).toUpperCase() === "E" ? "E" : `${fmt(Number(r.peerRaw))} (group)`);
+      if (peerCol) { const pc = cell(r.mine ? fmt(r.mine.avg) : r.peerRaw === "" ? "—" : String(r.peerRaw).toUpperCase() === "E" ? "E" : `${fmt(Number(r.peerRaw))} (group)`, "pres-peer-col");
+        pc.appendChild(presPeerExemptButton(tool, project, container, entry.studentId, st.name)); }
       cell(fmt(r.groupSum), "attendance-stat-cell");
       cell(r.info.code || "—");
       cell(r.deduction > 0 ? `−${fmt(r.deduction)}` : r.info.source === "waived" ? "waived" : "—");

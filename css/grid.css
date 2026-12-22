@@ -1564,8 +1564,6 @@ html.pcc-open, html.pcc-open body { overflow: hidden; }
 /* Peer evaluation: who students rate */
 .pres-peer-pickrow { flex-direction: column; align-items: stretch !important; }
 .pres-peer-pick[hidden] { display: none; }
-.pres-peer-count label { width: auto !important; display: inline-flex; align-items: center; gap: 4px; }
-.pres-peer-exline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .pres-peer-pickgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 2px 12px; margin-top: 6px; max-height: 260px; overflow: auto; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; }
 .pres-peer-pickgrid label { display: flex; align-items: center; gap: 4px; font-size: .9rem; width: auto !important; }
 
@@ -1603,3 +1601,14 @@ html.pcc-open, html.pcc-open body { overflow: hidden; }
 [data-theme="tron-legacy"] .vp-table tr.vp-cur td { background: rgba(255, 77, 94, .14); }
 [data-theme="tron-legacy"] .vp-table tr.vp-cur td.vp-g { box-shadow: inset 4px 0 0 #ff4d5e; }
 [data-theme="tron-legacy"] .vp-form { border-left-color: #ff4d5e; }
+
+/* Presentation Calc → Scores: the Peer Evaluation column has the peer forms' colour, lightly; its switch sits above the heading */
+.scoring-table { --peer: 200, 97, 26; } [data-theme="dark"] .scoring-table, [data-theme="cyberpunk"] .scoring-table, [data-theme="tron-legacy"] .scoring-table { --peer: 255, 154, 92; }
+table.attendance-table.scoring-table th.pres-peer-col, table.attendance-table.scoring-table td.pres-peer-col { background-image: linear-gradient(rgba(var(--peer), .16), rgba(var(--peer), .16)) !important; }
+table.scoring-table td.pres-peer-off > input { opacity: .55; }
+.pres-peer-switch, .pres-peer-exbtn { font: inherit; font-size: .72rem; font-weight: 600; line-height: 1.2; letter-spacing: normal; text-transform: none; white-space: nowrap; cursor: pointer; padding: 3px 8px; border-radius: 4px; border: 1px solid rgb(var(--peer)); background: transparent; color: inherit; }
+.pres-peer-switch { display: block; margin: 0 auto 6px; }
+.pres-peer-exbtn { margin-left: 8px; }
+.pres-peer-exbtn:not(.on) { opacity: .7; } .pres-peer-exbtn:hover, .pres-peer-exbtn:focus-visible { opacity: 1; }
+.pres-peer-switch.on, .pres-peer-exbtn.on { background: rgb(var(--peer)); color: #fff; }
+[data-theme="dark"] .pres-peer-switch.on, [data-theme="dark"] .pres-peer-exbtn.on, [data-theme="cyberpunk"] .pres-peer-switch.on, [data-theme="cyberpunk"] .pres-peer-exbtn.on, [data-theme="tron-legacy"] .pres-peer-switch.on, [data-theme="tron-legacy"] .pres-peer-exbtn.on { color: #1a0d04 !important; text-shadow: none; }
