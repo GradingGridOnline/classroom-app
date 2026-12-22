@@ -31,6 +31,7 @@
   function openPasswordDialog(title, intro) {
     closeDialog();
     const back = document.createElement("div");
+    back.className = "ggo-dlg";
     back.style.cssText = "position:fixed;inset:0;z-index:10001;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;";
     const card = document.createElement("form");
     card.style.cssText = "background:var(--card);color:inherit;border:2px solid var(--accent, #c2571a);border-radius:10px;padding:20px;max-width:380px;width:100%;display:flex;flex-direction:column;gap:10px;box-shadow:0 10px 30px rgba(0,0,0,.5);";

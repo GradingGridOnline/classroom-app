@@ -489,6 +489,7 @@ ${o.qBold ? ".qt{font-weight:700}" : ""}
   function open(quiz, name) {
     const answers = quiz.kind === "answers";
     const ov = document.createElement("div");
+    ov.className = "ggo-dlg ggo-dlg-big";
     ov.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;";
     const box = document.createElement("div");
     box.style.cssText = "background:var(--card,#fff);color:var(--ink,#111);width:min(1200px,96vw);height:92vh;border-radius:10px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 8px 40px rgba(0,0,0,.5);";

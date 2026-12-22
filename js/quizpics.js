@@ -16,6 +16,7 @@
     if (!CMX || !CMX.G || !CMX.Pics) { alert("Pictures need Class Material's Google Drive connection, which isn't loaded."); return; }
     const { G, Pics } = CMX;
     const ov = document.createElement("div");
+    ov.className = "ggo-dlg ggo-dlg-big";
     ov.style.cssText = "position:fixed;inset:0;z-index:20020;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:3vh 3vw";
     const box = document.createElement("div");
     box.style.cssText = "background:var(--card,#fff);color:var(--ink,#222);width:min(900px,96vw);max-height:92vh;border-radius:12px;border:2px solid var(--green,#2f5233);display:flex;flex-direction:column;overflow:hidden";

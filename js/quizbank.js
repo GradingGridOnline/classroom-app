@@ -1468,6 +1468,7 @@
   function askConflicts(quiz, conflicts, name) {
     return new Promise((resolve) => {
       const overlay = h("div");
+      overlay.className = "ggo-dlg";
       overlay.style.cssText = "position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;";
       const box = h("div");
       box.style.cssText = "background:var(--card,#fff);color:var(--ink,#111);border:1px solid var(--line,#ccc);border-radius:var(--radius,8px);max-width:760px;width:100%;max-height:85vh;overflow:auto;padding:16px;box-shadow:0 8px 30px rgba(0,0,0,.3);";

@@ -558,6 +558,7 @@ function makeCourseMenu(actions, extraEl) {
     e.stopPropagation();
     if (pop) { close(); return; }
     pop = document.createElement("div");
+    pop.className = "ggo-menu";
     pop.style.cssText = "position:fixed;z-index:9000;width:15em;box-sizing:border-box;display:flex;flex-direction:column;gap:4px;padding:8px;background:var(--card, #fff);border:1px solid var(--line, #999);border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.35);";
     actions.forEach((a) => {
       const b = document.createElement("button");
@@ -3801,6 +3802,7 @@ function buildScoringToolsManageBlock() {
 
   const menu = document.createElement("ul");
   menu.className = "theme-list settings-panel";
+  menu.style.cssText = "left:0;right:auto;"; // under its button (it used to run off the left edge of the window)
   menu.hidden = true;
   Object.entries(SCORING_TOOL_TYPES).forEach(([type, label]) => {
     const li = document.createElement("li");
