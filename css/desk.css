@@ -167,6 +167,37 @@ html[data-structure="desk"] #attendance-panel .att-linksub { border-left-color: 
 html[data-structure="desk"] #attendance-panel .att-seat-card { background: #fffaea; border: 1px solid #b49a63; border-radius: 2px; box-shadow: 0 1px 3px rgba(60,36,19,.3); }
 
 html[data-structure="desk"] #classmaterial-panel .jr-pad-cmd .cm-google { color: var(--on-desk); align-self: center; }
+/* the seating grid's boxes (real menus underneath): drawn in pencil, filled in with a black pen, marked with a highlighter */
+html[data-structure="desk"] #attendance-panel .att-seat-card:not(.att-seat-empty) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; align-content: start; gap: 7px 8px; padding: 8px 10px 10px; }
+html[data-structure="desk"] #attendance-panel .att-seat-card > :is(.att-seat-top, .attendance-memo-input, .hint) { grid-column: 1 / -1; }
+html[data-structure="desk"] #attendance-panel .att-seat-card:not(:has(.attendance-infraction-stack)) > .attendance-memo-input { grid-column: 2; align-self: end; }
+html[data-structure="desk"] #attendance-panel .att-seat-card select { --mk: transparent; appearance: none; -webkit-appearance: none; box-sizing: border-box; height: 34px; margin: 0 !important; padding: 0 9px; border: 0 !important; border-radius: 0; box-shadow: none; cursor: pointer; text-overflow: ellipsis; color: #15120d !important; font-family: "Caveat", "Klee One", "Shippori Mincho", cursive; font-weight: 700; background-color: transparent !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 40' preserveAspectRatio='none' fill='none' stroke='%2358534a' stroke-linecap='round'%3E%3Cg stroke-width='1.3' opacity='.85'%3E%3Cpath vector-effect='non-scaling-stroke' d='M1 4.6Q48 2.6 99.4 4M97.7 1.2Q98.9 21 97.5 39M99 36.8Q52 38.6 .8 36.9M2.6 38.8Q1.2 20 2.9 1.6'/%3E%3C/g%3E%3Cg stroke-width='.8' opacity='.4'%3E%3Cpath vector-effect='non-scaling-stroke' d='M2 3.2Q55 4.8 98 3M98.6 3Q97.4 18 98.5 37.5M97 37.9Q45 36.2 2 38M1.7 37Q3 22 1.9 3'/%3E%3C/g%3E%3C/svg%3E"), linear-gradient(98deg, transparent 5px, var(--mk) 6px calc(100% - 9px), transparent calc(100% - 8px)), linear-gradient(94deg, transparent 8px, var(--mk) 9px calc(100% - 5px), transparent calc(100% - 4px)); background-repeat: no-repeat; background-size: 100% 100%, 0 54%, 0 50%; background-position: 0 0, 0 26%, 0 80%; }
+html[data-structure="desk"] #attendance-panel .att-seat-card select[class*="att-hl-"] { background-size: 100% 100%, 100% 54%, 100% 50%; }
+html[data-structure="desk"] #attendance-panel .att-seat-card select.att-hl-red { --mk: #ff8f80b8; }
+html[data-structure="desk"] #attendance-panel .att-seat-card select.att-hl-orange { --mk: #ffb85cb8; }
+html[data-structure="desk"] #attendance-panel .att-seat-card select.att-hl-yellow { --mk: #ffe83db8; }
+html[data-structure="desk"] #attendance-panel .att-seat-card select.att-hl-green { --mk: #a9e65cb8; }
+html[data-structure="desk"] #attendance-panel .att-seat-card select.att-hl-teal { --mk: #74e0cbb8; }
+html[data-structure="desk"] #attendance-panel .att-seat-card select.att-hl-blue { --mk: #86ccffb8; }
+html[data-structure="desk"] #attendance-panel .att-seat-card select.att-hl-purple { --mk: #d2a8ffb8; }
+html[data-structure="desk"] #attendance-panel .att-seat-card select.att-hl-pink { --mk: #ff9fd0b8; }
+html[data-structure="desk"] #attendance-panel .att-seat-card select.att-hl-gray { --mk: #cdc7b6b8; }
+html[data-structure="desk"] #attendance-panel .att-seat-card select.attendance-code-select { width: auto; min-width: 54px !important; max-width: 130px; padding: 0 10px 2px; text-align: center; text-align-last: center; font-size: 1.75rem !important; line-height: 32px; }
+html[data-structure="desk"] #attendance-panel .att-seat-card select.attendance-code-select.att-blank { color: transparent !important; }
+html[data-structure="desk"] #attendance-panel .att-seat-card select.attendance-infraction-select { width: 100%; font-size: clamp(1.02rem, 9cqi, 1.3rem) !important; line-height: 32px; }
+html[data-structure="desk"] #attendance-panel .att-seat-card select.attendance-infraction-select + select { margin-top: 5px !important; }
+html[data-structure="desk"] #attendance-panel .att-seat-card select.attendance-infraction-select.att-blank { color: #8a8376 !important; font-family: var(--font-body); font-style: italic; font-weight: 400; font-size: .82rem !important; }
+html[data-structure="desk"] #attendance-panel .att-seat-card select option { font-family: var(--font-body); font-size: 1rem; font-weight: 400; font-style: normal; color: #1d140a; background: #fffaea; }
+html[data-structure="desk"] #attendance-panel .att-seat-card select:hover { background-color: rgba(88,83,74,.07) !important; }
+html[data-structure="desk"] #attendance-panel .att-seat-card select:focus-visible { outline: 2px solid var(--ink-blue); outline-offset: 1px; }
+/* the memo: one pencil line to write on */
+html[data-structure="desk"] #attendance-panel .att-seat-card input.attendance-memo-input { height: 28px; padding: 2px 3px 0; border: 0 !important; border-bottom: 1.3px solid #7b7568 !important; border-radius: 0; background: transparent; box-shadow: none; color: #15120d; font-family: "Caveat", "Klee One", "Shippori Mincho", cursive; font-weight: 700; font-size: 1.2rem !important; }
+html[data-structure="desk"] #attendance-panel .att-seat-card input.attendance-memo-input::placeholder { color: #a39b8a; font-family: var(--font-body); font-style: italic; font-weight: 400; font-size: .82rem; }
+html[data-structure="desk"] #attendance-panel .att-seat-card input.attendance-memo-input:focus { outline: 0; border-bottom-color: var(--ink-blue) !important; box-shadow: 0 1px 0 var(--ink-blue); }
+@container (max-width: 185px) { html[data-structure="desk"] #attendance-panel .att-seat-card > .attendance-infraction-stack { grid-column: 1 / -1; } } /* small cards: the infraction goes under the code */
+@media (prefers-reduced-motion: no-preference) { html[data-structure="desk"] #attendance-panel .att-seat-card select.attendance-code-select { transition: background-size .32s ease-out; } } /* the highlighter sweeps across */
+
 /* ---------- folders, notepad and booklet (the rest of Class Material) ---------- */
 /* Slideshows and Worksheets: a card folder lying open, two sheets clipped inside; its tab is cut from the same card */
 html[data-structure="desk"] #classmaterial-panel[data-section="slides"] { --card-stock: #dcb96c; --card-dark: #a9853c; }

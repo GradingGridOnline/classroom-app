@@ -2359,10 +2359,12 @@ function applyHighlightClass(node, colorName) {
 
 function applyAttendanceCodeColor(select, code) {
   applyHighlightClass(select, (AttendanceModule.settings.codeColors || {})[code]);
+  select.classList.toggle("att-blank", !code); // Vintage draws it as an empty pencilled box
 }
 
 function applyInfractionColor(select, infraction) {
   applyHighlightClass(select, (AttendanceModule.settings.infractionColors || {})[infraction]);
+  select.classList.toggle("att-blank", !infraction);
 }
 
 /** Orange at the configured absence limit, red beyond it, default color under it. */
