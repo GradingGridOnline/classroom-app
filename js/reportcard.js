@@ -73,7 +73,7 @@ const ReportCardModule = {
     const categories = ScoringModule.categories.map((category) => ({
       id: category.id,
       name: category.name,
-      weight: ScoringModule.weights[category.id] || 0,
+      weight: ScoringModule.categoryWeight(category.id),
       subtotal: ScoringModule.categoryScore(studentId, category.id),
       items: category.items.map((item) => ({
         id: item.id,
