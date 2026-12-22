@@ -552,6 +552,50 @@ html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-stack.jr-pad-alt-on 
 /* the Quiz Bank's Control · Stats · Settings lie on the same mat, at its right end */
 @media (min-width: 1101px) { html[data-structure="desk"] #scoring-panel .cmq-pad .jr-stage-foot:has(.jr-pad-bar) { position: relative; z-index: 1; margin: -62px 22px 35px; } }
 
+/* ---------- Global Settings: an open desk drawer, an index card for each subject ---------- */
+html[data-structure="desk"] main.card:has(> #settings-section:not([hidden])) { background: none; box-shadow: none; border: 0; padding-top: 6px; }
+html[data-structure="desk"] main.card:has(> #settings-section:not([hidden])) hr { border-color: transparent; }
+html[data-structure="desk"] main.card:has(> #settings-section:not([hidden])) > #ggo-timer-bar { margin: 0 0 -4px; }
+html[data-structure="desk"] #settings-section:not([hidden]) { position: relative; display: block; padding: 0 0 74px; border: solid #6d4425; border-width: 0 14px; border-radius: 6px; columns: 2 460px; column-gap: 26px; column-fill: balance; box-shadow: 0 0 0 1px #40260f, var(--lift);
+  background: linear-gradient(90deg, rgba(0,0,0,.45), transparent 22px, transparent calc(100% - 22px), rgba(0,0,0,.45)), linear-gradient(rgba(0,0,0,.4), transparent 90px), repeating-linear-gradient(90deg, rgba(0,0,0,.12) 0 2px, transparent 2px 13px, rgba(255,220,170,.03) 13px 15px, transparent 15px 31px), #4a2f1c; }
+/* the desk's edge, with a brass label */
+html[data-structure="desk"] #settings-section > .section-header { column-span: all; margin: 0 -14px 24px; padding: 12px 24px; border: 1px solid #40260f; border-radius: 6px 6px 2px 2px; background: linear-gradient(rgba(255,225,170,.22), transparent 30%, rgba(0,0,0,.25)), var(--wood); box-shadow: 0 3px 6px rgba(0,0,0,.5); }
+html[data-structure="desk"] #settings-section > .section-header h2 { margin: 0; padding: 7px 26px 8px; font-size: 1.25rem; color: #33240a; text-shadow: 0 1px 0 rgba(255,240,200,.55); border: 1px solid var(--brass-dark); border-radius: 3px; background: radial-gradient(circle at 11px 50%, #5f4414 0 2.4px, transparent 3px), radial-gradient(circle at calc(100% - 11px) 50%, #5f4414 0 2.4px, transparent 3px), linear-gradient(#e3c27a, #c9a04e 45%, #b48a3a); box-shadow: inset 0 0 0 2px rgba(255,240,200,.35), 0 2px 4px rgba(0,0,0,.45); }
+/* the drawer's front and its pull */
+html[data-structure="desk"] #settings-section::after { content: ""; position: absolute; left: -14px; right: -14px; bottom: 0; height: 56px; border: 1px solid #40260f; border-radius: 2px 2px 6px 6px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='170' height='44' viewBox='0 0 170 44'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23f6e2a6'/%3E%3Cstop offset='.5' stop-color='%23c9a04e'/%3E%3Cstop offset='1' stop-color='%2376541a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M22 15C24 40 40 37 85 37S146 40 148 15' fill='none' stroke='%23000' stroke-opacity='.4' stroke-width='8' transform='translate(1 3)' stroke-linecap='round'/%3E%3Cpath d='M22 15C24 38 40 35 85 35S146 38 148 15' fill='none' stroke='%235f4414' stroke-width='8.6' stroke-linecap='round'/%3E%3Cpath d='M22 15C24 38 40 35 85 35S146 38 148 15' fill='none' stroke='url(%23g)' stroke-width='7' stroke-linecap='round'/%3E%3Cg fill='url(%23g)' stroke='%235f4414'%3E%3Ccircle cx='22' cy='13' r='11'/%3E%3Ccircle cx='148' cy='13' r='11'/%3E%3Ccircle cx='22' cy='13' r='4.5'/%3E%3Ccircle cx='148' cy='13' r='4.5'/%3E%3C/g%3E%3C/svg%3E") 50% 45% no-repeat, linear-gradient(rgba(255,225,170,.25), transparent 22%, rgba(0,0,0,.3)), var(--wood); box-shadow: 0 -3px 6px rgba(0,0,0,.45); }
+/* a card */
+html[data-structure="desk"] #settings-section > .settings-block { break-inside: avoid; display: inline-block; vertical-align: top; box-sizing: border-box; width: calc(100% - 28px); max-width: none; margin: 0 14px 22px; padding: 12px 20px 18px; border: 1px solid #b49a63; border-radius: 3px; background: #fbf4de; box-shadow: 0 1px 2px rgba(0,0,0,.5), 0 5px 10px rgba(0,0,0,.4), 3px 3px 0 -1px #efe3c2, 3px 3px 1px rgba(0,0,0,.35); }
+html[data-structure="desk"] #settings-section > .settings-block[hidden], html[data-structure="desk"] #settings-section > .settings-block[style*="display: none"] { display: none; }
+html[data-structure="desk"] #settings-section > .settings-block > h3 { background: none; color: var(--green-dark); border-radius: 0; margin: 0 0 10px; padding: 0 0 6px; font-size: 1.18rem; border-bottom: 3px double var(--pencil); }
+html[data-structure="desk"] #settings-section h4 { font-family: var(--font-heading); font-size: 1.05rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--green-dark); }
+html[data-structure="desk"] #settings-section .btn { background: #f4e8c8; color: var(--ink); border: 1px solid #a98f5a; box-shadow: 0 1px 2px rgba(60,36,19,.35); text-decoration: none; }
+html[data-structure="desk"] #settings-section .btn-primary { background: linear-gradient(#e6c987, #cfa956); color: #33240a; border-color: var(--brass-dark); }
+html[data-structure="desk"] #settings-section :is(input[type="text"], input[type="email"], input[type="password"], input[type="time"], input:not([type]), select) { background: #fffdf4; color: var(--ink-blue); border: 1px solid #b9a57a; border-radius: 2px; padding: 5px 8px; }
+/* choices: a ruled list, the one in use ringed in red pencil */
+html[data-structure="desk"] #settings-section .theme-list { max-width: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px 18px; }
+html[data-structure="desk"] #settings-section .theme-item { position: relative; padding: 9px 14px; border-radius: 0; border-bottom: 1px solid var(--rule-blue); font-size: 1rem; }
+html[data-structure="desk"] #settings-section .theme-item:hover { background: rgba(166,58,42,.06); }
+html[data-structure="desk"] #settings-section .theme-item-active { color: var(--ink); font-weight: 700; }
+html[data-structure="desk"] #settings-section .theme-item-active::after { content: ""; position: absolute; inset: 1px 0; border: 2px solid var(--pencil); border-radius: 120px 26px 110px 24px / 24px 90px 26px 100px; transform: rotate(-.6deg); pointer-events: none; }
+html[data-structure="desk"] #settings-section .theme-check { visibility: hidden; }
+/* the timetable */
+html[data-structure="desk"] #settings-section .periods-table { border-collapse: separate; border-spacing: 0; }
+html[data-structure="desk"] #settings-section .periods-table th { font-family: var(--font-body); font-size: .92rem; font-weight: 700; text-transform: none; letter-spacing: 0; color: var(--ink); text-align: left; padding: 4px 6px 5px; border-bottom: 2px solid var(--pencil); }
+html[data-structure="desk"] #settings-section .periods-table td { padding: 5px 6px 5px 0; border-bottom: 1px solid var(--rule-blue); }
+html[data-structure="desk"] #settings-section .periods-table input[type="text"] { min-width: 0; }
+/* signed out: only the Account card */
+html[data-structure="desk"] #settings-section.signed-out:not([hidden]) { columns: 1; }
+html[data-structure="desk"] #settings-section.signed-out > .settings-block { display: block; width: min(560px, calc(100% - 28px)); margin: 6px auto 30px; }
+html[data-structure="desk"] #settings-section.signed-out > .settings-block:not(#account-block) { display: none; }
+
+/* the first page before signing in: a card on the desk */
+html[data-structure="desk"] main.card:has(> #signin-prompt:not([hidden])) { background: none; box-shadow: none; border: 0; }
+html[data-structure="desk"] main.card:has(> #signin-prompt:not([hidden])) hr { border-color: transparent; }
+html[data-structure="desk"] #signin-prompt:not([hidden]) { max-width: 420px; margin: 30px auto 60px; padding: 26px 30px 30px; text-align: center; color: var(--ink); background: #fffaea; border: 1px solid #a98f5a; border-radius: 4px; box-shadow: 0 0 0 5px #fffaea, 0 0 0 6px #a98f5a, 0 6px 10px rgba(0,0,0,.45), 0 18px 34px rgba(0,0,0,.4); }
+html[data-structure="desk"] #signin-prompt p { margin-top: 0; padding-bottom: 12px; border-bottom: 3px double var(--pencil); font-family: var(--font-heading); font-size: 1.15rem; color: var(--green-dark); }
+html[data-structure="desk"] #signin-prompt .btn { background: linear-gradient(#e6c987, #cfa956); color: #33240a; border: 1px solid var(--brass-dark); box-shadow: 0 2px 4px rgba(60,36,19,.4); }
+
 /* ---------- small things on the desk: pop-up lists are slips of paper, dialogs are index cards ---------- */
 html[data-structure="desk"] body :is(.btn, .tab-btn) { font-family: var(--font-body); font-weight: 700; text-transform: none; letter-spacing: 0; }
 /* a slip torn off a pad: a perforated top edge, one entry to a ruled line */

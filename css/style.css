@@ -434,6 +434,7 @@ textarea {
 }
 
 .roster-table td .btn { white-space: nowrap; }
+.login-form input[type="checkbox"] { flex: none !important; width: auto !important; min-width: 0 !important; margin: 0; }
 
 /* Column-mapping panel */
 
