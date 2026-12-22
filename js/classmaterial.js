@@ -209,6 +209,8 @@
 #classmaterial-panel .cmf-host .jr-pad-screen.cmf-alt { display:flex !important; flex-direction:column; grid-template-columns:none !important; }
 #classmaterial-panel .cmf-host .cmf-alt > .jr-pad-dethead { flex:none; }
 #classmaterial-panel .cmf-host .cmf-alt > .cmf-altbody { flex:1; min-height:0; overflow:auto; }
+#classmaterial-panel .cmf-host .cmf-grow, #classmaterial-panel .cmf-host .cmf-grow .jr-pad-stack, #classmaterial-panel .cmf-host .cmf-grow .jr-pad-screen { height:auto !important; max-height:none !important; }
+#classmaterial-panel .cmf-host .cmf-grow .jr-pad-screen > .cmf-altbody { flex:1 0 auto !important; height:auto !important; max-height:none !important; overflow:visible !important; }
 #classmaterial-panel .cmf-linked { color:var(--green); }
 #classmaterial-panel .cmf-host .jr-pad-row.gone .jr-pad-t { text-decoration:line-through; opacity:.6; }
 #classmaterial-panel .cm-item.gone { opacity:.6; }
@@ -278,7 +280,7 @@
   function calendarPad(body) {
     if (API.mirrorPadCss) API.mirrorPadCss();
     const host = mk("div", "cmq-host cmf-host"); body.appendChild(host);
-    const wrap = mk("div", "jr-bookwrap jr-pad cmq-pad cmf-pad");
+    const wrap = mk("div", "jr-bookwrap jr-pad cmq-pad cmf-pad cmf-grow"); // as tall as its lessons: only the page scrolls
     const head = mk("div", "jr-stage-head");
     const n = CM.calendar && Array.isArray(CM.calendar.lessons) ? CM.calendar.lessons.length : 0;
     head.append(padSelector(), mk("span", "", `${n} lesson${n === 1 ? "" : "s"}`));
@@ -413,6 +415,7 @@
     let h = window.innerHeight - top - rest - ring - 8;
     if (h < 340) h = window.innerHeight - rest - ring * 2 - 12;
     h = Math.max(340, Math.floor(h));
+    if (wrap.classList.contains("cmf-grow")) { screen.style.height = ""; screen.style.minHeight = `${h}px`; return; } // at least down to the bottom of the window
     if (Math.abs(screen.offsetHeight - h) > 1) screen.style.height = `${h}px`;
   }
   let fitQ = false;

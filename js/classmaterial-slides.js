@@ -242,7 +242,13 @@
     // ----- the lessons -----
     const s4 = sec(c.mode !== "number" ? 4 : 3, "Lessons");
     const list = mk("div"); s4.appendChild(list);
+    // The text boxes grow with what's in them (no scroll bars inside the calendar), also when the page gets narrower
+    const grow = (x) => { x.style.height = "auto"; if (x.scrollHeight) x.style.height = `${x.scrollHeight + x.offsetHeight - x.clientHeight}px`; };
+    host.addEventListener("input", (e) => { if (e.target.tagName === "TEXTAREA") grow(e.target); });
+    let growW = 0;
+    if (window.ResizeObserver) new ResizeObserver(() => { const w = list.clientWidth; if (w && w !== growW) { growW = w; requestAnimationFrame(() => host.querySelectorAll("textarea").forEach(grow)); } }).observe(list);
     function drawList() {
+      growW = 0;
       list.innerHTML = "";
       if (!c.lessons.length) list.appendChild(mk("p", "hint", "No lessons yet. Set the number of classes above (or the dates, and press “Make lessons from these dates”)."));
       const today = ymd(new Date()), byDate = c.mode !== "number" && c.lessons.length && c.lessons.every((x) => parse(x.date));
@@ -272,6 +278,7 @@
         list.appendChild(r);
       });
       list.appendChild(btn("+ Add a lesson", "btn btn-ghost btn-small", () => { c.lessons.push(blank()); changed(); }));
+      requestAnimationFrame(() => host.querySelectorAll("textarea").forEach(grow));
     }
     drawList();
   }
@@ -280,6 +287,7 @@
 #classmaterial-panel .cm-lesson { display:grid; grid-template-columns:70px 150px 1fr 1fr auto auto; gap:8px 12px; align-items:start; background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:8px; }
 #classmaterial-panel .cm-lesson.today { border-color:var(--green); box-shadow:0 0 0 2px color-mix(in srgb, var(--green) 25%, transparent); }
 #classmaterial-panel .cm-lesson input, #classmaterial-panel .cm-lesson textarea { width:100%; margin:0 0 4px; font:inherit; }
+#classmaterial-panel .cm-lesson textarea, #classmaterial-panel .cm-setup textarea { overflow:hidden; resize:none; box-sizing:border-box; }
 #classmaterial-panel .cm-lesson input, #classmaterial-panel .cm-lesson textarea, #classmaterial-panel .cm-setup input, #classmaterial-panel .cm-setup textarea, #classmaterial-panel .cm-setup select { padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--paper); color:var(--ink); box-sizing:border-box; }
 #classmaterial-panel .cm-ln { font-family:var(--font-heading); font-weight:700; }
 #classmaterial-panel .cm-labels { margin-top:8px; }
