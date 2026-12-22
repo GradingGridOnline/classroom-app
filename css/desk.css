@@ -4,7 +4,7 @@
      - one wide SHEET for big tables and plans (register, desk-pad calendar).
    Tabs along the top edge replace the pads' selector and coloured bars; a red-pencil ring marks the picked item; the
    Command buttons lie on a wooden tray above. It dresses the same elements the datapad uses, so every button works alike.
-   Loaded last. <html data-structure="desk"> is set by js/theme.js. Built so far: the desk, Class Material, Attendance;
+   Loaded last. <html data-structure="desk"> is set by js/theme.js. Built so far: the desk, Class Material, Attendance, Scoring;
    the other modules lie on a plain sheet of paper until their turn. */
 
 html[data-structure="desk"] {
@@ -50,42 +50,42 @@ html[data-structure="desk"] .main-tab-row .tab-btn:hover { background: #f8ecca; 
 html[data-structure="desk"] .main-tab-row .tab-btn-active { background: #fffaea; color: #1d140a; box-shadow: 0 0 0 3px #e9c878, 0 0 0 4px var(--brass-dark), 0 3px 5px rgba(0,0,0,.4); text-decoration: underline; text-decoration-color: var(--pencil); text-decoration-thickness: 3px; text-underline-offset: 5px; }
 
 /* modules without their own object yet: a sheet of paper on the desk */
-html[data-structure="desk"] .tab-panel:not([hidden]):not(#attendance-panel):not(#classmaterial-panel) { background: var(--card); border: 1px solid #b49a63; border-radius: 3px; padding: 16px 14px; box-shadow: var(--lift); }
+html[data-structure="desk"] .tab-panel:not([hidden]):not(#attendance-panel):not(#classmaterial-panel):not(#scoring-panel) { background: var(--card); border: 1px solid #b49a63; border-radius: 3px; padding: 16px 14px; box-shadow: var(--lift); }
 
 /* ---------- shared: tray, tabs, index, headings ---------- */
-html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel) .jr-bookwrap.jr-pad { display: flex; flex-direction: column; background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; padding: 0 !important; }
-html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel) .jr-pad > .jr-pad-stack { display: contents; }
+html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel, #scoring-panel) .jr-bookwrap.jr-pad { display: flex; flex-direction: column; background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; padding: 0 !important; }
+html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel, #scoring-panel) .jr-pad > .jr-pad-stack { display: contents; }
 /* the Command buttons: slips of paper lying on the desk above the book */
-html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel) .jr-pad-cmd { order: 0; margin: 0 0 18px; padding: 0 12px; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; color: var(--on-desk); }
-html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel) .jr-pad-cmdhead > span:first-child { display: none; }
-html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel) .jr-pad-cmdhead { margin: 0; justify-content: flex-end; }
-html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel) .jr-pad-cmdhead:not(:has(> :nth-child(2):not(:empty))) { display: none; }
-html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel) .jr-pad-cmd .panel-toolbar { background: none; border: 0; box-shadow: none; margin: 0; padding: 0; align-items: center; }
-html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel) .jr-pad-cmd :is(label, .hint, .result, .pad-readout-label, .cm-gname) { color: var(--on-desk); }
-html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel) .jr-pad-cmd .btn:not(.btn-primary) { background: var(--page); color: var(--ink); border: 1px solid #a98f5a; box-shadow: 0 1px 2px rgba(0,0,0,.4); }
-html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel) .jr-pad-cmd .btn-primary { background: linear-gradient(#e6c987, #cfa956); color: #33240a; border: 1px solid var(--brass-dark); box-shadow: 0 1px 2px rgba(0,0,0,.4); }
+html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel, #scoring-panel) .jr-pad-cmd { order: 0; margin: 0 0 18px; padding: 0 12px; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; color: var(--on-desk); }
+html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel, #scoring-panel) .jr-pad-cmdhead > span:first-child { display: none; }
+html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel, #scoring-panel) .jr-pad-cmdhead { margin: 0; justify-content: flex-end; }
+html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel, #scoring-panel) .jr-pad-cmdhead:not(:has(> :nth-child(2):not(:empty))) { display: none; }
+html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel, #scoring-panel) .jr-pad-cmd .panel-toolbar { background: none; border: 0; box-shadow: none; margin: 0; padding: 0; align-items: center; }
+html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel, #scoring-panel) .jr-pad-cmd :is(label, .hint, .result, .pad-readout-label, .cm-gname) { color: var(--on-desk); }
+html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel, #scoring-panel) .jr-pad-cmd .btn:not(.btn-primary) { background: var(--page); color: var(--ink); border: 1px solid #a98f5a; box-shadow: 0 1px 2px rgba(0,0,0,.4); }
+html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel, #scoring-panel) .jr-pad-cmd .btn-primary { background: linear-gradient(#e6c987, #cfa956); color: #33240a; border: 1px solid var(--brass-dark); box-shadow: 0 1px 2px rgba(0,0,0,.4); }
 /* sort & find: an index card under the book */
-html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel) .jr-pad-stack > .jr-pad-ctl { order: 4; margin: 16px 10px 0; padding: 8px 18px 12px; border: 1px solid #b49a63 !important; border-radius: 3px !important; background: #fbf4de !important; box-shadow: 0 2px 6px rgba(0,0,0,.4) !important; color: var(--ink); }
-html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel) .jr-pad-stack > .jr-pad-ctl > :first-child:not(:only-child) { border-bottom: 1px solid var(--pencil); padding-bottom: 4px; margin-bottom: 8px; }
+html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel, #scoring-panel) .jr-pad-stack > .jr-pad-ctl { order: 4; margin: 16px 10px 0; padding: 8px 18px 12px; border: 1px solid #b49a63 !important; border-radius: 3px !important; background: #fbf4de !important; box-shadow: 0 2px 6px rgba(0,0,0,.4) !important; color: var(--ink); }
+html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel, #scoring-panel) .jr-pad-stack > .jr-pad-ctl > :first-child:not(:only-child) { border-bottom: 1px solid var(--pencil); padding-bottom: 4px; margin-bottom: 8px; }
 /* tabs standing up from the page's top edge */
-html[data-structure="desk"] #classmaterial-panel .jr-stage-head, html[data-structure="desk"] #attendance-panel .jr-stage-foot { order: 1; position: relative; z-index: 2; display: flex; align-items: flex-end; justify-content: flex-start; gap: 12px; margin: 0; padding: 0 26px; font-size: 1rem; color: var(--on-desk); }
+html[data-structure="desk"] :is(#classmaterial-panel, #scoring-panel) .jr-stage-head, html[data-structure="desk"] #attendance-panel .jr-stage-foot { order: 1; position: relative; z-index: 2; display: flex; align-items: flex-end; justify-content: flex-start; gap: 12px; margin: 0; padding: 0 26px; font-size: 1rem; color: var(--on-desk); }
 html[data-structure="desk"] #classmaterial-panel .jr-stage-head > span:last-child { margin-left: auto; padding-bottom: 8px; font-size: .85rem; }
-html[data-structure="desk"] #classmaterial-panel .cm-selector, html[data-structure="desk"] #attendance-panel .jr-pad-bars { display: flex; align-items: flex-end; gap: 4px; flex-wrap: wrap; }
-html[data-structure="desk"] #classmaterial-panel .cm-sel, html[data-structure="desk"] #attendance-panel .jr-pad-bar { display: block; font-family: var(--font-body); font-size: 1rem; font-weight: 400; line-height: 1.2; letter-spacing: 0; text-transform: none; opacity: 1; color: #2b2118; padding: 6px 16px 7px; border: 1px solid #8a6a38; border-bottom: 0; border-radius: 7px 7px 0 0; background: var(--tab, #c9b98a); box-shadow: inset 0 -5px 6px -5px rgba(0,0,0,.35); }
+html[data-structure="desk"] :is(#classmaterial-panel .cm-selector, #scoring-panel .sg-selector, #attendance-panel .jr-pad-bars) { display: flex; align-items: flex-end; gap: 4px; flex-wrap: wrap; }
+html[data-structure="desk"] :is(#classmaterial-panel .cm-sel, #scoring-panel .sg-sel), html[data-structure="desk"] #attendance-panel .jr-pad-bar { display: block; font-family: var(--font-body); font-size: 1rem; font-weight: 400; line-height: 1.2; letter-spacing: 0; text-transform: none; opacity: 1; color: #2b2118; padding: 6px 16px 7px; border: 1px solid #8a6a38; border-bottom: 0; border-radius: 7px 7px 0 0; background: var(--tab, #c9b98a); box-shadow: inset 0 -5px 6px -5px rgba(0,0,0,.35); }
 html[data-structure="desk"] #attendance-panel .jr-pad-bar i { display: none; }
 html[data-structure="desk"] #attendance-panel .jr-pad-bar span { font: inherit; letter-spacing: 0; text-transform: none; color: inherit; }
-html[data-structure="desk"] :is(#classmaterial-panel .cm-sel, #attendance-panel .jr-pad-bar):nth-child(6n+1) { --tab: #c98f5a; }
-html[data-structure="desk"] :is(#classmaterial-panel .cm-sel, #attendance-panel .jr-pad-bar):nth-child(6n+2) { --tab: #a9b07a; }
-html[data-structure="desk"] :is(#classmaterial-panel .cm-sel, #attendance-panel .jr-pad-bar):nth-child(6n+3) { --tab: #d9b35c; }
-html[data-structure="desk"] :is(#classmaterial-panel .cm-sel, #attendance-panel .jr-pad-bar):nth-child(6n+4) { --tab: #c4917f; }
-html[data-structure="desk"] :is(#classmaterial-panel .cm-sel, #attendance-panel .jr-pad-bar):nth-child(6n+5) { --tab: #9fb0a4; }
-html[data-structure="desk"] :is(#classmaterial-panel .cm-sel, #attendance-panel .jr-pad-bar):nth-child(6n) { --tab: #b7a3b3; }
-html[data-structure="desk"] :is(#classmaterial-panel .cm-sel, #attendance-panel .jr-pad-bar):hover { filter: brightness(1.08); opacity: 1; }
-html[data-structure="desk"] :is(#classmaterial-panel .cm-sel, #attendance-panel .jr-pad-bar).on { background: var(--page); color: #1d140a; font-weight: 700; padding: 9px 18px 9px; box-shadow: none; filter: none; }
+html[data-structure="desk"] :is(#classmaterial-panel .cm-sel, #attendance-panel .jr-pad-bar, #scoring-panel .sg-sel):nth-child(6n+1) { --tab: #c98f5a; }
+html[data-structure="desk"] :is(#classmaterial-panel .cm-sel, #attendance-panel .jr-pad-bar, #scoring-panel .sg-sel):nth-child(6n+2) { --tab: #a9b07a; }
+html[data-structure="desk"] :is(#classmaterial-panel .cm-sel, #attendance-panel .jr-pad-bar, #scoring-panel .sg-sel):nth-child(6n+3) { --tab: #d9b35c; }
+html[data-structure="desk"] :is(#classmaterial-panel .cm-sel, #attendance-panel .jr-pad-bar, #scoring-panel .sg-sel):nth-child(6n+4) { --tab: #c4917f; }
+html[data-structure="desk"] :is(#classmaterial-panel .cm-sel, #attendance-panel .jr-pad-bar, #scoring-panel .sg-sel):nth-child(6n+5) { --tab: #9fb0a4; }
+html[data-structure="desk"] :is(#classmaterial-panel .cm-sel, #attendance-panel .jr-pad-bar, #scoring-panel .sg-sel):nth-child(6n) { --tab: #b7a3b3; }
+html[data-structure="desk"] :is(#classmaterial-panel .cm-sel, #attendance-panel .jr-pad-bar, #scoring-panel .sg-sel):hover { filter: brightness(1.08); opacity: 1; }
+html[data-structure="desk"] :is(#classmaterial-panel .cm-sel, #attendance-panel .jr-pad-bar, #scoring-panel .sg-sel).on { background: var(--page); color: #1d140a; font-weight: 700; padding: 9px 18px 9px; box-shadow: none; filter: none; }
 html[data-structure="desk"] #attendance-panel .jr-pad-bar.on { background: var(--ledger); }
 
 /* headings on a page: ink over a double red rule */
-html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel) :is(.jr-pad-listhead, .jr-pad-dethead) { height: auto; min-height: 42px; padding: 8px 4px 7px; margin: 0 18px; border: 0; border-bottom: 3px double var(--pencil); background: none; box-shadow: none; font-family: var(--font-heading); font-size: 1.08rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--green-dark); }
+html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel, #scoring-panel) :is(.jr-pad-listhead, .jr-pad-dethead) { height: auto; min-height: 42px; padding: 8px 4px 7px; margin: 0 18px; border: 0; border-bottom: 3px double var(--pencil); background: none; box-shadow: none; font-family: var(--font-heading); font-size: 1.08rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--green-dark); }
 html[data-structure="desk"] #classmaterial-panel .cmt-title { font-family: var(--font-heading); }
 
 /* ---------- the open book (Class Material) ---------- */
@@ -111,14 +111,14 @@ html[data-structure="desk"] #classmaterial-panel h4 { font-family: var(--font-he
 html[data-structure="desk"] #classmaterial-panel .cmt-item { border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; margin: 0; padding: 8px 2px; }
 html[data-structure="desk"] #classmaterial-panel .cmt-group h4 { margin: 0; padding-bottom: 3px; border-bottom: 1px solid var(--pencil); }
 /* the foot: ribbon bookmarks hanging from the book */
-html[data-structure="desk"] #classmaterial-panel .jr-stage-foot { order: 3; align-items: flex-start; padding: 0 34px; color: var(--on-desk); }
-html[data-structure="desk"] #classmaterial-panel .jr-stage-foot > span:not(.jr-pad-bars) { padding-top: 12px; font-size: .85rem; }
-html[data-structure="desk"] #classmaterial-panel .jr-pad-bars { gap: 10px; margin-top: -3px; position: relative; z-index: 1; }
-html[data-structure="desk"] #classmaterial-panel .jr-pad-bar { display: block; padding: 9px 16px 17px; font-family: var(--font-body); font-size: .92rem; font-weight: 700; color: #f6e6c4; background: #6b3a30; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 9px), 0 100%); }
-html[data-structure="desk"] #classmaterial-panel .jr-pad-bar i { display: none; }
-html[data-structure="desk"] #classmaterial-panel .jr-pad-bar span { font: inherit; letter-spacing: 0; text-transform: none; color: inherit; }
-html[data-structure="desk"] #classmaterial-panel .jr-pad-bar:hover { background: #7f463a; }
-html[data-structure="desk"] #classmaterial-panel .jr-pad-bar.on { background: var(--pencil); color: #fff6e0; padding-bottom: 23px; }
+html[data-structure="desk"] :is(#classmaterial-panel, #scoring-panel) .jr-stage-foot { order: 3; align-items: flex-start; padding: 0 34px; color: var(--on-desk); }
+html[data-structure="desk"] :is(#classmaterial-panel, #scoring-panel) .jr-stage-foot > span:not(.jr-pad-bars) { padding-top: 12px; font-size: .85rem; }
+html[data-structure="desk"] :is(#classmaterial-panel, #scoring-panel) .jr-pad-bars { gap: 10px; margin-top: -3px; position: relative; z-index: 1; }
+html[data-structure="desk"] :is(#classmaterial-panel, #scoring-panel) .jr-pad-bar { display: block; padding: 9px 16px 17px; font-family: var(--font-body); font-size: .92rem; font-weight: 700; color: #f6e6c4; background: #6b3a30; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 9px), 0 100%); }
+html[data-structure="desk"] :is(#classmaterial-panel, #scoring-panel) .jr-pad-bar i { display: none; }
+html[data-structure="desk"] :is(#classmaterial-panel, #scoring-panel) .jr-pad-bar span { font: inherit; letter-spacing: 0; text-transform: none; color: inherit; }
+html[data-structure="desk"] :is(#classmaterial-panel, #scoring-panel) .jr-pad-bar:hover { background: #7f463a; }
+html[data-structure="desk"] :is(#classmaterial-panel, #scoring-panel) .jr-pad-bar.on { background: var(--pencil); color: #fff6e0; padding-bottom: 23px; }
 
 /* ---------- the desk-pad calendar (Lesson calendar and other one-page screens): a sheet in leather corners ---------- */
 html[data-structure="desk"] #classmaterial-panel .cmq-pad .jr-pad-screen:is(.cmf-alt, .jr-pad-alt, .cmq-pagemode) { border: 1px solid #b49a63 !important; border-radius: 2px !important; padding: 12px 20px 26px; background: radial-gradient(ellipse 120% 90% at 50% 30%, #f9efd4, var(--page) 70%, #ead9ae) !important; box-shadow: 0 0 0 9px #46552f, 0 0 0 10px #2c361d, var(--lift) !important; margin: 0 10px 14px; }
@@ -167,7 +167,150 @@ html[data-structure="desk"] #attendance-panel .attendance-settings-header h3 { d
 html[data-structure="desk"] #attendance-panel .att-linksub { border-left-color: var(--pencil); }
 html[data-structure="desk"] #attendance-panel .att-seat-card { background: #fffaea; border: 1px solid #b49a63; border-radius: 2px; box-shadow: 0 1px 3px rgba(60,36,19,.3); }
 
+html[data-structure="desk"] #classmaterial-panel .jr-pad-cmd .cm-google { color: var(--on-desk); align-self: center; }
+/* ---------- folders, notepad and booklet (the rest of Class Material) ---------- */
+/* Slideshows and Worksheets: a card folder lying open, two sheets clipped inside; its tab is cut from the same card */
+html[data-structure="desk"] #classmaterial-panel[data-section="slides"] { --card-stock: #dcb96c; --card-dark: #a9853c; }
+html[data-structure="desk"] #classmaterial-panel[data-section="worksheets"] { --card-stock: #cf9d8b; --card-dark: #97604e; }
+html[data-structure="desk"] #classmaterial-panel:is([data-section="slides"], [data-section="worksheets"]) .cm-sel.on { background: var(--card-stock); border-color: var(--card-dark); }
+html[data-structure="desk"] #classmaterial-panel:is([data-section="slides"], [data-section="worksheets"]) .cmq-pad .jr-pad-screen:not(.cmf-alt):not(.jr-pad-alt):not(.cmq-pagemode) { border: 1px solid var(--card-dark) !important; border-radius: 4px 4px 12px 12px !important; padding: 16px 16px 20px; column-gap: 34px; align-items: start; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), var(--lift) !important;
+  background: linear-gradient(90deg, transparent calc(50% - 16px), rgba(70,40,10,.2) calc(50% - 5px), rgba(255,255,255,.3) calc(50% - 1px), rgba(70,40,10,.42) 50%, rgba(255,255,255,.24) calc(50% + 2px), rgba(70,40,10,.14) calc(50% + 6px), transparent calc(50% + 16px)), var(--card-stock) !important; }
+html[data-structure="desk"] #classmaterial-panel:is([data-section="slides"], [data-section="worksheets"]) .cmq-pad .jr-pad-screen:not(.cmf-alt):not(.jr-pad-alt):not(.cmq-pagemode)::before { display: none; }
+html[data-structure="desk"] #classmaterial-panel:is([data-section="slides"], [data-section="worksheets"]) .cmq-pad .jr-pad-screen:not(.cmf-alt):not(.jr-pad-alt):not(.cmq-pagemode) > :is(.jr-pad-list, .jr-pad-detail) { position: relative; background: #fbf4de; padding: 10px 6px 24px; min-height: 300px; box-shadow: 0 1px 2px rgba(50,25,0,.5), 0 5px 10px rgba(50,25,0,.28), 3px 3px 0 -1px #efe3c2, 3px 3px 1px rgba(50,25,0,.35); }
+html[data-structure="desk"] #classmaterial-panel:is([data-section="slides"], [data-section="worksheets"]) .cmq-pad .jr-pad-screen:not(.cmf-alt):not(.jr-pad-alt):not(.cmq-pagemode) > .jr-pad-detail.cm-stick { position: sticky; }
+html[data-structure="desk"] #classmaterial-panel:is([data-section="slides"], [data-section="worksheets"]) .cmq-pad .jr-pad-screen:not(.cmf-alt):not(.jr-pad-alt):not(.cmq-pagemode) > :is(.jr-pad-list, .jr-pad-detail)::before { content: ""; position: absolute; top: -14px; right: 26px; width: 22px; height: 58px; z-index: 2; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='58' viewBox='0 0 22 58' fill='none' stroke-linecap='round'%3E%3Cpath d='M6 16v28a5 5 0 0 0 10 0V11a7.5 7.5 0 0 0-15 0v32' stroke='%23000' stroke-opacity='.25' stroke-width='2.6' transform='translate(2.5 3)'/%3E%3Cpath d='M6 16v28a5 5 0 0 0 10 0V11a7.5 7.5 0 0 0-15 0v32' stroke='%238b8f94' stroke-width='2.4' transform='translate(1.5 1.5)'/%3E%3Cpath d='M6 16v28a5 5 0 0 0 10 0V11a7.5 7.5 0 0 0-15 0v32' stroke='%23e6e8ea' stroke-width='.8' transform='translate(1.2 1.3)'/%3E%3C/svg%3E") no-repeat; }
+html[data-structure="desk"] #classmaterial-panel:is([data-section="slides"], [data-section="worksheets"]) .cmq-pad .jr-pad-screen:not(.cmf-alt):not(.jr-pad-alt):not(.cmq-pagemode) > :is(.jr-pad-list, .jr-pad-detail) > :is(.jr-pad-listhead, .jr-pad-dethead) { padding-right: 44px; }
+html[data-structure="desk"] #classmaterial-panel:is([data-section="slides"], [data-section="worksheets"]) .cmq-pad .jr-pad-screen:not(.cmf-alt):not(.jr-pad-alt):not(.cmq-pagemode) .jr-pad-cat { background: #fbf4de; }
+
+/* Interactives: a notepad, bound along the top, with a red margin line between the list and the notes */
+html[data-structure="desk"] #classmaterial-panel[data-section="interactives"] .cm-sel.on { background: #7a2f26; color: #fbeed2; border-color: #4a1812; }
+html[data-structure="desk"] #classmaterial-panel[data-section="interactives"] .cmq-pad .jr-pad-screen:not(.cmf-alt):not(.jr-pad-alt):not(.cmq-pagemode) { border: 0 !important; border-radius: 3px 3px 6px 6px !important; padding-top: 30px; box-shadow: 0 0 0 1px #b9a55f, 0 4px 0 -1px #efe5b4, 0 5px 0 -1px #b9a55f, 0 8px 0 -2px #efe5b4, 0 9px 0 -2px #b9a55f, var(--lift) !important;
+  background: linear-gradient(#7a2f26, #652319) 0 0 / 100% 22px no-repeat, repeating-linear-gradient(90deg, rgba(80,60,20,.55) 0 3px, transparent 3px 7px) 0 26px / 100% 1px no-repeat, linear-gradient(90deg, transparent calc(50% - 3px), rgba(166,58,42,.7) calc(50% - 3px) calc(50% - 2px), transparent calc(50% - 2px) calc(50% + 1px), rgba(166,58,42,.7) calc(50% + 1px) calc(50% + 2px), transparent calc(50% + 2px)), #fbf3c9 !important; }
+html[data-structure="desk"] #classmaterial-panel[data-section="interactives"] .cmq-pad .jr-pad-screen:not(.cmf-alt):not(.jr-pad-alt):not(.cmq-pagemode)::before { inset: 0 0 auto; height: 22px; border: 0; border-radius: 3px 3px 0 0; background: repeating-linear-gradient(90deg, rgba(250,225,170,.75) 0 7px, transparent 7px 13px) 0 14px / 100% 1px no-repeat; }
+html[data-structure="desk"] #classmaterial-panel[data-section="interactives"] .cmq-pad .jr-pad-screen:not(.cmf-alt):not(.jr-pad-alt):not(.cmq-pagemode) .jr-pad-row { border-bottom-color: var(--rule-blue); }
+html[data-structure="desk"] #classmaterial-panel[data-section="interactives"] .cmq-pad .jr-pad-screen:not(.cmf-alt):not(.jr-pad-alt):not(.cmq-pagemode) .jr-pad-cat { background: #fbf3c9; }
+
+/* Quiz Game: an exam booklet, blue paper cover, stapled along the fold */
+html[data-structure="desk"] #classmaterial-panel[data-section="game"] .cm-sel.on { background: #fbf8ea; }
+html[data-structure="desk"] #classmaterial-panel[data-section="game"] .cmq-pad .jr-pad-screen:not(.cmf-alt):not(.jr-pad-alt):not(.cmq-pagemode) { border: 12px solid #6c8ba3 !important; border-top-width: 10px !important; border-radius: 3px !important; box-shadow: 0 0 0 1px #3f586b, inset 0 0 0 1px #3f586b, var(--lift) !important;
+  background: linear-gradient(90deg, transparent calc(50% - 34px), rgba(60,70,80,.1) calc(50% - 14px), rgba(40,50,60,.38) 50%, rgba(60,70,80,.1) calc(50% + 14px), transparent calc(50% + 34px)), #fbf8ea !important; }
+html[data-structure="desk"] #classmaterial-panel[data-section="game"] .cmq-pad .jr-pad-screen:not(.cmf-alt):not(.jr-pad-alt):not(.cmq-pagemode)::before { inset: 0; border: 0; border-radius: 0; background: linear-gradient(90deg, #5d6469, #f2f3f3 45%, #83898d) 50% 18% / 4px 34px no-repeat, linear-gradient(90deg, #5d6469, #f2f3f3 45%, #83898d) 50% 82% / 4px 34px no-repeat; }
+html[data-structure="desk"] #classmaterial-panel[data-section="game"] .cmq-pad .jr-pad-screen:not(.cmf-alt):not(.jr-pad-alt):not(.cmq-pagemode) .jr-pad-cat { background: #fbf8ea; }
+
+/* ---------- the gradebook (Scoring): a navy cloth ledger. Tabs along its top edge are its sections; Main Scores and
+   trackers are one wide ruled sheet; Quiz Bank, Presentation Calc and Paper Grader are ring-bound, a narrow index leaf
+   beside the page it opens ---------- */
+html[data-structure="desk"] #scoring-panel { --cloth: #2d3b52; --cloth-dark: #18212f; --line: #cdbb8d; --th-bg: #f8f1dc; --td-bg: #f8f1dc; --paper: #f8f1dc; }
+html[data-structure="desk"] #scoring-panel .sg-sel + .sg-sel { border-left: 1px solid #8a744a; }
+html[data-structure="desk"] #scoring-panel .sg-sel { border-radius: 7px 7px 0 0; }
+html[data-structure="desk"] #scoring-panel .sg-sel.on { background: var(--ledger); }
+html[data-structure="desk"] #scoring-panel .jr-stage-head .scoring-save { padding: 0 0 8px !important; }
+html[data-structure="desk"] #scoring-panel .jr-stage-head .scoring-save .btn { padding: 8px 18px; font-size: .95rem; background: linear-gradient(#e6c987, #cfa956); color: #33240a; border: 1px solid var(--brass-dark); box-shadow: 0 2px 4px rgba(0,0,0,.45); }
+html[data-structure="desk"] #scoring-panel .scoring-save .result { color: var(--on-desk); }
+html[data-structure="desk"] #scoring-panel .sg-footmid { display: none; }
+/* the cover */
+html[data-structure="desk"] #scoring-panel .sg-host:not(.sg-bare) .sg-screen, html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-stack > .jr-pad-screen { order: 2; border: 11px solid var(--cloth) !important; border-radius: 7px !important; background: var(--ledger) !important; box-shadow: 0 0 0 1px var(--cloth-dark), inset 0 0 0 1px var(--cloth-dark), var(--lift) !important; }
+html[data-structure="desk"] #scoring-panel .sg-host:not(.sg-bare) .jr-pad-detail { background: none; border: 0; }
+html[data-structure="desk"] #scoring-panel .jr-pad-dethead .sg-sub { color: var(--ink-soft); font-family: var(--font-body); font-weight: 400; }
+
+/* the ruled sheet: Main Scores and trackers */
+html[data-structure="desk"] #scoring-panel .attendance-table-wrap { border: 0; border-radius: 0; background: none; }
+html[data-structure="desk"] #scoring-panel table.scoring-table { --line: #a9bfc9; --attendance-sep: #a9bfc9; border-collapse: separate; border-spacing: 0; }
+html[data-structure="desk"] #scoring-panel .scoring-table > * > tr > :is(th, td) { background: var(--ledger); border-top: 0; border-left: 0; box-shadow: none; }
+html[data-structure="desk"] #scoring-panel .scoring-table > thead > tr:last-child > th, html[data-structure="desk"] #scoring-panel .scoring-table thead th[rowspan] { border-bottom: 4px double var(--pencil); }
+html[data-structure="desk"] #scoring-panel .scoring-table > tbody > tr > td { border-bottom: 1px solid var(--rule-blue); }
+html[data-structure="desk"] #scoring-panel .scoring-table:not(:has(.tracker-sub-row)) > tbody > tr:nth-child(even) > td { background: #f3ebd0; }
+html[data-structure="desk"] #scoring-panel .scoring-table > tfoot > tr > td { border-top: 4px double var(--pencil); }
+html[data-structure="desk"] #scoring-panel .scoring-table .scoring-score-input { border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--ink-blue); font-weight: 700; font-size: 1.05rem; }
+html[data-structure="desk"] #scoring-panel .scoring-table .scoring-score-input:focus { background: #fffbe9; outline: 2px solid var(--ink-blue); outline-offset: -2px; }
+
+/* ring-bound sections: an index leaf and its page */
+html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-stack > .jr-pad-screen { position: relative; height: auto !important; min-height: 420px; overflow: visible !important; align-items: start; grid-template-columns: minmax(230px, 25%) minmax(0, 1fr) !important; }
+html[data-structure="desk"] #scoring-panel .cmq-pad :is(.jr-pad-list, .jr-pad-detail) { background: none; border: 0; border-radius: 0 !important; height: auto; overflow: visible; }
+html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-detbody { overflow: visible; height: auto; }
+
+/* names and columns */
+html[data-structure="desk"] #scoring-panel .scoring-table .unseated-classnumber { background: none; padding: 0; font-size: .95rem; font-weight: 700; color: var(--green-dark); }
+html[data-structure="desk"] #scoring-panel .scoring-table:not(:has(td.tracker-id-cell)) > thead > tr:first-child > :first-child:not(.nt-col), html[data-structure="desk"] #scoring-panel .scoring-table:not(:has(td.tracker-id-cell)) > tbody > tr > :first-child:not(.nt-col), html[data-structure="desk"] #scoring-panel .scoring-table:not(:has(td.tracker-id-cell)) > tfoot > tr > :first-child:not(.nt-col), html[data-structure="desk"] #scoring-panel .scoring-table:has(td.tracker-id-cell:nth-child(3)) > thead > tr:first-child > :nth-child(3), html[data-structure="desk"] #scoring-panel .scoring-table:has(td.tracker-id-cell:nth-child(3)) > tbody > tr:not(.tracker-sub-row) > :nth-child(3), html[data-structure="desk"] #scoring-panel .scoring-table:has(td.tracker-id-cell:nth-child(3)) > tfoot > tr > :nth-child(3) { border-right: 4px double var(--pencil); }
+html[data-structure="desk"] #scoring-panel .scoring-table .cat-start { border-left: 2px solid var(--ink-blue) !important; }
+html[data-structure="desk"] #scoring-panel .scoring-table .score-toggle-btn { white-space: nowrap; font-size: .74rem; text-transform: none; letter-spacing: 0; }
+html[data-structure="desk"] #scoring-panel .scoring-table .attendance-score-cell { font-weight: 700; font-size: 1.02rem; color: #1d140a; }
+html[data-structure="desk"] #scoring-panel .scoring-table.nt-on .nt-col { background: #fbf0c4 !important; box-shadow: 2px 0 0 var(--pencil); }
+html[data-structure="desk"] #scoring-panel .scoring-table > tbody > tr:focus-within > td { background: #fbf3cf !important; }
+
+/* green bars become headings written on the paper */
+html[data-structure="desk"] #scoring-panel :is(.attendance-settings-header, #printcard-view > .attendance-settings-block > h4, #reportcard-email-section > h4) { background: none; color: var(--green-dark); border-radius: 0; padding: 0 0 5px; border-bottom: 1px solid var(--pencil); font-family: var(--font-heading); }
+html[data-structure="desk"] #scoring-panel .attendance-settings-header h3 { color: var(--green-dark); font-size: 1.12rem; }
+html[data-structure="desk"] #scoring-panel h4 { font-family: var(--font-heading); font-size: 1.05rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--green-dark); }
+html[data-structure="desk"] #scoring-panel .sg-page-settings .attendance-settings-header { border: 0; justify-content: flex-end; margin: 0; } /* (the sheet's heading already says Scoring Settings) */
+html[data-structure="desk"] #scoring-panel .sg-page-settings .attendance-settings-header h3 { display: none; }
+/* a tool's own settings, under the book: an index card */
+html[data-structure="desk"] #scoring-panel .sg-host.sg-bare .scoring-tool-view > .attendance-settings { margin: 18px 10px 0; padding: 10px 18px 12px; border: 1px solid #b49a63; border-radius: 3px; background: #fbf4de; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+
+/* ring-bound: the index leaf, the rings, the page */
+html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-stack > .jr-pad-screen { background: linear-gradient(90deg, #efe2bd calc(var(--leaf) - 26px), rgba(60,46,24,.28) calc(var(--leaf) - 1px), rgba(40,30,14,.55) var(--leaf), rgba(60,46,24,.22) calc(var(--leaf) + 2px), transparent calc(var(--leaf) + 26px)), var(--ledger) !important; --leaf: max(25%, 230px); }
+html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-stack > .jr-pad-screen::after { content: ""; position: absolute; z-index: 4; pointer-events: none; top: 22px; bottom: 22px; left: calc(var(--leaf) - 17px); width: 34px; display: block;
+  background: radial-gradient(circle at 5px 50%, #4b3f2c 0 3.5px, transparent 4px), radial-gradient(circle at 29px 50%, #4b3f2c 0 3.5px, transparent 4px), linear-gradient(transparent calc(50% - 4px), #8d8778 calc(50% - 4px), #f4f1e6 calc(50% - 1px), #a39d8c calc(50% + 2px), #5d5849 calc(50% + 4px), transparent calc(50% + 4px)) 5px 0 / 24px 100% no-repeat; background-size: 34px 190px, 34px 190px, 24px 190px; background-repeat: repeat-y; }
+html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-list { position: sticky; top: 6px; max-height: calc(100vh - 12px); overflow: auto; padding: 6px 24px 20px 4px; }
+html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-detail { padding: 6px 4px 22px 26px; }
+html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-rows { padding: 0 12px; overflow: visible; height: auto; }
+html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-listhead { margin: 0 12px; }
+html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-cat { position: static; background: none; padding: 9px 6px 4px; border: 0; border-bottom: 1px solid var(--pencil); color: var(--green-dark); font-family: var(--font-heading); font-weight: 700; font-size: .9rem; }
+html[data-structure="desk"] #scoring-panel .cmq-pad .cmq-card { border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; background: none; margin: 0; box-shadow: none; }
+html[data-structure="desk"] #scoring-panel .cmq-pad .cmq-entry { position: relative; border: 0 !important; background: none !important; box-shadow: none !important; }
+html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-row { position: relative; padding: 9px 10px; border: 0; background: none !important; box-shadow: none !important; }
+html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-rows > .jr-pad-row { border-bottom: 1px solid var(--rule); }
+html[data-structure="desk"] #scoring-panel .cmq-pad :is(.jr-pad-row, .cmq-entry):hover { background: rgba(166,58,42,.05) !important; }
+html[data-structure="desk"] #scoring-panel .cmq-pad .cmq-entry.on::after, html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-rows > .jr-pad-row.on::after { content: ""; position: absolute; inset: 2px 0 1px; border: 2px solid var(--pencil); border-radius: 230px 34px 210px 30px / 30px 190px 34px 220px; transform: rotate(-.35deg); pointer-events: none; }
+html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-t { font-size: 1.05rem; }
+/* its sections: a numbered heading ruled in the section's own colour, on plain paper */
+html[data-structure="desk"] #scoring-panel .cmq-pad :is(.pcp-list, .pg-quads) { padding: 8px 14px 20px !important; margin: 0 !important; gap: 20px; }
+html[data-structure="desk"] #scoring-panel .cmq-pad .pcp-list > .pcp-sec.pcp-sec, html[data-structure="desk"] #scoring-panel .cmq-pad .pg-quads > .pg-quad.pg-quad { --sc: var(--qc, #7a5a1e); border: 0; background: none; }
+html[data-structure="desk"] #scoring-panel .cmq-pad .pcp-list > .pcp-sec > .pcp-sechead.pcp-sechead, html[data-structure="desk"] #scoring-panel .cmq-pad .pg-quads > .pg-quad > .pg-quadhead { background: var(--ledger); border: 0; border-bottom: 2px solid var(--sc); padding: 9px 4px 7px; }
+html[data-structure="desk"] #scoring-panel .cmq-pad :is(.pcp-secnum, .pg-quadnum) { background: none !important; color: var(--sc); border: 2px solid var(--sc); }
+html[data-structure="desk"] #scoring-panel .cmq-pad :is(.pcp-sectitle, .pg-quadtitle) { font-family: var(--font-heading); font-size: 1.22rem; font-weight: 700; letter-spacing: 0; }
+html[data-structure="desk"] #scoring-panel .cmq-pad .pcp-sec .pres-section > .pres-section-head, html[data-structure="desk"] #scoring-panel .cmq-pad .pcp-sec .pres-subhead { background: none !important; border: 0 !important; border-bottom: 1px solid var(--rule) !important; border-radius: 0; padding: 6px 4px 4px !important; font-family: var(--font-heading); font-size: 1rem; color: var(--green-dark) !important; }
+
+html[data-structure="desk"] #scoring-panel .cmq-pad :is(.jr-pad-back, .pg-gradebtn, .pg-dhgrade, .pg-fsbtn, .pg-nav button) { font-family: var(--font-body); font-weight: 700; background: #fffaea; color: var(--ink); border: 1px solid #b49a63; border-radius: 4px; padding: 3px 9px; letter-spacing: 0; text-transform: none; }
+html[data-structure="desk"] #scoring-panel .cmq-pad .jr-stage-head > span:not(.sg-selector):not(.sg-headr) { font-size: .85rem; padding-bottom: 8px; }
+html[data-structure="desk"] #scoring-panel .sb-head { background: none; color: var(--green-dark); border-bottom: 1px solid var(--pencil); border-radius: 0; }
+/* these pages can be long: Find and the Control · Stats · Settings slips lie above the book, within reach */
+html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-cmd { order: -2; }
+html[data-structure="desk"] #scoring-panel .cmq-pad .jr-stage-foot:has(.jr-pad-bar) { order: -1; justify-content: flex-end; margin: 0 12px 18px; padding: 0; }
+html[data-structure="desk"] #scoring-panel .cmq-pad .jr-stage-foot:has(.jr-pad-bar) > span:not(.jr-pad-bars) { display: none; }
+html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-bars { margin: 0; gap: 8px; }
+html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-bar { clip-path: none; padding: 4px 12px; font-size: .8rem; border-radius: 4px; background: var(--page); color: var(--ink); border: 1px solid #a98f5a; box-shadow: 0 1px 2px rgba(0,0,0,.4); }
+html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-bar.on { padding: 4px 12px; background: linear-gradient(#e6c987, #cfa956); color: #33240a; border-color: var(--brass-dark); }
+html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-stack > .jr-pad-ctl { order: 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 24px; margin: 0 10px 18px; padding: 8px 16px 9px; }
+html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-stack > .jr-pad-ctl > .jr-sf-top { flex-direction: column; align-items: flex-start; gap: 0; border: 0 !important; margin: 0 !important; padding: 0 !important; }
+@media (min-width: 1101px) { html[data-structure="desk"] #scoring-panel .cmq-pad .jr-stage-foot:has(.jr-pad-bar) { margin-top: -46px; } }
+
+/* one-page screens of a section (a quiz's page, stats, settings; rating without the index): no leaf, no rings */
+html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-stack > .jr-pad-screen:is(.jr-pad-alt, .cmq-pagemode, .pg-wide) { display: block !important; background: var(--ledger) !important; }
+html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-stack > .jr-pad-screen:is(.jr-pad-alt, .cmq-pagemode, .pg-wide)::after { display: none; }
+html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-stack.jr-pad-alt-on > .jr-pad-screen:not(.jr-pad-alt) { display: none !important; }
+
+html[data-structure="desk"] #scoring-panel .source-grid :is(td, th) { background: #fffaea; border: 0; border-bottom: 1px solid var(--rule); }
+html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-stack.jr-pad-alt-on > :is(.jr-pad-cmd, .jr-pad-ctl) { display: none; }
+html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-stack.jr-pad-alt-on ~ .jr-stage-foot:has(.jr-pad-bar) { margin-top: 0; }
+
+html[data-structure="desk"] #scoring-panel table.source-grid { border-width: 1px; box-shadow: 0 1px 3px rgba(60,36,19,.35) !important; }
+html[data-structure="desk"] #scoring-panel table.source-grid.source-grid-full { border: 2px solid #4f7a2c; }
+html[data-structure="desk"] #scoring-panel #scoring-mode-entry-view.sg-page-settings > .attendance-settings > .attendance-settings-header { border: 0; margin: 0; padding: 0; }
+
+/* the report card: a card of stiff paper with a ruled border, lying in the gradebook */
+html[data-structure="desk"] #scoring-panel .sg-screen:has(.sg-page-report:not([hidden])) { background: #fffaea !important; }
+html[data-structure="desk"] #scoring-panel .sg-screen:has(.sg-page-report:not([hidden])) > .jr-pad-detail { margin: 12px; border: 3px double #8a744a !important; outline: 1px solid #cdb67e; outline-offset: 4px; }
+
 @media (max-width: 900px) {
+  html[data-structure="desk"] #classmaterial-panel:is([data-section="slides"], [data-section="worksheets"]) .cmq-pad .jr-pad-screen:not(.cmf-alt):not(.jr-pad-alt):not(.cmq-pagemode) { row-gap: 26px; background: var(--card-stock) !important; }
+  html[data-structure="desk"] #classmaterial-panel[data-section="interactives"] .cmq-pad .jr-pad-screen:not(.cmf-alt):not(.jr-pad-alt):not(.cmq-pagemode) { background: linear-gradient(#7a2f26, #652319) 0 0 / 100% 22px no-repeat, #fbf3c9 !important; }
+  html[data-structure="desk"] #classmaterial-panel[data-section="game"] .cmq-pad .jr-pad-screen:not(.cmf-alt):not(.jr-pad-alt):not(.cmq-pagemode) { background: #fbf8ea !important; }
+  html[data-structure="desk"] #classmaterial-panel[data-section="game"] .cmq-pad .jr-pad-screen:not(.cmf-alt):not(.jr-pad-alt):not(.cmq-pagemode)::before { display: none; }
+  html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-stack > .jr-pad-screen { grid-template-columns: minmax(0, 1fr) !important; background: var(--ledger) !important; }
+  html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-stack > .jr-pad-screen::after { display: none; }
+  html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-list { position: static; max-height: none; padding-right: 4px; }
+  html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-detail { padding-left: 4px; }
   html[data-structure="desk"] #classmaterial-panel div:has(> .cm-lesson) { grid-template-columns: minmax(0, 1fr); }
   html[data-structure="desk"] #classmaterial-panel .cmq-pad .jr-pad-screen { grid-template-columns: minmax(0, 1fr) !important; background: radial-gradient(ellipse 120% 90% at 50% 40%, #f9efd4, var(--page) 60%, #ead9ae) !important; }
   html[data-structure="desk"] #classmaterial-panel :is(.jr-pad-list, .jr-pad-detail) { padding-left: 4px; padding-right: 4px; }

@@ -271,7 +271,7 @@
       box.appendChild(sec);
       if (k === jump) jumpEl = sec;
     });
-    if (jumpEl) requestAnimationFrame(() => { db.scrollTop = jumpEl.offsetTop; });
+    if (jumpEl) requestAnimationFrame(() => { if (db.scrollHeight > db.clientHeight + 2) db.scrollTop = jumpEl.offsetTop; else window.scrollTo({ top: Math.max(0, jumpEl.getBoundingClientRect().top + window.scrollY - 8) }); }); // (Vintage: the page itself scrolls)
     foldSubs(box);
     return box;
   }
@@ -334,6 +334,7 @@
   function fitOne(host) {
     const wrap = host.querySelector(".pcp-pad"), screen = wrap && wrap.querySelector(".jr-pad-stack > .jr-pad-screen");
     if (!screen || !wrap.offsetHeight) return;
+    if (document.documentElement.dataset.structure === "desk") { screen.style.height = ""; return; } // Vintage: as long as its contents, only the page scrolls
     const ring = 8, top = wrap.getBoundingClientRect().top + window.scrollY, rest = wrap.offsetHeight - screen.offsetHeight;
     let end = 0;
     for (const el of document.body.children) {

@@ -65,7 +65,9 @@ const ThemeModule = {
   apply(themeId) {
     if (themeId === "default") document.documentElement.removeAttribute("data-theme");
     else document.documentElement.setAttribute("data-theme", themeId);
-    document.documentElement.setAttribute("data-structure", STRUCTURES[themeId] || "original");
+    const structure = STRUCTURES[themeId] || "original", changed = document.documentElement.dataset.structure !== structure;
+    document.documentElement.setAttribute("data-structure", structure);
+    if (changed) window.dispatchEvent(new Event("resize")); // open screens size themselves again for the new arrangement
   },
 
   applyTextSize(size) {

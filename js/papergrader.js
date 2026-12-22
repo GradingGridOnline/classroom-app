@@ -1464,6 +1464,7 @@
   function fitOne(host) {
     const wrap = host.querySelector(".pg-pad"), screen = wrap && wrap.querySelector(".jr-pad-stack > .jr-pad-screen");
     if (!screen || !wrap.offsetHeight) return;
+    if (document.documentElement.dataset.structure === "desk") { screen.style.height = ""; return; } // Vintage: as long as its contents, only the page scrolls
     const top = wrap.getBoundingClientRect().top + window.scrollY, rest = wrap.offsetHeight - screen.offsetHeight;
     let h = Math.floor(window.innerHeight - top - rest - 12);
     if (h < 380) h = Math.floor(window.innerHeight - rest - 24);

@@ -249,6 +249,7 @@
   const SECTIONS = [["today", "Today's Lesson"], ["calendar", "Lesson calendar"], ["slides", "Slideshows"], ["worksheets", "Worksheets"], ["interactives", "Interactives"], ["game", "Quiz Game"]]; // quizzes: Scoring → Quiz Bank
   /** The pad's top-left label: the main selector (Quizzes · Slideshows · Worksheets). */
   function padSelector() {
+    panel.dataset.section = section; // (Vintage dresses each section as its own object: folder, notepad, booklet)
     const sp = mk("span", "cm-selector");
     SECTIONS.forEach(([k, label]) => {
       const b = btn(label, `cm-sel${section === k ? " on" : ""}`, () => { if (section === k) return; section = k; view = "materials"; render(); });
