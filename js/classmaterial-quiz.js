@@ -1421,6 +1421,7 @@
   function fit() {
     const host = hostEl; if (!host || !host.isConnected) return;
     const wrap = host.querySelector(".cmq-pad"), screen = wrap && wrap.querySelector(".jr-pad-stack > .jr-pad-screen:not(.jr-pad-alt)");
+    if (wrap && host.closest("#classmaterial-panel")) { CMX.fitGrow(wrap); return; } // Class Material → Quiz Game: full length, only the page scrolls
     if (!screen || !wrap.offsetHeight) return;
     if (screen.classList.contains("cmq-pagemode")) { screen.style.height = "auto"; return; } // a quiz's page: full length, the page scrolls
     const ring = 8, top = wrap.getBoundingClientRect().top + window.scrollY, rest = wrap.offsetHeight - screen.offsetHeight;

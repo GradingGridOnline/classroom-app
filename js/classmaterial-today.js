@@ -160,10 +160,6 @@
     const mine = host;
     redraw = () => { if (mine.isConnected) { const d = mine.querySelector(".jr-pad-detbody"), r = mine.querySelector(".jr-pad-rows"), at = [d && d.scrollTop, r && r.scrollTop]; draw(mine); const d2 = mine.querySelector(".jr-pad-detbody"), r2 = mine.querySelector(".jr-pad-rows"); if (d2) d2.scrollTop = at[0] || 0; if (r2) r2.scrollTop = at[1] || 0; } };
     draw(mine);
-    requestAnimationFrame(() => requestAnimationFrame(() => { // (after the pad is fitted) the open lesson in view
-      const on = mine.querySelector(".jr-pad-row.on"), rows = on && on.parentNode; if (!rows) return;
-      rows.scrollTop += on.getBoundingClientRect().top - rows.getBoundingClientRect().top - rows.clientHeight / 3;
-    }));
     readQuizzes();
   };
   function draw(h) {
