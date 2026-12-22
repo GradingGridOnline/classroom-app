@@ -2278,7 +2278,8 @@ function buildAttendanceRecordControls(student, session) {
   blankOpt.value = "";
   blankOpt.textContent = "—";
   codeSelect.appendChild(blankOpt);
-  AttendanceModule.settings.participationTypes.forEach((type) => {
+  const keepUsed = (list, used) => (used && !list.includes(used) ? [...list, used] : list); // one recorded, then deleted in Settings, still shows by name
+  keepUsed(AttendanceModule.settings.participationTypes, record.code).forEach((type) => {
     const opt = document.createElement("option");
     opt.value = type;
     opt.textContent = type;
@@ -2307,7 +2308,7 @@ function buildAttendanceRecordControls(student, session) {
       noneOpt.value = "";
       noneOpt.textContent = i === 0 ? "No infraction" : i < list.length ? "Remove this infraction" : "Add another infraction";
       sel.appendChild(noneOpt);
-      AttendanceModule.settings.infractionOptions.forEach((opt) => {
+      keepUsed(AttendanceModule.settings.infractionOptions, list[i]).forEach((opt) => {
         const o = document.createElement("option");
         o.value = opt;
         o.textContent = opt;
