@@ -13,19 +13,21 @@
       if (savedTheme === "tron-feed") savedTheme = "tron-legacy";
       if (savedTheme && savedTheme !== "default") {
         document.documentElement.setAttribute("data-theme", savedTheme);
+        if (savedTheme === "vintage") document.documentElement.setAttribute("data-structure", "desk"); // (js/theme.js sets it for every theme)
       }
     } catch (e) {}
   </script>
   <link rel="stylesheet" href="css/style.css?v=b12f5c61" />
   <link rel="stylesheet" href="css/grid.css?v=db3bffbe" />
   <link rel="stylesheet" href="css/dark.css?v=dc54de8b" />
-  <link rel="stylesheet" href="css/vintage.css?v=2ed39014" />
+  <link rel="stylesheet" href="css/vintage.css?v=5abe4b5d" />
   <link rel="stylesheet" href="css/headers.css?v=42c4842d" />
   <link rel="stylesheet" href="css/motion.css?v=0bb46fbe" />
   <link rel="stylesheet" href="css/tron.css?v=cfaa2add" />
+  <link rel="stylesheet" href="css/desk.css?v=82d4307a" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Bevan&family=Playfair+Display:wght@700;900&family=Oswald:wght@400;600&family=Old+Standard+TT:wght@400;700&family=Courgette&family=Share+Tech+Mono&family=Michroma&family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Bevan&family=Playfair+Display:wght@700;900&family=Oswald:wght@400;600&family=Old+Standard+TT:wght@400;700&family=Shippori+Mincho:wght@500;700&family=Courgette&family=Share+Tech+Mono&family=Michroma&family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet" />
 </head>
 <body>
   <div class="wrap">
@@ -526,7 +528,7 @@
   <script src="js/storage/googledrive-provider.js?v=7b1a6186"></script>
   <script src="js/storage/supabase-provider.js?v=9724a138"></script>
   <script src="js/googlelink.js?v=945f4858"></script>
-  <script src="js/theme.js?v=018e72f7"></script>
+  <script src="js/theme.js?v=0bd27796"></script>
   <script>setTimeout(function () { document.documentElement.classList.add("tron-settled"); }, 3000);</script>
   <!-- Populated just before window.print() is called; hidden on screen, shown only when printing (see the @media print rule in style.css). -->
   <div id="print-area"></div>

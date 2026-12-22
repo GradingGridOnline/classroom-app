@@ -11,8 +11,8 @@
   --green-dark: #3f4a26;   /* headings, secondary-button text, hover fill: deep olive */
   --marker: #d9962e;       /* accent: poster gold / amber */
   --line: #bfa774;
-  --font-heading: "Playfair Display", Georgia, "Times New Roman", serif;   /* classic high-contrast serif: titles, section bars */
-  --font-body: "Old Standard TT", Georgia, "Times New Roman", serif;   /* classic book serif */
+  --font-heading: "Playfair Display", "Shippori Mincho", Georgia, "Times New Roman", serif;   /* classic high-contrast serif: titles, section bars */
+  --font-body: "Old Standard TT", "Shippori Mincho", Georgia, "Times New Roman", serif;   /* classic book serif */
   --font-display: "Oswald", "Arial Narrow", sans-serif;               /* bold condensed sign lettering ("FRESHLY BREWED"): tabs, buttons, column heads */
   --font-script: "Oswald", "Arial Narrow", sans-serif;
   --radius: 6px;

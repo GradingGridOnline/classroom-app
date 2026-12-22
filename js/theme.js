@@ -13,6 +13,10 @@ const THEMES = [
   { id: "vintage", label: "Vintage" },
 ];
 
+// How a theme arranges its screens (colours are the theme's own): "datapad" (Tron), "desk" (Vintage: books, ledgers and
+// planners on a desk, css/desk.css), or "original". CSS and scripts read it from <html data-structure>.
+const STRUCTURES = { "tron-legacy": "datapad", vintage: "desk" };
+
 const TEXT_SIZES = [
   { id: "small", label: "Small" },
   { id: "medium", label: "Medium" },
@@ -61,6 +65,7 @@ const ThemeModule = {
   apply(themeId) {
     if (themeId === "default") document.documentElement.removeAttribute("data-theme");
     else document.documentElement.setAttribute("data-theme", themeId);
+    document.documentElement.setAttribute("data-structure", STRUCTURES[themeId] || "original");
   },
 
   applyTextSize(size) {

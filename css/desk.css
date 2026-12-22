@@ -1,0 +1,175 @@
+/* ===== The "desk" structure (Vintage) =====
+   The page is a teacher's desk and each module is the thing a teacher once used for that job. Two layouts:
+     - an open BOOK for screens with an index and its information (index on the left page, information on the right);
+     - one wide SHEET for big tables and plans (register, desk-pad calendar).
+   Tabs along the top edge replace the pads' selector and coloured bars; a red-pencil ring marks the picked item; the
+   Command buttons lie on a wooden tray above. It dresses the same elements the datapad uses, so every button works alike.
+   Loaded last. <html data-structure="desk"> is set by js/theme.js. Built so far: the desk, Class Material, Attendance;
+   the other modules lie on a plain sheet of paper until their turn. */
+
+html[data-structure="desk"] {
+  --leather: #5a3822; --leather-dark: #3c2413; --leather-light: #7a5238;
+  --page: #f4e8c8; --page-edge: #dccb9b; --ledger: #f8f1dc;
+  --rule: #cbb684;            /* pencil-brown ruling on book pages */
+  --rule-blue: #a9bfc9;       /* ledger ruling */
+  --pencil: #a63a2a;          /* red pencil and red ledger lines */
+  --ink-blue: #24406b;        /* fountain-pen ink */
+  --brass: #c9a04e; --brass-dark: #7a5a1e;
+  --on-desk: #ecdcb4;         /* lettering straight on the felt */
+  --wood: repeating-linear-gradient(92deg, rgba(0,0,0,.05) 0 2px, transparent 2px 9px, rgba(255,255,255,.025) 9px 10px, transparent 10px 23px), linear-gradient(#8a5a34, #6d4425);
+  --lift: 0 2px 3px rgba(0,0,0,.35), 0 12px 24px rgba(0,0,0,.4);
+}
+
+/* ---------- lettering: a serif in ordinary case (the poster capitals stay on the front page) ---------- */
+html[data-structure="desk"] #course-detail-section :is(.btn, .tab-btn, table th, .panel-toolbar button) { font-family: var(--font-body); text-transform: none; letter-spacing: 0; }
+html[data-structure="desk"] #course-detail-section .btn { font-weight: 700; }
+
+/* ---------- the desk itself: a course's things lie straight on the felt ---------- */
+html[data-structure="desk"] main.card:has(> #course-section #course-detail-section:not([hidden])),
+html[data-structure="desk"] main.card:has(#course-detail-section:not([hidden])) { background: none; box-shadow: none; border: 0; padding-top: 6px; }
+html[data-structure="desk"] #course-detail-section { padding-top: 0; border-top: 0; }
+html[data-structure="desk"] main.card:has(#course-detail-section:not([hidden])) hr { border-color: rgba(236,220,180,.25); }
+html[data-structure="desk"] #course-link-status:empty { display: none; }
+html[data-structure="desk"] main.card:has(#course-detail-section:not([hidden])) > #ggo-timer-bar { position: relative; z-index: 2; height: 0; margin: 0; top: 37px; pointer-events: none; }
+html[data-structure="desk"] main.card:has(#course-detail-section:not([hidden])) > #ggo-timer-bar > #ggo-timer-btn { pointer-events: auto; align-self: flex-start; background: var(--page); font-family: var(--font-body); font-weight: 700; text-transform: none; letter-spacing: 0; }
+/* the course's brass plate, with the way back on its left */
+html[data-structure="desk"] #course-detail-section { position: relative; }
+html[data-structure="desk"] #back-to-courses-btn { position: absolute; left: 0; top: 9px; z-index: 1; }
+html[data-structure="desk"] #course-detail-section > .section-header { justify-content: center; margin: 0 0 16px; }
+html[data-structure="desk"] #course-detail-title { position: relative; font-size: 1.45rem; line-height: 1.2; color: #33240a; padding: 9px 46px 10px; border-radius: 4px; text-align: center; text-shadow: 0 1px 0 rgba(255,240,200,.55);
+  background: radial-gradient(circle at 16px 50%, #5f4414 0 3px, transparent 3.6px), radial-gradient(circle at calc(100% - 16px) 50%, #5f4414 0 3px, transparent 3.6px), linear-gradient(#e3c27a, #c9a04e 45%, #b48a3a);
+  border: 1px solid var(--brass-dark); box-shadow: inset 0 0 0 2px rgba(255,240,200,.35), 0 2px 5px rgba(0,0,0,.45); }
+html[data-structure="desk"] #course-detail-section :is(#back-to-courses-btn) { background: var(--page); }
+html[data-structure="desk"] :is(#course-link-note, #course-link-status) { color: var(--on-desk); }
+
+/* the modules: labelled drawers along a wooden rail */
+html[data-structure="desk"] .main-tab-row { gap: 10px; margin: 0 0 22px; padding: 11px 14px; border: 1px solid #40260f; border-radius: 6px; background: var(--wood); box-shadow: inset 0 1px 0 rgba(255,225,170,.25), var(--lift); }
+html[data-structure="desk"] .main-tab-row .tab-btn { margin: 0; padding: 8px 18px 9px; font-size: 1.06rem; font-weight: 700; color: #3a2a18; border-radius: 3px; border: 1px solid var(--brass-dark);
+  background: linear-gradient(#efdfb6, #e2cf9e); box-shadow: 0 0 0 3px var(--brass), 0 0 0 4px var(--brass-dark), 0 3px 5px rgba(0,0,0,.4); opacity: 1; }
+html[data-structure="desk"] .main-tab-row .tab-btn:hover { background: #f8ecca; color: #1d140a; }
+html[data-structure="desk"] .main-tab-row .tab-btn-active { background: #fffaea; color: #1d140a; box-shadow: 0 0 0 3px #e9c878, 0 0 0 4px var(--brass-dark), 0 3px 5px rgba(0,0,0,.4); text-decoration: underline; text-decoration-color: var(--pencil); text-decoration-thickness: 3px; text-underline-offset: 5px; }
+
+/* modules without their own object yet: a sheet of paper on the desk */
+html[data-structure="desk"] .tab-panel:not([hidden]):not(#attendance-panel):not(#classmaterial-panel) { background: var(--card); border: 1px solid #b49a63; border-radius: 3px; padding: 16px 14px; box-shadow: var(--lift); }
+
+/* ---------- shared: tray, tabs, index, headings ---------- */
+html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel) .jr-bookwrap.jr-pad { display: flex; flex-direction: column; background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; padding: 0 !important; }
+html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel) .jr-pad > .jr-pad-stack { display: contents; }
+/* the Command buttons: slips of paper lying on the desk above the book */
+html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel) .jr-pad-cmd { order: 0; margin: 0 0 18px; padding: 0 12px; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; color: var(--on-desk); }
+html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel) .jr-pad-cmdhead > span:first-child { display: none; }
+html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel) .jr-pad-cmdhead { margin: 0; justify-content: flex-end; }
+html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel) .jr-pad-cmdhead:not(:has(> :nth-child(2):not(:empty))) { display: none; }
+html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel) .jr-pad-cmd .panel-toolbar { background: none; border: 0; box-shadow: none; margin: 0; padding: 0; align-items: center; }
+html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel) .jr-pad-cmd :is(label, .hint, .result, .pad-readout-label, .cm-gname) { color: var(--on-desk); }
+html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel) .jr-pad-cmd .btn:not(.btn-primary) { background: var(--page); color: var(--ink); border: 1px solid #a98f5a; box-shadow: 0 1px 2px rgba(0,0,0,.4); }
+html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel) .jr-pad-cmd .btn-primary { background: linear-gradient(#e6c987, #cfa956); color: #33240a; border: 1px solid var(--brass-dark); box-shadow: 0 1px 2px rgba(0,0,0,.4); }
+/* sort & find: an index card under the book */
+html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel) .jr-pad-stack > .jr-pad-ctl { order: 4; margin: 16px 10px 0; padding: 8px 18px 12px; border: 1px solid #b49a63 !important; border-radius: 3px !important; background: #fbf4de !important; box-shadow: 0 2px 6px rgba(0,0,0,.4) !important; color: var(--ink); }
+html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel) .jr-pad-stack > .jr-pad-ctl > :first-child:not(:only-child) { border-bottom: 1px solid var(--pencil); padding-bottom: 4px; margin-bottom: 8px; }
+/* tabs standing up from the page's top edge */
+html[data-structure="desk"] #classmaterial-panel .jr-stage-head, html[data-structure="desk"] #attendance-panel .jr-stage-foot { order: 1; position: relative; z-index: 2; display: flex; align-items: flex-end; justify-content: flex-start; gap: 12px; margin: 0; padding: 0 26px; font-size: 1rem; color: var(--on-desk); }
+html[data-structure="desk"] #classmaterial-panel .jr-stage-head > span:last-child { margin-left: auto; padding-bottom: 8px; font-size: .85rem; }
+html[data-structure="desk"] #classmaterial-panel .cm-selector, html[data-structure="desk"] #attendance-panel .jr-pad-bars { display: flex; align-items: flex-end; gap: 4px; flex-wrap: wrap; }
+html[data-structure="desk"] #classmaterial-panel .cm-sel, html[data-structure="desk"] #attendance-panel .jr-pad-bar { display: block; font-family: var(--font-body); font-size: 1rem; font-weight: 400; line-height: 1.2; letter-spacing: 0; text-transform: none; opacity: 1; color: #2b2118; padding: 6px 16px 7px; border: 1px solid #8a6a38; border-bottom: 0; border-radius: 7px 7px 0 0; background: var(--tab, #c9b98a); box-shadow: inset 0 -5px 6px -5px rgba(0,0,0,.35); }
+html[data-structure="desk"] #attendance-panel .jr-pad-bar i { display: none; }
+html[data-structure="desk"] #attendance-panel .jr-pad-bar span { font: inherit; letter-spacing: 0; text-transform: none; color: inherit; }
+html[data-structure="desk"] :is(#classmaterial-panel .cm-sel, #attendance-panel .jr-pad-bar):nth-child(6n+1) { --tab: #c98f5a; }
+html[data-structure="desk"] :is(#classmaterial-panel .cm-sel, #attendance-panel .jr-pad-bar):nth-child(6n+2) { --tab: #a9b07a; }
+html[data-structure="desk"] :is(#classmaterial-panel .cm-sel, #attendance-panel .jr-pad-bar):nth-child(6n+3) { --tab: #d9b35c; }
+html[data-structure="desk"] :is(#classmaterial-panel .cm-sel, #attendance-panel .jr-pad-bar):nth-child(6n+4) { --tab: #c4917f; }
+html[data-structure="desk"] :is(#classmaterial-panel .cm-sel, #attendance-panel .jr-pad-bar):nth-child(6n+5) { --tab: #9fb0a4; }
+html[data-structure="desk"] :is(#classmaterial-panel .cm-sel, #attendance-panel .jr-pad-bar):nth-child(6n) { --tab: #b7a3b3; }
+html[data-structure="desk"] :is(#classmaterial-panel .cm-sel, #attendance-panel .jr-pad-bar):hover { filter: brightness(1.08); opacity: 1; }
+html[data-structure="desk"] :is(#classmaterial-panel .cm-sel, #attendance-panel .jr-pad-bar).on { background: var(--page); color: #1d140a; font-weight: 700; padding: 9px 18px 9px; box-shadow: none; filter: none; }
+html[data-structure="desk"] #attendance-panel .jr-pad-bar.on { background: var(--ledger); }
+
+/* headings on a page: ink over a double red rule */
+html[data-structure="desk"] :is(#classmaterial-panel, #attendance-panel) :is(.jr-pad-listhead, .jr-pad-dethead) { height: auto; min-height: 42px; padding: 8px 4px 7px; margin: 0 18px; border: 0; border-bottom: 3px double var(--pencil); background: none; box-shadow: none; font-family: var(--font-heading); font-size: 1.08rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--green-dark); }
+html[data-structure="desk"] #classmaterial-panel .cmt-title { font-family: var(--font-heading); }
+
+/* ---------- the open book (Class Material) ---------- */
+html[data-structure="desk"] #classmaterial-panel .cmq-pad .jr-pad-screen { order: 2; position: relative; border: 14px solid var(--leather) !important; border-top-width: 12px !important; border-radius: 9px !important; box-shadow: 0 0 0 1px var(--leather-dark), inset 0 0 0 1px var(--leather-dark), inset 0 -6px 0 -1px var(--page-edge), var(--lift) !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+  background: linear-gradient(90deg, transparent calc(50% - 46px), rgba(90,56,34,.12) calc(50% - 22px), rgba(60,36,19,.42) calc(50% - 1px), rgba(60,36,19,.5) 50%, rgba(60,36,19,.42) calc(50% + 1px), rgba(90,56,34,.12) calc(50% + 22px), transparent calc(50% + 46px)), radial-gradient(ellipse 120% 90% at 50% 40%, #f9efd4, var(--page) 60%, #ead9ae) !important; }
+/* the stitching on the cover */
+html[data-structure="desk"] #classmaterial-panel .cmq-pad .jr-pad-screen::before { content: ""; position: absolute; inset: -8px; border: 1px dashed rgba(226,190,130,.55); border-radius: 6px; pointer-events: none; }
+html[data-structure="desk"] #classmaterial-panel .jr-pad-list { background: none; border: 0; border-radius: 0 !important; padding: 6px 26px 26px 4px; }
+html[data-structure="desk"] #classmaterial-panel .jr-pad-detail { background: none; border-radius: 0 !important; padding: 6px 4px 26px 26px; }
+html[data-structure="desk"] #classmaterial-panel .jr-pad-detail > .jr-pad-detbody { padding: 14px 24px 10px; }
+html[data-structure="desk"] #classmaterial-panel .jr-pad-rows { padding: 0 18px; }
+/* the index: ruled lines; the picked one ringed in red pencil */
+html[data-structure="desk"] #classmaterial-panel .jr-pad-row { position: relative; padding: 9px 14px 9px; border: 0; border-bottom: 1px solid var(--rule); background: none !important; box-shadow: none !important; }
+html[data-structure="desk"] #classmaterial-panel .jr-pad-row:hover { background: rgba(166,58,42,.05) !important; }
+html[data-structure="desk"] #classmaterial-panel .jr-pad-row.on::after { content: ""; position: absolute; inset: 2px 0 1px; border: 2px solid var(--pencil); border-color: var(--pencil) rgba(166,58,42,.8) rgba(166,58,42,.9) var(--pencil); border-radius: 230px 34px 210px 30px / 30px 190px 34px 220px; transform: rotate(-.35deg); pointer-events: none; }
+html[data-structure="desk"] #classmaterial-panel .jr-pad-t { font-size: 1.05rem; }
+html[data-structure="desk"] #classmaterial-panel .jr-pad-rowtop { font-size: .84rem; }
+html[data-structure="desk"] #classmaterial-panel .jr-pad-task.cmt-tag { color: var(--pencil); }
+html[data-structure="desk"] #classmaterial-panel .jr-pad-cat { background: var(--page); border-bottom: 1px solid var(--pencil); color: var(--green-dark); font-family: var(--font-heading); font-weight: 700; }
+/* sections of a page and the lesson's material: ruled lines instead of boxes */
+html[data-structure="desk"] #classmaterial-panel .cmt-group { border-top: 0; padding-top: 4px; }
+html[data-structure="desk"] #classmaterial-panel h4 { font-family: var(--font-heading); text-transform: none; letter-spacing: 0; font-weight: 700; font-size: 1rem; color: var(--green-dark); }
+html[data-structure="desk"] #classmaterial-panel .cmt-item { border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; margin: 0; padding: 8px 2px; }
+html[data-structure="desk"] #classmaterial-panel .cmt-group h4 { margin: 0; padding-bottom: 3px; border-bottom: 1px solid var(--pencil); }
+/* the foot: ribbon bookmarks hanging from the book */
+html[data-structure="desk"] #classmaterial-panel .jr-stage-foot { order: 3; align-items: flex-start; padding: 0 34px; color: var(--on-desk); }
+html[data-structure="desk"] #classmaterial-panel .jr-stage-foot > span:not(.jr-pad-bars) { padding-top: 12px; font-size: .85rem; }
+html[data-structure="desk"] #classmaterial-panel .jr-pad-bars { gap: 10px; margin-top: -3px; position: relative; z-index: 1; }
+html[data-structure="desk"] #classmaterial-panel .jr-pad-bar { display: block; padding: 9px 16px 17px; font-family: var(--font-body); font-size: .92rem; font-weight: 700; color: #f6e6c4; background: #6b3a30; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 9px), 0 100%); }
+html[data-structure="desk"] #classmaterial-panel .jr-pad-bar i { display: none; }
+html[data-structure="desk"] #classmaterial-panel .jr-pad-bar span { font: inherit; letter-spacing: 0; text-transform: none; color: inherit; }
+html[data-structure="desk"] #classmaterial-panel .jr-pad-bar:hover { background: #7f463a; }
+html[data-structure="desk"] #classmaterial-panel .jr-pad-bar.on { background: var(--pencil); color: #fff6e0; padding-bottom: 23px; }
+
+/* ---------- the desk-pad calendar (Lesson calendar and other one-page screens): a sheet in leather corners ---------- */
+html[data-structure="desk"] #classmaterial-panel .cmq-pad .jr-pad-screen:is(.cmf-alt, .jr-pad-alt, .cmq-pagemode) { border: 1px solid #b49a63 !important; border-radius: 2px !important; padding: 12px 20px 26px; background: radial-gradient(ellipse 120% 90% at 50% 30%, #f9efd4, var(--page) 70%, #ead9ae) !important; box-shadow: 0 0 0 9px #46552f, 0 0 0 10px #2c361d, var(--lift) !important; margin: 0 10px 14px; }
+html[data-structure="desk"] #classmaterial-panel .cmq-pad .jr-pad-screen:is(.cmf-alt, .jr-pad-alt, .cmq-pagemode)::before { inset: 0; border: 0; border-radius: 0; --c: 46px;
+  background: linear-gradient(135deg, var(--leather) 50%, transparent 50.5%) 0 0 / var(--c) var(--c) no-repeat, linear-gradient(225deg, var(--leather) 50%, transparent 50.5%) 100% 0 / var(--c) var(--c) no-repeat, linear-gradient(45deg, var(--leather) 50%, transparent 50.5%) 0 100% / var(--c) var(--c) no-repeat, linear-gradient(315deg, var(--leather) 50%, transparent 50.5%) 100% 100% / var(--c) var(--c) no-repeat; }
+html[data-structure="desk"] #classmaterial-panel .jr-pad-screen:is(.cmf-alt, .jr-pad-alt) > .jr-pad-dethead { margin: 0 34px; }
+
+/* ---------- the attendance register: one wide ruled sheet ---------- */
+html[data-structure="desk"] #attendance-panel .jr-pad .jr-stage-head { order: 3; justify-content: flex-end; color: var(--on-desk); padding: 10px 6px 0; font-size: .85rem; }
+html[data-structure="desk"] #attendance-panel .jr-pad .jr-stage-head > span:first-child, html[data-structure="desk"] #attendance-panel .jr-stage-foot > span:not(.jr-pad-bars) { display: none; }
+html[data-structure="desk"] #attendance-panel .at-host .jr-pad-screen.at-screen { order: 2; border: 10px solid #6b2f25; border-radius: 6px !important; background: var(--ledger) !important; box-shadow: 0 0 0 1px #42190f, inset 0 0 0 1px #42190f, var(--lift); }
+html[data-structure="desk"] #attendance-panel { --th-bg: #f8f1dc; --td-bg: #f8f1dc; --line: #a9bfc9; --attendance-sep: #a9bfc9; }
+html[data-structure="desk"] #attendance-panel .jr-pad-dethead .at-sub { color: var(--ink-soft); font-family: var(--font-body); font-weight: 400; }
+html[data-structure="desk"] #attendance-table { border-collapse: separate; border-spacing: 0; }
+html[data-structure="desk"] #attendance-table tbody td { border-bottom-width: 1px; border-top: 0; }
+html[data-structure="desk"] #attendance-table thead th { border-top: 0; border-bottom: 4px double var(--pencil); box-shadow: none; font-size: .9rem; }
+html[data-structure="desk"] #attendance-table :is(th, td):first-child { border-right: 4px double var(--pencil); }
+html[data-structure="desk"] #attendance-table tfoot td { border-top: 4px double var(--pencil); }
+html[data-structure="desk"] #attendance-table :is(tbody td.attendance-session-cell, thead th.session-header-cell):nth-child(2n + 7) { background: #f3ebd0; }
+html[data-structure="desk"] #attendance-table td :is(select, input):not([class*="att-hl-"]) { color: var(--ink-blue); }
+/* the boxes in a cell are lines of the register, not boxes */
+html[data-structure="desk"] #attendance-table :is(th, td) { border-left: 0; }
+html[data-structure="desk"] #attendance-table td :is(select, input:not([type="checkbox"])) { border: 0 !important; border-radius: 0 !important; background-color: transparent; box-shadow: none; margin: 0 !important; }
+html[data-structure="desk"] #attendance-table td.attendance-session-cell select { border-bottom: 1px dotted var(--rule-blue) !important; }
+html[data-structure="desk"] #attendance-table td select.attendance-code-select { font-weight: 700; font-size: 1rem; }
+html[data-structure="desk"] #attendance-table td :is(.attendance-infraction-select, input)::placeholder { color: #a99b7c; }
+html[data-structure="desk"] #attendance-panel .attendance-table-wrap { border: 0; border-radius: 0; background: none; }
+
+/* its boxes: ruled squares on the sheet, two lessons to a row */
+html[data-structure="desk"] #classmaterial-panel .cmf-altbody { padding: 14px 34px 20px; }
+html[data-structure="desk"] #classmaterial-panel .cm-calsec { border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; background: none; padding: 10px 2px 16px; }
+html[data-structure="desk"] #classmaterial-panel .cm-calsec:last-of-type { border-bottom: 0; }
+html[data-structure="desk"] #classmaterial-panel .cm-calnum { background: none; color: var(--pencil); border: 2px solid var(--pencil); font-weight: 700; }
+html[data-structure="desk"] #classmaterial-panel .cmf-altbody :is(input:not([type="checkbox"]), select, textarea) { background: rgba(255,252,240,.75); border: 1px solid var(--rule); border-radius: 2px; color: var(--ink-blue); }
+html[data-structure="desk"] #classmaterial-panel div:has(> .cm-lesson) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border-top: 1px solid #a9875a; border-left: 1px solid #a9875a; }
+html[data-structure="desk"] #classmaterial-panel div:has(> .cm-lesson) > :not(.cm-lesson) { grid-column: 1 / -1; justify-self: start; margin: 12px; }
+html[data-structure="desk"] #classmaterial-panel .cm-lesson { margin: 0; border: 0; border-right: 1px solid #a9875a; border-bottom: 1px solid #a9875a; border-radius: 0; background: none; padding: 10px 14px 12px; align-content: start; }
+html[data-structure="desk"] #classmaterial-panel .cm-lesson .cm-ln { font-family: var(--font-heading); font-size: 1.12rem; color: var(--green-dark); }
+html[data-structure="desk"] #classmaterial-panel .cm-lesson.today { outline: 0; box-shadow: inset 0 0 0 3px rgba(166,58,42,.75); background: rgba(255,250,232,.6); }
+html[data-structure="desk"] #classmaterial-panel .cm-lesson.today .cm-ln { color: var(--pencil); }
+
+/* its settings and seating grid: written on the same paper (the sheet's heading already names the page) */
+html[data-structure="desk"] #attendance-panel h4 { font-family: var(--font-heading); font-size: 1.08rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--green-dark); }
+html[data-structure="desk"] #attendance-panel .attendance-settings-header { background: none; padding: 0; margin: 0 0 6px; min-height: 0; justify-content: flex-end; }
+html[data-structure="desk"] #attendance-panel .attendance-settings-header h3 { display: none; }
+html[data-structure="desk"] #attendance-panel .att-linksub { border-left-color: var(--pencil); }
+html[data-structure="desk"] #attendance-panel .att-seat-card { background: #fffaea; border: 1px solid #b49a63; border-radius: 2px; box-shadow: 0 1px 3px rgba(60,36,19,.3); }
+
+@media (max-width: 900px) {
+  html[data-structure="desk"] #classmaterial-panel div:has(> .cm-lesson) { grid-template-columns: minmax(0, 1fr); }
+  html[data-structure="desk"] #classmaterial-panel .cmq-pad .jr-pad-screen { grid-template-columns: minmax(0, 1fr) !important; background: radial-gradient(ellipse 120% 90% at 50% 40%, #f9efd4, var(--page) 60%, #ead9ae) !important; }
+  html[data-structure="desk"] #classmaterial-panel :is(.jr-pad-list, .jr-pad-detail) { padding-left: 4px; padding-right: 4px; }
+  html[data-structure="desk"] .main-tab-row { flex-wrap: wrap; }
+}
