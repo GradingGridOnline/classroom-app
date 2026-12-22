@@ -1,6 +1,6 @@
 // ===== Journal module (data) =====
 // One file per course: journal-<courseId>.json
-//  - entries: [{ id, date "YYYY-MM-DD", subject, text, rich, students:[studentId], tags:[string], mode "entry"|"list", done, sharedWith:[courseId], syncedTo:[courseId], createdAt, updatedAt }]
+//  - entries: [{ id, date "YYYY-MM-DD", subject, text, rich, students:[studentId], tags:[string], mode "entry"|"list", done, sharedWith:[courseId], syncedTo:[courseId], bulletin, createdAt, updatedAt }]
 //    An entry shared with other courses has the same id in each course's file; syncShared() copies it (students stay per course).
 //  - settings: { tags:[string] (the quick-pick tag list), snapshots:boolean (show attendance/score beside entries) }
 // The screen lives in journalui.js. Loaded BEFORE app.js so Autosave can include it.
@@ -29,18 +29,18 @@ const JournalModule = {
 
   newId() { return `jr-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`; },
 
-  addEntry({ date, subject, text, rich, students, tags, mode, done, sharedWith }) {
+  addEntry({ date, subject, text, rich, students, tags, mode, done, sharedWith, bulletin }) {
     const now = new Date().toISOString();
-    const e = { id: this.newId(), date, subject: (subject || "").trim(), text: (text || "").trim(), rich: this.cleanRich(rich), students: [...(students || [])], tags: this.cleanTags(tags), mode: mode === "list" ? "list" : "entry", done: mode === "list" && !!done, sharedWith: this.cleanIds(sharedWith), syncedTo: [], createdAt: now, updatedAt: now };
+    const e = { id: this.newId(), date, subject: (subject || "").trim(), text: (text || "").trim(), rich: this.cleanRich(rich), students: [...(students || [])], tags: this.cleanTags(tags), mode: mode === "list" ? "list" : "entry", done: mode === "list" && !!done, sharedWith: this.cleanIds(sharedWith), syncedTo: [], bulletin: !!bulletin, createdAt: now, updatedAt: now };
     this.entries.push(e);
     return e;
   },
 
-  updateEntry(id, { date, subject, text, rich, students, tags, mode, done, sharedWith }) {
+  updateEntry(id, { date, subject, text, rich, students, tags, mode, done, sharedWith, bulletin }) {
     const e = this.entries.find((x) => x.id === id);
     if (!e) return null;
     e.date = date; e.subject = (subject || "").trim(); e.text = (text || "").trim(); e.rich = this.cleanRich(rich); e.students = [...(students || [])]; e.tags = this.cleanTags(tags);
-    e.mode = mode === "list" ? "list" : "entry"; e.done = e.mode === "list" && !!done; e.sharedWith = this.cleanIds(sharedWith);
+    e.mode = mode === "list" ? "list" : "entry"; e.done = e.mode === "list" && !!done; e.sharedWith = this.cleanIds(sharedWith); e.bulletin = !!bulletin;
     e.updatedAt = new Date().toISOString();
     return e;
   },
@@ -48,6 +48,9 @@ const JournalModule = {
   removeEntry(id) { this.entries = this.entries.filter((e) => e.id !== id); },
 
   setPinned(id, v) { const e = this.entries.find((x) => x.id === id); if (e) { e.pinned = !!v; e.updatedAt = new Date().toISOString(); } return e; },
+
+  /** Puts an entry on the Bulletin (js/journalbulletin.js) or takes it off; it stays in its journal either way. */
+  setBulletin(id, v) { const e = this.entries.find((x) => x.id === id); if (e) { e.bulletin = !!v; e.updatedAt = new Date().toISOString(); } return e; },
 
   cleanIds(ids) { return [...new Set((ids || []).filter((x) => x && x !== this.currentCourseId))]; },
 

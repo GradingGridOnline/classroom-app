@@ -17,6 +17,15 @@
 
   const css = mk("style");
   css.textContent = `
+/* the Bulletin; the orange mark (a group's new items) on it and on the Journal tab */
+.jr-unread { display:inline-flex; align-items:center; justify-content:center; min-width:17px; height:17px; padding:0 5px; margin-left:7px; border-radius:999px; background:#ff8c1a; color:#1a0d00 !important; font:700 11px/1 system-ui, sans-serif; letter-spacing:0; text-shadow:none; box-shadow:0 0 8px rgba(255,140,26,.7); }
+#journal-panel .jr-pad-rowtop .jr-unread-new { margin-left:auto; }
+#journal-panel .jr-readonly span[data-ck] { pointer-events:none; }
+#journal-panel .jr-bul-from { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#journal-panel .jr-bulstrip { border-top:0; border-bottom:3px double var(--line,#999); border-radius:8px 8px 0 0; }
+#journal-panel .jr-bulstrip .jr-leaf { display:block !important; height:auto !important; } #journal-panel .jr-bulstrip .jr-leaf .jr-body { height:auto !important; max-height:none !important; overflow:visible !important; }
+#journal-panel .jr-bulstrip .jr-margin-title { width:100%; background:none; border:0; color:inherit; font:inherit; font-weight:700; text-align:left; padding:0; }
+[data-theme="tron-legacy"] #journal-panel .jr-pad-cat-bulletin { box-shadow:inset 3px 0 0 #ffd23c; }
 :is(#journal-panel, #journal-modal) .jr-form { border:1px solid var(--line,#ccc); border-radius:8px; padding:10px; margin:0 0 12px; display:grid; gap:8px; }
 :is(#journal-panel, #journal-modal) .jr-row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
 :is(#journal-panel, #journal-modal) textarea { width:100%; min-height:90px; font:inherit; padding:6px; box-sizing:border-box; }
@@ -442,7 +451,7 @@
   // ---------- the entry form ----------
   function buildForm(entry, onDone, onCancel) {
     const f = mk("div", "jr-form jr-leafform"); const foot = mk("div", "jr-formfoot"); // title + text on top, the details under a thin rule
-    const st = { date: entry ? entry.date : today(), subject: entry ? entry.subject || "" : "", students: new Set(entry ? entry.students : []), tags: new Set(entry ? entry.tags : []), mode: entry && entry.mode === "list" ? "list" : "entry", done: !!(entry && entry.done), courses: new Set(entry ? entry.sharedWith || [] : []) };
+    const st = { date: entry ? entry.date : today(), subject: entry ? entry.subject || "" : "", students: new Set(entry ? entry.students : []), tags: new Set(entry ? entry.tags : []), mode: entry && entry.mode === "list" ? "list" : "entry", done: !!(entry && entry.done), courses: new Set(entry ? entry.sharedWith || [] : []), bulletin: !!(entry && entry.bulletin) };
     const row = mk("div", "jr-row");
     const date = mk("input"); date.type = "date"; date.value = st.date; date.addEventListener("input", () => { st.date = date.value; });
     const dl = mk("label", "", "Date "); dl.appendChild(date); row.appendChild(dl);
@@ -465,7 +474,9 @@
     const dp = mk("span"); const drawDone = () => { dp.textContent = ""; if (st.mode === "list") { const b = mk("button", `jr-donepill${st.done ? " on" : ""}`, st.done ? "✔ Done" : "○ To do"); b.type = "button"; b.addEventListener("click", () => { st.done = !st.done; drawDone(); }); dp.appendChild(b); } };
     swc.addEventListener("change", () => { st.mode = swc.checked ? "list" : "entry"; drawDone(); });
     sw.append(swc, mk("span", "jr-track"), mk("span", "", "Check list (this whole entry is a task to complete)"));
-    mrow.append(sw, dp); drawDone(); foot.appendChild(mrow);
+    const bl = mk("label", "jr-switch"), blc = mk("input"); blc.type = "checkbox"; blc.checked = st.bulletin; blc.addEventListener("change", () => { st.bulletin = blc.checked; });
+    bl.append(blc, mk("span", "jr-track"), mk("span", "", "On the bulletin (shown in every course's journal)"));
+    mrow.append(sw, dp, bl); drawDone(); foot.appendChild(mrow);
     const others = otherCourses();
     if (others.length) {
       const cd = mk("details", "jr-pick"); const cs = mk("summary"); cd.appendChild(cs);
@@ -513,7 +524,7 @@
     const submit = (quiet) => {
       if (!body.text.trim() && !st.subject.trim() && !st.tags.size) { if (!quiet) alert("Write something first."); return false; }
       if (!st.date) { if (!quiet) alert("Choose a date."); return false; }
-      const data = { date: st.date, subject: st.subject, text: body.text, rich: body.rich, students: [...st.students], tags: [...st.tags], mode: st.mode, done: st.done, sharedWith: [...st.courses] };
+      const data = { date: st.date, subject: st.subject, text: body.text, rich: body.rich, students: [...st.students], tags: [...st.tags], mode: st.mode, done: st.done, sharedWith: [...st.courses], bulletin: st.bulletin };
       let saved;
       if (entry) saved = J.updateEntry(entry.id, data); else { saved = J.addEntry(data); spread = null; }
       if (saved && saved.id) focusId = saved.id; // the book opens at the page just written
@@ -531,6 +542,12 @@
   }
 
   const pinPill = (e, fn) => { const b = mk("button", `jr-pinpill${e.pinned ? " on" : ""}`, e.pinned ? (isPad() ? "Unpin" : "Pinned ✓ (click to unpin)") : (isPad() ? "Pin" : "Pin to margin")); b.type = "button"; b.setAttribute("aria-pressed", String(!!e.pinned)); b.addEventListener("click", fn); return b; };
+  const bulPill = (e, after) => {
+    const b = mk("button", `jr-pinpill jr-bulpill${e.bulletin ? " on" : ""}`, e.bulletin ? "On the bulletin ✓" : "Post to bulletin"); b.type = "button"; b.setAttribute("aria-pressed", String(!!e.bulletin));
+    b.title = e.bulletin ? "Take it off the bulletin (it stays in this journal)" : "Also show it on the Bulletin, at the top of every course's journal";
+    b.addEventListener("click", () => { J.setBulletin(e.id, !e.bulletin); if ((e.sharedWith || []).length) J.syncShared(e).then(warnFail); (after || render)(); });
+    return b;
+  };
   const delMsg = (e) => ((e.sharedWith || []).length ? `Delete this entry here and in: ${e.sharedWith.map(courseName).join(", ")}?` : "Delete this entry?");
   function entryCard(e) {
     if (editingId === e.id) return buildForm(e);
@@ -553,6 +570,7 @@
     const a = mk("div", "jr-row");
     a.appendChild(btn("Edit", "btn btn-ghost btn-small", () => { editingId = e.id; creating = false; render(); }));
     a.appendChild(pinPill(e, () => { J.setPinned(e.id, !e.pinned); render(); }));
+    a.appendChild(bulPill(e));
     a.appendChild(btn("Delete", "btn btn-ghost btn-small", () => { if (confirm(delMsg(e))) { if (J.removeShared) J.removeShared(e); J.removeEntry(e.id); render(); } }));
     c.appendChild(a);
     return c;
@@ -579,6 +597,7 @@
     a.appendChild(btn("Edit", "btn btn-ghost btn-small", () => { editingId = e.id; creating = false; focusId = e.id; render(); }));
     a.appendChild(btn("Full view", "btn btn-ghost btn-small", () => openEntry(e.id)));
     a.appendChild(pinPill(e, () => { J.setPinned(e.id, !e.pinned); render(); }));
+    a.appendChild(bulPill(e));
     a.appendChild(btn("Delete", "btn btn-ghost btn-small", () => { if (confirm(delMsg(e))) { if (J.removeShared) J.removeShared(e); J.removeEntry(e.id); render(); } }));
     foot.appendChild(a);
     c.appendChild(foot);
@@ -613,6 +632,7 @@
       const a = mk("div", "jr-row jr-modal-row");
       a.appendChild(btn("Edit", "btn btn-primary btn-small", () => { box.innerHTML = ""; box.appendChild(buildForm(e, show, show)); }));
       a.appendChild(pinPill(e, () => { J.setPinned(e.id, !e.pinned); show(); render(); }));
+      a.appendChild(bulPill(e, () => { show(); render(); }));
       a.appendChild(btn("Delete", "btn btn-ghost btn-small", () => { if (confirm(delMsg(e))) { if (J.removeShared) J.removeShared(e); J.removeEntry(e.id); close(); render(); } }));
       box.appendChild(a);
     }
@@ -649,6 +669,7 @@
     a.appendChild(btn("Edit", "btn btn-ghost btn-small", () => { editingId = e.id; creating = false; focusId = e.id; render(); }));
     a.appendChild(btn("Full view", "btn btn-ghost btn-small", () => openEntry(e.id)));
     a.appendChild(pinPill(e, () => { J.setPinned(e.id, !e.pinned); render(); }));
+    a.appendChild(bulPill(e));
     a.appendChild(btn("Delete", "btn btn-ghost btn-small", () => { if (confirm(delMsg(e))) { if (J.removeShared) J.removeShared(e); J.removeEntry(e.id); render(); } }));
     foot.appendChild(a); c.appendChild(foot);
     return c;
@@ -798,14 +819,68 @@
     fitPadSoon();
   }).observe(panel, { childList: true, attributes: true, attributeFilter: ["hidden"] });
 
+  // ---------- the Bulletin: entries marked for it, from every course (js/journalbulletin.js) ----------
+  const B = window.JournalBulletin;
+  let bulSel = null; // the bulletin item open on the pad (its key), or null when the entry was picked from this journal's own list
+  /** Newest first: this course's marked entries as they are now, other courses' from the bulletin file, groups' items. */
+  function bulletinItems() {
+    if (!B) return [];
+    const here = J.entries.filter((e) => e.bulletin), ids = new Set(J.entries.map((e) => e.id));
+    const active = new Set((window.CoursesModule ? CoursesModule.activeCourses() : []).map((c) => c.id));
+    const rest = B.items.filter((x) => !ids.has(x.id) && x.courses.some((c) => active.has(c)));
+    return [...here.map((e) => ({ e, here: true })), ...rest.map((e) => ({ e })), ...B.group.map((e) => ({ e, group: true }))]
+      .sort((a, z) => cmpDate(z.e, a.e));
+  }
+  const bulFrom = (x) => (x.group ? `${x.e.by}${x.e.courseName ? ` · ${x.e.courseName}` : ""}` : x.here ? "This course" : x.e.courses.filter((c) => CoursesModule.activeCourses().some((a) => a.id === c)).map(courseName).join(", "));
+  const unreadMark = (n, what) => { const m = mk("span", "jr-unread", String(n)); m.title = `${n} new from your group${what || ""}`; m.setAttribute("aria-label", m.title); return m; };
+  /** The orange mark on the Journal tab: bulletin items from your group you haven't opened. */
+  function markTab() {
+    const old = tabBtn.querySelector(".jr-unread"), n = B ? B.unread() : 0;
+    if (old) old.remove();
+    if (n) tabBtn.appendChild(unreadMark(n, " on the bulletin"));
+  }
+  async function openInCourse(item) {
+    const co = (item.courses || []).map((id) => CoursesModule.activeCourses().find((c) => c.id === id)).find(Boolean);
+    if (!co) { alert("That course isn't available."); return; }
+    if (window.GGOAutosave && GGOAutosave.enabled()) await GGOAutosave.flush();
+    await openCourseDetail(co);
+    padSel = item.id; focusId = item.id; bulSel = null; padFull = false;
+    window.showTab("journal");
+  }
+  /** An entry of another course (or person) on the bulletin: to read; it's edited in its own journal. */
+  function bulletinLeaf(x) {
+    const e = x.e, c = mk("div", `jr-leaf${e.mode === "list" && e.done ? " jr-isdone" : ""}`);
+    if (e.mode === "list") c.appendChild(mk("span", "jr-meta", e.done ? "✔ Done" : "○ To do"));
+    c.appendChild(mk("h3", "jr-title", e.subject || "(no subject)"));
+    const tx = mk("div", "jr-body jr-readonly"); tx.innerHTML = QuizRich.show(e); c.appendChild(tx);
+    const foot = mk("div", "jr-foot"), meta = mk("div", "jr-foot-meta");
+    meta.append(mk("span", "jr-date", e.date), mk("span", "jr-who", `From: ${bulFrom(x)}`)); foot.appendChild(meta);
+    if ((e.tags || []).length) { const t = mk("div"); e.tags.forEach((g) => t.appendChild(mk("span", "jr-chip static", g))); foot.appendChild(t); }
+    if (!x.group) {
+      const a = mk("div", "jr-foot-actions");
+      a.appendChild(btn("Open in its course", "btn btn-ghost btn-small", () => openInCourse(e))).title = "Go to that course's journal to edit it";
+      a.appendChild(btn("Take off the bulletin", "btn btn-ghost btn-small", async (ev) => { const b = ev.currentTarget; b.disabled = true; try { await B.takeOff(e); bulSel = null; } catch (err) { alert(`Couldn't take it off: ${err.message}`); } render(); }));
+      foot.appendChild(a);
+    }
+    c.appendChild(foot);
+    return c;
+  }
+
   function buildPad(sorted, pinned, controls, command) {
     pinned = pinned || [];
+    const bulletin = bulletinItems();
+    if (creating || editingId || (focusId && focusId !== bulSel)) bulSel = null;
+    let bulOpen = bulletin.find((x) => B.key(x.e) === bulSel) || null;
+    if (!bulOpen) bulSel = null;
+    if (bulOpen && bulOpen.here) padSel = bulOpen.e.id; // this course's own entry: the usual page, edited right here
     const wrap = mk("div", "jr-bookwrap jr-pad");
-    const known = (id) => sorted.some((e) => e.id === id) || pinned.some((e) => e.id === id);
+    const ownBul = bulOpen && bulOpen.here ? bulOpen.e : null; // (it may be hidden from the list by the filters)
+    const known = (id) => sorted.some((e) => e.id === id) || pinned.some((e) => e.id === id) || (ownBul && ownBul.id === id);
     if (focusId && known(focusId)) padSel = focusId;
     focusId = null;
     if (!known(padSel)) { padSel = sorted.length ? (sortKey === "date-asc" ? sorted[sorted.length - 1] : sorted[0]).id : pinned.length ? pinned[0].id : null; padFull = false; }
-    const open = sorted.find((e) => e.id === padSel) || pinned.find((e) => e.id === padSel) || null;
+    const open = sorted.find((e) => e.id === padSel) || pinned.find((e) => e.id === padSel) || ownBul || null;
+    const away = bulOpen && !bulOpen.here ? bulOpen : null; // another course's or person's item is open
     const openPinned = !!(open && open.pinned);
     const writing = creating || (editingId && open && editingId === open.id);
     const full = padFull || writing;
@@ -822,7 +897,7 @@
       b.addEventListener("click", () => { padCtl = k; try { localStorage.setItem("ggo-journal-pad-ctl", k); } catch (e) {} render(); });
       bars.appendChild(b);
     });
-    foot.append(mk("span", "", "Link"), bars, mk("span", "", open ? (openPinned ? `Pinned ${pinned.indexOf(open) + 1} of ${pinned.length}` : `Entry ${sorted.indexOf(open) + 1} of ${sorted.length}`) : `${sorted.length} entries`));
+    foot.append(mk("span", "", "Link"), bars, mk("span", "", bulOpen ? `Bulletin ${bulletin.indexOf(bulOpen) + 1} of ${bulletin.length}` : open ? (openPinned ? `Pinned ${pinned.indexOf(open) + 1} of ${pinned.length}` : `Entry ${sorted.indexOf(open) + 1} of ${sorted.length}`) : `${sorted.length} entries`));
     // the control screen under the main screen: sort & filter, as part of the pad
     return foot;
     }
@@ -836,8 +911,8 @@
     lh.append(mk("span", "", "Index"), btn("+ New", "jr-pad-new", startNew));
     const rows = mk("div", "jr-pad-rows");
     const row = (e, num) => {
-      const r = mk("button", `jr-pad-row jr-pad-${mode}${e.id === padSel ? " on" : ""}${e.mode === "list" && e.done ? " jr-isdone" : ""}`);
-      r.type = "button"; r.setAttribute("aria-pressed", String(e.id === padSel));
+      const r = mk("button", `jr-pad-row jr-pad-${mode}${e.id === padSel && !bulSel ? " on" : ""}${e.mode === "list" && e.done ? " jr-isdone" : ""}`);
+      r.type = "button"; r.setAttribute("aria-pressed", String(e.id === padSel && !bulSel));
       // Full: number, date, title, most of the text, who and tags · Partial: number, date, title, first 3 lines · Compact: the title only
       if (mode !== "compact") {
         const top = mk("span", "jr-pad-rowtop");
@@ -851,15 +926,16 @@
         r.appendChild(mk("span", "jr-pad-who", e.students.length ? `Students (${e.students.length}): ${e.students.map(sName).join(", ")}` : "Whole class"));
         if (e.tags.length) { const t = mk("span", "jr-pad-tags"); e.tags.forEach((x) => t.appendChild(mk("span", "jr-chip static", x))); r.appendChild(t); }
       }
-      r.addEventListener("click", () => { if (creating || editingId) return; padSel = e.id; padFull = false; render(); });
+      r.addEventListener("click", () => { if (creating || editingId) return; padSel = e.id; bulSel = null; padFull = false; render(); });
       r.disabled = !!(creating || editingId);
       return r;
     };
     /** A category in the index: a heading bar (click to fold) and its rows. */
-    const category = (key, label, items, numOf, empty) => {
-      const shut = padCatsShut.has(key) && !items.some((e) => e.id === padSel);
+    const category = (key, label, items, numOf, empty, drawRow) => {
+      const shut = padCatsShut.has(key) && (drawRow ? !bulSel : bulSel || !items.some((e) => e.id === padSel));
       const h = mk("button", `jr-pad-cat jr-pad-cat-${key}${shut ? " shut" : ""}`); h.type = "button";
       h.append(mk("span", "jr-pad-cat-arrow", shut ? "▸" : "▾"), mk("span", "jr-pad-cat-name", label), mk("span", "jr-pad-cat-count", String(items.length).padStart(2, "0")));
+      if (key === "bulletin" && B.unread()) h.querySelector(".jr-pad-cat-count").before(unreadMark(B.unread()));
       h.setAttribute("aria-expanded", String(!shut));
       h.addEventListener("click", () => {
         if (padCatsShut.has(key)) padCatsShut.delete(key); else padCatsShut.add(key);
@@ -869,8 +945,21 @@
       rows.appendChild(h);
       if (shut) return;
       if (!items.length && empty) rows.appendChild(mk("div", "jr-blank jr-pad-empty", empty));
-      items.forEach((e, i) => rows.appendChild(row(e, numOf(i))));
+      items.forEach((e, i) => rows.appendChild(drawRow ? drawRow(e) : row(e, numOf(i))));
     };
+    // the Bulletin, always first: where each item is from, its date and title (and its first lines, unless compact)
+    const bulRow = (x) => {
+      const e = x.e, k = B.key(e), on = k === bulSel, fresh = x.group && B.isUnread(e);
+      const r = mk("button", `jr-pad-row jr-bul-row jr-pad-${mode}${on ? " on" : ""}${e.mode === "list" && e.done ? " jr-isdone" : ""}`); r.type = "button"; r.setAttribute("aria-pressed", String(on));
+      const top = mk("span", "jr-pad-rowtop"); top.append(mk("span", "jr-pad-d", e.date), mk("span", "jr-pad-n jr-bul-from", bulFrom(x)));
+      if (fresh) top.appendChild(mk("span", "jr-unread jr-unread-new", "New")); else if (e.mode === "list") top.appendChild(mk("span", "jr-pad-task", e.done ? "✔ done" : "○ to do"));
+      r.append(top, mk("span", "jr-pad-t", e.subject || "(no subject)"));
+      if (mode !== "compact" && e.text) r.appendChild(mk("span", "jr-pad-s jr-pad-s-partial", e.text));
+      r.addEventListener("click", () => { if (creating || editingId) return; bulSel = k; padFull = false; if (x.group) B.markSeen(e); render(); });
+      r.disabled = !!(creating || editingId);
+      return r;
+    };
+    if (B) category("bulletin", "Bulletin", bulletin, null, "Nothing on the bulletin. “Post to bulletin” on an entry shows it here, in every course.", bulRow);
     if (pinned.length) category("pinned", "Pinned", pinned, (i) => `P${i + 1}`);
     category("log", pinned.length ? "Log" : "All entries", sorted, (i) => String(i + 1).padStart(2, "0"), viewActive() ? "No entries match the filters." : "This journal is empty.");
     list.append(lh, rows);
@@ -879,12 +968,13 @@
     const det = mk("div", "jr-pad-detail");
     const dh = mk("div", "jr-pad-dethead");
     if (full && !writing) dh.appendChild(btn("◂ Index", "jr-pad-back", () => { padFull = false; render(); }));
-    const where = open ? (openPinned ? `Pinned · P${pinned.indexOf(open) + 1}` : `Entry ${String(sorted.indexOf(open) + 1).padStart(2, "0")} / ${String(sorted.length).padStart(2, "0")}`) : "Data log";
+    const where = bulOpen ? `Bulletin · ${bulFrom(bulOpen)}` : open ? (openPinned ? `Pinned · P${pinned.indexOf(open) + 1}` : `Entry ${String(sorted.indexOf(open) + 1).padStart(2, "0")} / ${String(sorted.length).padStart(2, "0")}`) : "Data log";
     dh.appendChild(mk("span", "jr-pad-dlabel", creating ? "New entry" : editingId ? "Editing" : where));
-    if (!full && open) dh.appendChild(btn("Expand ▸", "jr-pad-back", () => { padFull = true; render(); }));
+    if (!full && (open || away)) dh.appendChild(btn("Expand ▸", "jr-pad-back", () => { padFull = true; render(); }));
     det.appendChild(dh);
     const body = mk("div", "jr-pad-detbody");
     if (creating) body.appendChild(buildForm(null));
+    else if (away) body.appendChild(bulletinLeaf(away));
     else if (open) {
       const lf = leaf(open);
       // on the pad the entry is already open right here: "Full view" becomes Expand / Index
@@ -1087,6 +1177,28 @@
     return body;
   }
 
+  /** The Bulletin in the book themes (they have no index): a strip above the book, like the Margin below it. */
+  function bulletinStrip() {
+    const list = bulletinItems(), m = mk("div", "jr-margin jr-bulstrip"), n = B.unread();
+    let shut = false; try { shut = localStorage.getItem("ggo-journal-bulletin-shut") === "1"; } catch (e) {}
+    const t = mk("button", "jr-margin-title"); t.type = "button";
+    const label = mk("span"); t.appendChild(label); if (n) t.appendChild(unreadMark(n));
+    const box = mk("div");
+    const set = () => { label.textContent = `${shut ? "▸" : "▾"} 📋 Bulletin — from every course (${list.length})`; t.setAttribute("aria-expanded", String(!shut)); m.classList.toggle("shut", shut); box.hidden = shut; };
+    t.addEventListener("click", () => { shut = !shut; try { localStorage.setItem("ggo-journal-bulletin-shut", shut ? "1" : "0"); } catch (e) {} set(); });
+    if (!list.length) box.appendChild(mk("p", "hint", "Nothing on the bulletin. “Post to bulletin” on an entry shows it here, in every course."));
+    list.forEach((x) => {
+      const d = mk("details", "jr-mentry"), sm = mk("summary"); sm.append(mk("b", "", x.e.subject || "(no subject)"), mk("span", "jr-meta", `  ${x.e.date} · ${bulFrom(x)}`));
+      if (x.group && B.isUnread(x.e)) sm.appendChild(mk("span", "jr-unread jr-unread-new", "New"));
+      d.appendChild(sm);
+      d.addEventListener("toggle", () => { if (!d.open || d.childElementCount > 1) return; d.appendChild(x.here ? entryCard(x.e) : bulletinLeaf(x)); if (x.group) { B.markSeen(x.e); const u = sm.querySelector(".jr-unread"); if (u) u.remove(); } });
+      if (x.here && editingId === x.e.id) d.open = true;
+      box.appendChild(d);
+    });
+    m.append(t, box); set();
+    return m;
+  }
+
   // ---------- the panel ----------
   const status = mk("span", "result");
   function render() {
@@ -1143,7 +1255,7 @@
       panel.appendChild(buildPad(sorted, pinned, padControls(sorted, pinned, sf), cmd));
       fitPadSoon();
     }
-    else { panel.appendChild(buildBook(sorted)); panel.appendChild(sf); } // the journal is always on the desk, even with no entries
+    else { if (B) panel.appendChild(bulletinStrip()); panel.appendChild(buildBook(sorted)); panel.appendChild(sf); } // the journal is always on the desk, even with no entries
     if (refocus) { const f = document.getElementById(refocus); refocus = null; if (f) { f.focus(); try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) {} } }
     if (pinned.length && !isPad()) { // the data pad lists pinned entries as their own category in its index
       const m = mk("div", "jr-margin");
@@ -1192,8 +1304,15 @@
     const on = tab === "journal";
     panel.hidden = !on;
     tabBtn.classList.toggle("tab-btn-active", on);
-    if (on) { spread = null; ensureLoaded().then(render); } // opens at the latest entry
+    if (on) { spread = null; ensureLoaded().then(() => { render(); if (B) B.load().catch(() => {}); }); } // opens at the latest entry
   };
   tabBtn.addEventListener("click", () => window.showTab("journal"));
+  // the bulletin changed (read, saved, or an item opened): the tab's mark, and the list if it's on screen and nothing is being written
+  let bulShown = "";
+  if (B) B.onChange(() => {
+    markTab();
+    const now = JSON.stringify([B.items, B.group, B.seen]); if (now === bulShown) return; bulShown = now;
+    if (!panel.hidden && !creating && !editingId) { const r = panel.querySelector(".jr-pad-rows"), y = r && r.scrollTop; render(); const r2 = panel.querySelector(".jr-pad-rows"); if (r2) r2.scrollTop = y || 0; }
+  });
   window.JournalUI = { render, ensureLoaded };
 })();
