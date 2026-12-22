@@ -60,6 +60,24 @@
 .sp-codes .sp-ckind { font-weight:700; color:#444; margin-right:4px; }
 .sp-codes .sp-c { white-space:nowrap; margin-right:7px; display:inline-block; }
 .sp-codes .sp-c b { display:inline-block; min-width:1.1em; padding:0 2px; margin-right:2px; border:1px solid #333; border-radius:2px; text-align:center; font-size:.62rem; }
+.print-desk .sp-scores { margin-top:auto; align-self:stretch; display:flex; flex-direction:column; flex-shrink:0; }
+.sp-score { display:flex; align-items:flex-end; justify-content:space-between; gap:4px; height:var(--sp-sh,18px); border-top:1px solid #999; color:#222; line-height:1.1; font-size:var(--sp-sf,9px); }
+.sp-scores.sp-side { flex-direction:row; }
+.sp-side .sp-score { flex:1 1 0; min-width:0; padding:0 2px; }
+.sp-side .sp-score + .sp-score { border-left:1px solid #999; }
+.sp-side .sp-score { flex-direction:column; align-items:stretch; gap:0; }
+.sp-scores.sp-side .sp-score-label { align-self:stretch; padding-top:0; line-height:1; } .sp-side .sp-score-box { align-self:flex-end; max-width:100%; line-height:1; }
+.sp-scores.sp-side .sp-score-gap { flex:0 1 2.4em; min-width:0; width:2.4em; }
+.sp-score-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#444; align-self:flex-start; padding-top:1px; }
+.sp-score-box { flex:none; display:inline-flex; align-items:flex-end; font-size:calc(var(--sp-sf,9px) * 1.25); white-space:pre; }
+.sp-score-gap { display:inline-block; min-width:2.6em; text-align:center; font-weight:700; }
+.sp-sb { max-width:760px; margin:0 0 16px; }
+.sp-sb-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:0 0 6px; }
+.sp-sb-row select { max-width:20em; }
+.sp-sb-row input { width:11em; }
+.sp-sb-lab { display:inline-flex; align-items:center; gap:5px; font-size:.85rem; }
+.sp-sb-prev { width:170px; min-height:92px; margin:8px 0 0; display:flex; flex-direction:column; align-items:flex-start; padding:4px 6px; background:#fff; color:#222; border:2px solid #999; border-radius:4px; font-family:Arial, sans-serif; line-height:1.15; }
+.sp-sb-prev .sp-scores { margin-top:auto; align-self:stretch; }
 .sp-schem-front { text-align:center; font-style:italic; font-size:.8rem; margin:2px 0 6px; color:var(--ink-soft); }
 `;
   document.head.appendChild(css);
@@ -161,6 +179,113 @@
     }
     // "future" prints as an empty box
     return box;
+  }
+
+  // ----- Progress Tracker score boxes: a small label and "(    /5)" at the foot of each student's desk -----
+  const MAX_BOXES = 3;
+  const boxesOf = () => { if (!Array.isArray(SeatingModule.printScores)) SeatingModule.printScores = []; return SeatingModule.printScores; };
+  const boxKey = (x) => [x.tool, x.project, x.col, x.sub || ""].join("|");
+  /** Every score that can be written on paper: each score column (or each of its sub-rows) of the trackers that score students. */
+  function scoreChoices() {
+    const out = [];
+    if (typeof ScoringModule === "undefined" || ScoringModule.currentCourseId !== SeatingModule.currentCourseId) return out;
+    (ScoringModule.tools || []).filter((t) => t.type === "table").forEach((t) => {
+      const projects = ScoringModule.tableProjects(t.id);
+      projects.forEach((p) => {
+        const cfg = ScoringModule.getTableConfig(t.id, p.id);
+        if (!cfg || cfg.firstColumn.mode === "groups") return;
+        cfg.columns.filter((c) => c.type !== "test").forEach((c) => (cfg.subRows.length ? cfg.subRows : [null]).forEach((s) => out.push({
+          tool: t.id, project: p.id, col: c.id, sub: s ? s.id : "",
+          group: projects.length > 1 ? `${t.name} · ${p.name}` : t.name,
+          name: s ? `${c.name} · ${s.name}` : c.name,
+          max: cfg.mode === "max" && c.maxPoints > 0 ? c.maxPoints : 0,
+        })));
+      });
+    });
+    return out;
+  }
+  /** The boxes to print, with their label and maximum as they are now (a column deleted since then is skipped). */
+  const liveBoxes = () => { const all = new Map(scoreChoices().map((x) => [boxKey(x), x])); return boxesOf().map((b) => { const c = all.get(boxKey(b)); return c ? Object.assign({}, c, { label: b.label || c.name }) : null; }).filter(Boolean); };
+  function scoreStrip(list, room) {
+    if (!list.length) return null;
+    const wrap = document.createElement("div"); wrap.className = "sp-scores";
+    // one under the other while each keeps a height you can write in; otherwise side by side, each the full height
+    let h = Math.min(32, Math.floor(room / list.length));
+    if (list.length > 1 && h < 18) { h = Math.min(32, Math.floor(room)); wrap.classList.add("sp-side"); }
+    h = Math.max(wrap.classList.contains("sp-side") ? 18 : 12, h);
+    wrap.style.setProperty("--sp-sh", `${h}px`);
+    wrap.style.setProperty("--sp-sf", `${Math.max(6, Math.min(10, Math.round(h * (wrap.classList.contains("sp-side") ? 0.3 : 0.5))))}px`);
+    list.forEach((x) => {
+      const row = document.createElement("div"); row.className = "sp-score";
+      const l = document.createElement("span"); l.className = "sp-score-label"; l.textContent = x.label;
+      const bx = document.createElement("span"); bx.className = "sp-score-box";
+      const gap = document.createElement("span"); gap.className = "sp-score-gap"; gap.textContent = x.exempt ? "E" : "";
+      bx.append("(", gap, x.max ? `/${x.max})` : ")");
+      row.append(l, bx); wrap.appendChild(row);
+    });
+    return wrap;
+  }
+  /** One student's score boxes, or null. A box turned off for that student isn't printed; an exempt one prints E. */
+  window.buildSeatingPrintScores = function (studentId, room) {
+    const S = ScoringModule;
+    const list = liveBoxes().map((x) => S.withTableProject(x.tool, x.project, () => (S.isTableCellOn(x.tool, studentId, x.col, x.sub || undefined) ? Object.assign(x, { exempt: S.isTableCellExempt(x.tool, studentId, x.col, x.sub || undefined) }) : null))).filter(Boolean);
+    return scoreStrip(list, room);
+  };
+  /** Seating Settings: choose the score boxes. Shown once the course has a tracker with a score column (or has boxes chosen). */
+  function buildScoreBoxSettings() {
+    const host = document.createElement("div"); host.className = "sp-sb";
+    const draw = () => {
+      host.textContent = "";
+      const choices = scoreChoices(), mine = boxesOf();
+      if (!choices.length && !mine.length) return;
+      const h = document.createElement("h4"); h.className = "sp-sub-h"; h.textContent = "Score boxes on each desk";
+      const hint = document.createElement("p"); hint.className = "hint";
+      hint.textContent = `Prints a score from a Progress Tracker at the foot of every student\u2019s desk, with a space to write it in by hand. Up to ${MAX_BOXES}.`;
+      host.append(h, hint);
+      const byKey = new Map(choices.map((x) => [boxKey(x), x]));
+      const fill = (sel, cur) => {
+        const used = new Set(mine.map(boxKey)); let g = null;
+        choices.forEach((x) => {
+          const k = boxKey(x); if (used.has(k) && k !== cur) return;
+          if (!g || g.label !== x.group) { g = document.createElement("optgroup"); g.label = x.group; sel.appendChild(g); }
+          const o = document.createElement("option"); o.value = k; o.textContent = x.name + (x.max ? `  /${x.max}` : ""); g.appendChild(o);
+        });
+      };
+      const pick = (k) => { const x = byKey.get(k); return { tool: x.tool, project: x.project, col: x.col, sub: x.sub }; };
+      const prev = document.createElement("div"); prev.className = "sp-sb-prev"; prev.setAttribute("aria-label", "How a desk will print");
+      const preview = () => {
+        prev.textContent = "";
+        const stu = RosterModule.students[0] || {};
+        [[stu.pronunciation, 9, "#555", 400], [studentName(stu), 12, "#222", 600], [stu.schoolId, 9, "#555", 400]].forEach(([t, px, col, w]) => { if (!t) return; const s = document.createElement("span"); s.textContent = t; s.style.cssText = `font-size:${px}px;color:${col};font-weight:${w}`; prev.appendChild(s); });
+        const strip = scoreStrip(liveBoxes(), 60); if (strip) prev.appendChild(strip);
+      };
+      mine.forEach((b, i) => {
+        const row = document.createElement("div"); row.className = "sp-sb-row";
+        const cur = boxKey(b), x = byKey.get(cur);
+        const sel = document.createElement("select"); sel.setAttribute("aria-label", `Score box ${i + 1}`);
+        if (!x) { const o = document.createElement("option"); o.value = ""; o.textContent = "(this column was deleted: choose another)"; sel.appendChild(o); }
+        fill(sel, cur); sel.value = x ? cur : "";
+        sel.addEventListener("change", () => { if (sel.value) { mine[i] = pick(sel.value); draw(); } });
+        const lab = document.createElement("label"); lab.className = "sp-sb-lab";
+        const inp = document.createElement("input"); inp.type = "text"; inp.maxLength = 30; inp.value = b.label || ""; inp.placeholder = x ? x.name : ""; inp.title = "Leave empty to use the column\u2019s name";
+        inp.addEventListener("input", () => { const v = inp.value.trim(); if (v) b.label = v; else delete b.label; preview(); });
+        lab.append("Label", inp);
+        const rm = document.createElement("button"); rm.type = "button"; rm.className = "btn btn-ghost btn-small"; rm.textContent = "Remove";
+        rm.addEventListener("click", () => { mine.splice(i, 1); draw(); });
+        row.append(sel, lab, rm); host.appendChild(row);
+      });
+      const left = choices.filter((x) => !mine.some((b) => boxKey(b) === boxKey(x)));
+      if (left.length && mine.length < MAX_BOXES) {
+        const row = document.createElement("div"); row.className = "sp-sb-row";
+        const add = document.createElement("select"); add.setAttribute("aria-label", "Add a score box");
+        const o = document.createElement("option"); o.value = ""; o.textContent = "+ Add a score box…"; add.appendChild(o);
+        fill(add, ""); add.addEventListener("change", () => { if (add.value) { mine.push(pick(add.value)); draw(); } });
+        row.appendChild(add); host.appendChild(row);
+      }
+      if (liveBoxes().length) { preview(); host.appendChild(prev); }
+    };
+    draw();
+    return host;
   }
 
   window.buildSeatingPrintTop = function (course) {
@@ -313,7 +438,7 @@
     front.className = "sp-schem-front";
     front.textContent = "Front of Classroom";
     schem.append(rowOf("sp-schem-top", [1, 2, 3]), mid, front, rowOf("sp-schem-bottom", [4, 5, 6, 7, 8, 9]));
-    wrap.append(heading, hint, buildApplyMenu(), schem);
+    wrap.append(heading, hint, buildApplyMenu(), schem, buildScoreBoxSettings());
     return wrap;
   };
 })();

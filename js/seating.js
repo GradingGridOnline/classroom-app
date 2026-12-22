@@ -48,6 +48,7 @@ const SeatingModule = {
   labels: {},
   printSections: ["none", "none", "none", "none", "none", "none", "none", "none", "none"], // what each of the 9 printout sections shows (Seating Settings)
   printSizes: [100, 100, 100, 100, 100, 100, 100, 100, 100], // relative width of each printout section (25/50/75/100)
+  printScores: [], // Progress Tracker score boxes printed on each desk: [{ tool, project, col, sub, label }]
   separations: [], // [[studentIdA, studentIdB], ...] pairs Auto-Fill keeps at least one desk apart
   neighborHistory: [], // "idA|idB" pairs that sat next to each other in earlier random Auto-Fills
   parked: {}, // studentId -> { key, locked }: seat remembered for a student who is excluded from seating
@@ -92,6 +93,7 @@ const SeatingModule = {
       this.neighborHistory = Array.isArray(data.neighborHistory) ? data.neighborHistory.filter((x) => typeof x === "string") : [];
       this.printSections = this._normalizeSections(data.printSections);
       this.printSizes = this._normalizeSizes(data.printSizes);
+      this.printScores = Array.isArray(data.printScores) ? data.printScores.filter((x) => x && x.tool && x.col) : [];
       this.banks = this._normalizeBanks(data.banks);
       this.showGroupsInPopout = data.showGroupsInPopout !== false; // default true
     } else {
@@ -108,6 +110,7 @@ const SeatingModule = {
       this.neighborHistory = [];
       this.printSections = this._normalizeSections(null);
       this.printSizes = this._normalizeSizes(null);
+      this.printScores = [];
       this.banks = SeatingModule_defaultBanks();
       this.showGroupsInPopout = true;
     }
@@ -158,6 +161,7 @@ const SeatingModule = {
       neighborHistory: this.neighborHistory,
       printSections: this.printSections,
       printSizes: this.printSizes,
+      printScores: this.printScores,
       banks: this.banks,
       showGroupsInPopout: this.showGroupsInPopout,
     });

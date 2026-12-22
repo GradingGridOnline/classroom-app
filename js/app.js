@@ -1421,7 +1421,7 @@ function buildSeatingPrintSheet() {
   const grid = document.createElement("div");
   grid.className = "seating-print-grid";
   grid.style.gridTemplateColumns = `repeat(${SeatingModule.cols}, 1fr)`;
-  grid.style.gridTemplateRows = `repeat(${SeatingModule.rows}, 1fr)`;
+  grid.style.gridTemplateRows = `repeat(${SeatingModule.rows}, minmax(0, 1fr))`;
   // Scales desk text to the grid's actual dimensions (rows/cols), the
   // same technique the pop-out uses for its live window — here based on
   // fixed A4-landscape-minus-margins measurements, since a print page's
@@ -1511,6 +1511,7 @@ function buildSeatingPrintSheet() {
           idEl.textContent = student.schoolId;
           desk.appendChild(idEl);
         }
+        if (window.buildSeatingPrintScores) { const boxes = buildSeatingPrintScores(student.id, deskHeight - 17 - Math.max(7, nameSize) * 2.8); if (boxes) desk.appendChild(boxes); } // Progress Tracker score boxes (seatingprint.js)
       } else if (label) {
         const labelEl = document.createElement("span");
         labelEl.className = "print-desk-name";
@@ -9530,7 +9531,7 @@ document.getElementById("update-template-btn").addEventListener("click", async (
       snap: () => ({
         rows: SeatingModule.rows, cols: SeatingModule.cols, active: SeatingModule.active, seats: SeatingModule.seats,
         locks: SeatingModule.locks, groups: SeatingModule.groups, labels: SeatingModule.labels,
-        labelBank: SeatingModule.labelBank, printSections: SeatingModule.printSections, printSizes: SeatingModule.printSizes, parked: SeatingModule.parked, separations: SeatingModule.separations, neighborHistory: SeatingModule.neighborHistory, banks: SeatingModule.banks, showGroupsInPopout: SeatingModule.showGroupsInPopout,
+        labelBank: SeatingModule.labelBank, printSections: SeatingModule.printSections, printSizes: SeatingModule.printSizes, printScores: SeatingModule.printScores, parked: SeatingModule.parked, separations: SeatingModule.separations, neighborHistory: SeatingModule.neighborHistory, banks: SeatingModule.banks, showGroupsInPopout: SeatingModule.showGroupsInPopout,
       }),
     },
     {
