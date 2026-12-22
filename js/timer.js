@@ -94,16 +94,54 @@
     build(win);
   });
 
-  /** Vintage's analogue face: a brass clock with an enamel dial, sixty minute marks, a red-pencil wedge for the time left and a blued hand. */
-  function brassClock(frac, text, done) {
-    const R = 33, p = (a, r) => `${(50 + r * Math.sin(a)).toFixed(2)} ${(52 - r * Math.cos(a)).toFixed(2)}`, a = frac * 2 * Math.PI;
-    let ticks = "";
-    for (let k = 0; k < 60; k++) { const q = (k * Math.PI) / 30, big = k % 5 === 0; ticks += `<path d="M${p(q, big ? 28.5 : 31)}L${p(q, R)}" stroke="#33240a" stroke-width="${big ? 1.3 : 0.5}"/>`; }
-    const wedge = frac >= 0.9999 ? `<circle cx="50" cy="52" r="27" fill="#a63a2a" opacity=".3"/>` : frac > 0 ? `<path d="M50 52L${p(0, 27)}A27 27 0 ${frac > 0.5 ? 1 : 0} 1 ${p(a, 27)}Z" fill="#a63a2a" opacity=".3"/>` : "";
-    return `<svg viewBox="0 0 100 104"><defs><linearGradient id="br" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6e2a6"/><stop offset=".5" stop-color="#c9a04e"/><stop offset="1" stop-color="#76541a"/></linearGradient><linearGradient id="br2" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#f6e2a6"/><stop offset=".6" stop-color="#b48a3a"/><stop offset="1" stop-color="#76541a"/></linearGradient><radialGradient id="en" cx=".45" cy=".35" r=".75"><stop offset="0" stop-color="#fffef8"/><stop offset="1" stop-color="#efe2bd"/></radialGradient></defs>
-<ellipse cx="50" cy="99.5" rx="30" ry="2.5" fill="#000" opacity=".3"/><path d="M27 84l-7 14M73 84l7 14" stroke="url(#br)" stroke-width="6" stroke-linecap="round"/><path d="M41 9a9 7 0 0 1 18 0" fill="none" stroke="#c9a04e" stroke-width="3"/>
-<circle cx="50" cy="52" r="42" fill="url(#br)" stroke="#5f4414" stroke-width=".7"/><circle cx="50" cy="52" r="38" fill="url(#br2)"/><circle cx="50" cy="52" r="35" fill="url(#en)" stroke="#5f4414" stroke-width=".6"/>
-${wedge}${ticks}<text x="50" y="69" text-anchor="middle" font-size="9.5" font-weight="700" fill="${done ? "#a63a2a" : "#2b2118"}" style="font-family:var(--font-heading)">${text}</text><path d="M50 52L${p(a, 27)}" stroke="#24406b" stroke-width="2" stroke-linecap="round"/><path d="M50 52L${p(a + Math.PI, 7)}" stroke="#24406b" stroke-width="3" stroke-linecap="round"/><circle cx="50" cy="52" r="2.8" fill="url(#br)" stroke="#5f4414" stroke-width=".4"/></svg>`;
+  /** Vintage's analogue face: a brass clock with an aged paper dial, old printed numerals and a railway minute track.
+   *  The hands show the time left as a clock would (minute hand on the 1 = 5 minutes; an hour hand for timers of an hour or
+   *  more); the red band round the edge is the share of the timer that is left. */
+  function brassClock(frac, ms, hours, text, done) {
+    const s = Math.max(0, Math.ceil(ms / 1000)), cx = 50, cy = 50, T = 2 * Math.PI;
+    const p = (a, r) => `${(cx + r * Math.sin(a)).toFixed(2)} ${(cy - r * Math.cos(a)).toFixed(2)}`;
+    let track = "", nums = "";
+    for (let k = 0; k < 60; k++) { const q = (k * T) / 60; track += `<path d="M${p(q, k % 5 ? 32 : 31.4)}L${p(q, 34)}" stroke="#2b2118" stroke-width="${k % 5 ? 0.3 : 0.9}"/>`; }
+    for (let n = 1; n <= 12; n++) { const q = (n * T) / 12, x = cx + 25.6 * Math.sin(q), y = cy - 25.6 * Math.cos(q); nums += `<text x="${x.toFixed(2)}" y="${(y + 3.3).toFixed(2)}" text-anchor="middle" font-size="9.6"${n > 9 ? ' letter-spacing="-.5"' : ""}>${n}</text>`; }
+    const band = frac >= 0.9999 ? `<circle cx="${cx}" cy="${cy}" r="33" fill="none" stroke="#a63a2a" stroke-width="2" opacity=".75"/>` : frac > 0 ? `<path d="M${p(0, 33)}A33 33 0 ${frac > 0.5 ? 1 : 0} 1 ${p(frac * T, 33)}" fill="none" stroke="#a63a2a" stroke-width="2" opacity=".75"/>` : "";
+    const hand = (turn, d, w) => `<g transform="rotate(${((turn % 1) * 360).toFixed(2)} ${cx} ${cy})"><path d="${d}" fill="#1f1a14" stroke="#1f1a14" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/></g>`;
+    const spade = (len) => { const b = cy - len * 0.62, tip = cy - len; return `M${cx - 0.5} ${cy + 6}L${cx + 0.5} ${cy + 6}L${cx + 0.45} ${b + 2}C${cx + 3.2} ${b + 1} ${cx + 2} ${b - 2.6} ${cx + 0.35} ${b - 4.4}L${cx} ${tip}L${cx - 0.35} ${b - 4.4}C${cx - 2} ${b - 2.6} ${cx - 3.2} ${b + 1} ${cx - 0.45} ${b + 2}Z`; };
+    return `<svg viewBox="4 6 92 92"><defs><linearGradient id="br" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6e2a6"/><stop offset=".5" stop-color="#c9a04e"/><stop offset="1" stop-color="#76541a"/></linearGradient><linearGradient id="br2" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#f6e2a6"/><stop offset=".6" stop-color="#b48a3a"/><stop offset="1" stop-color="#76541a"/></linearGradient><radialGradient id="pap" cx=".5" cy=".45" r=".6"><stop offset="0" stop-color="#fbf3da"/><stop offset=".65" stop-color="#f1e3ba"/><stop offset="1" stop-color="#d9c08a"/></radialGradient></defs>
+<ellipse cx="50" cy="95.5" rx="29" ry="2" fill="#000" opacity=".3"/><path d="M28 81l-6 12M72 81l6 12" stroke="url(#br)" stroke-width="5" stroke-linecap="round"/><circle cx="22" cy="93" r="2.8" fill="url(#br)"/><circle cx="78" cy="93" r="2.8" fill="url(#br)"/>
+<circle cx="50" cy="50" r="42" fill="url(#br)" stroke="#5f4414" stroke-width=".7"/><circle cx="50" cy="50" r="38.6" fill="url(#br2)"/><circle cx="50" cy="50" r="36.8" fill="#f6efdb" stroke="#5f4414" stroke-width=".5"/><circle cx="50" cy="50" r="35" fill="url(#pap)"/>
+${band}<circle cx="50" cy="50" r="34" fill="none" stroke="#2b2118" stroke-width=".3"/><circle cx="50" cy="50" r="32" fill="none" stroke="#2b2118" stroke-width=".3"/>${track}
+<g fill="#1f1a14" style="font-family:'Old Standard TT','Bodoni MT','Didot','Times New Roman',serif;font-weight:400">${nums}</g>
+<text x="50" y="${s % 3600 > 1200 && s % 3600 < 2400 ? 39.5 : 65.5}" text-anchor="middle" font-size="6.2" fill="${done ? "#a63a2a" : "#4a3a24"}" style="font-family:'Old Standard TT','Times New Roman',serif;font-weight:700">${text}</text>
+${hours ? hand(s / 43200, spade(18), 0.3) : ""}${hand(s / 3600, spade(27), 0.3)}${hand(s / 60, `M${cx} ${cy + 8}L${cx} ${cy - 30}`, 0.6)}<circle cx="50" cy="50" r="2.6" fill="url(#br)" stroke="#3b2a14" stroke-width=".4"/></svg>`;
+  }
+
+  /** Vintage's digital face: a flip clock. One pack of cards each for (hours,) minutes and seconds; a changed number's card falls. */
+  function flipClock(d) {
+    const mk = (cls, tag) => { const n = d.createElement(tag || "div"); n.className = cls; return n; };
+    const root = mk("fc"); let cards = [];
+    const half = (cls, v) => { const h = mk(`fc-half ${cls}`), b = d.createElement("b"); b.textContent = v; h.appendChild(b); return h; };
+    const build = (n) => {
+      root.textContent = ""; root.classList.toggle("h", n > 2); root.appendChild(mk("fc-base")); cards = [];
+      for (let i = 0; i < n; i++) {
+        if (i) { const post = mk("fc-post"); post.append(d.createElement("i"), d.createElement("i")); root.appendChild(post); }
+        const c = mk("fc-card"); c.v = null; root.appendChild(c); cards.push(c);
+      }
+    };
+    const set = (c, v) => {
+      if (c.v === v) return;
+      const old = c.v; c.v = v; c.textContent = "";
+      if (old === null) { c.append(half("fc-top", v), half("fc-bot", v)); return; }
+      const falling = half("fc-top fc-leaf", old), landing = half("fc-bot fc-leaf", v);
+      c.append(half("fc-top", v), half("fc-bot", old), falling, landing);
+      landing.addEventListener("animationend", () => { if (landing.isConnected) { c.textContent = ""; c.append(half("fc-top", v), half("fc-bot", v)); } });
+      if (d.defaultView.matchMedia("(prefers-reduced-motion: reduce)").matches) { c.textContent = ""; c.append(half("fc-top", v), half("fc-bot", v)); }
+    };
+    return { root, show(text) {
+      const parts = text.split(":");
+      if (parts.length !== cards.length) build(parts.length);
+      parts.forEach((v, i) => set(cards[i], v));
+      root.setAttribute("role", "img"); root.setAttribute("aria-label", text);
+    } };
   }
 
   // ----- the pop-out window -----
@@ -141,20 +179,41 @@ body.flash .stage .dg, body.flash .stage svg { color: var(--ink); animation: non
 .btn-ghost:hover { background: var(--green); color: #fff; }
 [data-theme="vintage"] .btn-ghost { background: linear-gradient(#fbefc9, #ecd58e); color: #3b2a14; border: 1.5px solid #a9803a; }
 [data-theme="vintage"] .btn-ghost:hover { background: linear-gradient(#f4c96b, #d9962e); color: #2b2118; }
-/* Vintage: a brass clock on the desk. Digital: a case with a cream face; analogue: a round clock with feet (drawn below) */
+/* Vintage: a clock on the desk. Digital: flip cards on a wooden base; analogue: a brass clock with an old printed face (both drawn below) */
 [data-structure="desk"] body:not(.flash) { background: #3e4a2b radial-gradient(ellipse at 70% 0, rgba(255,240,190,.16), transparent 60%); }
 [data-structure="desk"] .btn { font-family: var(--font-body); font-weight: 700; text-transform: none; letter-spacing: 0; }
 [data-structure="desk"] .btn-primary { background: linear-gradient(#e6c987, #cfa956); color: #33240a; border: 1px solid #7a5a1e; }
 [data-structure="desk"] .t-tabs .btn-primary { background: #fffaea; }
 [data-structure="desk"] .t-grid .btn-ghost, [data-structure="desk"] .t-pe { background: #f4e8c8; color: #33240a; border: 1px solid #a98f5a; box-shadow: 0 1px 2px rgba(0,0,0,.4); }
-[data-structure="desk"] .stage { position: relative; border: 0; border-radius: 14px 14px 6px 6px; background: linear-gradient(135deg, #f3dc9a, #c9a04e 45%, #8b6722); box-shadow: inset 0 0 0 1px #5f4414, inset 0 2px 1px rgba(255,250,225,.7), 0 3px 8px rgba(0,0,0,.5); }
-[data-structure="desk"] .stage::before { content: ""; position: absolute; inset: 11px; border-radius: 7px 7px 3px 3px; background: radial-gradient(ellipse at 50% 30%, #fffdf3, #f3e7c4); box-shadow: inset 0 2px 7px rgba(60,36,10,.5), 0 1px 0 rgba(255,250,225,.6); }
-[data-structure="desk"] .stage > * { position: relative; }
-[data-structure="desk"] .stage .dg { color: #2b2118; }
-[data-structure="desk"] .stage.analog { background: none; box-shadow: none; }
-[data-structure="desk"] .stage.analog::before { display: none; }
-[data-structure="desk"] .stage.analog svg { width: 100cqw; height: 100cqh; }
-[data-structure="desk"] .stage.done .dg { color: #a63a2a; }
+[data-structure="desk"] .stage { border: 0; background: none; box-shadow: none; }
+[data-structure="desk"] .stage svg { width: 100cqw; height: 100cqh; }
+/* the flip clock: sizes in --u, so it fills the stage at any window size */
+.fc { --u: min(calc(100cqw / 106), calc(100cqh / 60)); position: relative; display: flex; align-items: center; justify-content: center; padding: calc(4 * var(--u)) 0 calc(13 * var(--u)); }
+.fc.h { --u: min(calc(100cqw / 154), calc(100cqh / 60)); }
+.fc-base { position: absolute; left: 50%; bottom: 0; width: calc(100% - 14 * var(--u)); height: calc(8 * var(--u)); transform: translateX(-50%); border-radius: calc(1 * var(--u)); box-shadow: 0 calc(1.2 * var(--u)) calc(2.5 * var(--u)) rgba(0,0,0,.5), inset 0 calc(.5 * var(--u)) 0 rgba(255,225,180,.35), inset 0 calc(-1 * var(--u)) calc(1 * var(--u)) rgba(0,0,0,.35);
+  background: repeating-linear-gradient(1.5deg, rgba(40,18,4,.22) 0 1px, transparent 1px 4px, rgba(255,210,160,.07) 4px 5px, transparent 5px 9px), linear-gradient(#9a6238, #6d4022); }
+.fc-post { position: relative; z-index: 3; flex: none; align-self: stretch; width: calc(9 * var(--u)); margin: calc(-2.5 * var(--u)) calc(2 * var(--u)) calc(-6 * var(--u)); border-radius: calc(.8 * var(--u)); background: linear-gradient(90deg, #7a5a1e, #f6e2a6 28%, #d9b767 52%, #a57c30 78%, #5f4414); box-shadow: 0 0 calc(1.5 * var(--u)) rgba(0,0,0,.5); }
+/* the arms at its top, whose fingers hold the cards back */
+.fc-post::before { content: ""; position: absolute; top: calc(.8 * var(--u)); left: calc(-8 * var(--u)); right: calc(-8 * var(--u)); height: calc(2 * var(--u)); border-radius: calc(.5 * var(--u)); background: linear-gradient(#f3dc9a, #a57c30); box-shadow: 0 calc(.4 * var(--u)) calc(.8 * var(--u)) rgba(0,0,0,.4); }
+.fc-post i { position: absolute; top: calc(1.6 * var(--u)); width: calc(1.6 * var(--u)); height: calc(5 * var(--u)); background: linear-gradient(90deg, #f3dc9a, #a57c30); border-radius: 0 0 calc(.8 * var(--u)) calc(.8 * var(--u)); box-shadow: 0 calc(.4 * var(--u)) calc(.6 * var(--u)) rgba(0,0,0,.35); }
+.fc-post i:first-child { left: calc(-7.6 * var(--u)); } .fc-post i:last-child { right: calc(-7.6 * var(--u)); }
+.fc-card { --r: calc(1.6 * var(--u)); --p1: #fffdf6; --p2: #f1e9d3; position: relative; flex: none; width: calc(41 * var(--u)); height: calc(40 * var(--u)); perspective: calc(150 * var(--u)); font: 700 calc(29.5 * var(--u))/calc(40 * var(--u)) "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: -.03em; color: #2c2a26; text-align: center; font-variant-numeric: tabular-nums; }
+/* the pack of cards waiting behind */
+.fc-card::before { content: ""; position: absolute; inset: calc(1 * var(--u)) 0 0; border-radius: var(--r); background: #e6dcc0; box-shadow: 0 calc(.8 * var(--u)) 0 #fbf5e2, 0 calc(1 * var(--u)) 0 #b8a985, 0 calc(1.7 * var(--u)) 0 #f4ecd4, 0 calc(1.9 * var(--u)) 0 #b0a07c, 0 calc(2.6 * var(--u)) 0 #ece2c6, 0 calc(2.8 * var(--u)) 0 #a5956f, 0 calc(4.5 * var(--u)) calc(4 * var(--u)) rgba(0,0,0,.45); }
+.fc-half { position: absolute; left: 0; right: 0; height: 50%; overflow: hidden; backface-visibility: hidden; }
+.fc-half b { position: absolute; left: 0; right: 0; height: 200%; font-weight: inherit; }
+.fc-top { top: 0; border-radius: var(--r) var(--r) 0 0; background: linear-gradient(var(--p1), var(--p2)); transform-origin: 50% 100%; }
+.fc-top b { top: 0; }
+.fc-bot { bottom: 0; border-radius: 0 0 var(--r) var(--r); background: linear-gradient(#faf4e2, var(--p1) 30%, var(--p2)); transform-origin: 50% 0; }
+.fc-bot b { bottom: 0; }
+/* the fold, and the drum it turns on */
+.fc-card::after { content: ""; position: absolute; z-index: 5; left: calc(-1 * var(--u)); right: calc(-1 * var(--u)); top: calc(50% - 3 * var(--u)); height: calc(6 * var(--u)); background: linear-gradient(#2c2a26, #6b675d 45%, #1c1a17) 0 0 / calc(1.8 * var(--u)) 100% no-repeat, linear-gradient(#2c2a26, #6b675d 45%, #1c1a17) 100% 0 / calc(1.8 * var(--u)) 100% no-repeat, linear-gradient(rgba(30,25,15,.75), rgba(30,25,15,.75)) 50% 50% / 100% max(1px, calc(.35 * var(--u))) no-repeat; border-radius: calc(.6 * var(--u)); }
+.fc-leaf { z-index: 2; }
+.fc-leaf.fc-top { animation: fcdown .22s ease-in forwards; } .fc-leaf.fc-bot { transform: rotateX(90deg); animation: fcland .2s .22s ease-out forwards; }
+@keyframes fcdown { to { transform: rotateX(-90deg); filter: brightness(.75); } }
+@keyframes fcland { from { transform: rotateX(90deg); filter: brightness(1.1); } to { transform: rotateX(0); } }
+.stage.done .fc-card { color: #a63a2a; } .stage.done .fc-half b { animation: tblink .7s steps(2) infinite; }
+@media (prefers-reduced-motion: reduce) { .fc-leaf { display: none; } }
 .t-row { display: flex; gap: 6px; flex: none; }
 .t-row .btn { flex: 1; }
 .t-foot { flex-wrap: wrap; }
@@ -217,7 +276,7 @@ body.flash .stage .dg, body.flash .stage svg { color: var(--ink); animation: non
     d.body.append(tabs, stage, controls, grid, foot);
     d.body.addEventListener("click", () => { flashUntil = 0; });
 
-    let tabBtns = [], startBtn = null;
+    let tabBtns = [], startBtn = null, flip = null;
 
     function renderTabs() {
       tabs.textContent = ""; tabBtns = [];
@@ -288,9 +347,12 @@ body.flash .stage .dg, body.flash .stage svg { color: var(--ink); animation: non
       if (startBtn) startBtn.textContent = t.running ? "Pause" : "Start";
       stage.classList.toggle("done", t.done);
       d.body.classList.toggle("flash", Date.now() < flashUntil);
-      const desk = document.documentElement.dataset.structure === "desk"; // Vintage: a brass desk clock
-      stage.classList.toggle("analog", prefs.analog);
-      if (!prefs.analog) {
+      const desk = document.documentElement.dataset.structure === "desk"; // Vintage: a clock on the desk
+      if (desk && !prefs.analog) {
+        flip = flip || flipClock(d);
+        if (stage.firstChild !== flip.root) { stage.textContent = ""; stage.appendChild(flip.root); }
+        flip.show(fmt(t.remaining));
+      } else if (!prefs.analog) {
         stage.innerHTML = `<div class="dg">${fmt(t.remaining)}</div><div class="nm"></div>`;
       } else {
         const frac = t.total > 0 ? Math.min(1, t.remaining / t.total) : 0, a = frac * 2 * Math.PI;
@@ -299,7 +361,7 @@ body.flash .stage .dg, body.flash .stage svg { color: var(--ink); animation: non
           : frac > 0 ? `<path d="M50 50 L50 8 A42 42 0 ${frac > 0.5 ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)} Z" style="fill:var(--green);opacity:.45"/>` : "";
         let ticks = "";
         for (let k = 0; k < 12; k++) { const r = (k * Math.PI) / 6; ticks += `<line x1="${50 + 38 * Math.sin(r)}" y1="${50 - 38 * Math.cos(r)}" x2="${50 + 42 * Math.sin(r)}" y2="${50 - 42 * Math.cos(r)}" stroke="currentColor" stroke-width="1"/>`; }
-        if (desk) { stage.innerHTML = brassClock(frac, fmt(t.remaining), t.done); return; }
+        if (desk) { stage.innerHTML = brassClock(frac, t.remaining, t.total >= 3600000, fmt(t.remaining), t.done); return; }
         stage.innerHTML = `<svg viewBox="0 0 100 100" style="color:var(--ink)"><circle cx="50" cy="50" r="44" style="fill:none;stroke:var(--line)" stroke-width="1.5"/>${wedge}${ticks}<line x1="50" y1="50" x2="${x.toFixed(2)}" y2="${y.toFixed(2)}" style="stroke:var(--green-dark)" stroke-width="2" stroke-linecap="round"/><circle cx="50" cy="50" r="2.5" style="fill:var(--green-dark)"/><text x="50" y="72" text-anchor="middle" font-size="9" style="fill:var(--ink);font-family:var(--font-heading)">${fmt(t.remaining)}</text></svg>`;
       }
     }
