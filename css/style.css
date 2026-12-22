@@ -431,6 +431,8 @@ textarea {
   background: var(--paper);
 }
 
+.roster-table td .btn { white-space: nowrap; }
+
 /* Column-mapping panel */
 
 .mapping-panel {

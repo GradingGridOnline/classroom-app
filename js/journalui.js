@@ -400,6 +400,9 @@
   let padSel = null;    // the entry open on the data pad
   let padFull = false;  // the open entry fills the whole screen (index hidden)
   let leadId = null;  // the first entry on the spread now showing
+  const onDesk = () => document.documentElement.dataset.structure === "desk"; // Vintage: a real book, so "Compact" is its table of contents
+  const CONTENTS_PER = 14;
+  const roman = (n) => { let s = ""; [[10, "x"], [9, "ix"], [5, "v"], [4, "iv"], [1, "i"]].forEach(([v, r]) => { while (n >= v) { s += r; n -= v; } }); return s; }; // contents pages: i, ii, iii…
   const modeNow = () => (creating || editingId ? "full" : displayMode); // writing and editing always use a whole page
   let tagFilter = new Set(); // tags ticked in the By-tag list: only entries with any of them are listed
   let sel = { from: "", to: "", tag: "", student: "", word: "" };
@@ -675,7 +678,15 @@
     return c;
   }
   /** Compact: the title only (click it to open the entry). */
-  function compactEntry(e) {
+  function compactEntry(e, pageNo) {
+    if (onDesk()) { // a line of the contents page: title, date, dots, page; it opens the book at that page
+      const c = mk("div", `jr-item jr-ce jr-cline${e.mode === "list" && e.done ? " jr-isdone" : ""}`);
+      const l = mk("button", "jr-clink"); l.type = "button"; l.title = `Open page ${pageNo}`;
+      l.append(mk("span", "jr-title", e.subject || "(no subject)"), mk("span", "jr-cdate", e.date), mk("span", "jr-cdots"), mk("span", "jr-cpage", String(pageNo)));
+      l.addEventListener("click", () => { displayMode = "full"; try { localStorage.setItem("ggo-journal-display", "full"); } catch (er) {} focusId = e.id; render(); });
+      c.appendChild(l);
+      return c;
+    }
     const c = mk("div", `jr-item jr-ce${e.mode === "list" && e.done ? " jr-isdone" : ""}`);
     const t = mk("h3", "jr-title", e.subject || "(no subject)"); t.title = "Open full view"; t.addEventListener("click", () => openEntry(e.id));
     c.appendChild(t);
@@ -998,7 +1009,7 @@
 
   function buildBook(sorted) {
     const wrap = mk("div", "jr-bookwrap");
-    const mode = modeNow(), per = PER[mode];
+    const mode = modeNow(), contents = mode === "compact" && onDesk(), per = contents ? CONTENTS_PER : PER[mode];
     // pages: each is a list of items. A new entry's form gets a page of its own; otherwise "+ New Entry" follows the last entry.
     const pages = [];
     for (let i = 0; i < sorted.length; i += per) pages.push(sorted.slice(i, i + per).map((e) => ({ e })));
@@ -1022,19 +1033,20 @@
       [[left, spread * 2], [right, spread * 2 + 1]].forEach(([pg, idx]) => {
         pg.innerHTML = "";
         pg.classList.toggle("jr-multi", per > 1);
+        if (contents && pages[idx]) pg.appendChild(mk("div", "jr-chead", "Contents"));
         (pages[idx] || []).forEach((x) => {
           if (x.form) pg.appendChild(buildForm(null)); // a new entry is written on its own blank page
           else if (x.nu) pg.appendChild(newSlot(sorted.length));
-          else pg.appendChild(mode === "full" ? leaf(x.e) : mode === "partial" ? partialEntry(x.e) : compactEntry(x.e));
+          else pg.appendChild(mode === "full" ? leaf(x.e) : mode === "partial" ? partialEntry(x.e) : compactEntry(x.e, sorted.indexOf(x.e) + 1));
         });
-        pg.appendChild(mk("div", "jr-pageno", String(idx + 1)));
+        pg.appendChild(mk("div", "jr-pageno", contents ? roman(idx + 1) : String(idx + 1)));
       });
       const first = [...(pages[spread * 2] || []), ...(pages[spread * 2 + 1] || [])].find((x) => x.e);
       leadId = first ? first.e.id : null;
       const lock = creating || !!editingId; // finish or cancel the open page first
       prev.disabled = lock || spread === 0; next.disabled = lock || spread >= total - 1;
       prev.title = next.title = lock ? "Save or cancel the open entry first" : "";
-      info.textContent = `Pages ${spread * 2 + 1}–${spread * 2 + 2} of ${total * 2} · ${sorted.length} entr${sorted.length === 1 ? "y" : "ies"}`;
+      info.textContent = `${contents ? `Contents ${roman(spread * 2 + 1)}–${roman(spread * 2 + 2)}` : `Pages ${spread * 2 + 1}–${spread * 2 + 2} of ${total * 2}`} · ${sorted.length} entr${sorted.length === 1 ? "y" : "ies"}`;
       shR.textContent = `${sorted.length} entr${sorted.length === 1 ? "y" : "ies"}`; sfR.textContent = `Pages ${spread * 2 + 1}–${spread * 2 + 2} of ${total * 2}`;
     }
     function turn(dir) {
@@ -1213,7 +1225,7 @@
     left.appendChild(writeGroup);
     const seg = mk("div", "jr-seg"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "How entries are shown");
     seg.appendChild(mk("span", "jr-seg-label", "Show entries:"));
-    [["full", "Full"], ["partial", "Partial"], ["compact", "Compact"]].forEach(([id, label]) => {
+    [["full", "Full"], ["partial", "Partial"], ["compact", onDesk() ? "Contents" : "Compact"]].forEach(([id, label]) => {
       const b = btn(label, `btn btn-small ${displayMode === id ? "btn-primary" : "btn-ghost"}`, () => {
         if (creating || editingId) return;
         focusId = leadId; displayMode = id;
@@ -1223,7 +1235,7 @@
       b.setAttribute("aria-pressed", String(displayMode === id)); b.disabled = creating || !!editingId;
       b.title = isPad()
         ? { full: "Index shows most of each entry: title, text, students and tags", partial: "Index shows each entry's title and first 3 lines", compact: "Index shows titles only" }[id]
-        : { full: "One whole entry per page", partial: "Up to 3 entries per page: title, first 2 lines, details", compact: "Up to 6 entries per page: titles only" }[id];
+        : { full: "One whole entry per page", partial: "Up to 3 entries per page: title, first 2 lines, details", compact: onDesk() ? "The table of contents: every entry with its page. Click one to open the book there" : "Up to 6 entries per page: titles only" }[id];
       seg.appendChild(b);
     });
     const showGroup = mk("div", "pad-group"); showGroup.dataset.label = "Show Entries";

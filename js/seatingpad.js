@@ -291,8 +291,13 @@
     let h = window.innerHeight - top - rest - ring - 8;
     if (h < 380) h = window.innerHeight - rest - ring * 2 - 12; // starts low on the page: fill the window instead
     h = Math.max(380, Math.floor(h));
+    const desk = document.documentElement.dataset.structure === "desk";
+    const h0 = h;
+    if (desk) h = Math.max(480, window.innerHeight - 64); // Vintage: the plan takes the window's height, the Memory Banks lie below it
     [screen, alt].forEach((x) => { x.style.height = `${h}px`; });
+    if (desk) alt.style.height = cur === "groups" && gview === "fit" ? `${h0}px` : ""; // its other pages are as long as their contents (Group Assignments' Fit: the window's height)
     if (screen.hidden) {
+      if (desk) return;
       if (cur === "groups" && gview === "full") { // Group Assignments, Full list: the screen grows down to show every student
         const need = [...alt.children].filter((x) => x !== abody).reduce((a, x) => a + x.offsetHeight, 0) + abody.scrollHeight + 2;
         if (need > alt.offsetHeight) alt.style.height = `${need}px`;
@@ -318,6 +323,7 @@
     if (view === "wide") return;
     const cs = getComputedStyle(db);
     const H = db.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - (front ? front.offsetHeight + 12 : 0);
+    if (desk && grid.offsetHeight < H) { screen.style.height = `${Math.max(420, h - Math.floor(H - grid.offsetHeight))}px`; return; } // a small room: a smaller plan
     const G = grid.offsetHeight, k = G > 0 ? Math.min(1, H / G) : 1;
     if (k < 1) { grid.style.transformOrigin = "top center"; grid.style.transform = `scale(${k})`; grid.style.marginBottom = `${-Math.ceil(G * (1 - k))}px`; }
   }
