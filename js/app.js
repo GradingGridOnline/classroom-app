@@ -629,9 +629,17 @@ function renderCourseList() {
     li.textContent = "No courses yet — add one below, or create one from a template.";
     el.courseList.appendChild(li);
   }
+  const shelf = document.documentElement.dataset.structure === "desk"; // Vintage: the list is a bookshelf (css/desk.css)
+  let lastDay, lastCloth = -1;
   active.forEach((course, index) => {
+    if (CoursesModule.sortMode === "period") { // on the shelf, courses in Period order stand in day groups, each behind a bookend with the day's name
+      const day = course.periodId && PeriodsModule.find(course.periodId) ? CoursesModule.dayName(course.weekday) || "Any day" : "No period";
+      if (day !== lastDay) { const h = document.createElement("li"); h.className = "course-dayhead"; h.textContent = day; el.courseList.appendChild(h); lastDay = day; }
+    }
     const li = document.createElement("li");
     li.className = "course-item";
+    let cloth = 0; for (const ch of course.id) cloth = (cloth * 31 + ch.charCodeAt(0)) >>> 0; // the spine's cloth: the course's own, never the same as its neighbour's
+    li.dataset.height = String(cloth % 3); cloth %= 8; if (cloth === lastCloth) cloth = (cloth + 3) % 8; lastCloth = cloth; li.dataset.cloth = String(cloth);
 
     const nameSpan = document.createElement("span");
     nameSpan.className = "course-name";
@@ -652,8 +660,8 @@ function renderCourseList() {
 
     const acts = [];
     if (manual) {
-      acts.push({ label: "↑ Move up", disabled: index === 0, run: () => { CoursesModule.move(course.id, -1); renderCourseList(); } });
-      acts.push({ label: "↓ Move down", disabled: index === active.length - 1, run: () => { CoursesModule.move(course.id, 1); renderCourseList(); } });
+      acts.push({ label: shelf ? "← Move left" : "↑ Move up", disabled: index === 0, run: () => { CoursesModule.move(course.id, -1); renderCourseList(); } });
+      acts.push({ label: shelf ? "→ Move right" : "↓ Move down", disabled: index === active.length - 1, run: () => { CoursesModule.move(course.id, 1); renderCourseList(); } });
     }
     acts.push({ label: "Day & period…", title: "Choose the day of the week and period", run: () => openSchedulePicker(scheduleBtn, course) });
     acts.push({ label: "Rename", run: () => {
@@ -711,6 +719,8 @@ function renderCourseList() {
 
   renderTemplateList();
 }
+
+new MutationObserver(() => { if (CoursesModule.courses.length) renderCourseList(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-structure"] }); // a list or a shelf
 
 function renderTemplateList() {
   el.templateCount.textContent = String(TemplatesModule.templates.length);

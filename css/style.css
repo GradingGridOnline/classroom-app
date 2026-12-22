@@ -352,6 +352,8 @@ textarea {
   background: var(--card);
 }
 
+.course-dayhead { display: none; } /* only on Vintage's bookshelf */
+
 .course-item:last-child {
   border-bottom: none;
 }

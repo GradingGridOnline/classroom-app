@@ -94,6 +94,18 @@
     build(win);
   });
 
+  /** Vintage's analogue face: a brass clock with an enamel dial, sixty minute marks, a red-pencil wedge for the time left and a blued hand. */
+  function brassClock(frac, text, done) {
+    const R = 33, p = (a, r) => `${(50 + r * Math.sin(a)).toFixed(2)} ${(52 - r * Math.cos(a)).toFixed(2)}`, a = frac * 2 * Math.PI;
+    let ticks = "";
+    for (let k = 0; k < 60; k++) { const q = (k * Math.PI) / 30, big = k % 5 === 0; ticks += `<path d="M${p(q, big ? 28.5 : 31)}L${p(q, R)}" stroke="#33240a" stroke-width="${big ? 1.3 : 0.5}"/>`; }
+    const wedge = frac >= 0.9999 ? `<circle cx="50" cy="52" r="27" fill="#a63a2a" opacity=".3"/>` : frac > 0 ? `<path d="M50 52L${p(0, 27)}A27 27 0 ${frac > 0.5 ? 1 : 0} 1 ${p(a, 27)}Z" fill="#a63a2a" opacity=".3"/>` : "";
+    return `<svg viewBox="0 0 100 104"><defs><linearGradient id="br" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6e2a6"/><stop offset=".5" stop-color="#c9a04e"/><stop offset="1" stop-color="#76541a"/></linearGradient><linearGradient id="br2" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#f6e2a6"/><stop offset=".6" stop-color="#b48a3a"/><stop offset="1" stop-color="#76541a"/></linearGradient><radialGradient id="en" cx=".45" cy=".35" r=".75"><stop offset="0" stop-color="#fffef8"/><stop offset="1" stop-color="#efe2bd"/></radialGradient></defs>
+<ellipse cx="50" cy="99.5" rx="30" ry="2.5" fill="#000" opacity=".3"/><path d="M27 84l-7 14M73 84l7 14" stroke="url(#br)" stroke-width="6" stroke-linecap="round"/><path d="M41 9a9 7 0 0 1 18 0" fill="none" stroke="#c9a04e" stroke-width="3"/>
+<circle cx="50" cy="52" r="42" fill="url(#br)" stroke="#5f4414" stroke-width=".7"/><circle cx="50" cy="52" r="38" fill="url(#br2)"/><circle cx="50" cy="52" r="35" fill="url(#en)" stroke="#5f4414" stroke-width=".6"/>
+${wedge}${ticks}<text x="50" y="69" text-anchor="middle" font-size="9.5" font-weight="700" fill="${done ? "#a63a2a" : "#2b2118"}" style="font-family:var(--font-heading)">${text}</text><path d="M50 52L${p(a, 27)}" stroke="#24406b" stroke-width="2" stroke-linecap="round"/><path d="M50 52L${p(a + Math.PI, 7)}" stroke="#24406b" stroke-width="3" stroke-linecap="round"/><circle cx="50" cy="52" r="2.8" fill="url(#br)" stroke="#5f4414" stroke-width=".4"/></svg>`;
+  }
+
   // ----- the pop-out window -----
   function build(w) {
     const d = w.document;
@@ -129,6 +141,20 @@ body.flash .stage .dg, body.flash .stage svg { color: var(--ink); animation: non
 .btn-ghost:hover { background: var(--green); color: #fff; }
 [data-theme="vintage"] .btn-ghost { background: linear-gradient(#fbefc9, #ecd58e); color: #3b2a14; border: 1.5px solid #a9803a; }
 [data-theme="vintage"] .btn-ghost:hover { background: linear-gradient(#f4c96b, #d9962e); color: #2b2118; }
+/* Vintage: a brass clock on the desk. Digital: a case with a cream face; analogue: a round clock with feet (drawn below) */
+[data-structure="desk"] body:not(.flash) { background: #3e4a2b radial-gradient(ellipse at 70% 0, rgba(255,240,190,.16), transparent 60%); }
+[data-structure="desk"] .btn { font-family: var(--font-body); font-weight: 700; text-transform: none; letter-spacing: 0; }
+[data-structure="desk"] .btn-primary { background: linear-gradient(#e6c987, #cfa956); color: #33240a; border: 1px solid #7a5a1e; }
+[data-structure="desk"] .t-tabs .btn-primary { background: #fffaea; }
+[data-structure="desk"] .t-grid .btn-ghost, [data-structure="desk"] .t-pe { background: #f4e8c8; color: #33240a; border: 1px solid #a98f5a; box-shadow: 0 1px 2px rgba(0,0,0,.4); }
+[data-structure="desk"] .stage { position: relative; border: 0; border-radius: 14px 14px 6px 6px; background: linear-gradient(135deg, #f3dc9a, #c9a04e 45%, #8b6722); box-shadow: inset 0 0 0 1px #5f4414, inset 0 2px 1px rgba(255,250,225,.7), 0 3px 8px rgba(0,0,0,.5); }
+[data-structure="desk"] .stage::before { content: ""; position: absolute; inset: 11px; border-radius: 7px 7px 3px 3px; background: radial-gradient(ellipse at 50% 30%, #fffdf3, #f3e7c4); box-shadow: inset 0 2px 7px rgba(60,36,10,.5), 0 1px 0 rgba(255,250,225,.6); }
+[data-structure="desk"] .stage > * { position: relative; }
+[data-structure="desk"] .stage .dg { color: #2b2118; }
+[data-structure="desk"] .stage.analog { background: none; box-shadow: none; }
+[data-structure="desk"] .stage.analog::before { display: none; }
+[data-structure="desk"] .stage.analog svg { width: 100cqw; height: 100cqh; }
+[data-structure="desk"] .stage.done .dg { color: #a63a2a; }
 .t-row { display: flex; gap: 6px; flex: none; }
 .t-row .btn { flex: 1; }
 .t-foot { flex-wrap: wrap; }
@@ -262,6 +288,8 @@ body.flash .stage .dg, body.flash .stage svg { color: var(--ink); animation: non
       if (startBtn) startBtn.textContent = t.running ? "Pause" : "Start";
       stage.classList.toggle("done", t.done);
       d.body.classList.toggle("flash", Date.now() < flashUntil);
+      const desk = document.documentElement.dataset.structure === "desk"; // Vintage: a brass desk clock
+      stage.classList.toggle("analog", prefs.analog);
       if (!prefs.analog) {
         stage.innerHTML = `<div class="dg">${fmt(t.remaining)}</div><div class="nm"></div>`;
       } else {
@@ -271,6 +299,7 @@ body.flash .stage .dg, body.flash .stage svg { color: var(--ink); animation: non
           : frac > 0 ? `<path d="M50 50 L50 8 A42 42 0 ${frac > 0.5 ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)} Z" style="fill:var(--green);opacity:.45"/>` : "";
         let ticks = "";
         for (let k = 0; k < 12; k++) { const r = (k * Math.PI) / 6; ticks += `<line x1="${50 + 38 * Math.sin(r)}" y1="${50 - 38 * Math.cos(r)}" x2="${50 + 42 * Math.sin(r)}" y2="${50 - 42 * Math.cos(r)}" stroke="currentColor" stroke-width="1"/>`; }
+        if (desk) { stage.innerHTML = brassClock(frac, fmt(t.remaining), t.done); return; }
         stage.innerHTML = `<svg viewBox="0 0 100 100" style="color:var(--ink)"><circle cx="50" cy="50" r="44" style="fill:none;stroke:var(--line)" stroke-width="1.5"/>${wedge}${ticks}<line x1="50" y1="50" x2="${x.toFixed(2)}" y2="${y.toFixed(2)}" style="stroke:var(--green-dark)" stroke-width="2" stroke-linecap="round"/><circle cx="50" cy="50" r="2.5" style="fill:var(--green-dark)"/><text x="50" y="72" text-anchor="middle" font-size="9" style="fill:var(--ink);font-family:var(--font-heading)">${fmt(t.remaining)}</text></svg>`;
       }
     }
@@ -294,7 +323,7 @@ body.flash .stage .dg, body.flash .stage svg { color: var(--ink); animation: non
     w.setInterval(() => {
       check();
       const root = d.documentElement, src = document.documentElement;
-      ["data-theme", "data-textsize"].forEach((a) => {
+      ["data-theme", "data-textsize", "data-structure"].forEach((a) => {
         const v = src.getAttribute(a);
         if (v) root.setAttribute(a, v); else root.removeAttribute(a);
       });
