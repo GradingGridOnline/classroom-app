@@ -811,7 +811,7 @@
     const redraw = async () => { await saveNow(); draw(host, true); };
     const importing = testBankImports.get(tool.id);
     if (tid === "import" || (importing && tid === upSel)) {
-      if (!importing) { upSel = null; box.appendChild(mk("p", "hint", "Choose “Upload scores” in Command.")); return box; }
+      if (!importing) { upSel = null; box.appendChild(mk("p", "hint", "Choose “Upload scores” at the top.")); return box; }
       const before = ScoringModule.testBankTests(tool.id).filter((t) => !t.quiz).map((t) => t.id);
       const after = async () => { // imported (or cancelled): show the new test
         const added = ScoringModule.testBankTests(tool.id).find((t) => !t.quiz && !before.includes(t.id));
@@ -1315,7 +1315,7 @@
         hd.addEventListener("click", () => { if (shut.has(key)) shut.delete(key); else shut.add(key); draw(host, true); });
         rowsEl.appendChild(hd);
         if (isShut) return;
-        if (!ups.length) rowsEl.appendChild(mk("div", "jr-blank jr-pad-empty", F.q ? "Nothing matches." : "None. “Upload scores” in Command brings in a paper test's or another app's scores."));
+        if (!ups.length) rowsEl.appendChild(mk("div", "jr-blank jr-pad-empty", F.q ? "Nothing matches." : "None. “Upload scores” at the top brings in a paper test's or another app's scores."));
         ups.forEach((t, n) => {
           const onIt = selCourse === UPLOADS && upSel === t.id;
           const r = mk("button", `jr-pad-row jr-pad-full${onIt ? " on" : ""}`); r.type = "button"; r.setAttribute("aria-pressed", String(onIt));

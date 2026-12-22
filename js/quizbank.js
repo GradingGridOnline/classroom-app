@@ -3261,7 +3261,7 @@
       row(t, i, kindName(quiz), sub, sm.openForms && sm.openForms.length ? h("span", "jr-pad-task cmq-qr", "● QR open") : null);
     });
     cat("Uploaded scores", files.length);
-    if (!files.length) rowsEl.appendChild(h("div", "jr-blank jr-pad-empty", "None yet: “Upload CSV / Excel” in Command."));
+    if (!files.length) rowsEl.appendChild(h("div", "jr-blank jr-pad-empty", "None yet: “Upload CSV / Excel” at the top."));
     files.forEach((t, i) => {
       const links = bridgeLinks(tool, t).length;
       row(t, i, "Upload", [`${Object.keys(t.scores || {}).length}/${RosterModule.students.length} matched`, links ? `→ ${plural(links, "item")}` : "not bridged"].join(" · "));

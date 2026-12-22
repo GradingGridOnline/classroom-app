@@ -47,7 +47,7 @@
   const dh = mk("div", "jr-pad-dethead");
   // View: "fit" squeezes the whole room into the screen; "wide" spreads the desks across the full width (the screen scrolls);
   // "expand" spreads them across the full width and makes the pad tall enough to show the whole room (the page scrolls)
-  const VIEWS = [["fit", "⤡ Fit", "Squeeze the whole room into the screen"], ["wide", "⇔ Wide", "Spread the desks across the full width (the screen scrolls)"], ["expand", "⤢ Expand screen", "Desks across the full width, and the datapad grows down to show the whole room"]];
+  const VIEWS = [["fit", "⤡ Fit", "Squeeze the whole room into the screen"], ["wide", "⇔ Wide", "Spread the desks across the full width (the screen scrolls)"], ["expand", "⤢ Expand screen", "Desks across the full width, and the page grows down to show the whole room"]];
   let view = "fit"; try { const v = localStorage.getItem("ggo-seat-view"); if (VIEWS.some((x) => x[0] === v)) view = v; } catch (e) {}
   const vb = mk("span", "sc-viewbtn");
   const label = () => vb.querySelectorAll("button").forEach((b) => { const on = b.dataset.v === view; b.className = `btn btn-small ${on ? "btn-primary" : "btn-ghost"}`; b.setAttribute("aria-pressed", String(on)); });
