@@ -217,6 +217,8 @@
       if (!tool || tool.type !== "paper") return;
       const paper = this.getPaper(toolId, (cfg.projectSelections || {})[toolId]);
       if (!paper) return;
+      const pk = this.paperKeyFor(paper, studentId), psc = (pk && paper.scores && paper.scores[pk]) || {};
+      if (paper.rubrics.length && paper.rubrics.every((r) => String(psc[r.id] || "").toUpperCase() === "E")) { res.exemptBy.push(tool.name); res.exemptWeight += weight; return; } // exempt from every rubric
       const pts = this.paperItemPoints(paper, studentId, item);
       if (pts === null) return;
       res.sources.push({ key: toolId, label: tool.name, weight, points: pts, contribution: (pts * weight) / 100 });

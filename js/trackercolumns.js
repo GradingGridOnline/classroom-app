@@ -43,8 +43,11 @@
       const tool = this.findTool(toolId);
       if (!tool || tool.type !== "table" || this.getTableSourceMode(toolId) !== "columns") return;
       result.sources = result.sources.filter((s) => s.key !== toolId); // drop the Total Score version
+      const wasExempt = result.exemptBy.indexOf(this.toolLabel(tool)); // (and its exemption: the chosen column decides)
+      if (wasExempt >= 0) { result.exemptBy.splice(wasExempt, 1); result.exemptWeight -= weight; }
       const columnId = (cfgSrc.columnSelections || {})[toolId];
       if (!columnId) return;
+      if (this.trackerExempt(tool, studentId, columnId)) { result.exemptBy.push(tool.name); result.exemptWeight += weight; return; }
       const value = this.trackerColumnScore(tool, studentId, columnId);
       if (value === null) return;
       const cfg = this.getTableConfig(toolId);

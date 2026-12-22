@@ -2469,6 +2469,7 @@ const ScoringModule = {
     const sourcesCfg = this.getItemScoreSources(item.id);
     const sources = []; // { weight, points } — points are on the item's own 0-maxPoints scale
     const exemptBy = []; // sources that exempt this student (a Presentation Calc project whose group is exempt from every rubric)
+    let exemptWeight = 0; // the percentages of those sources
     let configuredWeight = 0; // every source with a weight above 0, whether or not it has a score yet
 
     if (sourcesCfg.manualWeight > 0) {
@@ -2502,7 +2503,7 @@ const ScoringModule = {
         const project = projectId ? this.getPresentationProject(toolId, projectId) : null;
         const entry = project && project.roster.find((e) => e.studentId === studentId);
         if (!entry || !entry.group) return;
-        if (this.presentationStudentExempt(toolId, projectId, studentId)) { exemptBy.push(label); return; } // exempt, not 0
+        if (this.presentationStudentExempt(toolId, projectId, studentId)) { exemptBy.push(label); exemptWeight += weight; return; } // exempt, not 0
         const sum = this.computePresentationStudentSum(toolId, projectId, studentId);
         if (sum === null) return;
         const pPoints = this._scaleToItem(sum, this.presentationStudentTotalColumn(toolId, projectId, studentId), item);
@@ -2511,11 +2512,13 @@ const ScoringModule = {
         return;
       }
       const trackerPoints = this.withTableProject(toolId, sourcesCfg.projectSelections[toolId], () => {
+        if (this.trackerExempt(tool, studentId)) return "E"; // every box on their row is E
         const sum = this._trackerSumForStudent(tool, studentId);
         if (sum === null) return null;
         const cfg = this.getTableConfig(tool.id);
         return this._scaleToItem(sum, { mode: cfg.mode === "max" ? "max" : "raw", maxPoints: this.tableMaxTotal(tool.id, this._trackerRowKey(tool, studentId)) }, item);
       });
+      if (trackerPoints === "E") { exemptBy.push(label); exemptWeight += weight; return; }
       if (trackerPoints === null) return;
       sources.push({ key: toolId, label, weight, points: trackerPoints });
     });
@@ -2523,7 +2526,25 @@ const ScoringModule = {
     sources.forEach((src) => {
       src.contribution = (src.points * src.weight) / 100; // points × its percentage
     });
-    return { sources, configuredWeight, exemptBy };
+    return { sources, configuredWeight, exemptBy, exemptWeight };
+  },
+
+  /** True when a student (or their group) is exempt in a tracker: every box on their row that is on holds "E" — or every
+   *  box of one column, when columnId is given. A column filled from a quiz can't be exempt. */
+  trackerExempt(tool, studentId, columnId) {
+    if (tool.type !== "table") return false;
+    const cfg = this.getTableConfig(tool.id), row = this._trackerRowKey(tool, studentId);
+    if (!cfg || row === null) return false;
+    let boxes = 0, exempt = 0;
+    cfg.columns.filter((c) => !columnId || c.id === columnId).forEach((col) => {
+      const subs = col.type !== "test" && cfg.subRows.length ? cfg.subRows.map((x) => x.id) : [undefined];
+      subs.forEach((sub) => {
+        if (!this.isTableCellOn(tool.id, row, col.id, sub)) return;
+        boxes++;
+        if (col.type !== "test" && this.isTableCellExempt(tool.id, row, col.id, sub)) exempt++;
+      });
+    });
+    return boxes > 0 && boxes === exempt;
   },
 
   /** True if the student is exempt from this item: "E" typed in Main Scores, or a source that exempts them (e.g. their
@@ -2537,9 +2558,11 @@ const ScoringModule = {
 
   /** The composite score for one student on one item: every source's points × its percentage, added together. Percentages are NOT capped — two sources at 100% give 200% of the score. Null when no source has a score yet. */
   computeItemEffectiveScore(studentId, item) {
-    const { sources } = this.itemSourceBreakdown(studentId, item);
+    const { sources, configuredWeight, exemptWeight } = this.itemSourceBreakdown(studentId, item);
     if (sources.length === 0) return null;
-    return sources.reduce((sum, src) => sum + src.contribution, 0);
+    const sum = sources.reduce((t, src) => t + src.contribution, 0);
+    // exempt from one of the item's sources: its percentage is shared among the others, so it doesn't count as 0
+    return exemptWeight > 0 && configuredWeight > exemptWeight ? (sum * configuredWeight) / (configuredWeight - exemptWeight) : sum;
   },
 
   /** A scoring tool's total, rescaled to the item: sum ÷ tool maximum × item maximum (so a perfect tool score = the item's full points). A tool with no maximum set (plain "raw" mode) is used as-is. Returns null if "max" mode has no maximum yet. */
@@ -2660,18 +2683,24 @@ const ScoringModule = {
    * with nothing recorded yet is skipped (contributes nothing, same
    * as elsewhere) rather than counted as zero, so a partially-graded
    * student shows a partial total rather than being penalized for
-   * ungraded work. Returns null only if nothing anywhere has been
-   * graded yet.
+   * ungraded work. An item the student is EXEMPT from is taken out of
+   * their pool: its weight is shared among everything else in
+   * proportion, so being exempt never costs points (it would otherwise
+   * count the same as a 0). Returns null only if nothing anywhere has
+   * been graded yet.
    */
   totalPoints(studentId) {
     let total = 0;
     let any = false;
+    let pool = 0; // every weight
+    let exemptPool = 0; // the weights of the items they're exempt from
 
     this.categories.forEach((category) => {
       category.items.forEach((item) => {
         const weight = Number(item.weight) || 0;
         if (weight <= 0 || !(item.maxPoints > 0)) return;
-        if (this.isItemExempt(studentId, item)) return;
+        pool += weight;
+        if (this.isItemExempt(studentId, item)) { exemptPool += weight; return; }
         const effective = this.computeItemEffectiveScore(studentId, item);
         if (effective === null) return;
         total += (effective / item.maxPoints) * weight; // item score as a fraction × the item's weight
@@ -2681,6 +2710,7 @@ const ScoringModule = {
 
     const attendanceWeight = this.weights.attendance || 0;
     if (attendanceWeight > 0 && window.AttendanceModule) {
+      pool += attendanceWeight;
       const attendancePercent = window.AttendanceModule.stats(studentId).percent;
       if (attendancePercent !== null) {
         total += (attendancePercent / 100) * attendanceWeight;
@@ -2688,6 +2718,7 @@ const ScoringModule = {
       }
     }
 
+    if (exemptPool > 0 && pool > exemptPool) total = (total * pool) / (pool - exemptPool);
     return any ? Math.round(total * 10) / 10 : null;
   },
 };
