@@ -22,14 +22,18 @@
 </ol>
 <h4>Where things are</h4>
 {{<ul>
-<li>Most pages have the same layout: the <b>Command</b> buttons at the top, a list (the <b>index</b>) on the left, and what you picked from it on the right.</li>
-<li>When a tab has several parts, their names are at the top left (Scoring: Main Scores, Quiz Bank…; Class Material: Today's Lesson, Lesson calendar…).</li>
-<li>The small bars along the bottom edge switch between a part's pages, for example <b>Table · Seating Grid · Settings</b> in Attendance.</li>
+<li>The <b>top screen</b> is where you steer. Its first row is the course's tabs, the next is the tab's parts (Scoring: Main Scores, Quiz Bank…; Class Material: Today's Lesson, Lesson calendar…), and the last is the page's buttons.</li>
+<li>Under it, a list (the <b>index</b>) is on the left screen, and what you picked from it is on the right screen. A big table has one wide screen.</li>
+<li>The small bars in the bottom screen switch between a part's pages, for example <b>Table · Seating Grid · Settings</b> in Attendance.</li>
 </ul>|<ul>
 <li>The course's tabs are the labels on the <b>wooden rail</b>. Under it, the page's buttons lie on the <b>leather strip</b>, and the page itself is a book, a folder or a sheet of paper.</li>
 <li>In most of them, a list (the <b>index</b>) is on the left, with a red-pencil ring round what you picked, and its information is on the right.</li>
 <li>The colored <b>tabs</b> along the top of a book are its parts (Scoring: Main Scores, Quiz Bank…; Class Material: Today's Lesson, Lesson calendar…). In Attendance and Seating Chart they are its pages, for example <b>Table · Seating Grid · Settings</b>.</li>
 <li>The <b>ribbons</b> hanging from the bottom of a book open its other pages, for example <b>Main Scores · Report Card · Settings</b>.</li>
+</ul>|<ul>
+<li>Most pages have the same layout: the <b>Command</b> buttons at the top, a list (the <b>index</b>) on the left, and what you picked from it on the right.</li>
+<li>When a tab has several parts, their names are at the top left (Scoring: Main Scores, Quiz Bank…; Class Material: Today's Lesson, Lesson calendar…).</li>
+<li>The small bars along the bottom edge switch between a part's pages, for example <b>Table · Seating Grid · Settings</b> in Attendance.</li>
 </ul>}}
 <h4>Saving</h4>
 <p><b>Autosave</b> is on by default: your changes are saved a moment after you stop editing (the small note beside the Settings button shows when it saved). Each tab also has its own <b>Save</b> button if you want to be sure. Turn autosave on or off in Settings.</p>
@@ -94,7 +98,7 @@
 <p>Click <b>Save Roster</b> when you finish (autosave also saves).</p>`);
 
   add("seating", "Course tabs", "Seating Chart", `
-<p>{{The <b>Command</b> buttons are at the top|The buttons are on the leather strip at the top}} (Pop Out, Print, Set Up Desks, Auto-Fill, Clear, Save); the <b>Unseated</b> students are on the left; the <b>seating arrangement</b> is on the right (<b>⤡ Fit</b> squeezes the whole room into the screen; <b>⇔ Wide</b> spreads the desks across the full width at their normal size, and the screen scrolls; <b>⤢ Expand screen</b> spreads them across the full width and makes the page tall enough to show the whole room — the page scrolls instead); and the <b>Memory Banks</b> are {{at the bottom|in the wooden tray at the bottom}}. {{The bars along the bottom edge|The tabs along the top}} switch between the <b>Seating Chart</b>, <b>Group Assignments</b> and <b>Settings</b>.</p>
+<p>{{The buttons are in the top screen|The buttons are on the leather strip at the top|The <b>Command</b> buttons are at the top}} (Pop Out, Print, Set Up Desks, Auto-Fill, Clear, Save); the <b>Unseated</b> students are on the left; the <b>seating arrangement</b> is on the right (<b>⤡ Fit</b> squeezes the whole room into the screen; <b>⇔ Wide</b> spreads the desks across the full width at their normal size, and the screen scrolls; <b>⤢ Expand screen</b> spreads them across the full width and makes the page tall enough to show the whole room — the page scrolls instead); and the <b>Memory Banks</b> are {{at the bottom|in the wooden tray at the bottom}}. {{The bars along the bottom edge|The tabs along the top}} switch between the <b>Seating Chart</b>, <b>Group Assignments</b> and <b>Settings</b>.</p>
 <h4>Set up the room</h4>
 <ol>
 <li>Click <b>Set Up Desks</b>. The drawing grid replaces the seating arrangement on the right (top = back of the room, bottom = front). A chart with nobody seated yet opens here by itself, so the desks are drawn before students are placed.</li>
@@ -144,11 +148,11 @@
 <p>To keep a student out of the chart, use the <b>Seating</b> toggle beside their name on the Attendance tab.</p>`);
 
   add("attendance", "Course tabs", "Attendance", `
-<p>{{The bars along the bottom|The tabs along the top of the register}} switch between <b>Table</b>, <b>Seating Grid</b> and <b>Settings</b>. <b>Save Attendance</b> is {{in Command at the top|on the leather strip at the top}}. The table opens scrolled to the latest class held (dated today or earlier), next to the student names, and can scroll until the last class sits there.</p>
+<p>{{The bars along the bottom|The tabs along the top of the register}} switch between <b>Table</b>, <b>Seating Grid</b> and <b>Settings</b>. <b>Save Attendance</b> is {{in the top screen|on the leather strip at the top|in Command at the top}}. The table opens scrolled to the latest class held (dated today or earlier), next to the student names, and can scroll until the last class sits there.</p>
 <h4>Two views</h4>
 <ul>
 <li><b>Table</b> — one row per student, one column per class session. For each class pick a participation code, an infraction if any, and type a memo.{{| Click the empty line at the top of a cell for the codes, <b>INFRACTION</b> for the infractions, and write on <b>MEMO</b>.}}</li>
-<li><b>Seating Grid</b> — your seating chart, with a card on each desk. Choose the <b>Class</b> and <b>Date</b> {{in Command|on the leather strip}} at the top, then mark each card{{|: click <b>MARK</b> for the code, <b>INFRACTION</b> for an infraction, and write on the <b>MEMO</b> line}}. <b>Mark all present (P)</b> does everyone at once; its <b>▾</b> marks everyone with another code (A, L, E…) or clears them. <b>Export to LMS</b> is there too.</li>
+<li><b>Seating Grid</b> — your seating chart, with a card on each desk. Choose the <b>Class</b> and <b>Date</b> {{in the top screen|on the leather strip at the top|in Command at the top}}, then mark each card{{|: click <b>MARK</b> for the code, <b>INFRACTION</b> for an infraction, and write on the <b>MEMO</b> line}}. <b>Mark all present (P)</b> does everyone at once; its <b>▾</b> marks everyone with another code (A, L, E…) or clears them. <b>Export to LMS</b> is there too.</li>
 </ul>
 <h4>Seating Grid details</h4>
 <ul>
@@ -172,7 +176,7 @@
 <p>Click <b>Save Attendance</b> when you finish (autosave also saves).</p>`);
 
   add("scoring", "Scoring", "Scoring — overview", `
-<p>{{The names at the top left are the parts of Scoring|The colored tabs along the top of the gradebook are its parts}}: <b>Main Scores</b>, then each <b>scoring tool</b> by its name (hover over a name to see its type). <b>Save Scoring</b> is at the top right. Tools collect scores in their own way; Main Scores brings everything together into each student's grade. In Main Scores, the {{bars along the bottom|ribbons at the bottom}} open its pages: <b>Main Scores</b> (the gradebook), <b>Report Card</b> and <b>Settings</b>.</p>
+<p>{{The names in the top screen, under the course's tabs, are the parts of Scoring|The colored tabs along the top of the gradebook are its parts|The names at the top left are the parts of Scoring}}: <b>Main Scores</b>, then each <b>scoring tool</b> by its name (hover over a name to see its type). <b>Save Scoring</b> is at the top right. Tools collect scores in their own way; Main Scores brings everything together into each student's grade. In Main Scores, the {{bars along the bottom|ribbons at the bottom}} open its pages: <b>Main Scores</b> (the gradebook), <b>Report Card</b> and <b>Settings</b>.</p>
 <h4>Set up (Main Scores → Settings)</h4>
 <ol>
 <li><b>Categories</b> — add categories (e.g. Homework, Tests). Each has items; a category's weight is the sum of its items.</li>
@@ -370,7 +374,7 @@
 </ul>`);
 
   add("classmaterial", "Course tabs", "Class Material", `
-<p>What you teach with: lesson plans, slideshows, worksheets, class polls and quiz games. {{The names at the top left|The colored tabs along the top}} are its parts: <b>Today's Lesson · Lesson calendar · Slideshows · Worksheets · Interactives · Quiz Game</b>. (Quizzes that are graded are in <b>Scoring → Quiz Bank</b>.)</p>
+<p>What you teach with: lesson plans, slideshows, worksheets, class polls and quiz games. {{The names in the top screen, under the course's tabs,|The colored tabs along the top|The names at the top left}} are its parts: <b>Today's Lesson · Lesson calendar · Slideshows · Worksheets · Interactives · Quiz Game</b>. (Quizzes that are graded are in <b>Scoring → Quiz Bank</b>.)</p>
 <h4>Plan the lessons</h4>
 <ul>
 <li><b>Today's Lesson</b> — the index lists your lessons (by number and/or date, as in the Lesson calendar), opening on today's, or the next one. Click a lesson to see its plan and everything prepared for it: <b>▶ Present</b> a slideshow, <b>🖨 Print</b> a worksheet, open a poll, show a quiz's QR code or <b>▶ Play</b> a quiz game. <b>Details</b> goes to it in its own section.</li>

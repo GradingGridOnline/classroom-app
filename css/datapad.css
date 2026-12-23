@@ -1,0 +1,124 @@
+/* ===== The "datapad" structure (Tron: Legacy) =====
+   A course page is a set of separate glass screens:
+     - the TOP SCREEN, one screen in up to three decks: the modules (Roster, Seating Chart…), the module's
+       parts and readout, and its command buttons;
+     - below it the INDEX and the INFORMATION, each its own screen, or one wide screen for tables;
+     - then the control screen and the slim strip of page bars, each its own screen.
+   It restyles the markup every theme shares. Module styles are injected while the app runs, which is why these
+   rules use ids and !important. Loaded after tron.css. Colors come from the theme: another theme can use this
+   structure by setting the --gl-* values. */
+html[data-structure="datapad"] {
+  --gl-r: 18px; --gl-gap: 14px;
+  --gl-edge: rgba(126, 232, 255, .42); --gl-rule: rgba(0, 217, 255, .26);
+  /* dark glass: a soft light from the top left, a sheen across the upper part, light pooling at the bottom */
+  --gl-bg:
+    radial-gradient(120% 90px at 18% 0, rgba(190, 246, 255, .17), transparent 72%),
+    linear-gradient(168deg, rgba(150, 236, 255, .11) 0, rgba(80, 200, 230, .045) 130px, transparent 131px),
+    radial-gradient(90% 120px at 70% 100%, rgba(0, 217, 255, .09), transparent 75%),
+    linear-gradient(rgba(10, 38, 50, .86), rgba(4, 18, 26, .9));
+  --gl-lift: 0 14px 30px rgba(0, 0, 0, .5), 0 0 22px rgba(0, 217, 255, .13);
+  --gl-in: inset 0 1px 0 rgba(225, 252, 255, .5), inset 0 0 0 1px rgba(160, 240, 255, .05), inset 0 0 34px rgba(0, 217, 255, .07);
+}
+
+/* ---------- a course's screens float on the page itself, not in a card ---------- */
+html[data-structure="datapad"] main.card:has(#course-detail-section:not([hidden])) { background: none; border: 0; box-shadow: none; padding-top: 6px; clip-path: none; }
+html[data-structure="datapad"] main.card:has(#course-detail-section:not([hidden]))::before,
+html[data-structure="datapad"] main.card:has(#course-detail-section:not([hidden]))::after { display: none; }
+/* the course's name, the way back and the timer share one line */
+html[data-structure="datapad"] main.card:has(#course-detail-section:not([hidden])) hr { display: none; }
+html[data-structure="datapad"] main.card:has(#course-detail-section:not([hidden])) > #ggo-timer-bar { position: relative; z-index: 2; height: 0; margin: 0; top: 20px; pointer-events: none; }
+html[data-structure="datapad"] main.card:has(#course-detail-section:not([hidden])) > #ggo-timer-bar > #ggo-timer-btn { pointer-events: auto; align-self: flex-start; }
+html[data-structure="datapad"] #course-detail-section { position: relative; padding-top: 0; border-top: 0; }
+html[data-structure="datapad"] #back-to-courses-btn { position: absolute; left: 0; top: 8px; z-index: 1; margin: 0; }
+html[data-structure="datapad"] #course-detail-section > .section-header { justify-content: center; margin: 0 0 14px; padding: 0; min-height: 44px; }
+html[data-structure="datapad"] #course-detail-title { margin: 0; text-align: center; }
+html[data-structure="datapad"] #course-link-status:empty { display: none; }
+
+/* ---------- the top screen ---------- */
+/* deck 1: the modules */
+html[data-structure="datapad"] #course-detail-section .main-tab-row { margin: 0; padding: 10px 14px; gap: 6px; border: 1px solid var(--gl-edge); border-bottom: 0; border-radius: var(--gl-r) var(--gl-r) 0 0; animation: none;
+  background: radial-gradient(120% 70px at 18% 0, rgba(190, 246, 255, .22), transparent 74%), linear-gradient(rgba(150, 236, 255, .13), rgba(80, 200, 230, .05) 46%, transparent 47%), linear-gradient(rgba(12, 46, 60, .88), rgba(8, 32, 43, .88));
+  box-shadow: inset 0 1px 0 rgba(225, 252, 255, .6), 0 0 22px rgba(0, 217, 255, .13); }
+html[data-structure="datapad"] #course-detail-section .main-tab-row .tab-btn { margin: 0; padding: 11px 18px; border: 1px solid transparent; border-radius: 11px; color: #a6dbe6; transition: color .2s, background-color .2s, border-color .2s, box-shadow .2s; }
+html[data-structure="datapad"] #course-detail-section .main-tab-row .tab-btn::after { display: none; }
+html[data-structure="datapad"] #course-detail-section .main-tab-row .tab-btn:hover { color: #fff; background: rgba(0, 217, 255, .09); border-color: rgba(126, 232, 255, .3); }
+html[data-structure="datapad"] #course-detail-section .main-tab-row .tab-btn-active,
+html[data-structure="datapad"] #course-detail-section .main-tab-row .tab-btn-active:hover { color: #fff; border-color: rgba(174, 244, 255, .8); text-shadow: 0 0 8px rgba(0, 217, 255, .9);
+  background: linear-gradient(rgba(190, 248, 255, .34), rgba(0, 217, 255, .2) 48%, rgba(0, 170, 210, .14) 50%, rgba(0, 217, 255, .26)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 0 16px rgba(0, 217, 255, .4); }
+/* decks 2 and 3 are the top of the module's own pad, so the pad's old frame goes */
+html[data-structure="datapad"] #course-detail-section .jr-bookwrap.jr-pad { margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
+html[data-structure="datapad"] #course-detail-section .jr-bookwrap.jr-pad::before,
+html[data-structure="datapad"] #course-detail-section .jr-bookwrap.jr-pad::after,
+html[data-structure="datapad"] #course-detail-section :is(.jr-pad-cmd, .jr-pad-ctl, .jr-pad-stack, .jr-pad-screen)::before,
+html[data-structure="datapad"] #course-detail-section :is(.jr-pad-cmd, .jr-pad-ctl, .jr-pad-stack, .jr-pad-screen)::after { display: none !important; }
+html[data-structure="datapad"] #course-detail-section :is(.jr-stage-head, .jr-pad-cmd, #roster-panel > .panel-toolbar) { margin: 0 !important; border: 1px solid var(--gl-edge) !important; border-top: 1px solid var(--gl-rule) !important; border-bottom: 0 !important; border-radius: 0 !important; clip-path: none !important; background: linear-gradient(rgba(8, 32, 43, .88), rgba(5, 23, 32, .9)) !important; box-shadow: none !important; }
+html[data-structure="datapad"] #course-detail-section .jr-stage-head { padding: 9px 20px !important; min-height: 44px; box-sizing: border-box; }
+html[data-structure="datapad"] #course-detail-section .jr-pad-cmd .jr-pad-cmdhead { height: auto !important; min-height: 0; padding: 9px 20px 0 !important; border-bottom: 0 !important; }
+/* "Command" needs no label here: the row goes unless it also carries a message */
+html[data-structure="datapad"] #course-detail-section .jr-pad-cmdhead > span:first-child { display: none !important; }
+html[data-structure="datapad"] #course-detail-section .jr-pad-cmdhead:not(:has(> :nth-child(2):not(:empty))) { display: none !important; }
+html[data-structure="datapad"] #course-detail-section .jr-pad-cmd .pad-toolbar { padding: 14px 20px 13px !important; }
+/* the last deck closes the top screen */
+html[data-structure="datapad"] #course-detail-section :is(.jr-pad-cmd, #roster-panel > .panel-toolbar, .jr-stage-head:not(:has(+ .jr-pad-stack:not(.cm-nocmd) > .jr-pad-cmd))) { margin-bottom: var(--gl-gap) !important; border-bottom: 1px solid var(--gl-edge) !important; border-radius: 0 0 var(--gl-r) var(--gl-r) !important;
+  background: radial-gradient(80% 90px at 70% 100%, rgba(0, 217, 255, .1), transparent 75%), linear-gradient(rgba(5, 23, 32, .9), rgba(4, 18, 26, .92)) !important; box-shadow: 0 14px 30px rgba(0, 0, 0, .5), 0 8px 22px rgba(0, 217, 255, .1) !important; }
+html[data-structure="datapad"] #classmaterial-panel .jr-stage-head:has(+ .jr-pad-stack.jr-pad-alt-on) { margin-bottom: var(--gl-gap) !important; border-bottom: 1px solid var(--gl-edge) !important; border-radius: 0 0 var(--gl-r) var(--gl-r) !important; }
+html[data-structure="datapad"] #roster-panel > .panel-toolbar::before, html[data-structure="datapad"] #roster-panel > .panel-toolbar::after { display: none !important; }
+/* the module's parts: larger and easier to read than the old readout line */
+html[data-structure="datapad"] #course-detail-section :is(.cm-sel, .sg-sel) { padding: 5px 13px !important; border: 1px solid transparent !important; border-radius: 9px; font-size: .68rem !important; color: #a6dbe6 !important; opacity: 1 !important; }
+html[data-structure="datapad"] #course-detail-section :is(.cm-sel, .sg-sel):hover { color: #fff !important; background: rgba(0, 217, 255, .09); }
+html[data-structure="datapad"] #course-detail-section :is(.cm-sel, .sg-sel).on { color: #fff !important; border-color: rgba(126, 232, 255, .55) !important; background: linear-gradient(rgba(160, 242, 255, .2), rgba(0, 217, 255, .1)); }
+
+/* ---------- the screens ---------- */
+html[data-structure="datapad"] #course-detail-section .jr-pad-screen:has(> .jr-pad-list) { gap: var(--gl-gap); border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; overflow: visible !important; }
+html[data-structure="datapad"] #course-detail-section :is(.jr-pad-screen:has(> .jr-pad-list) > :is(.jr-pad-list, .jr-pad-detail), .jr-pad-screen:not(:has(> .jr-pad-list)), .jr-pad-stack > .jr-pad-ctl) { border: 1px solid var(--gl-edge) !important; border-radius: var(--gl-r) !important; background: var(--gl-bg) !important; box-shadow: var(--gl-in), var(--gl-lift) !important; overflow: clip !important; }
+html[data-structure="datapad"] #course-detail-section .jr-pad-stack > .jr-pad-ctl { margin: var(--gl-gap) 0 0 !important; }
+html[data-structure="datapad"] #course-detail-section .jr-pad-screen > :is(.jr-pad-list, .jr-pad-detail) { min-width: 0; }
+html[data-structure="datapad"] #course-detail-section :is(.jr-pad-listhead, .jr-pad-dethead) { min-height: 40px; padding-left: 18px; padding-right: 14px; }
+html[data-structure="datapad"] #classmaterial-panel .jr-pad-screen > .jr-pad-detail { min-height: 340px; }
+/* a scoring tool's own pad sits inside Scoring's: only the inner one has screens */
+html[data-structure="datapad"] #scoring-panel .sg-host.sg-bare > .sg-pad > .jr-pad-stack > .sg-screen,
+html[data-structure="datapad"] #scoring-panel .sg-host.sg-bare > .sg-pad > .jr-pad-stack > .sg-screen > .jr-pad-detail { border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; overflow: visible !important; }
+/* a page that covers the others (Stats, Settings…) starts under the top screen, whose buttons stay in reach */
+html[data-structure="datapad"] #course-detail-section .jr-pad-stack:has(> .jr-pad-alt):not(#classmaterial-panel *) { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; }
+html[data-structure="datapad"] #course-detail-section .jr-pad-stack:has(> .jr-pad-alt):not(#classmaterial-panel *) > .jr-pad-cmd { grid-row: 1; visibility: visible !important; }
+html[data-structure="datapad"] #course-detail-section .jr-pad-stack:has(> .jr-pad-alt):not(#classmaterial-panel *) > .jr-pad-screen:not(.jr-pad-alt) { grid-area: 2 / 1; }
+html[data-structure="datapad"] #course-detail-section .jr-pad-stack:has(> .jr-pad-alt):not(#classmaterial-panel *) > .jr-pad-ctl { grid-area: 3 / 1; }
+html[data-structure="datapad"] #course-detail-section .jr-pad-stack:not(#classmaterial-panel *) > .jr-pad-alt { grid-area: 2 / 1 / 4 / 2; position: relative !important; inset: auto !important; height: 0 !important; min-height: 100% !important; }
+
+/* ---------- the page bars: a slim screen of their own ---------- */
+html[data-structure="datapad"] #course-detail-section .jr-stage-foot { margin: var(--gl-gap) 0 6px !important; padding: 8px 20px !important; border: 1px solid var(--gl-edge); border-radius: var(--gl-r); background: var(--gl-bg); box-shadow: var(--gl-in), var(--gl-lift); }
+html[data-structure="datapad"] #course-detail-section .jr-stage-foot .jr-pad-bar { gap: 4px; padding: 2px 6px !important; font-size: .62rem !important; letter-spacing: .16em; color: #a6dbe6 !important; }
+html[data-structure="datapad"] #course-detail-section .jr-stage-foot .jr-pad-bar span { font-size: inherit !important; color: inherit !important; }
+html[data-structure="datapad"] #course-detail-section .jr-stage-foot .jr-pad-bar i { width: 100%; min-width: 46px; border-radius: 3px; background: rgba(0, 217, 255, .25) !important; }
+html[data-structure="datapad"] #course-detail-section .jr-stage-foot .jr-pad-bar.on i { background: #00d9ff !important; box-shadow: 0 0 10px rgba(0, 217, 255, .8); }
+html[data-structure="datapad"] #course-detail-section .jr-stage-foot .jr-pad-bar:is(.on, :hover) { color: #fff !important; }
+
+/* ---------- pages without a pad ---------- */
+/* the Courses page: one screen */
+html[data-structure="datapad"] main.card:not(:has(#course-detail-section:not([hidden]))) { border: 1px solid var(--gl-edge); border-radius: var(--gl-r); background: var(--gl-bg); box-shadow: var(--gl-in), var(--gl-lift); clip-path: none; }
+html[data-structure="datapad"] main.card::before, html[data-structure="datapad"] main.card::after { display: none; }
+html[data-structure="datapad"] #roster-panel .roster-table { border-collapse: separate; border-spacing: 0; border: 1px solid var(--gl-edge) !important; border-radius: var(--gl-r); overflow: clip; background: var(--gl-bg); box-shadow: var(--gl-in), var(--gl-lift); }
+html[data-structure="datapad"] #course-detail-section .attendance-settings:not(.jr-pad-screen *), html[data-structure="datapad"] #scoring-panel .sg-bare .sg-screen > .jr-pad-detail .attendance-settings:not(.sg-bare .jr-pad .jr-pad *) { margin-top: var(--gl-gap); border: 1px solid var(--gl-edge) !important; border-radius: var(--gl-r) !important; clip-path: none; background: var(--gl-bg) !important; box-shadow: var(--gl-in), var(--gl-lift) !important; overflow: clip; }
+html[data-structure="datapad"] #course-detail-section .attendance-settings::before, html[data-structure="datapad"] #course-detail-section .attendance-settings::after { display: none !important; }
+/* settings that fill a screen need no second frame inside it */
+html[data-structure="datapad"] :is(#attendance-panel, #seating-panel) .jr-pad-screen .attendance-settings, html[data-structure="datapad"] #scoring-panel .sg-host:not(.sg-bare) .jr-pad-screen .attendance-settings { margin: 0; border: 0 !important; background: none !important; box-shadow: none !important; }
+
+@media (max-width: 760px) {
+  html[data-structure="datapad"] { --gl-r: 14px; --gl-gap: 10px; }
+  html[data-structure="datapad"] #course-detail-section .main-tab-row .tab-btn { padding: 9px 12px; }
+  html[data-structure="datapad"] #back-to-courses-btn { position: static; }
+  html[data-structure="datapad"] #course-detail-section > .section-header { justify-content: flex-start; }
+}
+
+/* less empty space above and below the screens, so they can be taller */
+html[data-structure="datapad"] body:has(#course-detail-section:not([hidden])) .header { margin-bottom: 10px; }
+html[data-structure="datapad"] body:has(#course-detail-section:not([hidden])) main.card { padding-bottom: 0; padding-top: 0; }
+html[data-structure="datapad"] body:has(#course-detail-section:not([hidden])) .wrap { padding-bottom: 18px; }
+html[data-structure="datapad"] #course-detail-section { margin-top: 12px; }
+
+/* a phone: the index above the information */
+@media (max-width: 620px) {
+  html[data-structure="datapad"] #course-detail-section .jr-pad-screen:has(> .jr-pad-list) { grid-template-columns: minmax(0, 1fr) !important; height: auto !important; }
+  html[data-structure="datapad"] #course-detail-section .jr-pad-screen > .jr-pad-list { max-height: 320px !important; }
+  html[data-structure="datapad"] #course-detail-section .jr-pad-screen:has(> .jr-pad-list) > .jr-pad-detail { position: static; min-height: 300px; }
+}
