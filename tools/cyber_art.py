@@ -1,123 +1,116 @@
-"""Draws the Cyberpunk theme's surfaces: bright plating that has seen better days. Everything is built as a height map
-and lit from the upper left, so seams, bolts and chips have real edges. No place, no pictures, no writing.
-  img/cyber-hull.webp   the page background (plates, vents, open bays with bare struts and cables, light in the seams)
-  img/cyber-rail.webp   the bare frame at the left and right edge of the window
-  img/cyber-wear.webp   a see-through tile of scuffs and stains laid over the app's own plates
+"""Draws the Cyberpunk theme's surfaces: raw, weathered concrete with neon tubes and circuit lines set into it, a wet floor
+and mist. Everything is a height map lit softly from the upper left; the tubes really light the concrete around them.
+  img/cyber-wall.webp    the page background
+  img/cyber-slab.webp    a tile of pale concrete (lists and reading sheets)
+  img/cyber-plate.webp   a pale slab with two cut corners (stretched with border-image)
+  img/cyber-tab*.webp, img/cyber-btn*.webp   the same in small: off, cyan, pink
 Run from the repo root: python3 tools/cyber_art.py [seed]     (numpy, opencv, Pillow)"""
 import cv2, numpy as np, sys
 from PIL import Image
-SEED = int(sys.argv[1]) if len(sys.argv) > 1 else 11
-CYAN, HOT = np.array((0, .86, .95), np.float32), np.array((1, .36, .10), np.float32)
-def noise(R, h, w, cell, octs=5):
-    o = np.zeros((h, w), np.float32); a = t = 1.; t = 0
-    for i in range(octs):
-        o += a*cv2.resize(R.random((int(h/cell*2**i)+3, int(w/cell*2**i)+3)).astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC); t += a; a *= .55
+SEED = int(sys.argv[1]) if len(sys.argv) > 1 else 5
+CYAN, PINK, CORAL = np.array((.05, .88, .92), np.float32), np.array((1., .13, .50), np.float32), np.array((1., .27, .16), np.float32)
+def noise(R, h, w, cell, octs=5, sx=1.):
+    o = np.zeros((h, w), np.float32); a, t = 1., 0.
+    for i in range(octs): o += a*cv2.resize(R.random((int(h/cell*2**i)+3, int(w/(cell*sx)*2**i)+3)).astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC); t += a; a *= .56
     return o/t
-class Sheet:
-    def __init__(s, w, h, seed):
-        s.w, s.h, s.R = w, h, np.random.default_rng(seed); s.z = np.zeros((h, w), np.float32); s.a = np.full((h, w), .30, np.float32); s.e = np.zeros((h, w, 3), np.float32); s.paint = np.zeros((h, w), np.float32); s.drip = np.zeros((h, w), np.float32)
-    def poly(s, p, z, a, paint=1.):
-        p = [np.int32(np.array(p)*16)]
-        for m, v in ((s.z, z), (s.a, a), (s.paint, paint)):
-            if v is not None: cv2.fillPoly(m, p, float(v), cv2.LINE_AA if m is not s.z else cv2.LINE_8, 4)
-    def plate(s, x, y, w, h, c, z, a, paint=1.):
-        c = [c]*4 if np.isscalar(c) else c
-        s.poly([(x+c[0], y), (x+w-c[1], y), (x+w, y+c[1]), (x+w, y+h-c[2]), (x+w-c[2], y+h), (x+c[3], y+h), (x, y+h-c[3]), (x, y+c[0])], z, a, paint)
-    def bolt(s, x, y, r=6):
-        x, y = int(x), int(y); cv2.circle(s.z, (x, y), r+3, float(s.z[min(y, s.h-1), min(x, s.w-1)]-5), -1); cv2.circle(s.a, (x, y), r+3, .42, -1, cv2.LINE_AA); cv2.circle(s.z, (x, y), r, float(s.z[min(y, s.h-1), min(x, s.w-1)]+9), -1); cv2.circle(s.a, (x, y), r, .66, -1, cv2.LINE_AA); cv2.circle(s.paint, (x, y), r+2, 0., -1)
-        t = s.R.uniform(0, 3.1); d = np.array((np.cos(t), np.sin(t)))*r*.7; cv2.line(s.a, tuple(np.int32((x, y)-d).tolist()), tuple(np.int32((x, y)+d).tolist()), .2, 2, cv2.LINE_AA); cv2.circle(s.drip, (x, y+r), 4, 1., -1)
-    def strut(s, p, q, w, z=6, a=.62):
-        for ww, zz, aa in ((w, z, a), (w*.42, z-4, a*.72)): cv2.line(s.z, tuple(map(int, p)), tuple(map(int, q)), float(zz), int(ww)); cv2.line(s.a, tuple(map(int, p)), tuple(map(int, q)), float(aa), int(ww), cv2.LINE_AA)
-    def cable(s, pts, w, a, z=8):
-        pts = np.array(pts, np.float64); t = np.linspace(0, 1, 60); k = np.linspace(0, 1, len(pts)); f = np.polyfit(k, pts, min(3, len(pts)-1)); c = np.stack([np.polyval(f[:, i], t) for i in (0, 1)], 1); q = [np.int32(c*16)]
-        for ww, zz in ((w, z), (w*.6, z+4), (max(1, w*.25), z+6)): cv2.polylines(s.z, q, False, float(zz), int(ww), cv2.LINE_8, 4)
-        cv2.polylines(s.a, q, False, float(a), int(w), cv2.LINE_AA, 4)
-    def light(s, pts, col, w=5):
-        q = [np.int32(np.array(pts)*16)]; m = np.zeros((s.h, s.w), np.float32); cv2.polylines(m, q, False, 1., w, cv2.LINE_AA, 4); s.e += m[..., None]*col*1.0; cv2.polylines(s.a, q, False, 1., max(2, w-2), cv2.LINE_AA, 4); s.e += (cv2.erode(m, np.ones((3, 3)))*.75)[..., None]
-    def finish(s, wear=1.):
-        R, h, w = s.R, s.h, s.w; z = cv2.GaussianBlur(s.z, (0, 0), 1.1) + noise(R, h, w, 90)*2.2 + noise(R, h, w, 7, 2)*.5
-        gx, gy = cv2.Sobel(z, cv2.CV_32F, 1, 0, ksize=3)/8, cv2.Sobel(z, cv2.CV_32F, 0, 1, ksize=3)/8
-        edge = np.clip(cv2.GaussianBlur(np.hypot(*(cv2.Sobel(s.z, cv2.CV_32F, *d, ksize=3) for d in ((1, 0), (0, 1)))), (0, 0), 5)/9, 0, 1)
-        n1, n2 = noise(R, h, w, 60, 6), noise(R, h, w, 320, 5)
-        chip = np.clip((n1 + edge*.17*wear + (n2-.5)*.35 - .715)*26, 0, 1)*s.paint; rim = np.clip(cv2.GaussianBlur(chip, (0, 0), 5)*1.6, 0, 1)-chip
-        a = s.a*(1+(n2-.5)*.22+(n1-.5)*.12); a = a*(1-chip)+(.40+.16*(n1-.5))*chip
-        scr = np.zeros((h, w), np.float32)
-        for _ in range(int(w*h/9000*wear)):
-            x, y, t, l = R.uniform(0, w), R.uniform(0, h), R.normal(.5, .5), R.exponential(50)+8; cv2.line(scr, (int(x), int(y)), (int(x+l*np.cos(t)), int(y+l*np.sin(t))), float(R.choice((-1, 1), p=(.6, .4))*R.uniform(.2, 1)), 1, cv2.LINE_AA)
-        a += scr*.13*s.paint
-        src = s.drip+chip*.10*(R.random((h, w)) > .5); st = np.zeros_like(src); acc = np.zeros(w, np.float32)
-        for y in range(h): acc = acc*.988+src[y]; st[y] = acc
-        st = np.clip(cv2.GaussianBlur(st, (0, 0), sigmaX=1.6, sigmaY=4)*.35, 0, 1)*np.clip(noise(R, h, w, 40, 3)*2.2-.6, 0, 1)*s.paint
-        soot = np.clip((n2-.52)*3.2, 0, 1)*np.clip(n1*1.6-.4, 0, 1)*s.paint
-        c = np.repeat(a[..., None], 3, 2)*np.array((.975, .995, 1.0), np.float32)
-        for m, col, k in ((st, (.50, .36, .25), .60), (rim, (.62, .45, .32), .34), (soot, (.42, .43, .42), .38)): c = c*(1-(m*k)[..., None])+np.array(col, np.float32)*(m*k)[..., None]
-        L = np.clip((-gx*-.55*-1 - gy*-.75*-1)*-1, -1, 1); nz = 1/np.sqrt(1+gx*gx+gy*gy); lam = np.clip((.86-(.55*gx+.75*gy)*-1*-1*.55)*nz+.14, .15, 1.5)
-        ao = np.clip(1-np.clip(cv2.GaussianBlur(s.z, (0, 0), 14)-s.z, 0, 30)/30*.75, 0, 1)
-        sh = np.clip(1-np.clip(cv2.warpAffine(cv2.GaussianBlur(s.z, (0, 0), 3), np.float32([[1, 0, 7], [0, 1, 10]]), (w, h))-s.z-4, 0, 16)/16*.45, 0, 1)
-        img = c*(lam*ao*sh)[..., None]
+def G(m, s, sy=0): return cv2.GaussianBlur(m, (0, 0), sigmaX=s, sigmaY=sy)
+def Q(p): return [np.int32(np.array(p, np.float64)*16)]
+class Concrete:
+    def __init__(s, w, h, seed, tone=.46, k=1.):
+        s.w, s.h, s.k, s.tone, s.R = w, h, k, tone, np.random.default_rng(seed); z = lambda: np.zeros((h, w), np.float32); s.z, s.mul, s.run, s.e, s.edge = z(), np.ones((h, w), np.float32), z(), np.zeros((h, w, 3), np.float32), z(); s.core = z(); s.gloss = z()
+    def m(s, p, w=0, closed=False):
+        t = np.zeros((s.h, s.w), np.float32)
+        if w: cv2.polylines(t, Q(p), closed, 1., max(1, int(w)), cv2.LINE_AA, 4)
+        else: cv2.fillPoly(t, Q(p), 1., cv2.LINE_AA, 4)
+        return t
+    def block(s, p, dz, shade=1.): m = s.m(p); s.z += dz*m; s.mul *= 1+(shade-1)*m; s.edge = np.maximum(s.edge, s.m(p, 3, True)); [cv2.line(s.run, (int(a[0]), int(a[1])), (int(b[0]), int(b[1])), 1., 3) for a, b in zip(p, p[1:]+p[:1]) if abs(b[0]-a[0]) > abs(b[1]-a[1])]
+    def seam(s, p, w=3): t = s.m(p, w); s.z -= 4*t; s.mul *= 1-.45*t; s.edge = np.maximum(s.edge, t*.6); [cv2.line(s.run, (int(a[0]), int(a[1])), (int(b[0]), int(b[1])), .8, 2) for a, b in zip(p, p[1:]) if abs(b[1]-a[1]) < 3]
+    def tie(s, x, y, r=9): cv2.circle(s.z, (int(x), int(y)), r, float(s.z[int(y), int(x)]-9), -1); cv2.circle(s.mul, (int(x), int(y)), r, .5, -1, cv2.LINE_AA); cv2.circle(s.run, (int(x), int(y)+r), 3, 1., -1)
+    def tube(s, p, c, w=12, bed=2.6, closed=False): # a neon tube lying in a channel cut into the concrete
+        b = s.m(p, w*bed, closed); s.z += (np.minimum(s.z, s.z-15)-s.z)*(b > .5); s.mul *= 1-.55*b; s.edge = np.maximum(s.edge, np.clip(s.m(p, w*bed+4, closed)-b, 0, 1)); t = s.m(p, w, closed); s.e += t[..., None]*c; s.core += s.m(p, max(1, w*.55), closed); s.mul = s.mul*(1-t)+t
+    def cable(s, p, w=7): # a slack black cable, with its shadow
+        q = np.array(p, np.float64); t = np.linspace(0, 1, 50); k = np.linspace(0, 1, len(q)); f = [np.polyfit(k, q[:, i], len(q)-1) for i in (0, 1)]; c = np.stack([np.polyval(g, t) for g in f], 1); m = s.m(c, w); s.z = np.maximum(s.z, (s.z.max()*.55+10)*(m > .5)) if False else s.z+16*m; s.mul = s.mul*(1-m)+.20*m
+    def gear(s, x, y, w, h, n, dz=9): # service panels bolted on: plates of different heights, vents, a few small lamps
+        R = s.R
+        for _ in range(n):
+            a, b = R.uniform(22, 78), R.uniform(18, 92); u, v = x+R.uniform(0, max(1, w-a)), y+R.uniform(0, max(1, h-b)); c = min(a, b)*.18; s.block([(u+c, v), (u+a, v), (u+a, v+b-c), (u+a-c, v+b), (u, v+b), (u, v+c)], float(R.uniform(3, dz)), float(R.uniform(.62, 1.05)))
+            if a > 38 and b > 40 and R.random() < .5:
+                for i in range(int((b-18)//8)): g = s.m([(u+9, v+10+i*8), (u+a-9, v+10+i*8)], 3); s.z -= 5*g; s.mul *= 1-.55*g
+        for _ in range(max(1, n//7)): u, v = x+R.uniform(6, w-22), y+R.uniform(6, h-14); c = (CYAN, CYAN, CORAL)[int(R.integers(0, 3))]; t = s.m([(u, v), (u+13, v), (u+13, v+5), (u, v+5)]); s.e += t[..., None]*c*.9; s.core += t*.35
+    def column(s, side, c): # one of the two bare columns at the edges of the window, with a pair of long tubes
+        W = s.w; X = (lambda x: x) if side < 0 else (lambda x: W-x); P = lambda q: [(X(x), y) for x, y in q]; box = lambda x, y, w, h: (x if side < 0 else W-x-w, y, w, h)
+        m = s.m(P([(-20, -20), (262, -20), (262, 930), (330, 1000), (330, 1300), (-20, 1300)])); s.z *= 1-m; s.mul = s.mul*(1-m)+m; s.run *= 1-m; s.edge *= 1-m # it stands in front of the wall
+        s.block(P([(-20, -20), (262, -20), (262, 930), (330, 1000), (330, 1300), (-20, 1300)]), 40, 1.10); s.block(P([(-20, 250), (118, 250), (134, 266), (134, 900), (118, 916), (-20, 916)]), 12, .92); s.block(P([(-20, 1090), (356, 1090), (372, 1106), (372, 1300), (-20, 1300)]), 18, .95)
+        s.gear(*box(0, 20, 235, 215), 15); s.gear(*box(0, 270, 112, 620), 20); s.gear(*box(0, 1110, 340, 140), 18); s.gear(*box(222, 300, 34, 580), 8, 6)
+        s.block(P([(146, 300), (214, 300), (214, 905), (146, 905)]), -20, .55)
+        for x in (165, 195): s.tube(P([(x, 330), (x, 876)]), c, 9, 1.8)
+        for y in range(350, 880, 62): m = s.m(P([(150, y), (210, y)]), 5); s.z += 14*m; s.mul = s.mul*(1-m)+.5*m; s.e *= (1-m)[..., None]; s.core *= 1-m
+        s.tube(P([(78, 962), (190, 962), (262, 1034), (262, 1076)]), CYAN, 12)
+    def traces(s, runs, c, w=4, lit=1.): # circuit lines: thin tubes with round ends
+        for p in runs:
+            g = s.m(p, w+5); s.z -= 3*g; s.mul *= 1-.35*g; t = s.m(p, w)
+            for q in (p[0], p[-1]): cv2.circle(t, (int(q[0]*16), int(q[1]*16)), int(w*1.35*16), 1., -1, cv2.LINE_AA, 4)
+            s.e += t[..., None]*c*lit*.9; s.core += s.m(p, max(1, w*.4))*lit*.8
+            if lit < .3: s.mul = s.mul*(1-t)+1.75*t
+    def finish(s, amb=.50, sun=.72, wet=.25, stain=1., glow=1.):
+        R, h, w, k = s.R, s.h, s.w, s.k; big, mid, fin, grit = noise(R, h, w, 520*k, 5), noise(R, h, w, 120*k, 6), noise(R, h, w, 16*k, 4), R.random((h, w)).astype(np.float32)
+        clus = np.clip((noise(R, h, w, 300*k, 4)-.44)*3.2, 0, 1); pit = np.clip((noise(R, h, w, 5*k, 2)+clus*.09-.895)*14, 0, 1)*.8; hole = np.clip((noise(R, h, w, 12*k, 2)+clus*.07-.925)*16, 0, 1); near = np.clip(G(s.edge, 4*k)*3, 0, 1)
+        chip = np.clip((noise(R, h, w, 20*k, 5)+near*.24-.71)*14, 0, 1)*near
+        z = G(s.z, .9*k)+big*10*k+mid*2.6*k+fin*.75*k+G(grit, .9)*.55-pit*1.1*k-hole*2.6*k-chip*2.4*k
+        acc = np.zeros(w, np.float32); run = np.zeros((h, w), np.float32); src = s.run*(noise(R, h, w, 12*k, 2) > .52); f = 1-.0065/k
+        for y in range(h): acc = acc*f+src[y]; run[y] = acc
+        run = np.clip(G(run, 1.6*k, 5*k)*.40, 0, 1)*np.clip(noise(R, h, w, 110*k, 4, .22)*2.3-.62, 0, 1); damp = np.clip((big*.6+mid*.4-.50)*3.4, 0, 1); pale = np.clip((noise(R, h, w, 240*k, 6)-.54)*3, 0, 1)
+        a = s.tone*s.mul*(1+(big-.5)*.66+(mid-.5)*.44+(fin-.5)*.22+(noise(R, h, w, 700*k, 3, .3)-.5)*.30+(grit-.5)*.07); a = a*(1-damp*.34*stain)*(1-run*.50*stain)*(1+pale*.13)*(1-pit*.34)*(1-hole*.45)*(1+chip*.10)
+        c = a[..., None]*np.array((.985, 1.0, 1.0), np.float32); gx, gy = cv2.Sobel(z, cv2.CV_32F, 1, 0, ksize=3)/8, cv2.Sobel(z, cv2.CV_32F, 0, 1, ksize=3)/8; nn = 1/np.sqrt(1+gx*gx+gy*gy)
+        l = np.array((-.46, -.66, .70)); l /= np.linalg.norm(l); dif = np.clip((-gx*l[0]-gy*l[1]+l[2])*nn, 0, 1); hv = l+(0, 0, 1); hv /= np.linalg.norm(hv); sp = np.clip((-gx*hv[0]-gy*hv[1]+hv[2])*nn, 0, 1)**26*wet*(.25+damp)
+        occ = 1-np.clip(G(s.z, 10*k)-s.z, 0, 30)/30*.6-np.clip(G(s.z, 40*k)-s.z, 0, 30)/30*.28; shd = np.ones((h, w), np.float32)
+        for d in (5, 10, 17, 26, 37): shd -= np.clip(cv2.warpAffine(G(s.z, 1+d*.2), np.float32([[1, 0, d*.62*k], [0, 1, d*k]]), (w, h), borderMode=cv2.BORDER_REPLICATE)-s.z-d*.7, 0, 8)/8*.135
+        img = c*((amb*occ+sun*dif*1.35*shd))[..., None]+(sp*shd*.5)[..., None]
         if s.e.any():
-            sm = cv2.resize(s.e, (w//4, h//4), interpolation=cv2.INTER_AREA); g = sum(cv2.GaussianBlur(sm, (0, 0), q)*k for q, k in ((2, .9), (6, 1.5), (18, 2.2), (45, 2.4))); g = cv2.resize(g, (w, h)); ex = np.clip(g, 0, .85); img = img*(1-ex.max(2, keepdims=True)*.55)+ex*(.25+.75*c)*.95+s.e
-        return np.clip(img, 0, 1)
-def chamfers(R, m): return [float(R.choice((0, 0, m*.12, m*.2))) if m*.2 < 70 else float(R.choice((0, 26, 44))) for _ in range(4)]
-def bay(s, x, y, w, h, col): # an opening: bare struts, cables, a light
-    s.plate(x, y, w, h, 22, -14, .17, 0.); n = max(1, round(w/max(h, 1))) if w > h else max(1, round(h/max(w, 1)))
-    for i in range(n):
-        if w > h: a, b = x+w*i/n, x+w*(i+1)/n; s.strut((a, y+h), ((a+b)/2, y), 15, -2); s.strut(((a+b)/2, y), (b, y+h), 15, -2)
-        else: a, b = y+h*i/n, y+h*(i+1)/n; s.strut((x, a), (x+w, (a+b)/2), 15, -2); s.strut((x+w, (a+b)/2), (x, b), 15, -2)
-    for k in range(3):
-        f = s.R.uniform(.25, .8)
-        if w > h: s.cable([(x, y+h*f), (x+w*.33, y+h*s.R.uniform(.3, .95)), (x+w*.66, y+h*s.R.uniform(.3, .95)), (x+w, y+h*f)], s.R.choice((8, 11, 15)), s.R.choice((.22, .32, .5)))
-        else: s.cable([(x+w*f, y), (x+w*s.R.uniform(.1, .9), y+h*.33), (x+w*s.R.uniform(.1, .9), y+h*.66), (x+w*f, y+h)], s.R.choice((8, 11, 15)), s.R.choice((.22, .32, .5)))
-    m = 12; s.light([(x+22, y+h-m), (x+w-22, y+h-m)] if w > h else [(x+w-m, y+22), (x+w-m, y+h-22)], col, 6)
-def pattern(s, x, y, w, h, kind, z, a):
-    R = s.R
-    if kind == "vent":
-        n = int((h-60)//20)
-        for i in range(n): s.plate(x+34, y+30+i*20, w-68, 9, 4, z-13, .24, 0.)
-    elif kind == "mesh":
-        r = 13
-        for j in range(int((h-50)//(r*1.8))):
-            for i in range(int((w-60)//(r*2.1))): cx, cy = x+36+i*r*2.1+(j % 2)*r*1.05, y+32+j*r*1.8; s.poly([(cx+r*.8*np.cos(t), cy+r*.8*np.sin(t)) for t in np.arange(6)*np.pi/3+np.pi/6], z-8, a*.62, .4)
-    elif kind == "traces":
-        for i in range(int(R.integers(4, 7))):
-            yy = y+h*.2+i*15; xx = x+w*R.uniform(.45, .7); d = R.choice((-1, 1))*min(60, h*.25); p = [(x+20, yy), (xx, yy), (xx+abs(d), yy+d), (min(xx+abs(d)+w*.2, x+w-24), yy+d)]; q = [np.int32(np.array(p)*16)]; cv2.polylines(s.z, q, False, float(z-5), 4, cv2.LINE_8, 4); cv2.polylines(s.a, q, False, a*.66, 3, cv2.LINE_AA, 4); cv2.circle(s.a, tuple(map(int, p[-1])), 6, a*.5, -1, cv2.LINE_AA)
-    elif kind == "inset": s.plate(x+30, y+30, w-60, h-60, 24, z-6, a*.93)
-    elif kind == "step": k = min(w, h)*.24; s.poly([(x+w*.12, y+h*.2), (x+w*.12+k, y+h*.2), (x+w*.12+k*2, y+h*.2+k), (x+w*.12+k*3, y+h*.2+k), (x+w*.12+k*3.6, y+h*.2+k*1.6), (x+w*.12+k*3.6, y+h*.2+k*2.4), (x+w*.12+k*2.4, y+h*.2+k*2.4), (x+w*.12, y+h*.2+k*.5)], z-3, a*.80)
-def hull(w=2400, h=1500):
-    s = Sheet(w, h, SEED); R = s.R; boxes = []
-    def split(x, y, bw, bh, d):
-        if d == 0 or (bw < 330 and bh < 260) or (d < 3 and R.random() < .18): boxes.append((x, y, bw, bh)); return
-        f = float(R.choice((.34, .42, .5, .6, .66)))
-        if bw > bh*1.25: split(x, y, bw*f, bh, d-1); split(x+bw*f, y, bw*(1-f), bh, d-1)
-        else: split(x, y, bw, bh*f, d-1); split(x, y+bh*f, bw, bh*(1-f), d-1)
-    split(-20, -20, w+40, h+40, 6)
-    for x, y, bw, bh in boxes:
-        g = 5; x, y, bw, bh = x+g, y+g, bw-2*g, bh-2*g; z, a = float(R.uniform(2, 13)), float(R.uniform(.80, .93)); mid = abs(x+bw/2-w/2) < w*.2 and y < 330
-        if not mid and max(bw, bh)/min(bw, bh) > 1.5 and min(bw, bh) > 110 and R.random() < .42: s.plate(x, y, bw, bh, 26, z, a); bay(s, x+22, y+22, bw-44, bh-44, CYAN if R.random() < .7 else HOT); 
-        else:
-            s.plate(x, y, bw, bh, chamfers(R, min(bw, bh)), z, a)
-            if min(bw, bh) > 120: pattern(s, x, y, bw, bh, str(R.choice(("inset", "none") if mid else ("vent", "mesh", "traces", "inset", "step", "none", "none"))), z, a)
-        if min(bw, bh) > 90:
-            for bx, by in ((x+17, y+17), (x+bw-17, y+17), (x+17, y+bh-17), (x+bw-17, y+bh-17)):
-                if 8 < bx < w-8 and 8 < by < h-8 and R.random() < .8: s.bolt(bx, by)
-    return s.finish()
-def rail(w=300, h=1500): # left edge of the window; mirrored for the right
-    s = Sheet(w, h, SEED+3); s.plate(0, 0, w, h, 0, -14, .20, 0.)
-    for y in range(-40, h, 170): s.strut((26, y), (150, y+85), 20, 0, .70); s.strut((150, y+85), (26, y+170), 20, 0, .70)
-    for x, a in ((196, .30), (218, .52), (236, .26)): s.cable([(x, -20), (x+R0(s, 14), h*.35), (x+R0(s, 14), h*.7), (x, h+20)], 15, a, 2)
-    s.plate(-10, -10, 34, h+20, 0, 10, .86); s.plate(148, -10, 30, h+20, 0, 10, .86); s.plate(258, -10, 60, h+20, 0, 14, .90)
-    for y in range(45, h, 170): s.bolt(163, y+85, 7); s.bolt(12, y, 6); s.plate(186, y-14, 66, 26, 7, 12, .74); s.bolt(194, y-1, 3)
-    for y0, y1, c in ((90, 610, CYAN), (690, 900, HOT), (980, 1410, CYAN)): s.plate(38, y0-26, 20, y1-y0+52, 6, 4, .30, 0.); s.light([(48, y0), (48, y1)], c, 7)
-    im = s.finish(1.2); k = 34; sh = np.tile(np.linspace(.55, 0, k, dtype=np.float32)**1.5*1.3, (h, 1)) # the shadow it throws on the hull
-    return np.hstack([np.dstack([im, np.ones((h, w), np.float32)]), np.dstack([np.zeros((h, k, 3), np.float32), sh])])
-def R0(s, k): return float(s.R.uniform(-k, k))
-def wear(n=900): # tileable, dark and light marks with alpha
-    R = np.random.default_rng(SEED+9)
-    def tile(a): # cross-fade with a half-shifted copy, one direction at a time
-        k = n//2; t = np.arange(n)/n; m = np.clip(np.minimum(t, 1-t)*5, 0, 1).astype(np.float32); a = a*m+np.roll(a, k, 1)*(1-m); return a*m[:, None]+np.roll(a, k, 0)*(1-m[:, None])
-    n1, n2 = tile(noise(R, n, n, 50, 6)), tile(noise(R, n, n, 260, 5)); a = np.clip((n2-.53)*1.6, 0, 1)*np.clip(n1*1.7-.5, 0, 1)*.30; chips = np.clip((n1+(n2-.5)*.5-.765)*30, 0, 1)*.50; s = np.zeros((n, n), np.float32)
-    for _ in range(150):
-        x, y, t, l = R.uniform(0, n), R.uniform(0, n), R.normal(.5, .6), R.exponential(46)+6; cv2.line(s, (int(x), int(y)), (int(x+l*np.cos(t)), int(y+l*np.sin(t))), float(R.uniform(.05, .28)), 1, cv2.LINE_AA)
-    a = np.clip(np.maximum(np.maximum(a, chips), s), 0, 1); col = np.array((.30, .28, .26), np.float32); return np.dstack([np.broadcast_to(col, (n, n, 3)), a])
+            q = 4 if w > 600 else 1; sm = cv2.resize(s.e, (w//q, h//q), interpolation=cv2.INTER_AREA); K = k/q; far = sum(cv2.resize(G(sm, r*K), (w, h))*v for r, v in ((16, .9), (48, 1.5), (130, 2.3), (300, 2.2)))*glow; hot = cv2.resize(G(sm, 7*K), (w, h)); side = .55+.75*np.clip(nn*(1-.3*np.hypot(gx, gy)), 0, 1)
+            img = img*(1-np.clip(far.max(2)*.22, 0, .3))[..., None]+far*(c+.035)*side[..., None]*2.1*occ[..., None]+hot*.30; t = np.clip(s.e.max(2), 0, 1)[..., None]; img = img*(1-t)+(s.e*.98+.02)*t; img += np.clip(G(s.core, 1.3*k), 0, 1)[..., None]*np.array((.80, .80, .80), np.float32)*t
+        return np.maximum(img, 0)
+def tone(img): return np.where(img > .78, .78+.22*np.tanh((img-.78)/.22), img)
+def circuit(x, y, n, L, d, R, g=15): # a bundle of parallel lines that step up and down together
+    o = []; a = L*.24; b = L*.50; c = L*.72
+    for i in range(n): j = i*g; o.append([(x+R.uniform(0, .10)*L, y+j), (x+a+j*.42*d, y+j), (x+a+40+j*.42*d, y+j+40*d), (x+b-j*.42*d, y+j+40*d), (x+b+40-j*.42*d, y+j), (x+c, y+j), (x+c+26, y+j-26*d), (x+L-R.uniform(0, .16)*L, y+j-26*d)] if i % 3 != 2 else [(x+R.uniform(.02, .2)*L, y+j), (x+a+j*.42*d, y+j), (x+a+40+j*.42*d, y+j+40*d), (x+b*R.uniform(.80, .95)-j*.42*d, y+j+40*d)])
+    return o
+def tree(x, y, s, R, n=11): # an unlit etched circuit
+    o = []
+    for i in range(n): u = (i-(n-1)/2)*13*s; v = R.uniform(70, 230)*s; k = u*R.uniform(1.2, 2.6); o.append([(x+u, y), (x+u, y-v*.4), (x+u+k, y-v*.4-abs(k)), (x+u+k, y-v*.4-abs(k)-R.uniform(20, 90)*s)])
+    return o
+def wall(w=2400, h=1500, floor=1255):
+    s = Concrete(w, h, SEED, .405); R = s.R
+    for y in (330, 700, 1040): s.seam([(0, y), (w, y)])
+    for x, a, b in ((520, 0, 330), (1200, 0, 330), (1880, 0, 330), (400, 330, 700), (1120, 330, 700), (1760, 330, 700), (700, 700, 1040), (1460, 700, 1040), (2060, 700, 1040), (360, 1040, h), (1200, 1040, h), (2000, 1040, h)): s.seam([(x, a), (x, b)]); [s.tie(x+dx, y) for dx in (-60, 60) for y in (a+70, b-70) if 8 < y < h-8]
+    s.block([(620, -20), (1780, -20), (1780, 22), (1690, 112), (710, 112), (620, 22)], -26, .70); s.block([(820, 1060), (1580, 1060), (1660, 1140), (1660, h), (740, h), (740, 1140)], -22, .80)
+    s.column(-1, PINK); s.column(1, CORAL)
+    # neon
+    s.tube([(470, -20), (470, 60), (300, 230), (300, 560), (420, 680), (420, 860)], CYAN); s.tube([(w-470, -20), (w-470, 60), (w-300, 230), (w-300, 560), (w-420, 680), (w-420, 860)], PINK)
+    for q in ([(-10, 60), (190, 150), (420, 120), (640, -12)], [(-10, 120), (160, 236), (380, 170), (560, -12)]): s.cable(q); s.cable([(w-x, y+14) for x, y in q])
+    s.traces(circuit(655, 26, 5, 520, 1, R, 14), CYAN); s.traces([[(w-x, y) for x, y in p] for p in circuit(655, 26, 5, 520, 1, R, 14)], PINK)
+    s.traces(tree(1060, 1040+190, .8, R), CYAN, 3, .22); s.traces(tree(1380, 1040+190, .7, R), CYAN, 3, .22)
+    im = s.finish(.46, .74, .30, 1., .56); im *= (1.10-.20*np.linspace(0, 1, h, dtype=np.float32))[:, None, None]
+    # wet floor: the wall mirrored, rippled, over dark concrete
+    n = h-floor; f = Concrete(w, n, SEED+4, .30); f.seam([(0, 90), (w, 90)], 2); [f.seam([(1200+(x-1200)*.8, 0), (1200+(x-1200)*1.35, n)], 2) for x in (150, 700, 1200, 1700, 2250)]; F = f.finish(.5, .55, .5); src = im[floor-n*2:floor][::-1]; src = cv2.resize(src, (w, n), interpolation=cv2.INTER_AREA); yy, xx = np.mgrid[0:n, 0:w].astype(np.float32); d = yy/n
+    r = noise(f.R, n, w, 60, 4, 3.5)-.5; r2 = noise(f.R, n, w, 12, 3, 4)-.5; src = cv2.remap(src, xx+(r*50+r2*20)*(d+.15), yy+(r*40+r2*26)*(d+.1), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT); src = cv2.blur(src, (3, 13)); wetm = np.clip((noise(f.R, n, w, 260, 5, 2)-.40)*5, .30, 1)[..., None]; im[floor:] = F*(1-wetm*.55)+src*wetm*1.3; im[floor-3:floor+3] *= .55
+    mist = np.clip(noise(R, h, w, 330, 6, 1.6)-.34, 0, 1)*2.3; yy = np.arange(h, dtype=np.float32); band = np.where(yy < floor, np.exp(-((yy-floor)/210)**2), np.exp(-((yy-floor)/60)**2))[:, None]; lum = cv2.resize(G(cv2.resize(im, (w//8, h//8), interpolation=cv2.INTER_AREA), 22), (w, h)); mi = np.clip(mist*band, 0, .8)[..., None]; im = im*(1-mi*.75)+(lum*1.0+.20)*mi*.75
+    return np.clip(tone(im*1.08), 0, 1)
+def slab(n=900):
+    s = Concrete(n, n, SEED+7, .82, 1.3); [s.tie(x, y, 6) for x in (150, 600) for y in (190, 640)]; im = tone(s.finish(.62, .50, .03, .40)); im = im*.55+im.mean()*.45; 
+    for ax in (1, 0): t = np.arange(n)/n; m = np.clip(np.minimum(t, 1-t)*6, 0, 1).astype(np.float32); m = m[None, :, None] if ax else m[:, None, None]; im = im*m+np.roll(im, n//2, ax)*(1-m)
+    return np.clip(im, 0, 1)
+def piece(w, h, cut, m, neon=None, tn=.80, tw=5, seed=0, bright=1., tint=0., calm=.5): # a cut slab at double size on a clear ground, with its shadow or its light around it
+    s = Concrete(w, h, SEED+20+seed, tn, 1.5); e = 2; P = [(m+cut, m), (w-m, m), (w-m, h-m-cut), (w-m-cut, h-m), (m, h-m), (m, m+cut)]
+    body = s.m(P); s.block(P, 9); s.mul[:] = np.where(body > .02, 1, 1)
+    if neon is not None: i = tw*1.35; I = [(m+cut+i*.45, m+i), (w-m-i, m+i), (w-m-i, h-m-cut-i*.45), (w-m-cut-i*.45, h-m-i), (m+i, h-m-i), (m+i, m+cut+i*.45)]; s.tube(I, neon, tw, 2., True)
+    im = s.finish(.60, .52, .03, .42, .16)*bright; mu = im[body > .9].mean(); im = tone(im*(1-calm)+mu*calm*1.06); hi = np.clip(body-cv2.warpAffine(body, np.float32([[1, 0, 2], [0, 1, 2]]), (w, h)), 0, 1)[..., None]; lo = np.clip(body-cv2.warpAffine(body, np.float32([[1, 0, -2], [0, 1, -2]]), (w, h)), 0, 1)[..., None]; im = im*(1-lo*(.42 if calm < .7 else .30))+hi*.20
+    if tint: im = im*(1-tint)+(neon*.45+.55)*tint*np.clip(im.mean(2, keepdims=True)+.35, 0, 1)+0; 
+    if neon is not None: t = np.clip(s.e.max(2), 0, 1)[..., None]; c = np.clip(G(s.core, 1.), 0, 1)[..., None]; im = im*(1-t)+(neon+(1-neon)*c*.85)*t
+    if neon is None: sh = cv2.warpAffine(G(body, m*.38), np.float32([[1, 0, m*.08], [0, 1, m*.24]]), (w, h))*.42; al = body+(1-body)*sh; col = im*body[..., None]/np.maximum(al, 1e-3)[..., None]
+    else: g = np.clip(G(s.m(P, 5, True), m*.36)*2.2, 0, 1)*.80; al = body+(1-body)*g; col = (im*body[..., None]+neon*((1-body)*g)[..., None])/np.maximum(al, 1e-3)[..., None]
+    return np.dstack([col, al])
 def save(im, name, q): Image.fromarray((np.clip(im, 0, 1)*255).astype(np.uint8)).save(f"img/{name}.webp", quality=q, method=6)
-if __name__ == "__main__": save(hull(), "cyber-hull", 72); save(rail(), "cyber-rail", 78); save(wear(), "cyber-wear", 70)
+if __name__ == "__main__":
+    save(wall(), "cyber-wall", 80); save(slab(), "cyber-slab", 70); pl = piece(1500, 300, 40, 20, calm=.58); save(pl, "cyber-plate", 74); save(pl[:-70], "cyber-plate-top", 74); save(pl[70:], "cyber-plate-end", 74)
+    for i, (k, n) in enumerate((("", None), ("-cy", CYAN), ("-pk", PINK))): save(piece(420, 128, 24, 28, n, .80, 6, 3+i, 1., .30 if n is not None else 0, .62), "cyber-tab"+k, 80); save(piece(360, 104, 15, 20, n, .90, 4.4, 8+i, 1., .34 if n is not None else 0, .84), "cyber-btn"+k, 80)
