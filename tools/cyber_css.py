@@ -57,8 +57,8 @@ css = f'''/* ===== Cyberpunk: screens of smoked glass on a concrete wall =====
 
 /* ---------- buttons: small panes of glass; lit ones have a tube around the edge ---------- */
 {T} :is(.btn, .session-present-btn, .jr-pinpill, .btn-ghost, .jr-pad-back, .jr-pad-new):not(#ggo-none):not(#ggo-nil) {{ border: 1px solid transparent !important; border-radius: 0 !important; background: none !important; border-image: var(--cy-btn) 15 fill / 15px / 4px stretch !important; box-shadow: none; color: #f1f6f7 !important; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }}
-{T} :is(#back-to-courses-btn, #ggo-timer-btn, .header .btn):not(#ggo-none):not(#ggo-nil):not(#ggo-off) {{ border-image-source: var(--cy-btn-wall) !important; }} /* these hang on the wall itself */
-{T} :is(#back-to-courses-btn, #ggo-timer-btn, .header .btn):hover:not(#ggo-none):not(#ggo-nil):not(#ggo-off) {{ border-image-source: var(--cy-btn-on) !important; }}
+{T} :is(#back-to-courses-btn, #ggo-timer-btn, .header .btn, #tablet-bar .btn):not(#ggo-none):not(#ggo-nil):not(#ggo-off) {{ border-image-source: var(--cy-btn-wall) !important; }} /* these hang on the wall itself */
+{T} :is(#back-to-courses-btn, #ggo-timer-btn, .header .btn, #tablet-bar .btn):hover:not(#ggo-none):not(#ggo-nil):not(#ggo-off) {{ border-image-source: var(--cy-btn-on) !important; }}
 {T} :is(.jr-pad-back, .jr-pad-new):not(#ggo-none) {{ padding: 4px 11px; }}
 {T} :is(.btn, .btn-ghost, .jr-pad-back, .jr-pad-new):not(:disabled):hover:not(#ggo-none):not(#ggo-nil) {{ border-image-source: var(--cy-btn-over) !important; color: #fff !important; }}
 {T} .btn:is(.cmq-danger, .pad-danger, .pres-ds-del):not(#ggo-none):not(#ggo-nil) {{ color: var(--bad) !important; }}

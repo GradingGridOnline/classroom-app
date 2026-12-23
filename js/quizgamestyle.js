@@ -110,6 +110,9 @@
 .qgs-win { margin:0; background:var(--paper,#f6f5f1); color:var(--ink,#222); font-family:var(--font-body, system-ui, sans-serif); }
 .qgs-ov { position:fixed; inset:0; z-index:20010; background:var(--paper,#f6f5f1); overflow:auto; }
 .qgs { display:flex; flex-direction:column; min-height:100vh; }
+.qgs .cmq-meta-edit { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:8px 12px; margin:4px 0 10px; }
+.qgs .cmq-mf { display:flex; flex-direction:column; gap:2px; font-size:.8rem; color:var(--ink-soft,#777); } .qgs .cmq-mf-notes, .qgs .cmq-meta-foot { grid-column:1 / -1; }
+.qgs .cmq-mf :is(input, select, textarea) { font:inherit; font-size:.9rem; color:var(--ink,#222); }
 .qgs-bar { display:flex; align-items:center; gap:12px; padding:12px 20px; border-bottom:2px solid var(--green,#2f5233); position:sticky; top:0; background:var(--paper,#f6f5f1); z-index:3; }
 .qgs-bar h1 { flex:1; margin:0; font-size:1.25rem; font-family:var(--font-heading, inherit); }
 .qgs-bar .qgs-st { font-size:.85rem; color:var(--ink-soft,#777); }

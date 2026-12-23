@@ -4,6 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>GradingGridOnline</title>
+  <!-- opened from a Home Screen icon, GGO runs without the browser's bars -->
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="img/app-icon-192.png" />
+  <link rel="apple-touch-icon" href="img/app-icon-180.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="GGO" />
   <script>
     // Applied before the stylesheet paints, so there's no flash of the
     // wrong theme on reload. The full theme module (js/theme.js) takes
@@ -16,6 +23,7 @@
         if (savedTheme === "vintage") document.documentElement.setAttribute("data-structure", "desk");
         else if (savedTheme === "tron-legacy") document.documentElement.setAttribute("data-structure", "datapad"); // (js/theme.js sets it for every theme)
       }
+      if (localStorage.getItem("ggo-tablet")) document.documentElement.setAttribute("data-tablet", ""); // js/tablet.js
     } catch (e) {}
   </script>
   <link rel="stylesheet" href="css/style.css?v=0c61e1e6" />
@@ -24,10 +32,11 @@
   <link rel="stylesheet" href="css/vintage.css?v=b7270342" />
   <link rel="stylesheet" href="css/headers.css?v=42c4842d" />
   <link rel="stylesheet" href="css/motion.css?v=0bb46fbe" />
-  <link rel="stylesheet" href="css/cyber.css?v=58008f3d" />
+  <link rel="stylesheet" href="css/cyber.css?v=97f7194a" />
   <link rel="stylesheet" href="css/tron.css?v=cfaa2add" />
   <link rel="stylesheet" href="css/desk.css?v=76fbb02e" />
   <link rel="stylesheet" href="css/datapad.css?v=70d96547" />
+  <link rel="stylesheet" href="css/tablet.css?v=252eeaa7" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Bevan&family=Playfair+Display:wght@700;900&family=Oswald:wght@400;600&family=Old+Standard+TT:wght@400;700&family=Shippori+Mincho:wght@500;700&family=Courgette&family=Caveat:wght@700&family=Tektur:wght@600;700;800&family=Klee+One:wght@600&family=Share+Tech+Mono&family=Michroma&family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -476,6 +485,18 @@
           <ul id="textsize-list" class="theme-list"></ul>
         </div>
 
+        <div class="settings-block" id="tablet-block">
+          <h3>Tablet mode</h3>
+          <p class="hint">For an iPad or another touch screen: larger buttons, one slim bar at the top of a course, and pop-out windows as panels inside GGO. Only this device changes.</p>
+          <label class="autosave-toggle"><input id="tablet-toggle" type="checkbox" /> Tablet mode is on</label>
+          <p class="hint" id="tablet-home"><b>To hide the browser's bars:</b> in Safari, tap Share, then “Add to Home Screen” (leave “Open as Web App” on). Open GGO from that icon and sign in once.</p>
+          <p class="hint" id="tablet-homeok" hidden>GGO is open from the Home Screen, so there are no browser bars.</p>
+          <div class="periods-actions">
+            <button id="tablet-full" class="btn btn-ghost btn-small" type="button">⛶ Full screen now</button>
+            <button id="tablet-reload" class="btn btn-ghost btn-small" type="button">↻ Reload GGO</button>
+          </div>
+        </div>
+
         <div class="settings-block">
           <h3>Your data</h3>
           <p class="hint">Back up everything to a file you keep, or bring in your old courses from Google Drive (one time).</p>
@@ -586,7 +607,7 @@
     <script src="js/classmaterial-preview.js?v=e5111227"></script>
     <script src="js/classmaterial-quiz.js?v=420726e6"></script>
     <script src="js/quizgame.js?v=035bdaf0"></script>
-    <script src="js/quizgamestyle.js?v=3fdc7c8b"></script>
+    <script src="js/quizgamestyle.js?v=e53b9d82"></script>
     <script src="js/seatingpad.js?v=e7d661a3"></script>
     <script src="js/classmaterial-qr.js?v=a70297aa"></script>
     <script src="js/classmaterial-interactives.js?v=d08caaf0"></script>
@@ -604,12 +625,13 @@
     <script src="js/papergrader.js?v=9fd6e2cb"></script>
     <script src="js/attendancepad.js?v=86dfc945"></script>
     <script src="js/attcheckin.js?v=8133ed0d"></script>
-    <script src="js/helpbutton.js?v=1df1c0f3"></script>
+    <script src="js/helpbutton.js?v=a8652216"></script>
     <script src="js/admin.js?v=ac95e4bf"></script>
     <script src="js/rostercols.js?v=d4d24c15"></script>
     <script src="js/rostersource.js?v=ed11b05a"></script>
     <script src="js/drivebackup.js?v=646d515e"></script>
     <script src="js/autocontrast.js?v=907df822"></script>
-    <script src="js/timer.js?v=e3b29684"></script>
+    <script src="js/tablet.js?v=0d230ce0"></script>
+  <script src="js/timer.js?v=e3b29684"></script>
 </body>
 </html>

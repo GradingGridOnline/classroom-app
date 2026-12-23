@@ -8,7 +8,7 @@
   </style></head><body><div id="idle"><b>Video player</b><span>Move this window to the screen everyone sees.<br>Press ▶ in GradingGrid to play a group's video.</span></div><div id="p"></div><div id="cap"></div>
   <script>
     var player = null, want = null, api = false, capT = 0;
-    function tell(type, v) { try { var d = player && player.getVideoData ? player.getVideoData() : null; opener && opener.VideoPres && opener.VideoPres._fromPlayer(type, v, d && d.title); } catch (e) {} }
+    function tell(type, v) { try { var d = player && player.getVideoData ? player.getVideoData() : null; var o = window.opener || (window.parent !== window ? window.parent : null); o && o.VideoPres && o.VideoPres._fromPlayer(type, v, d && d.title); } catch (e) {} }
     function cap(t) { var c = document.getElementById("cap"); c.textContent = t; c.className = t ? "on" : ""; clearTimeout(capT); capT = setTimeout(function () { c.className = ""; }, 4000); }
     // YouTube needs to know which site embeds it (a referrer), or it shows "Error 153"
     function frame(id) {

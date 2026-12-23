@@ -1,0 +1,69 @@
+/* ===== Tablet mode (js/tablet.js; Global Settings → Tablet mode) =====
+   Works on top of every theme, so it only changes sizes and space, never colors. */
+html[data-tablet] { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+html[data-tablet] body { overscroll-behavior-y: none; }
+html[data-tablet] :is(button, .btn, .tab-btn, label, select, summary, .jr-pad-row, .theme-item) { touch-action: manipulation; }
+html[data-tablet] :is(button, .btn, .tab-btn) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+/* ---------- finger-sized controls ---------- */
+html[data-tablet] .btn:not(#ggo-none) { min-height: 44px; min-width: 44px; padding-left: 15px; padding-right: 15px; font-size: 1rem; }
+html[data-tablet] .btn.btn-small:not(#ggo-none) { min-height: 40px; min-width: 40px; padding: 6px 13px; font-size: .95rem; }
+html[data-tablet] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select) { min-height: 40px; font-size: 1rem; }
+html[data-tablet] :is(input[type="checkbox"], input[type="radio"]) { width: 24px; height: 24px; flex: none; }
+html[data-tablet] input[type="range"] { min-height: 36px; }
+html[data-tablet] #course-detail-section .main-tab-row .tab-btn:not(#ggo-none) { min-height: 46px; padding: 11px 17px; }
+html[data-tablet] :is(.cm-sel, .sg-sel):not(#ggo-none) { min-height: 42px; padding: 9px 7px !important; }
+html[data-tablet] :is(.jr-pad-bar, .session-present-btn):not(#ggo-none) { min-width: 60px; min-height: 40px; }
+html[data-tablet] :is(.jr-pad-row, .unseated-item, .theme-item) { min-height: 46px; }
+html[data-tablet] summary { min-height: 40px; }
+html[data-tablet] #help-btn { width: 42px; height: 42px; font-size: 19px; }
+html[data-tablet] #help-nav button { min-height: 42px; }
+/* menus */
+html[data-tablet] :is(.ggo-menu, .split-menu, .desk-label-menu, .qs-menu, .qts-menu, .qz-menu-list, .schedule-picker, #qrich-listmenu) :is(button, li, [role="menuitem"]) { min-height: 44px; font-size: 1rem; }
+/* tables: room for a finger, and the marks easy to hit */
+html[data-tablet] #attendance-table td.attendance-session-cell { min-width: 132px; }
+html[data-tablet] #attendance-table td.attendance-session-cell :is(select, input) { min-height: 38px; }
+html[data-tablet] .scoring-table tbody td input { min-height: 40px; }
+html[data-tablet] :is(.attendance-table-wrap, .jr-pad-detbody, .jr-pad-listbody) { -webkit-overflow-scrolling: touch; }
+
+/* ---------- a course page: one slim bar at the top ---------- */
+html[data-tablet] .wrap:not(#ggo-none) { max-width: none; padding-left: 12px; padding-right: 12px; }
+html[data-tablet] body:has(#course-detail-section:not([hidden])) .wrap:not(#ggo-none) { padding-top: 6px; padding-bottom: 10px; }
+html[data-tablet] body:has(#course-detail-section:not([hidden])) :is(.header, #ggo-timer-bar:not(.ggo-floating), #back-to-courses-btn, main.card > hr, #course-detail-section > .section-header):not(#ggo-none) { display: none !important; }
+html[data-tablet] main.card:has(#course-detail-section:not([hidden])):not(#ggo-none) { margin-top: 0; padding-top: 2px; }
+html[data-tablet] #course-detail-section:not(#ggo-none) { margin-top: 0; padding-top: 0; border-top: 0; }
+#tablet-bar { display: flex; align-items: center; gap: 10px; min-height: 46px; margin: 0 0 8px; }
+#tablet-bar .tab-title { font: 700 1.25rem/1.2 var(--font-heading); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+#tablet-bar .tab-save { font-size: .85rem; opacity: .85; margin-left: auto; white-space: nowrap; }
+#tablet-bar .tab-right { display: flex; gap: 8px; flex: none; }
+html[data-tablet] #course-detail-section .main-tab-row:not(#ggo-none) { margin-top: 0; margin-bottom: 10px; }
+html[data-tablet] #course-link-status:empty { display: none; }
+/* the list keeps room for its larger buttons */
+@media (min-width: 900px) {
+  html[data-tablet] #course-detail-section :is(.pcp-host, .cmq-host:not(.cmq-v-normal), .sc-host) .jr-pad-screen:has(> .jr-pad-list):not(.pg-wide, .cmf-alt, .sc-alt, .sg-screen):not(#ggo-none) { grid-template-columns: minmax(290px, 27%) minmax(0, 1fr) !important; }
+}
+html[data-tablet] .jr-pad-listhead .btn.btn-small:not(#ggo-none) { padding: 5px 9px; min-height: 36px; font-size: .82rem; }
+html[data-tablet] #course-detail-section :is(.cm-sel, .sg-sel):not(#ggo-none) { font-size: .95rem; }
+html[data-tablet] :is(.module-save, .sg-headr .btn, .cm-headr .btn).btn:not(#ggo-none) { font-size: 1rem; }
+html[data-theme="vintage"] #tablet-bar .btn { background: linear-gradient(#fdf6df, #f0e2bb) !important; color: #2f2110 !important; border: 1px solid #a98f5a !important; box-shadow: 0 1px 3px rgba(0, 0, 0, .45); }
+html[data-theme="vintage"] #tablet-bar .tab-title, html[data-theme="vintage"] #tablet-bar .tab-save { color: #f4e3b5; }
+html:is([data-theme="cyberpunk"], [data-theme="tron-legacy"]) #tablet-bar :is(.tab-title, .tab-save) { color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, .8); }
+
+/* upright: the index narrower, buttons wrap */
+@media (orientation: portrait) {
+  html[data-tablet] #course-detail-section .main-tab-row:not(#ggo-none) { gap: 5px; }
+  html[data-tablet] #course-detail-section .main-tab-row .tab-btn:not(#ggo-none) { padding: 11px 9px; margin-right: 0; font-size: .95rem; letter-spacing: 0; }
+}
+
+/* ---------- panels in place of pop-up windows ---------- */
+.tab-pane { position: fixed; display: flex; flex-direction: column; background: var(--card, #fff); color: var(--ink, #222); border: 1px solid var(--edge, var(--line, #999)); border-radius: 12px; overflow: hidden; box-shadow: 0 14px 44px rgba(0, 0, 0, .45); }
+.tab-pane.tab-full { left: 0 !important; top: 0 !important; width: 100vw !important; height: 100vh !important; height: 100dvh !important; border: 0; border-radius: 0; }
+.tab-panehead { flex: none; display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 4px 0 14px; background: var(--band, #e4e1d8); touch-action: none; cursor: move; -webkit-user-select: none; user-select: none; }
+.tab-panehead b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .95rem; }
+.tab-panebtn { width: 44px; height: 40px; border: 0; background: none; color: inherit; font-size: 1.2rem; cursor: pointer; }
+.tab-pane iframe { flex: 1; min-height: 0; border: 0; background: #fff; }
+.tab-moving iframe { pointer-events: none; }
+.tab-grip { position: absolute; right: 0; bottom: 0; width: 34px; height: 34px; touch-action: none; cursor: nwse-resize; background: linear-gradient(135deg, transparent 62%, rgba(127, 127, 127, .75) 62% 68%, transparent 68% 78%, rgba(127, 127, 127, .75) 78% 84%, transparent 84%); }
+.tab-full .tab-grip { display: none; }
+@media print { #tablet-bar, .tab-pane { display: none !important; } }
+#tablet-block .periods-actions { flex-wrap: wrap; }

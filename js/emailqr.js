@@ -4,7 +4,7 @@
 // or data — it's just a display.
 
 const statusEl = document.getElementById("emailqr-status");
-const opener = window.opener;
+const opener = window.opener || (window.parent !== window ? window.parent : null); // a panel in tablet mode
 
 if (!opener || opener.closed || !opener.EmailCollectModule) {
   statusEl.textContent =

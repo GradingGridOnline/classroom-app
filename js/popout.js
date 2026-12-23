@@ -20,7 +20,7 @@ const NAME_SIZE_RATIO = 0.26;
 
 function render() {
   const statusEl = document.getElementById("popout-status");
-  const opener = window.opener;
+  const opener = window.opener || (window.parent !== window ? window.parent : null); // a panel in tablet mode
 
   if (!opener || opener.closed || !opener.SeatingModule) {
     statusEl.textContent =
