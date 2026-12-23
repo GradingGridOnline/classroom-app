@@ -1,9 +1,8 @@
 """Draws the Cyberpunk theme's surfaces: raw, weathered concrete with neon tubes and circuit lines set into it, a wet floor
 and mist. Everything is a height map lit softly from the upper left; the tubes really light the concrete around them.
   img/cyber-wall.webp    the page background
-  img/cyber-slab.webp    a tile of pale concrete (lists and reading sheets)
-  img/cyber-plate.webp   a pale slab with two cut corners (stretched with border-image)
-  img/cyber-tab*.webp, img/cyber-btn*.webp   the same in small: off, cyan, pink
+  img/cyber-wall-soft.webp   the same wall out of focus: what you see through the app's smoked glass
+  img/cyber-smoke.webp   a see-through tile of faint wisps, for the glass
 Run from the repo root: python3 tools/cyber_art.py [seed]     (numpy, opencv, Pillow)"""
 import cv2, numpy as np, sys
 from PIL import Image
@@ -96,21 +95,11 @@ def wall(w=2400, h=1500, floor=1255):
     r = noise(f.R, n, w, 60, 4, 3.5)-.5; r2 = noise(f.R, n, w, 12, 3, 4)-.5; src = cv2.remap(src, xx+(r*50+r2*20)*(d+.15), yy+(r*40+r2*26)*(d+.1), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT); src = cv2.blur(src, (3, 13)); wetm = np.clip((noise(f.R, n, w, 260, 5, 2)-.40)*5, .30, 1)[..., None]; im[floor:] = F*(1-wetm*.55)+src*wetm*1.3; im[floor-3:floor+3] *= .55
     mist = np.clip(noise(R, h, w, 330, 6, 1.6)-.34, 0, 1)*2.3; yy = np.arange(h, dtype=np.float32); band = np.where(yy < floor, np.exp(-((yy-floor)/210)**2), np.exp(-((yy-floor)/60)**2))[:, None]; lum = cv2.resize(G(cv2.resize(im, (w//8, h//8), interpolation=cv2.INTER_AREA), 22), (w, h)); mi = np.clip(mist*band, 0, .8)[..., None]; im = im*(1-mi*.75)+(lum*1.0+.20)*mi*.75
     return np.clip(tone(im*1.08), 0, 1)
-def slab(n=900):
-    s = Concrete(n, n, SEED+7, .82, 1.3); [s.tie(x, y, 6) for x in (150, 600) for y in (190, 640)]; im = tone(s.finish(.62, .50, .03, .40)); im = im*.55+im.mean()*.45; 
-    for ax in (1, 0): t = np.arange(n)/n; m = np.clip(np.minimum(t, 1-t)*6, 0, 1).astype(np.float32); m = m[None, :, None] if ax else m[:, None, None]; im = im*m+np.roll(im, n//2, ax)*(1-m)
-    return np.clip(im, 0, 1)
-def piece(w, h, cut, m, neon=None, tn=.80, tw=5, seed=0, bright=1., tint=0., calm=.5): # a cut slab at double size on a clear ground, with its shadow or its light around it
-    s = Concrete(w, h, SEED+20+seed, tn, 1.5); e = 2; P = [(m+cut, m), (w-m, m), (w-m, h-m-cut), (w-m-cut, h-m), (m, h-m), (m, m+cut)]
-    body = s.m(P); s.block(P, 9); s.mul[:] = np.where(body > .02, 1, 1)
-    if neon is not None: i = tw*1.35; I = [(m+cut+i*.45, m+i), (w-m-i, m+i), (w-m-i, h-m-cut-i*.45), (w-m-cut-i*.45, h-m-i), (m+i, h-m-i), (m+i, m+cut+i*.45)]; s.tube(I, neon, tw, 2., True)
-    im = s.finish(.60, .52, .03, .42, .16)*bright; mu = im[body > .9].mean(); im = tone(im*(1-calm)+mu*calm*1.06); hi = np.clip(body-cv2.warpAffine(body, np.float32([[1, 0, 2], [0, 1, 2]]), (w, h)), 0, 1)[..., None]; lo = np.clip(body-cv2.warpAffine(body, np.float32([[1, 0, -2], [0, 1, -2]]), (w, h)), 0, 1)[..., None]; im = im*(1-lo*(.42 if calm < .7 else .30))+hi*.20
-    if tint: im = im*(1-tint)+(neon*.45+.55)*tint*np.clip(im.mean(2, keepdims=True)+.35, 0, 1)+0; 
-    if neon is not None: t = np.clip(s.e.max(2), 0, 1)[..., None]; c = np.clip(G(s.core, 1.), 0, 1)[..., None]; im = im*(1-t)+(neon+(1-neon)*c*.85)*t
-    if neon is None: sh = cv2.warpAffine(G(body, m*.38), np.float32([[1, 0, m*.08], [0, 1, m*.24]]), (w, h))*.42; al = body+(1-body)*sh; col = im*body[..., None]/np.maximum(al, 1e-3)[..., None]
-    else: g = np.clip(G(s.m(P, 5, True), m*.36)*2.2, 0, 1)*.80; al = body+(1-body)*g; col = (im*body[..., None]+neon*((1-body)*g)[..., None])/np.maximum(al, 1e-3)[..., None]
-    return np.dstack([col, al])
+def smoke(n=1100): # a see-through tile: faint wisps inside the glass, and a few smears on it
+    R = np.random.default_rng(SEED+31); q = noise(R, n, n, 420, 6, 1.5); yy, xx = np.mgrid[0:n, 0:n].astype(np.float32); u, v = noise(R, n, n, 260, 4)-.5, noise(R, n, n, 260, 4)-.5
+    q = cv2.remap(q, xx+u*260, yy+v*260, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT); a = np.clip((q-.40)*2.4, 0, 1)**1.6*.17
+    for ax in (1, 0): t = np.arange(n)/n; m = np.clip(np.minimum(t, 1-t)*5, 0, 1).astype(np.float32); m = m[None] if ax else m[:, None]; a = a*m+np.roll(a, n//2, ax)*(1-m)
+    return np.dstack([np.full((n, n, 3), .86, np.float32), a])
 def save(im, name, q): Image.fromarray((np.clip(im, 0, 1)*255).astype(np.uint8)).save(f"img/{name}.webp", quality=q, method=6)
 if __name__ == "__main__":
-    save(wall(), "cyber-wall", 80); save(slab(), "cyber-slab", 70); pl = piece(1500, 300, 40, 20, calm=.58); save(pl, "cyber-plate", 74); save(pl[:-70], "cyber-plate-top", 74); save(pl[70:], "cyber-plate-end", 74)
-    for i, (k, n) in enumerate((("", None), ("-cy", CYAN), ("-pk", PINK))): save(piece(420, 128, 24, 28, n, .80, 6, 3+i, 1., .30 if n is not None else 0, .62), "cyber-tab"+k, 80); save(piece(360, 104, 15, 20, n, .90, 4.4, 8+i, 1., .34 if n is not None else 0, .84), "cyber-btn"+k, 80)
+    w = wall(); save(w, "cyber-wall", 80); save(cv2.resize(G(w.astype(np.float32), 11), (800, 500), interpolation=cv2.INTER_AREA), "cyber-wall-soft", 84); save(smoke(), "cyber-smoke", 60)

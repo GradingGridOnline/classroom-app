@@ -14,7 +14,7 @@
   const MATCH = {
     default: PALETTES.bright,
     basic: { bg: "#eeeeed", ink: "#1e1e1d", head: "#1e1e1d", soft: "#52504e", line: "#c9c8c6" },
-    cyberpunk: { bg: "#f7f9f9", ink: "#10181b", head: "#006d7a", soft: "#445157", line: "#66757b" },
+    cyberpunk: { bg: "#1c2123", ink: "#ffffff", head: "#3fe6ef", soft: "#b9c4c8", line: "#7f8c91" },
     "tron-legacy": { bg: "#0e1217", ink: "#d9faff", head: "#4de8ff", soft: "#5f8a95", line: "#0f3e4a" },
     dark: PALETTES.dark,
     vintage: { bg: "#efe4cb", ink: "#3a3d40", head: "#3f5c68", soft: "#6e695e", line: "#cdbf9f" },
