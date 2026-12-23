@@ -199,3 +199,4 @@ html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #se
 html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) :is(#course-detail-section .jr-pad-screen, #settings-section .settings-block, .ggo-dlg) { --paper: var(--tray); }
 html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section .jr-pad-screen > .jr-pad-list { --paper: var(--head); }
 html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #classmaterial-panel :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea) { background-color: var(--field) !important; }
+.wall-behind { display: none; } /* only Cyberpunk shows it (cyber.css) */

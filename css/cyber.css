@@ -5,7 +5,8 @@
    and fine edges of light, no boxes, no glass or metal inside the screen. Only what lies in front of the screen (dialogs,
    the Classroom Timer) has a frame of its own.
    It starts from the clean rules shared with Light and Dark (css/plain.css holds its smoke grays). The blurred wall in
-   the glass is a small ready-made picture fixed to the window, not a live blur, so scrolling stays light.
+   the glass is a small ready-made picture fixed to the window, not a live blur, so scrolling stays light. Nothing may lie
+   over the text (no projector lines), and small text has no glow: letters must stay sharp.
    Three lights: white = everything; cyan = where you are, what you selected, what you point at; pink = the main action.
    Keep it quiet: fine edges and soft washes. Bright outlines and strong glows turn it into a cartoon. */
 html[data-theme="cyberpunk"] {
@@ -24,10 +25,16 @@ html[data-theme="cyberpunk"] .scoring-table { --peer: 255, 150, 190; }
 
 /* ---------- the wall ---------- */
 html[data-theme="cyberpunk"] body { background: #54595b; }
-html[data-theme="cyberpunk"] body:has(> .wrap)::before { content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none; background: url("../img/cyber-wall.webp") center top / cover no-repeat #54595b; }
+html[data-theme="cyberpunk"] body:has(> .wrap)::before { content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none; will-change: transform; background: url("../img/cyber-wall.webp") center top / cover no-repeat #54595b; }
 /* the screen */
-html[data-theme="cyberpunk"] .wrap:not(#ggo-none):not(#ggo-nil):not(#ggo-off) { position: relative; z-index: 1; box-sizing: border-box; width: calc(100% - 2 * clamp(6px, 2.7vw, 60px)); max-width: 1660px; min-height: calc(100vh - 30px); margin: 14px auto 16px; padding: 20px 34px 34px; border: 1px solid transparent; border-image: url("../img/cyber-frame-slab.webp") 72 fill / 44px stretch; background: url("../img/cyber-smoke.webp") 0 0 / 900px, url("../img/cyber-wall-soft.webp") center top / cover fixed no-repeat; background-origin: border-box; text-shadow: 0 0 8px rgba(200, 240, 245, .30); }
-html[data-theme="cyberpunk"] .wrap::after { content: ""; position: absolute; inset: 12px; z-index: 8; pointer-events: none; background: repeating-linear-gradient(rgba(0, 0, 0, .13) 0 1px, rgba(0, 0, 0, 0) 1px 3px), radial-gradient(120% 70% at 50% 0, rgba(200, 240, 245, .07), rgba(200, 240, 245, 0) 70%); clip-path: polygon(22px 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%, 0 22px); } /* the lines of the projected picture */
+html[data-theme="cyberpunk"] .wrap:not(#ggo-none):not(#ggo-nil):not(#ggo-off) { position: relative; z-index: 1; box-sizing: border-box; width: calc(100% - 2 * clamp(6px, 2.7vw, 60px)); max-width: 1660px; min-height: calc(100vh - 30px); margin: 14px auto 16px; padding: 20px 34px 34px; border: 1px solid transparent; background: none; font-weight: 500; text-shadow: none; }
+html[data-theme="cyberpunk"] .wrap :where(select, input, textarea, button) { font-weight: 500; }
+/* the steel frame, then behind it the glass (.wall-behind in the page). The blurred wall in the glass is fixed to the window by itself, exactly like the wall, and only cut to the glass's shape:
+   both move as one while you scroll. (background-attachment: fixed is redrawn separately and lags behind.) */
+html[data-theme="cyberpunk"] .wrap::before { content: ""; position: absolute; inset: -1px; z-index: -1; pointer-events: none; border: 1px solid transparent; border-image: url("../img/cyber-frame-slab.webp") 72 fill / 44px stretch; }
+html[data-theme="cyberpunk"] .wall-behind { display: block; position: absolute; inset: 3px; z-index: -2; pointer-events: none; clip-path: polygon(22px 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%, 0 22px); }
+html[data-theme="cyberpunk"] .wall-behind i { position: fixed; inset: 0; will-change: transform; background: url("../img/cyber-wall-soft.webp") center top / cover no-repeat #1b2022; }
+html[data-theme="cyberpunk"] .wall-behind::after { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 700px at 50% 0, rgba(200, 240, 245, .05), rgba(200, 240, 245, 0) 70%), url("../img/cyber-smoke.webp") 0 0 / 900px, rgba(6, 9, 10, .36); }
 html[data-theme="cyberpunk"] .header:not(#ggo-none):not(#ggo-nil):not(#ggo-off) { margin-bottom: 4px; padding: 0 4px; border: 0; border-image: none; background: none; }
 html[data-theme="cyberpunk"] .header h1 { font-family: var(--font-heading); font-weight: 600; font-size: 1.05rem; letter-spacing: .06em; color: #ffe3ee; text-shadow: 0 0 7px rgba(255, 84, 146, .55), 0 0 22px rgba(255, 84, 146, .55); }
 html[data-theme="cyberpunk"] #help-btn { color: #f0fbfc !important; border: 1px solid rgba(210, 242, 246, .7) !important; background: rgba(200, 240, 245, .06) !important; box-shadow: 0 0 8px rgba(200, 240, 245, .25); }
@@ -82,7 +89,7 @@ html[data-theme="cyberpunk"] #course-detail-section .jr-pad-screen:not(:has(> .j
 html[data-theme="cyberpunk"] #course-detail-section :is(.jr-pad-listhead, .jr-pad-dethead) { min-height: 42px; padding: 6px 10px 8px; font-family: var(--font-heading); color: #fff; background: none !important; border-bottom: 1px solid rgba(200, 240, 245, .5) !important; box-shadow: 0 6px 12px -9px rgba(200, 240, 245, .8); }
 html[data-theme="cyberpunk"] #course-detail-section .jr-pad-dethead { text-shadow: 0 0 10px rgba(70, 205, 218, .55); border-bottom-color: rgba(95, 221, 230, .9) !important; box-shadow: 0 7px 14px -9px var(--cyan); }
 html[data-theme="cyberpunk"] #course-detail-section :is(.jr-pad-row, .cmq-entry, .unseated-item):not(.on) { background-color: transparent; }
-html[data-theme="cyberpunk"] #course-detail-section :is(.jr-pad-cat, .pcp-cat):not(#ggo-none) { background: linear-gradient(90deg, rgba(190, 236, 242, 0.17), rgba(190, 236, 242, 0.037)), linear-gradient(#1b2123, #1b2123) !important; border-color: var(--line) !important; }
+html[data-theme="cyberpunk"] #course-detail-section :is(.jr-pad-cat, .pcp-cat):not(#ggo-none) { background: linear-gradient(90deg, rgba(190, 236, 242, 0.17), rgba(190, 236, 242, 0.037)), linear-gradient(#14191b, #14191b) !important; border-color: var(--line) !important; }
 /* the selected item: lit from its edge */
 html[data-theme="cyberpunk"] #course-detail-section :is(.cmq-entry.on, .jr-pad-row.on) { --ink-soft: #e9f3f5; }
 html[data-theme="cyberpunk"] #course-detail-section .cmq-entry.on { border-left: 2px solid var(--cyan) !important; background: linear-gradient(90deg, rgba(70, 205, 218, .40), rgba(70, 205, 218, .10)) !important; box-shadow: none !important; }
@@ -92,15 +99,15 @@ html[data-theme="cyberpunk"] #course-detail-section :is(.pcp-sec, .cmq-pq, .pg-q
 html[data-theme="cyberpunk"] #course-detail-section :is(.pcp-sec-bridge, .pg-q-none):not(#ggo-none):not(#ggo-none) { --sc: var(--hot); --qc: var(--hot); --cmq-edge: var(--hot); }
 html[data-theme="cyberpunk"] #course-detail-section :is(.pcp-sec, .cmq-pq, .cmq-tabpanel, .pg-quad, .pres-section):not(#ggo-none) { background: none !important; }
 html[data-theme="cyberpunk"] #course-detail-section :is(.pcp-sec, .cmq-pq, .pg-quad) { border-left-width: 2px !important; }
-html[data-theme="cyberpunk"] #course-detail-section :is(.pcp-sechead, .pg-quadhead, .pres-section > .pres-section-head):not(#ggo-none) { background: linear-gradient(90deg, rgba(190, 236, 242, 0.2), rgba(190, 236, 242, 0.044)), linear-gradient(#1b2123, #1b2123) !important; }
-html[data-theme="cyberpunk"] #course-detail-section .pcp-sec-bridge .pcp-sechead:not(#ggo-none), html[data-theme="cyberpunk"] #course-detail-section .pg-q-none .pg-quadhead:not(#ggo-none) { background: linear-gradient(90deg, rgba(255, 90, 150, .26), rgba(255, 90, 150, .05)), linear-gradient(#1b2123, #1b2123) !important; }
+html[data-theme="cyberpunk"] #course-detail-section :is(.pcp-sechead, .pg-quadhead, .pres-section > .pres-section-head):not(#ggo-none) { background: linear-gradient(90deg, rgba(190, 236, 242, 0.2), rgba(190, 236, 242, 0.044)), linear-gradient(#14191b, #14191b) !important; }
+html[data-theme="cyberpunk"] #course-detail-section .pcp-sec-bridge .pcp-sechead:not(#ggo-none), html[data-theme="cyberpunk"] #course-detail-section .pg-q-none .pg-quadhead:not(#ggo-none) { background: linear-gradient(90deg, rgba(255, 90, 150, .26), rgba(255, 90, 150, .05)), linear-gradient(#14191b, #14191b) !important; }
 html[data-theme="cyberpunk"] #course-detail-section :is(.pcp-secnum, .cmq-qnum, .pg-quadnum, .cm-calnum):not(#ggo-none) { border-radius: 0; font-family: var(--font-heading); font-weight: 600; background: rgba(200, 240, 245, .10) !important; box-shadow: inset 0 0 0 1px rgba(200, 240, 245, .55); color: #f0fbfc !important; }
 html[data-theme="cyberpunk"] #course-detail-section :is(.pcp-sec-bridge .pcp-secnum, .pg-q-none .pg-quadnum):not(#ggo-none) { background: rgba(255, 84, 146, .20) !important; box-shadow: inset 0 0 0 1px rgba(255, 111, 166, .8); color: #ffd9e6 !important; }
 /* tables */
 html[data-theme="cyberpunk"] :is(.attendance-table, .roster-table) thead th { font-family: var(--font-heading); letter-spacing: .03em; }
-html[data-theme="cyberpunk"] #course-detail-section :is(#attendance-table, .scoring-table) :is(.attendance-student-cell, .attendance-student-header, tr:first-child > th:first-child, td:first-child, .nt-col):not(#ggo-none) { background: linear-gradient(#1b2123, #1b2123) !important; }
+html[data-theme="cyberpunk"] #course-detail-section :is(#attendance-table, .scoring-table) :is(.attendance-student-cell, .attendance-student-header, tr:first-child > th:first-child, td:first-child, .nt-col):not(#ggo-none) { background: linear-gradient(#14191b, #14191b) !important; }
 html[data-theme="cyberpunk"] #course-detail-section #attendance-table tbody td.attendance-session-cell:nth-child(2n + 7) { background: rgba(190, 236, 242, .05); }
-html[data-theme="cyberpunk"] #course-detail-section :is(.cmq-notyet-table, .pm-scroll .roster-table, .att-sched-table) thead th:not(#ggo-none) { background: linear-gradient(#1b2123, #1b2123) !important; }
+html[data-theme="cyberpunk"] #course-detail-section :is(.cmq-notyet-table, .pm-scroll .roster-table, .att-sched-table) thead th:not(#ggo-none) { background: linear-gradient(#14191b, #14191b) !important; }
 html[data-theme="cyberpunk"] #course-detail-section #roster-panel > .roster-table { background: none; border: 1px solid var(--line); }
 html[data-theme="cyberpunk"] #course-detail-section #roster-panel > .roster-table tbody tr:nth-child(even) td { background: rgba(190, 236, 242, .045) !important; }
 /* the journal */
@@ -144,14 +151,14 @@ html[data-theme="cyberpunk"] .att-hl-blue:not(option) { --mk: 104, 176, 255; }
 html[data-theme="cyberpunk"] .att-hl-purple:not(option) { --mk: 190, 150, 255; }
 html[data-theme="cyberpunk"] .att-hl-pink:not(option) { --mk: 255, 130, 186; }
 html[data-theme="cyberpunk"] .att-hl-gray:not(option) { --mk: 186, 200, 206; }
-html[data-theme="cyberpunk"] [class*="att-hl-"]:not(option):not(#ggo-none) { background: linear-gradient(90deg, rgba(var(--mk), .95) 0 3px, rgba(var(--mk), .33) 3px, rgba(var(--mk), .15)), rgba(8, 12, 13, .5) !important; color: color-mix(in srgb, rgb(var(--mk)) 24%, #fff) !important; font-weight: 700; text-shadow: 0 0 9px rgba(var(--mk), .9); box-shadow: inset 0 0 0 1px rgba(var(--mk), .38), 0 0 9px rgba(var(--mk), .22); padding-left: 9px; }
+html[data-theme="cyberpunk"] [class*="att-hl-"]:not(option):not(#ggo-none) { background: linear-gradient(90deg, rgba(var(--mk), .95) 0 3px, rgba(var(--mk), .33) 3px, rgba(var(--mk), .15)), rgba(8, 12, 13, .5) !important; color: color-mix(in srgb, rgb(var(--mk)) 24%, #fff) !important; font-weight: 700; text-shadow: 0 1px 1px rgba(0, 0, 0, .55); box-shadow: inset 0 0 0 1px rgba(var(--mk), .38), 0 0 9px rgba(var(--mk), .22); padding-left: 9px; }
 html[data-theme="cyberpunk"] [class*="att-hl-"]:not(option) > option:not([class*="att-hl-"]) { background: #1c2123; color: #eef3f4; font-weight: 400; }
 html[data-theme="cyberpunk"] #course-detail-section .attendance-stat-cell { --hl-red: rgba(255, 92, 84, .34); --hl-orange: rgba(255, 158, 70, .32); }
-html[data-theme="cyberpunk"] #course-detail-section .attendance-stat-cell[style*="--hl-red"] { color: #ffe3e0; font-weight: 700; text-shadow: 0 0 9px rgba(255, 110, 100, .95); box-shadow: inset 0 0 0 1px rgba(255, 120, 110, .75), inset 0 0 16px rgba(255, 92, 84, .35); }
-html[data-theme="cyberpunk"] #course-detail-section .attendance-stat-cell[style*="--hl-orange"] { color: #ffeedb; font-weight: 700; text-shadow: 0 0 9px rgba(255, 170, 90, .95); box-shadow: inset 0 0 0 1px rgba(255, 175, 100, .7), inset 0 0 16px rgba(255, 158, 70, .3); }
+html[data-theme="cyberpunk"] #course-detail-section .attendance-stat-cell[style*="--hl-red"] { color: #ffe3e0; font-weight: 700; text-shadow: 0 1px 1px rgba(0, 0, 0, .55); box-shadow: inset 0 0 0 1px rgba(255, 120, 110, .75), inset 0 0 16px rgba(255, 92, 84, .35); }
+html[data-theme="cyberpunk"] #course-detail-section .attendance-stat-cell[style*="--hl-orange"] { color: #ffeedb; font-weight: 700; text-shadow: 0 1px 1px rgba(0, 0, 0, .55); box-shadow: inset 0 0 0 1px rgba(255, 175, 100, .7), inset 0 0 16px rgba(255, 158, 70, .3); }
 /* seats: a group's light on its desks; the lock switch glows green (free) or pink-red (locked) */
 html[data-theme="cyberpunk"]:not(.look-bright, .look-dark) .desk-grouped:is(.desk-empty, .desk-occupied):not(#ggo-none) { background: linear-gradient(160deg, hsla(var(--group-hue), 95%, 64%, .30), hsla(var(--group-hue), 95%, 60%, .12)), rgba(8, 12, 13, .35) !important; border-color: hsla(var(--group-hue), 100%, 72%, .92) !important; color: #fff !important; box-shadow: 0 0 12px hsla(var(--group-hue), 100%, 62%, .4), inset 0 0 14px hsla(var(--group-hue), 100%, 66%, .16); }
-html[data-theme="cyberpunk"] .desk-lock-btn:not(#ggo-none) { --lk: 104, 226, 150; background: rgba(var(--lk), .16); border: 1px solid rgba(var(--lk), .8); color: color-mix(in srgb, rgb(var(--lk)) 24%, #fff); text-shadow: 0 0 6px rgba(var(--lk), .9); box-shadow: 0 0 7px rgba(var(--lk), .35); }
+html[data-theme="cyberpunk"] .desk-lock-btn:not(#ggo-none) { --lk: 104, 226, 150; background: rgba(var(--lk), .16); border: 1px solid rgba(var(--lk), .8); color: color-mix(in srgb, rgb(var(--lk)) 24%, #fff); text-shadow: none; box-shadow: 0 0 7px rgba(var(--lk), .35); }
 html[data-theme="cyberpunk"] .desk-lock-btn.is-locked:not(#ggo-none) { --lk: 255, 92, 84; }
 html[data-theme="cyberpunk"] .desk-lock-btn:not(#ggo-none)::before { background: rgb(var(--lk)); box-shadow: 0 0 6px rgba(var(--lk), .95); }
 /* the seating pop-out: the whole window is the screen (its neutral Bright and Dark looks stay as they are) */
@@ -182,7 +189,7 @@ html[data-theme="cyberpunk"] body:has(> .stage) .t-tabs .btn-primary:not(#ggo-no
 /* tablet mode: less wall, the slim bar on the screen */
 html[data-theme="cyberpunk"][data-tablet] .wrap:not(#ggo-none):not(#ggo-nil):not(#ggo-off) { width: calc(100% - 16px); min-height: calc(100dvh - 14px); margin: 7px auto; padding: 14px 20px 20px; }
 @media (max-width: 760px) {
-  html[data-theme="cyberpunk"] .wrap:not(#ggo-none):not(#ggo-nil):not(#ggo-off) { width: calc(100% - 8px); margin: 4px auto; padding: 16px 16px 22px; border-image-width: 28px; }
+  html[data-theme="cyberpunk"] .wrap:not(#ggo-none):not(#ggo-nil):not(#ggo-off) { width: calc(100% - 8px); margin: 4px auto; padding: 16px 16px 22px; } html[data-theme="cyberpunk"] .wrap::before { border-image-width: 28px; }
   html[data-theme="cyberpunk"] #course-detail-section .main-tab-row { gap: 6px; }
   html[data-theme="cyberpunk"] #course-detail-section .main-tab-row .tab-btn { padding: 8px 13px; font-size: .9rem; }
   html[data-theme="cyberpunk"] #course-detail-title { font-size: 1.4rem; } html[data-theme="cyberpunk"] #back-to-courses-btn { position: static; }
@@ -193,4 +200,4 @@ html[data-theme="cyberpunk"][data-tablet] .wrap:not(#ggo-none):not(#ggo-nil):not
   html[data-theme="cyberpunk"] #course-detail-section .jr-pad-screen:has(> .jr-pad-list) > .jr-pad-detail { padding: 0 !important; }
   html[data-theme="cyberpunk"] #course-detail-section .jr-pad-screen:has(> .jr-pad-list) > .jr-pad-detail { position: relative; top: auto; min-height: 300px; }
 }
-@media print { html[data-theme="cyberpunk"] body::before, html[data-theme="cyberpunk"] .wrap::after { display: none; } html[data-theme="cyberpunk"] .wrap:not(#ggo-none):not(#ggo-nil):not(#ggo-off) { border-image: none; background: none; text-shadow: none; } }
+@media print { html[data-theme="cyberpunk"] body::before, html[data-theme="cyberpunk"] .wrap::before, html[data-theme="cyberpunk"] .wall-behind { display: none; } html[data-theme="cyberpunk"] .wrap:not(#ggo-none):not(#ggo-nil):not(#ggo-off) { background: none; } }

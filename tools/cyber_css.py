@@ -21,7 +21,7 @@ CUT = "polygon(22px 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0
 SMOKE, BEHIND = 'url("../img/cyber-smoke.webp") 0 0 / 900px', 'url("../img/cyber-wall-soft.webp") center top / cover fixed no-repeat'
 def smoked(a, b): return f"linear-gradient(168deg, rgba(255, 255, 255, .055), rgba(255, 255, 255, 0) 45%), {SMOKE}, linear-gradient(rgba(15, 19, 21, {a}), rgba(11, 14, 16, {b})), {BEHIND}"
 # what must hide the text that slides under it (sticky names, section heads) needs a solid ground: the screen's own shade
-SOLID = "linear-gradient(#1b2123, #1b2123)"
+SOLID = "linear-gradient(#14191b, #14191b)"
 def wash(a, b=None): return f"linear-gradient(90deg, rgba(190, 236, 242, {a}), rgba(190, 236, 242, {a*.22 if b is None else b:.3f}))"
 def line(side): # a line of light along one edge
     g = "rgba(200, 240, 245, 0), rgba(200, 240, 245, .62) 5%, rgba(200, 240, 245, .62) 95%, rgba(200, 240, 245, 0)"
@@ -34,7 +34,7 @@ NEON = lambda c: f"0 0 7px {c}, 0 0 22px {c}"
 cy, pk = "rgba(70, 205, 218, .55)", "rgba(255, 84, 146, .55)"
 HL = {"red": "255, 92, 84", "orange": "255, 158, 70", "yellow": "255, 224, 100", "green": "104, 226, 150", "teal": "70, 222, 222", "blue": "104, 176, 255", "purple": "190, 150, 255", "pink": "255, 130, 186", "gray": "186, 200, 206"}
 MARKS = "\n".join(f"{T} .att-hl-{k}:not(option) {{ --mk: {v}; }}" for k, v in HL.items()) + f"""
-{T} [class*="att-hl-"]:not(option):not(#ggo-none) {{ background: linear-gradient(90deg, rgba(var(--mk), .95) 0 3px, rgba(var(--mk), .33) 3px, rgba(var(--mk), .15)), rgba(8, 12, 13, .5) !important; color: color-mix(in srgb, rgb(var(--mk)) 24%, #fff) !important; font-weight: 700; text-shadow: 0 0 9px rgba(var(--mk), .9); box-shadow: inset 0 0 0 1px rgba(var(--mk), .38), 0 0 9px rgba(var(--mk), .22); padding-left: 9px; }}
+{T} [class*="att-hl-"]:not(option):not(#ggo-none) {{ background: linear-gradient(90deg, rgba(var(--mk), .95) 0 3px, rgba(var(--mk), .33) 3px, rgba(var(--mk), .15)), rgba(8, 12, 13, .5) !important; color: color-mix(in srgb, rgb(var(--mk)) 24%, #fff) !important; font-weight: 700; text-shadow: 0 1px 1px rgba(0, 0, 0, .55); box-shadow: inset 0 0 0 1px rgba(var(--mk), .38), 0 0 9px rgba(var(--mk), .22); padding-left: 9px; }}
 {T} [class*="att-hl-"]:not(option) > option:not([class*="att-hl-"]) {{ background: #1c2123; color: #eef3f4; font-weight: 400; }}"""
 css = f'''/* ===== Cyberpunk: one screen of smoked glass on a concrete wall, and everything on it is light =====
    WRITTEN BY tools/cyber_css.py: change that file, not this one.
@@ -43,7 +43,8 @@ css = f'''/* ===== Cyberpunk: one screen of smoked glass on a concrete wall, and
    and fine edges of light, no boxes, no glass or metal inside the screen. Only what lies in front of the screen (dialogs,
    the Classroom Timer) has a frame of its own.
    It starts from the clean rules shared with Light and Dark (css/plain.css holds its smoke grays). The blurred wall in
-   the glass is a small ready-made picture fixed to the window, not a live blur, so scrolling stays light.
+   the glass is a small ready-made picture fixed to the window, not a live blur, so scrolling stays light. Nothing may lie
+   over the text (no projector lines), and small text has no glow: letters must stay sharp.
    Three lights: white = everything; cyan = where you are, what you selected, what you point at; pink = the main action.
    Keep it quiet: fine edges and soft washes. Bright outlines and strong glows turn it into a cartoon. */
 {T} {{
@@ -55,10 +56,16 @@ css = f'''/* ===== Cyberpunk: one screen of smoked glass on a concrete wall, and
 
 /* ---------- the wall ---------- */
 {T} body {{ background: #54595b; }}
-{T} body:has(> .wrap)::before {{ content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none; background: url("../img/cyber-wall.webp") center top / cover no-repeat #54595b; }}
+{T} body:has(> .wrap)::before {{ content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none; will-change: transform; background: url("../img/cyber-wall.webp") center top / cover no-repeat #54595b; }}
 /* the screen */
-{T} .wrap:not(#ggo-none):not(#ggo-nil):not(#ggo-off) {{ position: relative; z-index: 1; box-sizing: border-box; width: calc(100% - 2 * clamp(6px, 2.7vw, 60px)); max-width: 1660px; min-height: calc(100vh - 30px); margin: 14px auto 16px; padding: 20px 34px 34px; border: 1px solid transparent; border-image: {IMG('frame-slab')} 72 fill / 44px stretch; background: {SMOKE}, {BEHIND}; background-origin: border-box; text-shadow: 0 0 8px rgba(200, 240, 245, .30); }}
-{T} .wrap::after {{ content: ""; position: absolute; inset: 12px; z-index: 8; pointer-events: none; background: repeating-linear-gradient(rgba(0, 0, 0, .13) 0 1px, rgba(0, 0, 0, 0) 1px 3px), radial-gradient(120% 70% at 50% 0, rgba(200, 240, 245, .07), rgba(200, 240, 245, 0) 70%); clip-path: {CUT}; }} /* the lines of the projected picture */
+{T} .wrap:not(#ggo-none):not(#ggo-nil):not(#ggo-off) {{ position: relative; z-index: 1; box-sizing: border-box; width: calc(100% - 2 * clamp(6px, 2.7vw, 60px)); max-width: 1660px; min-height: calc(100vh - 30px); margin: 14px auto 16px; padding: 20px 34px 34px; border: 1px solid transparent; background: none; font-weight: 500; text-shadow: none; }}
+{T} .wrap :where(select, input, textarea, button) {{ font-weight: 500; }}
+/* the steel frame, then behind it the glass (.wall-behind in the page). The blurred wall in the glass is fixed to the window by itself, exactly like the wall, and only cut to the glass's shape:
+   both move as one while you scroll. (background-attachment: fixed is redrawn separately and lags behind.) */
+{T} .wrap::before {{ content: ""; position: absolute; inset: -1px; z-index: -1; pointer-events: none; border: 1px solid transparent; border-image: {IMG('frame-slab')} 72 fill / 44px stretch; }}
+{T} .wall-behind {{ display: block; position: absolute; inset: 3px; z-index: -2; pointer-events: none; clip-path: {CUT}; }}
+{T} .wall-behind i {{ position: fixed; inset: 0; will-change: transform; background: url("../img/cyber-wall-soft.webp") center top / cover no-repeat #1b2022; }}
+{T} .wall-behind::after {{ content: ""; position: absolute; inset: 0; background: radial-gradient(120% 700px at 50% 0, rgba(200, 240, 245, .05), rgba(200, 240, 245, 0) 70%), {SMOKE}, rgba(6, 9, 10, .36); }}
 {T} .header:not(#ggo-none):not(#ggo-nil):not(#ggo-off) {{ margin-bottom: 4px; padding: 0 4px; border: 0; border-image: none; background: none; }}
 {T} .header h1 {{ font-family: var(--font-heading); font-weight: 600; font-size: 1.05rem; letter-spacing: .06em; color: #ffe3ee; text-shadow: {NEON(pk)}; }}
 {T} #help-btn {{ color: #f0fbfc !important; border: 1px solid rgba(210, 242, 246, .7) !important; background: rgba(200, 240, 245, .06) !important; box-shadow: 0 0 8px rgba(200, 240, 245, .25); }}
@@ -168,11 +175,11 @@ css = f'''/* ===== Cyberpunk: one screen of smoked glass on a concrete wall, and
 /* marks: colored light on the glass, brighter at its left edge; the letter in the same light. (The lists you pick a color from stay solid.) */
 {MARKS}
 {D} .attendance-stat-cell {{ --hl-red: rgba(255, 92, 84, .34); --hl-orange: rgba(255, 158, 70, .32); }}
-{D} .attendance-stat-cell[style*="--hl-red"] {{ color: #ffe3e0; font-weight: 700; text-shadow: 0 0 9px rgba(255, 110, 100, .95); box-shadow: inset 0 0 0 1px rgba(255, 120, 110, .75), inset 0 0 16px rgba(255, 92, 84, .35); }}
-{D} .attendance-stat-cell[style*="--hl-orange"] {{ color: #ffeedb; font-weight: 700; text-shadow: 0 0 9px rgba(255, 170, 90, .95); box-shadow: inset 0 0 0 1px rgba(255, 175, 100, .7), inset 0 0 16px rgba(255, 158, 70, .3); }}
+{D} .attendance-stat-cell[style*="--hl-red"] {{ color: #ffe3e0; font-weight: 700; text-shadow: 0 1px 1px rgba(0, 0, 0, .55); box-shadow: inset 0 0 0 1px rgba(255, 120, 110, .75), inset 0 0 16px rgba(255, 92, 84, .35); }}
+{D} .attendance-stat-cell[style*="--hl-orange"] {{ color: #ffeedb; font-weight: 700; text-shadow: 0 1px 1px rgba(0, 0, 0, .55); box-shadow: inset 0 0 0 1px rgba(255, 175, 100, .7), inset 0 0 16px rgba(255, 158, 70, .3); }}
 /* seats: a group's light on its desks; the lock switch glows green (free) or pink-red (locked) */
 {T}:not(.look-bright, .look-dark) .desk-grouped:is(.desk-empty, .desk-occupied):not(#ggo-none) {{ background: linear-gradient(160deg, hsla(var(--group-hue), 95%, 64%, .30), hsla(var(--group-hue), 95%, 60%, .12)), rgba(8, 12, 13, .35) !important; border-color: hsla(var(--group-hue), 100%, 72%, .92) !important; color: #fff !important; box-shadow: 0 0 12px hsla(var(--group-hue), 100%, 62%, .4), inset 0 0 14px hsla(var(--group-hue), 100%, 66%, .16); }}
-{T} .desk-lock-btn:not(#ggo-none) {{ --lk: 104, 226, 150; background: rgba(var(--lk), .16); border: 1px solid rgba(var(--lk), .8); color: color-mix(in srgb, rgb(var(--lk)) 24%, #fff); text-shadow: 0 0 6px rgba(var(--lk), .9); box-shadow: 0 0 7px rgba(var(--lk), .35); }}
+{T} .desk-lock-btn:not(#ggo-none) {{ --lk: 104, 226, 150; background: rgba(var(--lk), .16); border: 1px solid rgba(var(--lk), .8); color: color-mix(in srgb, rgb(var(--lk)) 24%, #fff); text-shadow: none; box-shadow: 0 0 7px rgba(var(--lk), .35); }}
 {T} .desk-lock-btn.is-locked:not(#ggo-none) {{ --lk: 255, 92, 84; }}
 {T} .desk-lock-btn:not(#ggo-none)::before {{ background: rgb(var(--lk)); box-shadow: 0 0 6px rgba(var(--lk), .95); }}
 /* the seating pop-out: the whole window is the screen (its neutral Bright and Dark looks stay as they are) */
@@ -203,7 +210,7 @@ css = f'''/* ===== Cyberpunk: one screen of smoked glass on a concrete wall, and
 /* tablet mode: less wall, the slim bar on the screen */
 {T}[data-tablet] .wrap:not(#ggo-none):not(#ggo-nil):not(#ggo-off) {{ width: calc(100% - 16px); min-height: calc(100dvh - 14px); margin: 7px auto; padding: 14px 20px 20px; }}
 @media (max-width: 760px) {{
-  {T} .wrap:not(#ggo-none):not(#ggo-nil):not(#ggo-off) {{ width: calc(100% - 8px); margin: 4px auto; padding: 16px 16px 22px; border-image-width: 28px; }}
+  {T} .wrap:not(#ggo-none):not(#ggo-nil):not(#ggo-off) {{ width: calc(100% - 8px); margin: 4px auto; padding: 16px 16px 22px; }} {T} .wrap::before {{ border-image-width: 28px; }}
   {D} .main-tab-row {{ gap: 6px; }}
   {D} .main-tab-row .tab-btn {{ padding: 8px 13px; font-size: .9rem; }}
   {T} #course-detail-title {{ font-size: 1.4rem; }} {T} #back-to-courses-btn {{ position: static; }}
@@ -214,7 +221,7 @@ css = f'''/* ===== Cyberpunk: one screen of smoked glass on a concrete wall, and
   {D} {DET} {{ padding: 0 !important; }}
   {D} .jr-pad-screen:has(> .jr-pad-list) > .jr-pad-detail {{ position: relative; top: auto; min-height: 300px; }}
 }}
-@media print {{ {T} body::before, {T} .wrap::after {{ display: none; }} {T} .wrap:not(#ggo-none):not(#ggo-nil):not(#ggo-off) {{ border-image: none; background: none; text-shadow: none; }} }}
+@media print {{ {T} body::before, {T} .wrap::before, {T} .wall-behind {{ display: none; }} {T} .wrap:not(#ggo-none):not(#ggo-nil):not(#ggo-off) {{ background: none; }} }}
 '''
 open("css/cyber.css", "w").write(css)
 print(len(css))
