@@ -33,6 +33,7 @@ MENU = ":is(.ggo-menu, .split-menu, .desk-label-menu, .qs-menu, .qts-menu, .qz-m
 NEON = lambda c: f"0 0 7px {c}, 0 0 22px {c}"
 cy, pk = "rgba(70, 205, 218, .55)", "rgba(255, 84, 146, .55)"
 HL = {"red": "255, 92, 84", "orange": "255, 158, 70", "yellow": "255, 224, 100", "green": "104, 226, 150", "teal": "70, 222, 222", "blue": "104, 176, 255", "purple": "190, 150, 255", "pink": "255, 130, 186", "gray": "186, 200, 206"}
+ARROW = uri(10, 6, '<path d="M1 1 L5 5 L9 1" fill="none" stroke="rgb(214,240,244)" stroke-width="1.5"/>') + " right 6px center / 9px 6px no-repeat"
 MARKS = "\n".join(f"{T} .att-hl-{k}:not(option) {{ --mk: {v}; }}" for k, v in HL.items()) + f"""
 {T} [class*="att-hl-"]:not(option):not(#ggo-none) {{ background: linear-gradient(90deg, rgba(var(--mk), .95) 0 3px, rgba(var(--mk), .33) 3px, rgba(var(--mk), .15)), rgba(8, 12, 13, .5) !important; color: color-mix(in srgb, rgb(var(--mk)) 24%, #fff) !important; font-weight: 700; text-shadow: 0 1px 1px rgba(0, 0, 0, .55); box-shadow: inset 0 0 0 1px rgba(var(--mk), .38), 0 0 9px rgba(var(--mk), .22); padding-left: 9px; }}
 {T} [class*="att-hl-"]:not(option) > option:not([class*="att-hl-"]) {{ background: #1c2123; color: #eef3f4; font-weight: 400; }}"""
@@ -60,9 +61,14 @@ css = f'''/* ===== Cyberpunk: one screen of smoked glass on a concrete wall, and
 /* the screen */
 {T} .wrap:not(#ggo-none):not(#ggo-nil):not(#ggo-off) {{ position: relative; z-index: 1; box-sizing: border-box; width: calc(100% - 2 * clamp(6px, 2.7vw, 60px)); max-width: 1660px; min-height: calc(100vh - 30px); margin: 14px auto 16px; padding: 20px 34px 34px; border: 1px solid transparent; background: none; font-weight: 500; text-shadow: none; }}
 {T} .wrap :where(select, input, textarea, button) {{ font-weight: 500; }}
+/* lists: our own arrow. Safari otherwise paints its own gray box, and the colored light of a mark is lost under it */
+:where({T} select:not([multiple], [size])) {{ padding-left: 7px; }}
+{T} select:not([multiple], [size]) {{ -webkit-appearance: none; appearance: none; background-image: {ARROW.split(' right')[0]} !important; background-position: right 6px center !important; background-size: 9px 6px !important; background-repeat: no-repeat !important; padding-right: 19px !important; }}
+{T} select[class*="att-hl-"]:not(#ggo-none):not(#ggo-nil) {{ background: {ARROW}, linear-gradient(90deg, rgba(var(--mk), .95) 0 3px, rgba(var(--mk), .33) 3px, rgba(var(--mk), .15)), rgba(8, 12, 13, .5) !important; }}
 /* the steel frame, then behind it the glass (.wall-behind in the page). The blurred wall in the glass is fixed to the window by itself, exactly like the wall, and only cut to the glass's shape:
-   both move as one while you scroll. (background-attachment: fixed is redrawn separately and lags behind.) */
-{T} .wrap::before {{ content: ""; position: absolute; inset: -1px; z-index: -1; pointer-events: none; border: 1px solid transparent; border-image: {IMG('frame-slab')} 72 fill / 44px stretch; }}
+   both move as one while you scroll. (background-attachment: fixed is redrawn separately and lags behind.)
+   The border needs a visible color: Safari leaves out the frame picture of a transparent one. */
+{T} .wrap::before {{ content: ""; position: absolute; inset: -1px; z-index: -1; pointer-events: none; border: 1px solid #1b2022; border-image: {IMG('frame-slab')} 72 fill / 44px stretch; }}
 {T} .wall-behind {{ display: block; position: absolute; inset: 3px; z-index: -2; pointer-events: none; clip-path: {CUT}; }}
 {T} .wall-behind i {{ position: fixed; inset: 0; will-change: transform; background: url("../img/cyber-wall-soft.webp") center top / cover no-repeat #1b2022; }}
 {T} .wall-behind::after {{ content: ""; position: absolute; inset: 0; background: radial-gradient(120% 700px at 50% 0, rgba(200, 240, 245, .05), rgba(200, 240, 245, 0) 70%), {SMOKE}, rgba(6, 9, 10, .36); }}
@@ -200,7 +206,7 @@ css = f'''/* ===== Cyberpunk: one screen of smoked glass on a concrete wall, and
 
 /* the Classroom Timer's own window (js/timer.js): its glass display hangs on the same wall, with neon digits */
 {T} body:has(> .stage):not(.flash) {{ background: linear-gradient(rgba(6, 9, 10, .30), rgba(6, 9, 10, .55)), url("../img/cyber-wall.webp") 5% center / cover no-repeat #1b2022; }}
-{T} body:not(.flash) > .stage {{ border: 1px solid transparent; border-radius: 0; border-image: {IMG('frame')} 72 / 26px; background: {SMOKE}, linear-gradient(rgba(13, 17, 19, .82), rgba(9, 12, 14, .90)); box-shadow: none; }}
+{T} body:not(.flash) > .stage {{ border: 1px solid #1b2022; border-radius: 0; border-image: {IMG('frame')} 72 / 26px; background: {SMOKE}, linear-gradient(rgba(13, 17, 19, .82), rgba(9, 12, 14, .90)); box-shadow: none; }}
 {T} body:not(.flash) > .stage .dg {{ font-weight: 600; color: #effdfe; text-shadow: 0 0 .06em rgba(160, 238, 244, .8), 0 0 .22em rgba(70, 205, 218, .75), 0 0 .6em rgba(70, 205, 218, .45); }}
 {T} body:not(.flash) > .stage svg {{ filter: drop-shadow(0 0 6px rgba(70, 205, 218, .55)); }}
 {T} body:not(.flash) > .stage.done .dg {{ color: #ffeef4; text-shadow: 0 0 .06em rgba(255, 190, 212, .9), 0 0 .22em rgba(255, 84, 146, .8), 0 0 .6em rgba(255, 84, 146, .5); }}
