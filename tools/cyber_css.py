@@ -75,10 +75,11 @@ css = f'''/* ===== Cyberpunk: screens of smoked glass on a concrete wall =====
 {T} main.card:has(#course-detail-section:not([hidden])) {{ border-image: none !important; background: none !important; padding: 0 0 8px; }}
 {D} > .section-header {{ margin-bottom: 8px !important; }}
 {T} #course-detail-title {{ font: 700 2.1rem/1.15 var(--font-heading); letter-spacing: .04em; color: #f2ffff !important; text-shadow: 0 0 3px #fff, 0 0 9px var(--cyan), 0 0 22px var(--cyan), 0 0 46px rgba(25, 227, 238, .8), 0 2px 4px rgba(0, 0, 0, .7); }}
-{D} .main-tab-row {{ margin: 0 0 16px; padding: 0; gap: 12px; justify-content: center; flex-wrap: wrap; background: none; border: 0; }}
-{D} .main-tab-row .tab-btn {{ margin: 0; padding: 13px 23px 12px; border: 1px solid transparent; border-image: {IMG('tab')} 48 fill / 24px stretch; background: none; font: 600 1.04rem/1.2 var(--font-heading); letter-spacing: .02em; color: #eef4f5; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); animation: none; box-shadow: none; }}
-{D} .main-tab-row .tab-btn:hover {{ filter: brightness(1.35); color: #fff; }}
-{D} .main-tab-row .tab-btn-active, {D} .main-tab-row .tab-btn-active:hover {{ border-image-source: {IMG('tab-cy')}; filter: drop-shadow(0 0 7px rgba(25, 227, 238, .55)); background: none; color: #fff; text-shadow: {NEON(cy)}; }}
+/* the module menu: one screen, with a glass button for each module */
+{D} .main-tab-row {{ margin: 0 0 12px; padding: 17px 26px; gap: 8px 12px; justify-content: center; flex-wrap: wrap; box-shadow: none; {B("slab")} }}
+{D} .main-tab-row .tab-btn {{ margin: 0; padding: 9px 20px; border: 1px solid transparent; border-image: var(--cy-btn) 15 fill / 15px / 4px stretch; background: none; font: 600 1.04rem/1.2 var(--font-heading); letter-spacing: .02em; color: #eef4f5; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); animation: none; box-shadow: none; }}
+{D} .main-tab-row .tab-btn:hover {{ border-image-source: var(--cy-btn-over); color: #fff; }}
+{D} .main-tab-row .tab-btn-active, {D} .main-tab-row .tab-btn-active:hover {{ border-image-source: var(--cy-btn-on); filter: drop-shadow(0 0 7px rgba(25, 227, 238, .5)); background: none; color: #fff; text-shadow: {NEON(cy)}; }}
 /* a module's screens */
 {D} > .tab-panel {{ animation: none !important; background: none; }} /* the slide-in would shift the wall seen through the glass */
 {D} .jr-stage-head {{ margin: 0 0 12px !important; padding: 18px 26px 11px 30px !important; min-height: 54px; {B("slab")} }}
@@ -138,8 +139,8 @@ css = f'''/* ===== Cyberpunk: screens of smoked glass on a concrete wall =====
 {T} #help-nav button:hover:not(.on) {{ background: rgba(25, 227, 238, .14); }}
 
 @media (max-width: 760px) {{
-  {D} .main-tab-row {{ gap: 5px; }}
-  {D} .main-tab-row .tab-btn {{ padding: 11px 14px 10px; font-size: .9rem; }}
+  {D} .main-tab-row {{ gap: 6px; padding: 15px 14px; }}
+  {D} .main-tab-row .tab-btn {{ padding: 8px 13px; font-size: .9rem; }}
   {T} #course-detail-title {{ font-size: 1.4rem; }} {T} #back-to-courses-btn {{ position: static; }}
 }}
 @media (max-width: 620px) {{ /* a phone: the index above the information */

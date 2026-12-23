@@ -50,10 +50,11 @@ html[data-theme="cyberpunk"] main.card:not(:has(#course-detail-section:not([hidd
 html[data-theme="cyberpunk"] main.card:has(#course-detail-section:not([hidden])) { border-image: none !important; background: none !important; padding: 0 0 8px; }
 html[data-theme="cyberpunk"] #course-detail-section > .section-header { margin-bottom: 8px !important; }
 html[data-theme="cyberpunk"] #course-detail-title { font: 700 2.1rem/1.15 var(--font-heading); letter-spacing: .04em; color: #f2ffff !important; text-shadow: 0 0 3px #fff, 0 0 9px var(--cyan), 0 0 22px var(--cyan), 0 0 46px rgba(25, 227, 238, .8), 0 2px 4px rgba(0, 0, 0, .7); }
-html[data-theme="cyberpunk"] #course-detail-section .main-tab-row { margin: 0 0 16px; padding: 0; gap: 12px; justify-content: center; flex-wrap: wrap; background: none; border: 0; }
-html[data-theme="cyberpunk"] #course-detail-section .main-tab-row .tab-btn { margin: 0; padding: 13px 23px 12px; border: 1px solid transparent; border-image: url("../img/cyber-tab.webp") 48 fill / 24px stretch; background: none; font: 600 1.04rem/1.2 var(--font-heading); letter-spacing: .02em; color: #eef4f5; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); animation: none; box-shadow: none; }
-html[data-theme="cyberpunk"] #course-detail-section .main-tab-row .tab-btn:hover { filter: brightness(1.35); color: #fff; }
-html[data-theme="cyberpunk"] #course-detail-section .main-tab-row .tab-btn-active, html[data-theme="cyberpunk"] #course-detail-section .main-tab-row .tab-btn-active:hover { border-image-source: url("../img/cyber-tab-cy.webp"); filter: drop-shadow(0 0 7px rgba(25, 227, 238, .55)); background: none; color: #fff; text-shadow: 0 0 2px rgba(255, 255, 255, .55), 0 0 9px rgba(25, 227, 238, .75), 0 0 20px rgba(25, 227, 238, .75); }
+/* the module menu: one screen, with a glass button for each module */
+html[data-theme="cyberpunk"] #course-detail-section .main-tab-row { margin: 0 0 12px; padding: 17px 26px; gap: 8px 12px; justify-content: center; flex-wrap: wrap; box-shadow: none; border: 1px solid transparent !important; border-image: url("../img/cyber-frame-slab.webp") 72 72 72 72 fill / 36px 36px 36px 36px stretch !important; background: url("../img/cyber-smoke.webp") 0 0 / 900px, url("../img/cyber-wall-soft.webp") center top / cover fixed no-repeat !important; background-clip: border-box !important; border-radius: 0 !important; }
+html[data-theme="cyberpunk"] #course-detail-section .main-tab-row .tab-btn { margin: 0; padding: 9px 20px; border: 1px solid transparent; border-image: var(--cy-btn) 15 fill / 15px / 4px stretch; background: none; font: 600 1.04rem/1.2 var(--font-heading); letter-spacing: .02em; color: #eef4f5; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); animation: none; box-shadow: none; }
+html[data-theme="cyberpunk"] #course-detail-section .main-tab-row .tab-btn:hover { border-image-source: var(--cy-btn-over); color: #fff; }
+html[data-theme="cyberpunk"] #course-detail-section .main-tab-row .tab-btn-active, html[data-theme="cyberpunk"] #course-detail-section .main-tab-row .tab-btn-active:hover { border-image-source: var(--cy-btn-on); filter: drop-shadow(0 0 7px rgba(25, 227, 238, .5)); background: none; color: #fff; text-shadow: 0 0 2px rgba(255, 255, 255, .55), 0 0 9px rgba(25, 227, 238, .75), 0 0 20px rgba(25, 227, 238, .75); }
 /* a module's screens */
 html[data-theme="cyberpunk"] #course-detail-section > .tab-panel { animation: none !important; background: none; } /* the slide-in would shift the wall seen through the glass */
 html[data-theme="cyberpunk"] #course-detail-section .jr-stage-head { margin: 0 0 12px !important; padding: 18px 26px 11px 30px !important; min-height: 54px; border: 1px solid transparent !important; border-image: url("../img/cyber-frame-slab.webp") 72 72 72 72 fill / 36px 36px 36px 36px stretch !important; background: url("../img/cyber-smoke.webp") 0 0 / 900px, url("../img/cyber-wall-soft.webp") center top / cover fixed no-repeat !important; background-clip: border-box !important; border-radius: 0 !important; }
@@ -113,8 +114,8 @@ html[data-theme="cyberpunk"] #help-nav button.on { background: linear-gradient(9
 html[data-theme="cyberpunk"] #help-nav button:hover:not(.on) { background: rgba(25, 227, 238, .14); }
 
 @media (max-width: 760px) {
-  html[data-theme="cyberpunk"] #course-detail-section .main-tab-row { gap: 5px; }
-  html[data-theme="cyberpunk"] #course-detail-section .main-tab-row .tab-btn { padding: 11px 14px 10px; font-size: .9rem; }
+  html[data-theme="cyberpunk"] #course-detail-section .main-tab-row { gap: 6px; padding: 15px 14px; }
+  html[data-theme="cyberpunk"] #course-detail-section .main-tab-row .tab-btn { padding: 8px 13px; font-size: .9rem; }
   html[data-theme="cyberpunk"] #course-detail-title { font-size: 1.4rem; } html[data-theme="cyberpunk"] #back-to-courses-btn { position: static; }
 }
 @media (max-width: 620px) { /* a phone: the index above the information */

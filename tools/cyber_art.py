@@ -2,7 +2,7 @@
 and mist. Everything is a height map lit softly from the upper left; the tubes really light the concrete around them.
   img/cyber-wall.webp    the page background
   img/cyber-wall-soft.webp   the same wall out of focus: what you see through the app's smoked glass
-  img/cyber-frame*.webp, img/cyber-tab*.webp   worn steel frames with cut corners (stretched with border-image)
+  img/cyber-frame*.webp   worn steel frames with cut corners (stretched with border-image)
   img/cyber-smoke.webp   a see-through tile of faint wisps, for the glass
 Run from the repo root: python3 tools/cyber_art.py [seed]     (numpy, opencv, Pillow)"""
 import cv2, numpy as np, sys
@@ -128,4 +128,3 @@ def save(im, name, q): Image.fromarray((np.clip(im, 0, 1)*255).astype(np.uint8))
 if __name__ == "__main__":
     w = wall(); save(w, "cyber-wall", 80); save(cv2.resize(G(w.astype(np.float32), 11), (800, 500), interpolation=cv2.INTER_AREA), "cyber-wall-soft", 84); save(smoke(), "cyber-smoke", 60)
     save(frame(1400, 700, 44, 20), "cyber-frame", 84); f = frame(1400, 400, 44, 20, .62, seed=1); save(f, "cyber-frame-slab", 84); save(f[:200], "cyber-frame-top", 84); save(f[200:], "cyber-frame-end", 84)
-    save(frame(420, 120, 28, 9, .66, screws=False, seed=2), "cyber-tab", 86); save(frame(420, 120, 28, 9, .56, CYAN, False, 3), "cyber-tab-cy", 86)
