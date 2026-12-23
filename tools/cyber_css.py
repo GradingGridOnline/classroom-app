@@ -171,10 +171,16 @@ css = f'''/* ===== Cyberpunk: one screen of smoked glass on a concrete wall, and
 {D} .attendance-stat-cell[style*="--hl-red"] {{ color: #ffe3e0; font-weight: 700; text-shadow: 0 0 9px rgba(255, 110, 100, .95); box-shadow: inset 0 0 0 1px rgba(255, 120, 110, .75), inset 0 0 16px rgba(255, 92, 84, .35); }}
 {D} .attendance-stat-cell[style*="--hl-orange"] {{ color: #ffeedb; font-weight: 700; text-shadow: 0 0 9px rgba(255, 170, 90, .95); box-shadow: inset 0 0 0 1px rgba(255, 175, 100, .7), inset 0 0 16px rgba(255, 158, 70, .3); }}
 /* seats: a group's light on its desks; the lock switch glows green (free) or pink-red (locked) */
-{T} .desk-grouped:is(.desk-empty, .desk-occupied):not(#ggo-none) {{ background: linear-gradient(160deg, hsla(var(--group-hue), 95%, 64%, .30), hsla(var(--group-hue), 95%, 60%, .12)), rgba(8, 12, 13, .35) !important; border-color: hsla(var(--group-hue), 100%, 72%, .92) !important; color: #fff !important; box-shadow: 0 0 12px hsla(var(--group-hue), 100%, 62%, .4), inset 0 0 14px hsla(var(--group-hue), 100%, 66%, .16); }}
+{T}:not(.look-bright, .look-dark) .desk-grouped:is(.desk-empty, .desk-occupied):not(#ggo-none) {{ background: linear-gradient(160deg, hsla(var(--group-hue), 95%, 64%, .30), hsla(var(--group-hue), 95%, 60%, .12)), rgba(8, 12, 13, .35) !important; border-color: hsla(var(--group-hue), 100%, 72%, .92) !important; color: #fff !important; box-shadow: 0 0 12px hsla(var(--group-hue), 100%, 62%, .4), inset 0 0 14px hsla(var(--group-hue), 100%, 66%, .16); }}
 {T} .desk-lock-btn:not(#ggo-none) {{ --lk: 104, 226, 150; background: rgba(var(--lk), .16); border: 1px solid rgba(var(--lk), .8); color: color-mix(in srgb, rgb(var(--lk)) 24%, #fff); text-shadow: 0 0 6px rgba(var(--lk), .9); box-shadow: 0 0 7px rgba(var(--lk), .35); }}
 {T} .desk-lock-btn.is-locked:not(#ggo-none) {{ --lk: 255, 92, 84; }}
 {T} .desk-lock-btn:not(#ggo-none)::before {{ background: rgb(var(--lk)); box-shadow: 0 0 6px rgba(var(--lk), .95); }}
+/* the seating pop-out: the whole window is the screen (its neutral Bright and Dark looks stay as they are) */
+{T}:not(.look-bright, .look-dark) body:has(> .popout-wrap) {{ background: linear-gradient(rgba(10, 14, 16, .62), rgba(8, 12, 13, .72)), {SMOKE}, {BEHIND}; }}
+{T}:not(.look-bright, .look-dark) #popout-course-title {{ color: #f4feff; text-shadow: 0 0 12px rgba(70, 205, 218, .8); }}
+{T}:not(.look-bright, .look-dark) #popout-grid .desk-occupied:not(.desk-grouped) {{ background: rgba(130, 160, 165, .10); border-color: rgba(190, 236, 242, .6); }}
+{T}:not(.look-bright, .look-dark) #popout-grid .desk-name {{ color: #fff !important; text-shadow: 0 0 8px rgba(0, 0, 0, .8); }}
+{T}:not(.look-bright, .look-dark) .popout-group-badge {{ color: hsl(var(--group-hue), 100%, 84%); text-shadow: 0 0 10px hsla(var(--group-hue), 100%, 62%, .9); }}
 /* attendance by seat: orange light at the absence limit, red beyond it */
 {D} .att-seat-card:not(#ggo-none) {{ --cd: 190, 236, 242; background: rgba(var(--cd), .05) !important; border: 1px solid rgba(var(--cd), .32) !important; color: var(--ink) !important; }}
 {D} .att-seat-card.att-abs-limit:not(#ggo-none) {{ --cd: 255, 158, 70; }} {D} .att-seat-card.att-abs-over:not(#ggo-none) {{ --cd: 255, 92, 84; }}
