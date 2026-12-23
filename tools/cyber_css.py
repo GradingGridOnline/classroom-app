@@ -32,6 +32,10 @@ OV = ":is(#admin-overlay, #cm-dlg, #cm-modal, #cm-setup, #dbk-overlay, #help-ove
 MENU = ":is(.ggo-menu, .split-menu, .desk-label-menu, .qs-menu, .qts-menu, .qz-menu-list, .schedule-picker, #qrich-listmenu, ul.theme-list.settings-panel)"
 NEON = lambda c: f"0 0 7px {c}, 0 0 22px {c}"
 cy, pk = "rgba(70, 205, 218, .55)", "rgba(255, 84, 146, .55)"
+HL = {"red": "255, 92, 84", "orange": "255, 158, 70", "yellow": "255, 224, 100", "green": "104, 226, 150", "teal": "70, 222, 222", "blue": "104, 176, 255", "purple": "190, 150, 255", "pink": "255, 130, 186", "gray": "186, 200, 206"}
+MARKS = "\n".join(f"{T} .att-hl-{k}:not(option) {{ --mk: {v}; }}" for k, v in HL.items()) + f"""
+{T} [class*="att-hl-"]:not(option):not(#ggo-none) {{ background: linear-gradient(90deg, rgba(var(--mk), .95) 0 3px, rgba(var(--mk), .33) 3px, rgba(var(--mk), .15)), rgba(8, 12, 13, .5) !important; color: color-mix(in srgb, rgb(var(--mk)) 24%, #fff) !important; font-weight: 700; text-shadow: 0 0 9px rgba(var(--mk), .9); box-shadow: inset 0 0 0 1px rgba(var(--mk), .38), 0 0 9px rgba(var(--mk), .22); padding-left: 9px; }}
+{T} [class*="att-hl-"]:not(option) > option:not([class*="att-hl-"]) {{ background: #1c2123; color: #eef3f4; font-weight: 400; }}"""
 css = f'''/* ===== Cyberpunk: one screen of smoked glass on a concrete wall, and everything on it is light =====
    WRITTEN BY tools/cyber_css.py: change that file, not this one.
    Behind: a concrete wall with neon tubes, a real 3D scene traced with Blender (tools/cyber_scene.py). In front: ONE large
@@ -161,8 +165,21 @@ css = f'''/* ===== Cyberpunk: one screen of smoked glass on a concrete wall, and
 {T} .pg-reqon {{ background: rgba(70, 205, 218, .22) !important; color: #dffafc !important; border-color: rgba(95, 221, 230, .7) !important; }}
 {T} .pg-rate.pg-kb .pg-kbhint {{ color: #a9e9ee; }}
 {T} .pg-host.pg-fullmode, {T} .pg-host.pg-fullmode:fullscreen {{ --card: #1c2123; --paper: #22292c; --band: #2f363a; --field: #0f1315; background: {smoked(.78, .86)}; }}
-/* attendance by seat */
-{T} .att-seat-card:not(.att-abs-limit, .att-abs-over) {{ background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .24); }}
+/* marks: colored light on the glass, brighter at its left edge; the letter in the same light. (The lists you pick a color from stay solid.) */
+{MARKS}
+{D} .attendance-stat-cell {{ --hl-red: rgba(255, 92, 84, .34); --hl-orange: rgba(255, 158, 70, .32); }}
+{D} .attendance-stat-cell[style*="--hl-red"] {{ color: #ffe3e0; font-weight: 700; text-shadow: 0 0 9px rgba(255, 110, 100, .95); box-shadow: inset 0 0 0 1px rgba(255, 120, 110, .75), inset 0 0 16px rgba(255, 92, 84, .35); }}
+{D} .attendance-stat-cell[style*="--hl-orange"] {{ color: #ffeedb; font-weight: 700; text-shadow: 0 0 9px rgba(255, 170, 90, .95); box-shadow: inset 0 0 0 1px rgba(255, 175, 100, .7), inset 0 0 16px rgba(255, 158, 70, .3); }}
+/* seats: a group's light on its desks; the lock switch glows green (free) or pink-red (locked) */
+{T} .desk-grouped:is(.desk-empty, .desk-occupied):not(#ggo-none) {{ background: linear-gradient(160deg, hsla(var(--group-hue), 95%, 64%, .30), hsla(var(--group-hue), 95%, 60%, .12)), rgba(8, 12, 13, .35) !important; border-color: hsla(var(--group-hue), 100%, 72%, .92) !important; color: #fff !important; box-shadow: 0 0 12px hsla(var(--group-hue), 100%, 62%, .4), inset 0 0 14px hsla(var(--group-hue), 100%, 66%, .16); }}
+{T} .desk-lock-btn:not(#ggo-none) {{ --lk: 104, 226, 150; background: rgba(var(--lk), .16); border: 1px solid rgba(var(--lk), .8); color: color-mix(in srgb, rgb(var(--lk)) 24%, #fff); text-shadow: 0 0 6px rgba(var(--lk), .9); box-shadow: 0 0 7px rgba(var(--lk), .35); }}
+{T} .desk-lock-btn.is-locked:not(#ggo-none) {{ --lk: 255, 92, 84; }}
+{T} .desk-lock-btn:not(#ggo-none)::before {{ background: rgb(var(--lk)); box-shadow: 0 0 6px rgba(var(--lk), .95); }}
+/* attendance by seat: orange light at the absence limit, red beyond it */
+{D} .att-seat-card:not(#ggo-none) {{ --cd: 190, 236, 242; background: rgba(var(--cd), .05) !important; border: 1px solid rgba(var(--cd), .32) !important; color: var(--ink) !important; }}
+{D} .att-seat-card.att-abs-limit:not(#ggo-none) {{ --cd: 255, 158, 70; }} {D} .att-seat-card.att-abs-over:not(#ggo-none) {{ --cd: 255, 92, 84; }}
+{D} .att-seat-card:is(.att-abs-limit, .att-abs-over):not(#ggo-none) {{ background: linear-gradient(160deg, rgba(var(--cd), .30), rgba(var(--cd), .10)), rgba(8, 12, 13, .35) !important; border-color: rgba(var(--cd), .9) !important; box-shadow: 0 0 14px rgba(var(--cd), .35), inset 0 0 18px rgba(var(--cd), .14); }}
+{D} .att-seat-card:is(.att-abs-limit, .att-abs-over):not(#ggo-none) *:not(select, input, option) {{ color: #fff !important; }}
 /* menus: small panes, nearly solid so that nothing shows through the text */
 {T} {MENU}:not(#ggo-none) {{ border: 1px solid transparent !important; border-image: var(--cy-menu) 16 fill / 16px !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; padding: 9px !important; color: var(--ink) !important; filter: drop-shadow(0 8px 18px rgba(0, 0, 0, .55)); }}
 {T} .weight-total-ok {{ background: rgba(70, 205, 218, .13); border-color: rgba(95, 221, 230, .5); color: #cdf6f9; }}
