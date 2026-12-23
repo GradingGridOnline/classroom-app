@@ -3855,6 +3855,7 @@ function buildScoringToolsManageBlock() {
 
   addBtn.addEventListener("click", () => {
     menu.hidden = !menu.hidden;
+    if (!menu.hidden) menu.scrollIntoView({ block: "nearest" }); // the button is often the last thing on the page
   });
 
   addWrap.append(addBtn, menu);

@@ -15,6 +15,7 @@ def glass(W, S, cut, m, tint, lit=None, body=.0, w=1.9): # a small pane: clear e
     return uri(W, S, o + (halo(p, lit, w) if lit else f"<polygon points='{pts(p)}' fill='none' stroke='url(#e)' stroke-width='1.1'/><polygon points='{pts(q)}' fill='none' stroke='#fff' stroke-opacity='.03' stroke-width='1'/>"))
 V = {
  "btn": glass(44, 44, 9, 4.5, .34), "btn-wall": glass(44, 44, 9, 4.5, .78), "btn-over": glass(44, 44, 9, 4.5, .30, C, .05), "btn-on": glass(44, 44, 9, 4.5, .30, C, .08, 2.2), "btn-main": glass(44, 44, 9, 4.5, .30, P, .05, 2.2), "btn-main-over": glass(44, 44, 9, 4.5, .22, P, .18, 2.4),
+ "menu": glass(64, 64, 11, 2, .95),
 }
 T = 'html[data-theme="cyberpunk"]'; D = T + " #course-detail-section"
 CUT = "polygon(22px 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%, 0 22px)"
@@ -25,6 +26,8 @@ def B(n): # a screen without a clip (menus may hang out of it): the tint is in t
     return f"border: 1px solid transparent !important; border-image: {IMG('frame-' + (n[5:] or 'slab'))} {72 if t else 2} 72 {72 if b else 2} 72 fill / {'36px' if t else '1px'} 36px {'36px' if b else '1px'} 36px stretch !important; background: {SMOKE}, {BEHIND} !important; background-clip: border-box !important; border-radius: 0 !important;"
 def IMG(n): return f'url("../img/cyber-{n}.webp")'
 DET, LONE = ".jr-pad-screen:has(> .jr-pad-list) > .jr-pad-detail", ".jr-pad-screen:not(:has(> .jr-pad-list)):not(.sg-bare > .sg-pad > .jr-pad-stack > .sg-screen)"
+OV = ":is(#admin-overlay, #cm-dlg, #cm-modal, #cm-setup, #dbk-overlay, #help-overlay, #journal-modal, .omr-ov, #qs-overlay, #qts-overlay, #qg-setup, .pg-arrange, .ggo-dlg, .pst-ov, .ci-qr-ov)"
+MENU = ":is(.ggo-menu, .split-menu, .desk-label-menu, .qs-menu, .qts-menu, .qz-menu-list, .schedule-picker, #qrich-listmenu, ul.theme-list.settings-panel)"
 NEON = lambda c: f"0 0 7px {c}, 0 0 22px {c}"
 cy, pk = "rgba(70, 205, 218, .55)", "rgba(255, 84, 146, .55)"
 css = f'''/* ===== Cyberpunk: screens of smoked glass on a concrete wall =====
@@ -138,6 +141,40 @@ css = f'''/* ===== Cyberpunk: screens of smoked glass on a concrete wall =====
 {T} .theme-item-active, {T} .theme-item-active * {{ color: var(--cyan) !important; }}
 {T} #help-nav button.on {{ background: linear-gradient(90deg, rgba(70, 205, 218, .36), rgba(70, 205, 218, .08)); box-shadow: inset 3px 0 0 var(--cyan); }}
 {T} #help-nav button:hover:not(.on) {{ background: rgba(70, 205, 218, .14); }}
+
+/* ---------- dialogs: the same framed glass, a little darker, in front of the dimmed page ---------- */
+{T} {OV} {{ background: rgba(5, 8, 9, .62) !important; }}
+{T} {OV} > :first-child:not(#ggo-none) {{ --card: #1a1f21; --paper: #22292c; border: 10px solid transparent !important; border-radius: 0 !important; border-image: {IMG('frame')} 72 / 36px !important; background: {smoked(.80, .86)} !important; background-clip: border-box !important; background-origin: border-box !important; clip-path: {CUT}; box-shadow: none !important; }}
+{T} {OV} > :first-child > :is(h2, h3):first-child {{ padding-left: 16px; }}
+{T} {OV} :is(h2, h3) {{ font-family: var(--font-heading); text-shadow: 0 0 10px {cy}; }}
+{T} :is(#help-box > header, #admin-box > header, #cm-setup .cs-head, .omr-box > .omr-bar, .ggo-dlg-big > div > div:first-child):not(#ggo-none) {{ padding-left: 24px !important; background: linear-gradient(rgba(255, 255, 255, .10), rgba(255, 255, 255, .04)) !important; border-bottom: 1px solid rgba(95, 221, 230, .75) !important; }}
+{T} #help-nav {{ background: rgba(255, 255, 255, .035) !important; }}
+{T} #qg-setup .qg-btn {{ border: 1px solid transparent; border-radius: 0; border-image: var(--cy-btn) 15 fill / 15px / 4px stretch; background: none; color: #f1f6f7; }}
+{T} #qg-setup .qg-btn:hover {{ border-image-source: var(--cy-btn-over); }}
+{T} #qg-setup .qg-btn.qg-primary {{ border-image-source: var(--cy-btn-main); color: #fff; text-shadow: 0 0 10px {pk}; }}
+{T} .omr-frame {{ background: #15191b; }}
+/* grading: the box the keyboard writes to is lit cyan; full screen is one large pane */
+{T} .pg-rate.pg-kb {{ border: 1px solid rgba(95, 221, 230, .75); border-radius: 0; box-shadow: 0 0 14px rgba(70, 205, 218, .28), inset 0 0 16px rgba(70, 205, 218, .07); }}
+{T} .pg-rate.pg-kb .pg-rub.pg-kbrub {{ border-color: var(--cyan) !important; box-shadow: 0 0 12px rgba(70, 205, 218, .45); }}
+{T} .pg-fullrate.pg-kb {{ border: 0; box-shadow: inset 0 0 0 2px rgba(95, 221, 230, .6), inset 0 0 24px rgba(70, 205, 218, .16) !important; }}
+{T} .pg-reqon {{ background: rgba(70, 205, 218, .22) !important; color: #dffafc !important; border-color: rgba(95, 221, 230, .7) !important; }}
+{T} .pg-rate.pg-kb .pg-kbhint {{ color: #a9e9ee; }}
+{T} .pg-host.pg-fullmode, {T} .pg-host.pg-fullmode:fullscreen {{ background: {smoked(.78, .86)}; }}
+/* attendance by seat */
+{T} .att-seat-card:not(.att-abs-limit, .att-abs-over) {{ background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .24); }}
+/* menus: small panes, nearly solid so that nothing shows through the text */
+{T} {MENU}:not(#ggo-none) {{ border: 1px solid transparent !important; border-image: var(--cy-menu) 16 fill / 16px !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; padding: 9px !important; color: var(--ink) !important; filter: drop-shadow(0 8px 18px rgba(0, 0, 0, .55)); }}
+{T} .weight-total-ok {{ background: rgba(70, 205, 218, .13); border-color: rgba(95, 221, 230, .5); color: #cdf6f9; }}
+{T} .weight-total-over {{ background: rgba(255, 84, 110, .16); border-color: rgba(255, 140, 148, .6); color: #ffd3d6; }}
+
+/* the Classroom Timer's own window (js/timer.js): its glass display hangs on the same wall, with neon digits */
+{T} body:has(> .stage):not(.flash) {{ background: linear-gradient(rgba(6, 9, 10, .30), rgba(6, 9, 10, .55)), url("../img/cyber-wall.webp") 5% center / cover no-repeat #1b2022; }}
+{T} body:not(.flash) > .stage {{ border: 1px solid transparent; border-radius: 0; border-image: {IMG('frame')} 72 / 26px; background: {SMOKE}, linear-gradient(rgba(13, 17, 19, .82), rgba(9, 12, 14, .90)); box-shadow: none; }}
+{T} body:not(.flash) > .stage .dg {{ font-weight: 600; color: #effdfe; text-shadow: 0 0 .06em rgba(160, 238, 244, .8), 0 0 .22em rgba(70, 205, 218, .75), 0 0 .6em rgba(70, 205, 218, .45); }}
+{T} body:not(.flash) > .stage svg {{ filter: drop-shadow(0 0 6px rgba(70, 205, 218, .55)); }}
+{T} body:not(.flash) > .stage.done .dg {{ color: #ffeef4; text-shadow: 0 0 .06em rgba(255, 190, 212, .9), 0 0 .22em rgba(255, 84, 146, .8), 0 0 .6em rgba(255, 84, 146, .5); }}
+{T} body:has(> .stage) .btn:not(#ggo-none):not(#ggo-nil):not(.btn-primary):not(:hover) {{ border-image-source: var(--cy-btn-wall) !important; }}
+{T} body:has(> .stage) .t-tabs .btn-primary:not(#ggo-none):not(#ggo-nil):not(#ggo-off) {{ border-image-source: var(--cy-btn-on) !important; text-shadow: 0 0 10px {cy}; }}
 
 @media (max-width: 760px) {{
   {D} .main-tab-row {{ gap: 6px; padding: 15px 14px; }}
