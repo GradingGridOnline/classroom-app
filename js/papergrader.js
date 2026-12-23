@@ -498,7 +498,7 @@
           if (Object.keys(paper.scores).length && !confirm(`Rate this paper by ${l.toLowerCase()} instead? Scores already given stay saved but only show again if you switch back.`)) return;
           paper.by = k; s.sel = null; flushNow(); rerender();
         }, `btn btn-small ${paper.by === k ? "btn-primary" : "btn-ghost"}`, k === "groups" ? "One rating per Seating Chart group: everyone in the group shares it" : "One rating per student");
-        by.appendChild(x);
+        x.setAttribute("aria-pressed", String(paper.by === k)); by.appendChild(x);
       });
       gp.append(by,
         b("Rename", () => { const n = prompt("Rename paper:", paper.name); if (n === null || !n.trim()) return; paper.name = n.trim(); flushNow(); rerender(); }),
@@ -898,11 +898,12 @@
     nm.addEventListener("change", () => { if (!nm.value.trim()) { nm.value = paper.name; return; } paper.name = nm.value.trim(); flushNow(); if (paper.collect && paper.collect.token) UP.update(paper).catch(() => {}); rerender(); });
     const by = mk("span", "pg-seg");
     [["students", "Students"], ["groups", "Groups"]].forEach(([key, l]) => {
-      by.appendChild(b(l, () => {
+      const x = b(l, () => {
         if (paper.by === key) return;
         if (Object.keys(paper.scores).length && !confirm(`Rate this paper by ${key} instead? Scores already given stay saved but only show again if you switch back.`)) return;
         paper.by = key; flushNow(); rerender();
-      }, `btn btn-small ${paper.by === key ? "btn-primary" : "btn-ghost"}`, key === "groups" ? "One rating per Seating Chart group" : "One rating per student"));
+      }, `btn btn-small ${paper.by === key ? "btn-primary" : "btn-ghost"}`, key === "groups" ? "One rating per Seating Chart group" : "One rating per student");
+      x.setAttribute("aria-pressed", String(paper.by === key)); by.appendChild(x);
     });
     const lab = (t, x) => { const l = mk("label", "pg-inl"); l.append(mk("span", "", t), x); return l; };
     meta.append(lab("Name", nm), lab("Rate by", by),

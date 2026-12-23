@@ -5312,7 +5312,7 @@ function buildPresentationScoresPage(tool, cfg, container) {
     [["group", "By group"], ["student", "By student"]].forEach(([id, text]) => {
       const b = document.createElement("button");
       b.type = "button";
-      b.className = "btn btn-small " + (view === id ? "btn-primary" : "btn-ghost");
+      b.className = "btn btn-small " + (view === id ? "btn-primary" : "btn-ghost"); b.setAttribute("aria-pressed", String(view === id));
       b.textContent = text;
       b.addEventListener("click", () => { presScoreView.set(viewKey, id); renderScoringToolView(tool, container); });
       toggle.appendChild(b);

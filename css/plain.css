@@ -32,156 +32,170 @@
   --shade: 0 1px 2px rgba(0, 0, 0, .4);
   color-scheme: dark;
 }
-:is([data-theme="basic"], [data-theme="dark"]) {
+/* Cyberpunk starts from the same clean rules: solid black here; its white sheets, frames and lights are in css/cyber.css. */
+[data-theme="cyberpunk"] {
+  --paper: #161616; --card: #0b0b0b; --field: #1d1d1d; --band: #232323;
+  --shell: #080808; --bar: #080808; --index: #080808; --head: #1c1c1c; --group: #1a1a1a; --tray: #101010; --alt: #131313;
+  --ink: #ffffff; --ink-soft: #b9b9b9;
+  --line: #353535; --edge: #8a8a8a;
+  --green: #ff2e63; --green-dark: #ffffff; --on-main: #000000; --main-hover: #ff6d92;
+  --marker: #1fe0ee; --tint: #0d3e42;
+  --good: #1fe0ee; --bad: #ff6b88;
+  --th-bg: #1c1c1c; --td-bg: #0b0b0b; --col-alt: #131313; --attendance-sep: #5a5a5a;
+  --shade: none;
+  color-scheme: dark;
+}
+:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) {
   --font-heading: -apple-system, "Segoe UI", Roboto, sans-serif; --font-body: -apple-system, "Segoe UI", Roboto, sans-serif;
   --radius: 8px; --radius-small: 6px; --card-shadow: var(--shade); --glow: none;
   --focus-glow: 0 0 0 2px color-mix(in srgb, var(--marker) 45%, transparent);
 }
-:is([data-theme="basic"], [data-theme="dark"]) body { background: var(--paper); color: var(--ink); }
+:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) body { background: var(--paper); color: var(--ink); }
 
 /* ---------- buttons, boxes, messages ---------- */
-:is([data-theme="basic"], [data-theme="dark"]) .btn-primary { background: var(--green); color: var(--on-main); }
-:is([data-theme="basic"], [data-theme="dark"]) :is(.btn-primary, .session-present-btn):hover { background: var(--main-hover); color: var(--on-main); }
-:is([data-theme="basic"], [data-theme="dark"]) .btn-ghost { border-color: var(--edge); }
-:is([data-theme="basic"], [data-theme="dark"]) .btn-ghost:hover { background: var(--band); }
-:is([data-theme="basic"], [data-theme="dark"]) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea) { background-color: var(--field); color: var(--ink); border: 1px solid var(--edge); }
-:is([data-theme="basic"], [data-theme="dark"]) :is(input, textarea)::placeholder { color: var(--ink-soft); opacity: 1; }
-:is([data-theme="basic"], [data-theme="dark"]) .result { color: var(--good); }
-:is([data-theme="basic"], [data-theme="dark"]) table th { color: var(--ink); }
-html:is([data-theme="basic"], [data-theme="dark"]) .btn:is(.cmq-danger, .pad-danger) { color: var(--bad) !important; }
+:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) .btn-primary { background: var(--green); color: var(--on-main); }
+:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) :is(.btn-primary, .session-present-btn):hover { background: var(--main-hover); color: var(--on-main); }
+:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) .btn-ghost { border-color: var(--edge); }
+:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) .btn-ghost:hover { background: var(--band); }
+:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea) { background-color: var(--field); color: var(--ink); border: 1px solid var(--edge); }
+:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) :is(input, textarea)::placeholder { color: var(--ink-soft); opacity: 1; }
+:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) .result { color: var(--good); }
+:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) table th { color: var(--ink); }
+:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) .report-sheet-table th { color: #000; } /* a printed page */
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) .btn:is(.cmq-danger, .pad-danger) { color: var(--bad) !important; }
 /* a row of equal buttons: only Save is filled */
-html:is([data-theme="basic"], [data-theme="dark"]) .main-btns .btn:not(.btn-primary) { padding: 7px 14px; font-size: .9rem; font-weight: 500; background: transparent !important; color: var(--ink) !important; border: 1px solid var(--edge) !important; filter: none; }
-html:is([data-theme="basic"], [data-theme="dark"]) .main-btns .btn:not(.btn-primary):hover { background: var(--band) !important; }
-html:is([data-theme="basic"], [data-theme="dark"]) .main-btns .btn.pad-minor:not(.btn-primary) { color: var(--ink-soft) !important; }
-html:is([data-theme="basic"], [data-theme="dark"]) .secondary-btns .btn { padding: 7px 14px; font-size: .9rem; }
-html:is([data-theme="basic"], [data-theme="dark"]) .secondary-btns .split-btn .split-caret { padding: 7px 10px; }
-html:is([data-theme="basic"], [data-theme="dark"]) .module-save { padding: 9px 20px; font-size: .95rem; }
-html:is([data-theme="basic"], [data-theme="dark"]) .pg-host :is(.pg-gradebtn, .pg-dhgrade) { background: transparent !important; color: var(--ink) !important; border: 1px solid var(--edge) !important; border-radius: var(--radius-small); }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) .main-btns .btn:not(.btn-primary) { padding: 7px 14px; font-size: .9rem; font-weight: 500; background: transparent !important; color: var(--ink) !important; border: 1px solid var(--edge) !important; filter: none; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) .main-btns .btn:not(.btn-primary):hover { background: var(--band) !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) .main-btns .btn.pad-minor:not(.btn-primary) { color: var(--ink-soft) !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) .secondary-btns .btn { padding: 7px 14px; font-size: .9rem; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) .secondary-btns .split-btn .split-caret { padding: 7px 10px; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) .module-save { padding: 9px 20px; font-size: .95rem; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) .pg-host :is(.pg-gradebtn, .pg-dhgrade) { background: transparent !important; color: var(--ink) !important; border: 1px solid var(--edge) !important; border-radius: var(--radius-small); }
 
-:is([data-theme="basic"], [data-theme="dark"]) :is(input[type="checkbox"], input[type="radio"], input[type="range"]) { accent-color: var(--marker); }
+:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) :is(input[type="checkbox"], input[type="radio"], input[type="range"]) { accent-color: var(--marker); }
 /* the Courses and Settings pages: no rule or empty band above the first heading */
-html:is([data-theme="basic"], [data-theme="dark"]) main.card { padding-top: 16px; }
-html:is([data-theme="basic"], [data-theme="dark"]) main.card > hr { display: none; }
-html:is([data-theme="basic"], [data-theme="dark"]) main.card > :is(#course-section, #settings-section) { margin-top: 0; padding-top: 0; border-top: 0; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) main.card { padding-top: 16px; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) main.card > hr { display: none; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) main.card > :is(#course-section, #settings-section) { margin-top: 0; padding-top: 0; border-top: 0; }
 
 /* ---------- the top of a course: one line, then the modules ---------- */
-html:is([data-theme="basic"], [data-theme="dark"]) body:has(#course-detail-section:not([hidden])) .wrap { padding-top: 20px; padding-bottom: 24px; }
-html:is([data-theme="basic"], [data-theme="dark"]) body:has(#course-detail-section:not([hidden])) .header { margin-bottom: 14px; }
-html:is([data-theme="basic"], [data-theme="dark"]) main.card:has(#course-detail-section:not([hidden])) { padding-top: 14px; padding-bottom: 14px; }
-html:is([data-theme="basic"], [data-theme="dark"]) main.card:has(#course-detail-section:not([hidden])) hr { display: none; }
-html:is([data-theme="basic"], [data-theme="dark"]) main.card:has(#course-detail-section:not([hidden])) > #ggo-timer-bar { position: relative; z-index: 2; height: 0; margin: 0; top: 4px; pointer-events: none; }
-html:is([data-theme="basic"], [data-theme="dark"]) main.card:has(#course-detail-section:not([hidden])) > #ggo-timer-bar > #ggo-timer-btn { pointer-events: auto; align-self: flex-start; }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section { position: relative; margin-top: 0; padding-top: 0; border-top: 0; }
-html:is([data-theme="basic"], [data-theme="dark"]) #back-to-courses-btn { position: absolute; left: 0; top: 4px; z-index: 1; margin: 0; }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section > .section-header { justify-content: center; margin: 0 0 10px !important; padding: 0 !important; min-height: 38px; background: none !important; }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-title { margin: 0; text-align: center; font-size: 1.45rem; color: var(--ink) !important; }
-html:is([data-theme="basic"], [data-theme="dark"]) .main-tab-row { margin-bottom: 14px; background: none; border-top: 0; border-bottom: 1px solid var(--line); box-shadow: none; }
-html:is([data-theme="basic"], [data-theme="dark"]) .main-tab-row .tab-btn { padding: 11px 2px 9px; margin-right: 24px; font-size: 1.02rem; border-bottom-width: 3px; color: var(--ink-soft); }
-html:is([data-theme="basic"], [data-theme="dark"]) .main-tab-row .tab-btn:hover { color: var(--ink); }
-html:is([data-theme="basic"], [data-theme="dark"]) .main-tab-row .tab-btn-active { color: var(--ink); border-bottom-color: var(--marker); }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) body:has(#course-detail-section:not([hidden])) .wrap { padding-top: 20px; padding-bottom: 24px; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) body:has(#course-detail-section:not([hidden])) .header { margin-bottom: 14px; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) main.card:has(#course-detail-section:not([hidden])) { padding-top: 14px; padding-bottom: 14px; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) main.card:has(#course-detail-section:not([hidden])) hr { display: none; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) main.card:has(#course-detail-section:not([hidden])) > #ggo-timer-bar { position: relative; z-index: 2; height: 0; margin: 0; top: 4px; pointer-events: none; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) main.card:has(#course-detail-section:not([hidden])) > #ggo-timer-bar > #ggo-timer-btn { pointer-events: auto; align-self: flex-start; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section { position: relative; margin-top: 0; padding-top: 0; border-top: 0; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #back-to-courses-btn { position: absolute; left: 0; top: 4px; z-index: 1; margin: 0; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section > .section-header { justify-content: center; margin: 0 0 10px !important; padding: 0 !important; min-height: 38px; background: none !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-title { margin: 0; text-align: center; font-size: 1.45rem; color: var(--ink) !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) .main-tab-row { margin-bottom: 14px; background: none; border-top: 0; border-bottom: 1px solid var(--line); box-shadow: none; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) .main-tab-row .tab-btn { padding: 11px 2px 9px; margin-right: 24px; font-size: 1.02rem; border-bottom-width: 3px; color: var(--ink-soft); }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) .main-tab-row .tab-btn:hover { color: var(--ink); }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) .main-tab-row .tab-btn-active { color: var(--ink); border-bottom-color: var(--marker); }
 
 /* ---------- a module's page: no box around the boxes ---------- */
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .jr-bookwrap.jr-pad { margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .jr-pad-cmdhead > span:first-child { display: none; } /* "Command" */
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .jr-pad-screen > .jr-pad-list { background: none; }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section :is(.jr-pad-screen, .jr-pad-ctl, .jr-sf, .attendance-table-wrap, .pg-stat, .dl-box, .bank-card) { border-color: var(--line) !important; box-shadow: none !important; }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section :is(.jr-pad-listhead, .jr-pad-dethead, .jr-pad-row, .cmq-card, .cmq-entry > .jr-pad-row, .unseated-item, .jr-pad-cat, .jr-foot, .jr-margin, .jr-mentry, .ggo-gw-row) { border-top-color: var(--line) !important; border-bottom-color: var(--line) !important; }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .jr-pad-cat { background: var(--band) !important; color: var(--ink) !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section .jr-bookwrap.jr-pad { margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section .jr-pad-cmdhead > span:first-child { display: none; } /* "Command" */
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section .jr-pad-screen > .jr-pad-list { background: none; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section :is(.jr-pad-screen, .jr-pad-ctl, .jr-sf, .attendance-table-wrap, .pg-stat, .dl-box, .bank-card) { border-color: var(--line) !important; box-shadow: none !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section :is(.jr-pad-listhead, .jr-pad-dethead, .jr-pad-row, .cmq-card, .cmq-entry > .jr-pad-row, .unseated-item, .jr-pad-cat, .jr-foot, .jr-margin, .jr-mentry, .ggo-gw-row) { border-top-color: var(--line) !important; border-bottom-color: var(--line) !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section .jr-pad-cat { background: var(--band) !important; color: var(--ink) !important; }
 /* the module's parts: readable names, the open one underlined */
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section :is(.cm-sel, .sg-sel) { padding: 4px 2px !important; margin-right: 18px; border: 0 !important; border-bottom: 2px solid transparent !important; border-radius: 0; font-size: .92rem; color: var(--ink-soft); opacity: 1; }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section :is(.cm-sel, .sg-sel):is(:hover, .on) { color: var(--ink); }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section :is(.cm-sel, .sg-sel).on { border-bottom-color: var(--marker) !important; }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .jr-stage-foot .jr-pad-bar i { background: var(--edge); }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .jr-stage-foot .jr-pad-bar.on i { background: var(--marker); }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section :is(.cm-sel, .sg-sel) { padding: 4px 2px !important; margin-right: 18px; border: 0 !important; border-bottom: 2px solid transparent !important; border-radius: 0; font-size: .92rem; color: var(--ink-soft); opacity: 1; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section :is(.cm-sel, .sg-sel):is(:hover, .on) { color: var(--ink); }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section :is(.cm-sel, .sg-sel).on { border-bottom-color: var(--marker) !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section .jr-stage-foot .jr-pad-bar i { background: var(--edge); }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section .jr-stage-foot .jr-pad-bar.on i { background: var(--marker); }
 /* the selected item, the same everywhere */
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .cmq-entry.on { border-left-color: var(--marker) !important; background: var(--tint) !important; }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .cmq-entry.on > .jr-pad-row { background: none !important; }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .jr-pad-row.on:not(.cmq-entry > *) { background: var(--tint) !important; box-shadow: inset 4px 0 0 var(--marker) !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section .cmq-entry.on { border-left-color: var(--marker) !important; background: var(--tint) !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section .cmq-entry.on > .jr-pad-row { background: none !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section .jr-pad-row.on:not(.cmq-entry > *) { background: var(--tint) !important; box-shadow: inset 4px 0 0 var(--marker) !important; }
 /* numbered sections: the color stays on the edge and the number; the rest is plain */
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section :is(.pcp-sec, .cmq-pq, .cmq-tabpanel, .pg-quad, .pres-section) { background: var(--card) !important; border-top-color: var(--line) !important; border-bottom-color: var(--line) !important; border-right-color: var(--line) !important; }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section :is(.pcp-sechead, .pg-quadhead, .pres-section > .pres-section-head) { background: var(--band) !important; color: var(--ink) !important; border-bottom-color: var(--line) !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section :is(.pcp-sec, .cmq-pq, .cmq-tabpanel, .pg-quad, .pres-section) { background: var(--card) !important; border-top-color: var(--line) !important; border-bottom-color: var(--line) !important; border-right-color: var(--line) !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section :is(.pcp-sechead, .pg-quadhead, .pres-section > .pres-section-head) { background: var(--band) !important; color: var(--ink) !important; border-bottom-color: var(--line) !important; }
 
 /* bars that are always white on dark (small grid headings) */
-html:is([data-theme="basic"], [data-theme="dark"]) { --hdr-bg: #4a4743; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) { --hdr-bg: #4a4743; }
 /* ---------- dialogs ---------- */
-html:is([data-theme="basic"], [data-theme="dark"]) :is(#help-box > header, #admin-box > header, #cm-setup .cs-head, .omr-box > .omr-bar, .ggo-dlg-big > div > div:first-child) { background: var(--band) !important; color: var(--ink) !important; border-bottom: 1px solid var(--line); }
-html:is([data-theme="basic"], [data-theme="dark"]) :is(#help-box > header, #admin-box > header, #cm-setup .cs-head, .omr-box > .omr-bar, .ggo-dlg-big > div > div:first-child) :is(h1, h2, h3, b, strong, span, .btn:not(.btn-primary)) { color: var(--ink) !important; border-color: var(--edge); }
-html:is([data-theme="basic"], [data-theme="dark"]) :is(#help-box, #admin-box) { border: 1px solid var(--edge) !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) :is(#help-box > header, #admin-box > header, #cm-setup .cs-head, .omr-box > .omr-bar, .ggo-dlg-big > div > div:first-child) { background: var(--band) !important; color: var(--ink) !important; border-bottom: 1px solid var(--line); }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) :is(#help-box > header, #admin-box > header, #cm-setup .cs-head, .omr-box > .omr-bar, .ggo-dlg-big > div > div:first-child) :is(h1, h2, h3, b, strong, span, .btn:not(.btn-primary)) { color: var(--ink) !important; border-color: var(--edge); }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) :is(#help-box, #admin-box) { border: 1px solid var(--edge) !important; }
 
 /* ---------- section headings: quiet bands instead of dark bars ---------- */
-html:is([data-theme="basic"], [data-theme="dark"]) :is(.attendance-settings-header, #course-section .section-header:not(:has(#course-detail-title)), #course-section summary > .section-header, .unseated-panel > h3, .group-list-section > h3, #mapping-panel > h3, #settings-section .settings-block > h3, #printcard-view > .attendance-settings-block > h4, #reportcard-email-section > h4, #journal-panel .settings-section > h3, #journal-panel .ggo-sec-head) { background: var(--band) !important; color: var(--ink) !important; font-weight: 650; }
-html:is([data-theme="basic"], [data-theme="dark"]) :is(.attendance-settings-header, #course-section .section-header) :is(h2, h3, .hint, label) { color: var(--ink) !important; }
-html:is([data-theme="basic"], [data-theme="dark"]) .attendance-settings-header .btn:not(.btn-primary) { background: var(--card); color: var(--ink); border: 1px solid var(--edge); }
-html:is([data-theme="basic"], [data-theme="dark"]) .attendance-settings-header .btn-primary { background: var(--green); color: var(--on-main); }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) :is(.attendance-settings-header, #course-section .section-header:not(:has(#course-detail-title)), #course-section summary > .section-header, .unseated-panel > h3, .group-list-section > h3, #mapping-panel > h3, #settings-section .settings-block > h3, #printcard-view > .attendance-settings-block > h4, #reportcard-email-section > h4, #journal-panel .settings-section > h3, #journal-panel .ggo-sec-head) { background: var(--band) !important; color: var(--ink) !important; font-weight: 650; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) :is(.attendance-settings-header, #course-section .section-header) :is(h2, h3, .hint, label) { color: var(--ink) !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) .attendance-settings-header .btn:not(.btn-primary) { background: var(--card); color: var(--ink); border: 1px solid var(--edge); }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) .attendance-settings-header .btn-primary { background: var(--green); color: var(--on-main); }
 
 /* ---------- tables ---------- */
-html:is([data-theme="basic"], [data-theme="dark"]) :is(.attendance-table, .roster-table) :is(th, td) { border-color: var(--line) !important; }
-html:is([data-theme="basic"], [data-theme="dark"]) #attendance-table tbody td { border-bottom: 2px solid var(--attendance-sep) !important; }
-html:is([data-theme="basic"], [data-theme="dark"]) #attendance-table tbody td.attendance-session-cell:nth-child(2n + 7) { background: var(--col-alt); }
-html:is([data-theme="basic"], [data-theme="dark"]) #attendance-table thead th.session-header-cell:nth-child(2n + 7) { background: var(--th-bg); }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) :is(.attendance-table, .roster-table) :is(th, td) { border-color: var(--line) !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #attendance-table tbody td { border-bottom: 2px solid var(--attendance-sep) !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #attendance-table tbody td.attendance-session-cell:nth-child(2n + 7) { background: var(--col-alt); }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #attendance-table thead th.session-header-cell:nth-child(2n + 7) { background: var(--th-bg); }
 /* boxes inside table cells: no outline until you point at one or type in it */
-html:is([data-theme="basic"], [data-theme="dark"]) :is(.attendance-table, .roster-table) tbody td :is(input:not([type="checkbox"], [type="radio"]), select):not([class*="att-hl-"]) { background-color: transparent; border-color: transparent; }
-html:is([data-theme="basic"], [data-theme="dark"]) :is(.attendance-table, .roster-table) tbody td :is(input:not([type="checkbox"], [type="radio"]), select):is(:hover, :focus) { border-color: var(--edge); }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) :is(.attendance-table, .roster-table) tbody td :is(input:not([type="checkbox"], [type="radio"]), select):not([class*="att-hl-"]) { background-color: transparent; border-color: transparent; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) :is(.attendance-table, .roster-table) tbody td :is(input:not([type="checkbox"], [type="radio"]), select):is(:hover, :focus) { border-color: var(--edge); }
 
 /* ---------- the journal: two plain pages ---------- */
-html:is([data-theme="basic"], [data-theme="dark"]) :is(#journal-panel, #journal-modal) .jr-book { --jr-cover: var(--line); --jr-page: var(--card); --jr-ms: 220ms; --jr-out-next: jr-fade-out; --jr-in-next: jr-fade-in; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--card); box-shadow: none; }
-html:is([data-theme="basic"], [data-theme="dark"]) :is(#journal-panel, #journal-modal) .jr-page { background: var(--card); box-shadow: none; }
-html:is([data-theme="basic"], [data-theme="dark"]) :is(#journal-panel, #journal-modal) .jr-spine { background: linear-gradient(var(--line), var(--line)) center / 1px 100% no-repeat; }
-html:is([data-theme="basic"], [data-theme="dark"]) #journal-panel .jr-margin { border-width: 1px 0; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) :is(#journal-panel, #journal-modal) .jr-book { --jr-cover: var(--line); --jr-page: var(--card); --jr-ms: 220ms; --jr-out-next: jr-fade-out; --jr-in-next: jr-fade-in; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--card); box-shadow: none; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) :is(#journal-panel, #journal-modal) .jr-page { background: var(--card); box-shadow: none; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) :is(#journal-panel, #journal-modal) .jr-spine { background: linear-gradient(var(--line), var(--line)) center / 1px 100% no-repeat; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #journal-panel .jr-margin { border-width: 1px 0; }
 
 /* ---------- tidying ---------- */
-html:is([data-theme="basic"], [data-theme="dark"]) #course-link-status:empty { display: none; }
-html:is([data-theme="basic"], [data-theme="dark"]) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea) { border-radius: 5px; }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .jr-pad-screen .attendance-table-wrap { border: 0 !important; }
-html:is([data-theme="basic"], [data-theme="dark"]) .roster-table tbody td .roster-notes-input:not(:hover, :focus) { background: transparent; border-color: transparent; }
-html:is([data-theme="basic"], [data-theme="dark"]) #roster-panel > .panel-toolbar { margin-bottom: 14px; }
-html:is([data-theme="basic"], [data-theme="dark"]) #email-collect-status:empty { display: none; }
-html:is([data-theme="basic"], [data-theme="dark"]) .attendance-student-cell > .unseated-classnumber { padding-left: 0; background: none; color: var(--ink-soft); }
-html:is([data-theme="basic"], [data-theme="dark"]) .cmq-warn { color: var(--marker) !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-link-status:empty { display: none; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea) { border-radius: 5px; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section .jr-pad-screen .attendance-table-wrap { border: 0 !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) .roster-table tbody td .roster-notes-input:not(:hover, :focus) { background: transparent; border-color: transparent; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #roster-panel > .panel-toolbar { margin-bottom: 14px; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #email-collect-status:empty { display: none; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) .attendance-student-cell > .unseated-classnumber { padding-left: 0; background: none; color: var(--ink-soft); }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) .cmq-warn { color: var(--marker) !important; }
 /* a settings page already has its name at the top of its screen: keep only the Save button of the second heading */
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section#course-detail-section :is(#attendance-panel, #seating-panel, #scoring-panel .sg-host:not(.sg-bare)) .jr-pad-screen .attendance-settings .attendance-settings-header { background: none !important; padding: 0; margin: 0 0 4px; justify-content: flex-end; }
-html:is([data-theme="basic"], [data-theme="dark"]) :is(#attendance-panel, #seating-panel) .jr-pad-screen .attendance-settings .attendance-settings-header > h3 { visibility: hidden; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section#course-detail-section :is(#attendance-panel, #seating-panel, #scoring-panel .sg-host:not(.sg-bare)) .jr-pad-screen .attendance-settings .attendance-settings-header { background: none !important; padding: 0; margin: 0 0 4px; justify-content: flex-end; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) :is(#attendance-panel, #seating-panel) .jr-pad-screen .attendance-settings .attendance-settings-header > h3 { visibility: hidden; }
 /* text on the main color (white by default, which Dark's cream can't carry) */
-html:is([data-theme="basic"], [data-theme="dark"]) :is(.cm-calnum, .pg-sb.on, .sc-qrspot.on, .nt-btn.on, #cm-bank .badge) { color: var(--on-main) !important; }
-html:is([data-theme="basic"], [data-theme="dark"]) :is(.pcp-secnum, .cmq-qnum, .pg-quadnum)[data-ac] { color: var(--on-main) !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) :is(.cm-calnum, .pg-sb.on, .sc-qrspot.on, .nt-btn.on, #cm-bank .badge) { color: var(--on-main) !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) :is(.pcp-secnum, .cmq-qnum, .pg-quadnum)[data-ac] { color: var(--on-main) !important; }
 /* small labels in a section's color were too faint to read: the colored edge and number already say which section it is */
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section :is(.ggo-gw-k, .ggo-qrm-countk, .pres-cs-label, .pres-qf th) { color: var(--ink-soft) !important; opacity: 1; }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .btn.pres-qf-add { color: var(--ink) !important; }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .pres-inuse-badge { color: var(--good) !important; }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .btn.pres-ds-del { color: var(--bad) !important; }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .hint { opacity: 1; }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section :is(.bank-empty, .bank-empty > *) { opacity: 1; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section :is(.ggo-gw-k, .ggo-qrm-countk, .pres-cs-label, .pres-qf th) { color: var(--ink-soft) !important; opacity: 1; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section .btn.pres-qf-add { color: var(--ink) !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section .pres-inuse-badge { color: var(--good) !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section .btn.pres-ds-del { color: var(--bad) !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section .hint { opacity: 1; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section :is(.bank-empty, .bank-empty > *) { opacity: 1; }
 
 /* ---------- a shade for each area ---------- */
-html:is([data-theme="basic"], [data-theme="dark"]) main.card { background: var(--shell); }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .main-tab-row { margin-top: 2px; background: var(--bar); border-top: 1px solid var(--line); border-bottom-color: var(--edge); }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .main-tab-row .tab-btn { margin-right: 4px; padding-left: 14px; padding-right: 14px; }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .main-tab-row .tab-btn-active { background: var(--shell); }
-html:is([data-theme="basic"], [data-theme="dark"]) :is(.btn-ghost, .main-btns .btn:not(.btn-primary)):not(:hover):not(#ggo-none) { background-color: var(--field) !important; }
-html:is([data-theme="basic"], [data-theme="dark"]) :is(.btn-ghost, .main-btns .btn:not(.btn-primary)):hover:not(#ggo-none) { background-color: var(--group) !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) main.card { background: var(--shell); }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section .main-tab-row { margin-top: 2px; background: var(--bar); border-top: 1px solid var(--line); border-bottom-color: var(--edge); }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section .main-tab-row .tab-btn { margin-right: 4px; padding-left: 14px; padding-right: 14px; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section .main-tab-row .tab-btn-active { background: var(--shell); }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) :is(.btn-ghost, .main-btns .btn:not(.btn-primary)):not(:hover):not(#ggo-none) { background-color: var(--field) !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) :is(.btn-ghost, .main-btns .btn:not(.btn-primary)):hover:not(#ggo-none) { background-color: var(--group) !important; }
 /* screens */
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .jr-pad-screen { background: var(--card) !important; }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .sg-bare > .sg-pad > .jr-pad-stack > .sg-screen { background: none !important; }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .jr-pad-screen > .jr-pad-list { background: var(--index) !important; }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section :is(.jr-pad-listhead, .jr-pad-dethead) { background: var(--head) !important; }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .jr-pad-cat { background: var(--group) !important; }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section :is(.jr-pad-ctl, .jr-sf) { background: var(--tray) !important; }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section :is(.pg-stat, .dl-box, .bank-card) { background: var(--alt); }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section :is(.pcp-sec, .cmq-pq, .cmq-tabpanel, .pg-quad):nth-of-type(even) { background: var(--alt) !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section .jr-pad-screen { background: var(--card) !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section .sg-bare > .sg-pad > .jr-pad-stack > .sg-screen { background: none !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section .jr-pad-screen > .jr-pad-list { background: var(--index) !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section :is(.jr-pad-listhead, .jr-pad-dethead) { background: var(--head) !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section .jr-pad-cat { background: var(--group) !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section :is(.jr-pad-ctl, .jr-sf) { background: var(--tray) !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section :is(.pg-stat, .dl-box, .bank-card) { background: var(--alt); }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section :is(.pcp-sec, .cmq-pq, .cmq-tabpanel, .pg-quad):nth-of-type(even) { background: var(--alt) !important; }
 /* tables: every other student */
-html:is([data-theme="basic"], [data-theme="dark"]) .attendance-table:not(#attendance-table) tbody tr:nth-child(even) > td, html:is([data-theme="basic"], [data-theme="dark"]) .roster-table tbody tr:nth-child(even) > td { background-color: var(--alt); }
-html:is([data-theme="basic"], [data-theme="dark"]) #attendance-table tbody td.attendance-student-cell { background: var(--index); }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) .attendance-table:not(#attendance-table) tbody tr:nth-child(even) > td, html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) .roster-table tbody tr:nth-child(even) > td { background-color: var(--alt); }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #attendance-table tbody td.attendance-student-cell { background: var(--index); }
 /* the journal: the bulletin, the page being read, the facing page, the margin */
-html:is([data-theme="basic"], [data-theme="dark"]) #journal-panel :is(.jr-bulstrip, .jr-margin) { background: var(--tray); border: 1px solid var(--line) !important; border-radius: var(--radius); }
-html:is([data-theme="basic"], [data-theme="dark"]) :is(#journal-panel, #journal-modal) .jr-page-right { background: var(--alt); }
-html:is([data-theme="basic"], [data-theme="dark"]) #journal-panel .jr-turn { background: var(--group); }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #journal-panel :is(.jr-bulstrip, .jr-margin) { background: var(--tray); border: 1px solid var(--line) !important; border-radius: var(--radius); }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) :is(#journal-panel, #journal-modal) .jr-page-right { background: var(--alt); }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #journal-panel .jr-turn { background: var(--group); }
 /* courses and settings */
-html:is([data-theme="basic"], [data-theme="dark"]) #course-list > li { background: var(--card); }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-list > li:nth-child(even of :not(.course-dayhead)) { background: var(--alt); }
-html:is([data-theme="basic"], [data-theme="dark"]) :is(#help-nav) { background: var(--index); }
-html:is([data-theme="basic"], [data-theme="dark"]) #settings-section .settings-block { margin-bottom: 16px; padding: 0 14px 14px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: clip; }
-html:is([data-theme="basic"], [data-theme="dark"]) #settings-section .settings-block > h3 { margin: 0 -14px 12px; border-radius: 0; background: var(--head) !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-list > li { background: var(--card); }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-list > li:nth-child(even of :not(.course-dayhead)) { background: var(--alt); }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) :is(#help-nav) { background: var(--index); }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #settings-section .settings-block { margin-bottom: 16px; padding: 0 14px 14px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: clip; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #settings-section .settings-block > h3 { margin: 0 -14px 12px; border-radius: 0; background: var(--head) !important; }
 /* small boxes inside a screen or a dialog sit one step from their background, not at the page's shade */
-html:is([data-theme="basic"], [data-theme="dark"]) :is(#course-detail-section .jr-pad-screen, #settings-section .settings-block, .ggo-dlg) { --paper: var(--tray); }
-html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .jr-pad-screen > .jr-pad-list { --paper: var(--head); }
-html:is([data-theme="basic"], [data-theme="dark"]) #classmaterial-panel :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea) { background-color: var(--field) !important; }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) :is(#course-detail-section .jr-pad-screen, #settings-section .settings-block, .ggo-dlg) { --paper: var(--tray); }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section .jr-pad-screen > .jr-pad-list { --paper: var(--head); }
+html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #classmaterial-panel :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea) { background-color: var(--field) !important; }

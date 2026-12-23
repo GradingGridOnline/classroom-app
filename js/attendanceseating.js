@@ -63,7 +63,7 @@
     if (!s) { info.textContent = ""; btnSave.textContent = "Record arrangement"; return; }
     const m = modeOf(s);
     [[btnRec, "recorded"], [btnCur, "current"]].forEach(([b, v]) => {
-      b.className = "btn btn-small " + (m === v ? "btn-primary" : "btn-ghost");
+      b.className = "btn btn-small " + (m === v ? "btn-primary" : "btn-ghost"); b.setAttribute("aria-pressed", String(m === v));
     });
     btnRec.disabled = !s.seating;
     btnSave.textContent = s.seating ? "Re-record arrangement" : "Record arrangement";

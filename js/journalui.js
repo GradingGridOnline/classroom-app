@@ -100,8 +100,6 @@
 [data-theme="vintage"] :is(#journal-panel, #journal-modal) .jr-page { background:linear-gradient(180deg,#f6ebcf,#eddcb6); outline:1px solid rgba(122,82,56,.45); outline-offset:-7px; font-family:var(--font-body); }
 [data-theme="vintage"] :is(#journal-panel, #journal-modal) .jr-turn { background:#7a5238; color:#f3e5c4; border-color:#5c3d29; }
 [data-theme="dark"] :is(#journal-panel, #journal-modal) .jr-book { --jr-cover:#5b5651; --jr-page:#2b2927; }
-[data-theme="cyberpunk"] :is(#journal-panel, #journal-modal) .jr-book { --jr-cover:#0073e6; --jr-page:#ffffff; --jr-ms:300ms; --jr-out-next:jr-glitch-out; --jr-in-next:jr-glitch-in; --jr-out-prev:jr-glitch-out; --jr-in-prev:jr-glitch-in; border-width:2px; border-radius:2px; box-shadow:0 0 14px rgba(0,190,255,.55); }
-[data-theme="cyberpunk"] :is(#journal-panel, #journal-modal) .jr-page { border-radius:0; }
 [data-theme="tron-legacy"] :is(#journal-panel, #journal-modal) .jr-book { --jr-cover:#00d9ff; --jr-page:#0c1a22; --jr-ms:320ms; --jr-out-next:jr-wipe-out; --jr-in-next:jr-wipe-in; --jr-out-prev:jr-wipe-out; --jr-in-prev:jr-wipe-in; border-width:1px; border-radius:0; box-shadow:0 0 18px rgba(0,217,255,.5); }
 [data-theme="tron-legacy"] :is(#journal-panel, #journal-modal) .jr-page { border-radius:0; box-shadow:none; }
 [data-theme="basic"] :is(#journal-panel, #journal-modal) .jr-book { --jr-cover:#6b7d8f; --jr-page:#ffffff; --jr-ms:220ms; --jr-out-next:jr-fade-out; --jr-in-next:jr-fade-in; --jr-out-prev:jr-fade-out; --jr-in-prev:jr-fade-in; border-width:2px; border-radius:2px; box-shadow:none; }
