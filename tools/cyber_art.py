@@ -32,4 +32,4 @@ def frame(p, tint=0., ex=2.2, t=20, cut=44, m=2):
     al = a+ga*(1-a); col = (c*a[..., None]+.045*(ga*(1-a))[..., None])/np.maximum(al, 1e-3)[..., None]; return np.dstack([col, al])
 if __name__ == "__main__":
     w = wall(sys.argv[1]); save(w, "cyber-wall", 82); save(cv2.resize(cv2.GaussianBlur(w.astype(np.float32), (0, 0), 10*w.shape[1]/2400), (800, 500), interpolation=cv2.INTER_AREA), "cyber-wall-soft", 86); save(smoke(), "cyber-smoke", 60)
-    save(frame(sys.argv[2]), "cyber-frame", 88); f = frame(sys.argv[2], .62); n = f.shape[0]//2; save(f, "cyber-frame-slab", 88); save(f[:n], "cyber-frame-top", 88); save(f[n:], "cyber-frame-end", 88)
+    save(frame(sys.argv[2]), "cyber-frame", 88); f = frame(sys.argv[2], .62); save(f, "cyber-frame-slab", 88)
