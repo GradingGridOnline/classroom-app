@@ -13,7 +13,8 @@
       if (savedTheme === "tron-feed") savedTheme = "tron-legacy";
       if (savedTheme && savedTheme !== "default") {
         document.documentElement.setAttribute("data-theme", savedTheme);
-        if (savedTheme === "vintage") document.documentElement.setAttribute("data-structure", "desk"); // (js/theme.js sets it for every theme)
+        if (savedTheme === "vintage") document.documentElement.setAttribute("data-structure", "desk");
+        else if (savedTheme === "tron-legacy") document.documentElement.setAttribute("data-structure", "datapad"); // (js/theme.js sets it for every theme)
       }
     } catch (e) {}
   </script>
