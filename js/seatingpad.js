@@ -293,20 +293,21 @@
     h = Math.max(380, Math.floor(h));
     const desk = document.documentElement.dataset.structure === "desk";
     const h0 = h;
+    const edge = (x) => { const c = getComputedStyle(x); return 2 + parseFloat(c.paddingTop) + parseFloat(c.paddingBottom); }; // the thickness of a screen's frame, in themes that have one
     if (desk) h = Math.max(480, window.innerHeight - 64); // Vintage: the plan takes the window's height, the Memory Banks lie below it
     [screen, alt].forEach((x) => { x.style.height = `${h}px`; });
     if (desk) alt.style.height = cur === "groups" && gview === "fit" ? `${h0}px` : ""; // its other pages are as long as their contents (Group Assignments' Fit: the window's height)
     if (screen.hidden) {
       if (desk) return;
       if (cur === "groups" && gview === "full") { // Group Assignments, Full list: the screen grows down to show every student
-        const need = [...alt.children].filter((x) => x !== abody).reduce((a, x) => a + x.offsetHeight, 0) + abody.scrollHeight + 2;
+        const need = [...alt.children].filter((x) => x !== abody).reduce((a, x) => a + x.offsetHeight, 0) + abody.scrollHeight + edge(alt);
         if (need > alt.offsetHeight) alt.style.height = `${need}px`;
       }
       return;
     }
     if (deskSetup && !deskSetup.hidden) { // the drawing grid sizes to the width; the pad grows down to show all of it
       sizeSetup();
-      const need = dh.offsetHeight + (sbar.hidden ? 0 : sbar.offsetHeight) + db.scrollHeight + 2;
+      const need = dh.offsetHeight + (sbar.hidden ? 0 : sbar.offsetHeight) + db.scrollHeight + edge(dh.parentElement);
       if (need > screen.offsetHeight) screen.style.height = `${need}px`;
       return;
     }
@@ -316,7 +317,7 @@
     grid.style.transform = ""; grid.style.marginBottom = ""; grid.style.maxWidth = "none";
     grid.classList.toggle("sc-fit", view === "fit");
     if (view === "expand") { // the pad grows down to show every desk
-      const need = dh.offsetHeight + (sbar.hidden ? 0 : sbar.offsetHeight) + db.scrollHeight + 2;
+      const need = dh.offsetHeight + (sbar.hidden ? 0 : sbar.offsetHeight) + db.scrollHeight + edge(dh.parentElement);
       if (need > screen.offsetHeight) screen.style.height = `${need}px`;
       return;
     }

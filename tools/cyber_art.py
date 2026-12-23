@@ -2,6 +2,7 @@
 and mist. Everything is a height map lit softly from the upper left; the tubes really light the concrete around them.
   img/cyber-wall.webp    the page background
   img/cyber-wall-soft.webp   the same wall out of focus: what you see through the app's smoked glass
+  img/cyber-frame*.webp, img/cyber-tab*.webp   worn steel frames with cut corners (stretched with border-image)
   img/cyber-smoke.webp   a see-through tile of faint wisps, for the glass
 Run from the repo root: python3 tools/cyber_art.py [seed]     (numpy, opencv, Pillow)"""
 import cv2, numpy as np, sys
@@ -100,6 +101,31 @@ def smoke(n=1100): # a see-through tile: faint wisps inside the glass, and a few
     q = cv2.remap(q, xx+u*260, yy+v*260, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT); a = np.clip((q-.40)*2.4, 0, 1)**1.6*.17
     for ax in (1, 0): t = np.arange(n)/n; m = np.clip(np.minimum(t, 1-t)*5, 0, 1).astype(np.float32); m = m[None] if ax else m[:, None]; a = a*m+np.roll(a, n//2, ax)*(1-m)
     return np.dstack([np.full((n, n, 3), .86, np.float32), a])
+def frame(w, h, cut, t, tint=0., lit=None, screws=True, seed=0): # a worn steel frame (double size), t wide, around a pane of glass
+    R = np.random.default_rng(SEED+50+seed); m = 2; P = [(m+cut, m), (w-m, m), (w-m, h-m-cut), (w-m-cut, h-m), (m, h-m), (m, m+cut)]
+    S = 4; big = np.zeros((h*S, w*S), np.uint8); cv2.fillPoly(big, [np.int32(np.array(P)*S)], 255); d = cv2.resize(cv2.distanceTransform(big, cv2.DIST_L2, 5)/S, (w, h), interpolation=cv2.INTER_AREA); body = cv2.resize(big, (w, h), interpolation=cv2.INTER_AREA).astype(np.float32)/255
+    ring = np.clip(t+.5-d, 0, 1)*body; b = t*.20; z = np.minimum(np.clip(d/b, 0, 1), np.clip((t-d)/b, 0, 1)); z = np.sin(z*np.pi/2)*b*.95
+    gx, gy = cv2.Sobel(G(d, 1.2), cv2.CV_32F, 1, 0, ksize=3), cv2.Sobel(G(d, 1.2), cv2.CV_32F, 0, 1, ksize=3); vert = (np.abs(gx) > np.abs(gy)*1.2).astype(np.float32)
+    br = noise(R, h, w, 3, 3, 60)*(1-vert)+noise(R, h, w, 180, 3, 1/60)*vert; env = noise(R, h, w, 60, 3, 5)*(1-vert)+noise(R, h, w, 260, 3, .25)*vert; mid = noise(R, h, w, 40, 5); z = z+mid*.35+br*.20
+    sx, sy = cv2.Sobel(z, cv2.CV_32F, 1, 0, ksize=3)/8, cv2.Sobel(z, cv2.CV_32F, 0, 1, ksize=3)/8; nn = 1/np.sqrt(1+sx*sx+sy*sy); l = np.array((-.40, -.70, .60)); l /= np.linalg.norm(l); dif = np.clip((-sx*l[0]-sy*l[1]+l[2])*nn, 0, 1); hv = l+(0, 0, 1); hv /= np.linalg.norm(hv); sp = np.clip((-sx*hv[0]-sy*hv[1]+hv[2])*nn, 0, 1)**30
+    a = .43*(1+(br-.5)*.50+(env-.5)*.62+(mid-.5)*.22); worn = np.clip((noise(R, h, w, 14, 5)+np.exp(-(d/2.2)**2)*.24-.76)*9, 0, 1); a = a*(1-worn*.3)+.52*worn*.5; sc = scratch(R, h, w, int((w+h)/16)); a = a+sc*.22; dirt = np.clip((noise(R, h, w, 90, 5)-.50)*3, 0, 1)*np.exp(-((d-t)/(t*.35))**2); a *= 1-dirt*.45
+    c = a[..., None]*np.array((.97, 1., 1.02), np.float32); c = c*(1-dirt[..., None]*.25)+np.array((.36, .25, .17), np.float32)*dirt[..., None]*.10
+    img = c*(.42+1.05*dif)[..., None]+(sp*.38*(.6+env))[..., None]; left, right = np.clip(sx*nn*-1, 0, 1)*-1, np.clip(sx*nn, 0, 1); slope = np.clip(np.abs(sx)*nn*1.6, 0, 1); side = np.linspace(0, 1, w, dtype=np.float32)[None]; up = np.clip(np.abs(sy)*nn, 0, 1)*.35
+    img = img+((slope+up)*(1-side)**2*.26)[..., None]*CYAN+((slope+up)*side**2*.26)[..., None]*PINK; img *= (1-np.exp(-(d/1.1)**2)*.62-np.exp(-((d-t)/1.2)**2)*.60)[..., None]
+    if screws:
+        for x, y in ((w-m-t*1.0-5, m+t*.5), (m+t*.5, h-m-t*1.0-5), (m+cut+t*1.3+4, m+t*.5), (w-m-cut-t*1.3-4, h-m-t*.5)):
+            r = t*.27; yy, xx = np.mgrid[0:h, 0:w].astype(np.float32); q = np.hypot(xx-x, yy-y); k = np.clip(r+.5-q, 0, 1)[..., None]; hd = .40+.26*np.clip(-(xx-x)*.5-(yy-y)*.8, -r, r)/r; th = R.uniform(0, 3.1); sl = np.exp(-(((xx-x)*np.sin(th)-(yy-y)*np.cos(th))/1.0)**2); img = img*(1-np.clip(r+2.2-q, 0, 1)*.55)[..., None]; img = img*(1-k)+(hd*(1-.72*sl))[..., None]*k
+    if lit is not None: tb = np.exp(-((d-t-5)/1.5)**2)*body; gl = (np.exp(-((d-t-5)/5.)**2)*.42+np.exp(-((d-t-5)/14.)**2)*.28)*body
+    ins = np.clip(d-t, 0, None); shade = np.exp(-ins/9)*.55*(ins > 0); ga = (tint+(1-tint)*shade)*(1-ring)*body; gc = np.full((h, w, 3), .05, np.float32)+(np.exp(-((ins-1.5)/1.0)**2)*.18)[..., None]
+    al = ring+ga; col = (img*ring[..., None]+gc*ga[..., None])/np.maximum(al, 1e-3)[..., None]
+    if lit is not None: g = np.clip(gl+tb, 0, 1); al2 = g+al*(1-g); col = ((lit*(1-tb[..., None])+(.72+.28*lit)*tb[..., None])*g[..., None]+col*(al*(1-g))[..., None])/np.maximum(al2, 1e-3)[..., None]; col = col+(ring*gl*.9)[..., None]*lit; al = al2
+    return np.dstack([tone(col), np.clip(al, 0, 1)])
+def scratch(R, h, w, n):
+    m = np.zeros((h, w), np.float32)
+    for _ in range(n): x, y, u, L = R.uniform(0, w), R.uniform(0, h), R.normal(R.choice((.3, 1.2)), .3), R.exponential(16)+4; cv2.line(m, (int(x*8), int(y*8)), (int((x+L*np.cos(u))*8), int((y+L*np.sin(u))*8)), float(R.uniform(-.7, 1)), 1, cv2.LINE_AA, 3)
+    return m
 def save(im, name, q): Image.fromarray((np.clip(im, 0, 1)*255).astype(np.uint8)).save(f"img/{name}.webp", quality=q, method=6)
 if __name__ == "__main__":
     w = wall(); save(w, "cyber-wall", 80); save(cv2.resize(G(w.astype(np.float32), 11), (800, 500), interpolation=cv2.INTER_AREA), "cyber-wall-soft", 84); save(smoke(), "cyber-smoke", 60)
+    save(frame(1400, 700, 44, 20), "cyber-frame", 84); f = frame(1400, 400, 44, 20, .62, seed=1); save(f, "cyber-frame-slab", 84); save(f[:200], "cyber-frame-top", 84); save(f[200:], "cyber-frame-end", 84)
+    save(frame(420, 120, 28, 9, .66, screws=False, seed=2), "cyber-tab", 86); save(frame(420, 120, 28, 9, .56, CYAN, False, 3), "cyber-tab-cy", 86)
