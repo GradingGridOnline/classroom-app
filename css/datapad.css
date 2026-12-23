@@ -35,16 +35,8 @@ html[data-structure="datapad"] #course-detail-title { margin: 0; text-align: cen
 html[data-structure="datapad"] #course-link-status:empty { display: none; }
 
 /* ---------- the top screen ---------- */
-/* deck 1: the modules */
-html[data-structure="datapad"] #course-detail-section .main-tab-row { margin: 0; padding: 10px 14px; gap: 6px; border: 1px solid var(--gl-edge); border-bottom: 0; border-radius: var(--gl-r) var(--gl-r) 0 0; animation: none;
-  background: radial-gradient(120% 70px at 18% 0, rgba(190, 246, 255, .22), transparent 74%), linear-gradient(rgba(150, 236, 255, .13), rgba(80, 200, 230, .05) 46%, transparent 47%), linear-gradient(rgba(12, 46, 60, .88), rgba(8, 32, 43, .88));
-  box-shadow: inset 0 1px 0 rgba(225, 252, 255, .6), 0 0 22px rgba(0, 217, 255, .13); }
-html[data-structure="datapad"] #course-detail-section .main-tab-row .tab-btn { margin: 0; padding: 11px 18px; border: 1px solid transparent; border-radius: 11px; color: #a6dbe6; transition: color .2s, background-color .2s, border-color .2s, box-shadow .2s; }
-html[data-structure="datapad"] #course-detail-section .main-tab-row .tab-btn::after { display: none; }
-html[data-structure="datapad"] #course-detail-section .main-tab-row .tab-btn:hover { color: #fff; background: rgba(0, 217, 255, .09); border-color: rgba(126, 232, 255, .3); }
-html[data-structure="datapad"] #course-detail-section .main-tab-row .tab-btn-active,
-html[data-structure="datapad"] #course-detail-section .main-tab-row .tab-btn-active:hover { color: #fff; border-color: rgba(174, 244, 255, .8); text-shadow: 0 0 8px rgba(0, 217, 255, .9);
-  background: linear-gradient(rgba(190, 248, 255, .34), rgba(0, 217, 255, .2) 48%, rgba(0, 170, 210, .14) 50%, rgba(0, 217, 255, .26)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 0 16px rgba(0, 217, 255, .4); }
+/* deck 1: the modules: Tron's own black bar with its glowing underline (tron.css), set into the top of the screen */
+html[data-structure="datapad"] #course-detail-section .main-tab-row { margin: 0; padding: 0 14px; border: 1px solid var(--gl-edge); border-bottom: 2px solid var(--tron-cyan, #00d9ff); border-radius: var(--gl-r) var(--gl-r) 0 0; overflow: clip; box-shadow: inset 0 1px 0 rgba(225, 252, 255, .5), 0 2px 14px rgba(0, 217, 255, .45); position: relative; z-index: 1; }
 /* decks 2 and 3 are the top of the module's own pad, so the pad's old frame goes */
 html[data-structure="datapad"] #course-detail-section .jr-bookwrap.jr-pad { margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
 html[data-structure="datapad"] #course-detail-section .jr-bookwrap.jr-pad::before,
@@ -105,7 +97,6 @@ html[data-structure="datapad"] :is(#attendance-panel, #seating-panel) .jr-pad-sc
 
 @media (max-width: 760px) {
   html[data-structure="datapad"] { --gl-r: 14px; --gl-gap: 10px; }
-  html[data-structure="datapad"] #course-detail-section .main-tab-row .tab-btn { padding: 9px 12px; }
   html[data-structure="datapad"] #back-to-courses-btn { position: static; }
   html[data-structure="datapad"] #course-detail-section > .section-header { justify-content: flex-start; }
 }
