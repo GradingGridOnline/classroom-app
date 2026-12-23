@@ -1,7 +1,7 @@
 /* ===== Vintage theme =====
    Based on a vintage coffee-house poster: dark olive-green ground with a warm window glow, aged parchment panels with a
    double tan-and-brown border, gold Playfair Display lettering, coffee-brown buttons, leaf-green accents and ink-brown text.
-   Loaded after dark.css. */
+   Loaded after plain.css. */
 [data-theme="vintage"] {
   --paper: #e8d7ad;        /* page + inner bands (aged parchment) */
   --card: #f4e8c8;         /* panels, tiles, menus (light parchment) */

@@ -6,10 +6,10 @@
 
 const THEMES = [
   { id: "default", label: "Default" },
-  { id: "cyberpunk", label: "Cyberpunk" },
-  { id: "basic", label: "Basic" },
-  { id: "tron-legacy", label: "Tron: Legacy" },
+  { id: "basic", label: "Light" }, // Light and Dark mirror each other: css/plain.css
   { id: "dark", label: "Dark" },
+  { id: "cyberpunk", label: "Cyberpunk" },
+  { id: "tron-legacy", label: "Tron: Legacy" },
   { id: "vintage", label: "Vintage" },
 ];
 

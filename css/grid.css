@@ -14,10 +14,6 @@
   --th-bg: #35b9e0; /* neon sky-blue column headers */
   --td-bg: color-mix(in srgb, var(--th-bg) 17%, #ffffff); /* a bit lighter blue for the rows */
 }
-[data-theme="basic"] {
-  --th-bg: #d0d9e2;
-  --td-bg: color-mix(in srgb, var(--th-bg) 45%, #ffffff);
-}
 [data-theme="tron-legacy"] {
   --th-bg: #0e1217;
   --td-bg: color-mix(in srgb, var(--th-bg) 86%, var(--green));

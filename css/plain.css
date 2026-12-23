@@ -1,0 +1,148 @@
+/* ===== Light and Dark =====
+   Two mirror-image themes: simple, clean, easy to read. They share every rule in this file (shapes, fonts, spacing);
+   only the color values in the two blocks below differ. To change a color, change it in both blocks; to change
+   anything else, change the shared rules once.
+   Roles: --paper = the page and quiet bands; --card = panels; --field = text boxes; --ink / --ink-soft = text;
+   --line = hairlines; --edge = outlines of buttons and boxes; --green = the main button (charcoal / cream);
+   --marker = the one accent (orange): the open tab, the selected item. (Light's id is still "basic", so saved choices keep working.) */
+[data-theme="basic"] {
+  --paper: #f3f2f0; --card: #ffffff; --field: #ffffff; --band: #efedea;
+  --ink: #1f1e1c; --ink-soft: #64605b;
+  --line: #dedbd6; --edge: #b5b0a9;
+  --green: #35322f; --green-dark: #1f1e1c; --on-main: #ffffff; --main-hover: #000000;
+  --marker: #c4560a; --tint: rgba(196, 86, 10, .09);
+  --good: #1c7a44; --bad: #b3261e;
+  --th-bg: #efedea; --td-bg: #ffffff; --col-alt: #f8f7f5; --attendance-sep: #a29d96;
+  --shade: 0 1px 2px rgba(31, 30, 28, .07);
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --paper: #1a1918; --card: #262523; --field: #32302e; --band: #32302e;
+  --ink: #f4f2ef; --ink-soft: #b3aea8;
+  --line: #413e3b; --edge: #6d6964;
+  --green: #e6e1d6; --green-dark: #f4f2ef; --on-main: #161514; --main-hover: #ffffff;
+  --marker: #ffa01f; --tint: rgba(255, 160, 31, .13);
+  --good: #6fdc9f; --bad: #ff8a80;
+  --th-bg: #32302e; --td-bg: #262523; --col-alt: #2b2a28; --attendance-sep: #716c67;
+  --shade: 0 1px 2px rgba(0, 0, 0, .4);
+  color-scheme: dark;
+}
+:is([data-theme="basic"], [data-theme="dark"]) {
+  --font-heading: -apple-system, "Segoe UI", Roboto, sans-serif; --font-body: -apple-system, "Segoe UI", Roboto, sans-serif;
+  --radius: 8px; --radius-small: 6px; --card-shadow: var(--shade); --glow: none;
+  --focus-glow: 0 0 0 2px color-mix(in srgb, var(--marker) 45%, transparent);
+}
+:is([data-theme="basic"], [data-theme="dark"]) body { background: var(--paper); color: var(--ink); }
+
+/* ---------- buttons, boxes, messages ---------- */
+:is([data-theme="basic"], [data-theme="dark"]) .btn-primary { background: var(--green); color: var(--on-main); }
+:is([data-theme="basic"], [data-theme="dark"]) :is(.btn-primary, .session-present-btn):hover { background: var(--main-hover); color: var(--on-main); }
+:is([data-theme="basic"], [data-theme="dark"]) .btn-ghost { border-color: var(--edge); }
+:is([data-theme="basic"], [data-theme="dark"]) .btn-ghost:hover { background: var(--band); }
+:is([data-theme="basic"], [data-theme="dark"]) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea) { background-color: var(--field); color: var(--ink); border: 1px solid var(--edge); }
+:is([data-theme="basic"], [data-theme="dark"]) :is(input, textarea)::placeholder { color: var(--ink-soft); opacity: 1; }
+:is([data-theme="basic"], [data-theme="dark"]) .result { color: var(--good); }
+:is([data-theme="basic"], [data-theme="dark"]) table th { color: var(--ink); }
+html:is([data-theme="basic"], [data-theme="dark"]) .btn:is(.cmq-danger, .pad-danger) { color: var(--bad) !important; }
+/* a row of equal buttons: only Save is filled */
+html:is([data-theme="basic"], [data-theme="dark"]) .main-btns .btn:not(.btn-primary) { padding: 7px 14px; font-size: .9rem; font-weight: 500; background: transparent !important; color: var(--ink) !important; border: 1px solid var(--edge) !important; filter: none; }
+html:is([data-theme="basic"], [data-theme="dark"]) .main-btns .btn:not(.btn-primary):hover { background: var(--band) !important; }
+html:is([data-theme="basic"], [data-theme="dark"]) .main-btns .btn.pad-minor:not(.btn-primary) { color: var(--ink-soft) !important; }
+html:is([data-theme="basic"], [data-theme="dark"]) .secondary-btns .btn { padding: 7px 14px; font-size: .9rem; }
+html:is([data-theme="basic"], [data-theme="dark"]) .secondary-btns .split-btn .split-caret { padding: 7px 10px; }
+html:is([data-theme="basic"], [data-theme="dark"]) .module-save { padding: 9px 20px; font-size: .95rem; }
+html:is([data-theme="basic"], [data-theme="dark"]) .pg-host :is(.pg-gradebtn, .pg-dhgrade) { background: transparent !important; color: var(--ink) !important; border: 1px solid var(--edge) !important; border-radius: var(--radius-small); }
+
+:is([data-theme="basic"], [data-theme="dark"]) :is(input[type="checkbox"], input[type="radio"], input[type="range"]) { accent-color: var(--marker); }
+/* the Courses and Settings pages: no rule or empty band above the first heading */
+html:is([data-theme="basic"], [data-theme="dark"]) main.card { padding-top: 16px; }
+html:is([data-theme="basic"], [data-theme="dark"]) main.card > hr { display: none; }
+html:is([data-theme="basic"], [data-theme="dark"]) main.card > :is(#course-section, #settings-section) { margin-top: 0; padding-top: 0; border-top: 0; }
+
+/* ---------- the top of a course: one line, then the modules ---------- */
+html:is([data-theme="basic"], [data-theme="dark"]) body:has(#course-detail-section:not([hidden])) .wrap { padding-top: 20px; padding-bottom: 24px; }
+html:is([data-theme="basic"], [data-theme="dark"]) body:has(#course-detail-section:not([hidden])) .header { margin-bottom: 14px; }
+html:is([data-theme="basic"], [data-theme="dark"]) main.card:has(#course-detail-section:not([hidden])) { padding-top: 14px; padding-bottom: 14px; }
+html:is([data-theme="basic"], [data-theme="dark"]) main.card:has(#course-detail-section:not([hidden])) hr { display: none; }
+html:is([data-theme="basic"], [data-theme="dark"]) main.card:has(#course-detail-section:not([hidden])) > #ggo-timer-bar { position: relative; z-index: 2; height: 0; margin: 0; top: 4px; pointer-events: none; }
+html:is([data-theme="basic"], [data-theme="dark"]) main.card:has(#course-detail-section:not([hidden])) > #ggo-timer-bar > #ggo-timer-btn { pointer-events: auto; align-self: flex-start; }
+html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section { position: relative; margin-top: 0; padding-top: 0; border-top: 0; }
+html:is([data-theme="basic"], [data-theme="dark"]) #back-to-courses-btn { position: absolute; left: 0; top: 4px; z-index: 1; margin: 0; }
+html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section > .section-header { justify-content: center; margin: 0 0 10px !important; padding: 0 !important; min-height: 38px; background: none !important; }
+html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-title { margin: 0; text-align: center; font-size: 1.45rem; color: var(--ink) !important; }
+html:is([data-theme="basic"], [data-theme="dark"]) .main-tab-row { margin-bottom: 14px; background: none; border-top: 0; border-bottom: 1px solid var(--line); box-shadow: none; }
+html:is([data-theme="basic"], [data-theme="dark"]) .main-tab-row .tab-btn { padding: 11px 2px 9px; margin-right: 24px; font-size: 1.02rem; border-bottom-width: 3px; color: var(--ink-soft); }
+html:is([data-theme="basic"], [data-theme="dark"]) .main-tab-row .tab-btn:hover { color: var(--ink); }
+html:is([data-theme="basic"], [data-theme="dark"]) .main-tab-row .tab-btn-active { color: var(--ink); border-bottom-color: var(--marker); }
+
+/* ---------- a module's page: no box around the boxes ---------- */
+html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .jr-bookwrap.jr-pad { margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .jr-pad-cmdhead > span:first-child { display: none; } /* "Command" */
+html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .jr-pad-screen > .jr-pad-list { background: none; }
+html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section :is(.jr-pad-screen, .jr-pad-ctl, .jr-sf, .attendance-table-wrap, .pg-stat, .dl-box, .bank-card) { border-color: var(--line) !important; box-shadow: none !important; }
+html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section :is(.jr-pad-listhead, .jr-pad-dethead, .jr-pad-row, .cmq-card, .cmq-entry > .jr-pad-row, .unseated-item, .jr-pad-cat, .jr-foot, .jr-margin, .jr-mentry, .ggo-gw-row) { border-top-color: var(--line) !important; border-bottom-color: var(--line) !important; }
+html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .jr-pad-cat { background: var(--band) !important; color: var(--ink) !important; }
+/* the module's parts: readable names, the open one underlined */
+html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section :is(.cm-sel, .sg-sel) { padding: 4px 2px !important; margin-right: 18px; border: 0 !important; border-bottom: 2px solid transparent !important; border-radius: 0; font-size: .92rem; color: var(--ink-soft); opacity: 1; }
+html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section :is(.cm-sel, .sg-sel):is(:hover, .on) { color: var(--ink); }
+html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section :is(.cm-sel, .sg-sel).on { border-bottom-color: var(--marker) !important; }
+html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .jr-stage-foot .jr-pad-bar i { background: var(--edge); }
+html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .jr-stage-foot .jr-pad-bar.on i { background: var(--marker); }
+/* the selected item, the same everywhere */
+html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .cmq-entry.on { border-left-color: var(--marker) !important; background: var(--tint) !important; }
+html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .cmq-entry.on > .jr-pad-row { background: none !important; }
+html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .jr-pad-row.on:not(.cmq-entry > *) { background: var(--tint) !important; box-shadow: inset 4px 0 0 var(--marker) !important; }
+/* numbered sections: the color stays on the edge and the number; the rest is plain */
+html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section :is(.pcp-sec, .cmq-pq, .cmq-tabpanel, .pg-quad, .pres-section) { background: var(--card) !important; border-top-color: var(--line) !important; border-bottom-color: var(--line) !important; border-right-color: var(--line) !important; }
+html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section :is(.pcp-sechead, .pg-quadhead, .pres-section > .pres-section-head) { background: var(--band) !important; color: var(--ink) !important; border-bottom-color: var(--line) !important; }
+
+/* bars that are always white on dark (small grid headings) */
+html:is([data-theme="basic"], [data-theme="dark"]) { --hdr-bg: #4a4743; }
+/* ---------- dialogs ---------- */
+html:is([data-theme="basic"], [data-theme="dark"]) :is(#help-box > header, #admin-box > header, #cm-setup .cs-head, .omr-box > .omr-bar, .ggo-dlg-big > div > div:first-child) { background: var(--band) !important; color: var(--ink) !important; border-bottom: 1px solid var(--line); }
+html:is([data-theme="basic"], [data-theme="dark"]) :is(#help-box > header, #admin-box > header, #cm-setup .cs-head, .omr-box > .omr-bar, .ggo-dlg-big > div > div:first-child) :is(h1, h2, h3, b, strong, span, .btn:not(.btn-primary)) { color: var(--ink) !important; border-color: var(--edge); }
+html:is([data-theme="basic"], [data-theme="dark"]) :is(#help-box, #admin-box) { border: 1px solid var(--edge) !important; }
+
+/* ---------- section headings: quiet bands instead of dark bars ---------- */
+html:is([data-theme="basic"], [data-theme="dark"]) :is(.attendance-settings-header, #course-section .section-header:not(:has(#course-detail-title)), #course-section summary > .section-header, .unseated-panel > h3, .group-list-section > h3, #mapping-panel > h3, #settings-section .settings-block > h3, #printcard-view > .attendance-settings-block > h4, #reportcard-email-section > h4, #journal-panel .settings-section > h3, #journal-panel .ggo-sec-head) { background: var(--band) !important; color: var(--ink) !important; font-weight: 650; }
+html:is([data-theme="basic"], [data-theme="dark"]) :is(.attendance-settings-header, #course-section .section-header) :is(h2, h3, .hint, label) { color: var(--ink) !important; }
+html:is([data-theme="basic"], [data-theme="dark"]) .attendance-settings-header .btn:not(.btn-primary) { background: var(--card); color: var(--ink); border: 1px solid var(--edge); }
+html:is([data-theme="basic"], [data-theme="dark"]) .attendance-settings-header .btn-primary { background: var(--green); color: var(--on-main); }
+
+/* ---------- tables ---------- */
+html:is([data-theme="basic"], [data-theme="dark"]) :is(.attendance-table, .roster-table) :is(th, td) { border-color: var(--line) !important; }
+html:is([data-theme="basic"], [data-theme="dark"]) #attendance-table tbody td { border-bottom: 2px solid var(--attendance-sep) !important; }
+html:is([data-theme="basic"], [data-theme="dark"]) #attendance-table tbody td.attendance-session-cell:nth-child(2n + 7) { background: var(--col-alt); }
+html:is([data-theme="basic"], [data-theme="dark"]) #attendance-table thead th.session-header-cell:nth-child(2n + 7) { background: var(--th-bg); }
+/* boxes inside table cells: no outline until you point at one or type in it */
+html:is([data-theme="basic"], [data-theme="dark"]) :is(.attendance-table, .roster-table) tbody td :is(input:not([type="checkbox"], [type="radio"]), select):not([class*="att-hl-"]) { background-color: transparent; border-color: transparent; }
+html:is([data-theme="basic"], [data-theme="dark"]) :is(.attendance-table, .roster-table) tbody td :is(input:not([type="checkbox"], [type="radio"]), select):is(:hover, :focus) { border-color: var(--edge); }
+
+/* ---------- the journal: two plain pages ---------- */
+html:is([data-theme="basic"], [data-theme="dark"]) :is(#journal-panel, #journal-modal) .jr-book { --jr-cover: var(--line); --jr-page: var(--card); --jr-ms: 220ms; --jr-out-next: jr-fade-out; --jr-in-next: jr-fade-in; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--card); box-shadow: none; }
+html:is([data-theme="basic"], [data-theme="dark"]) :is(#journal-panel, #journal-modal) .jr-page { background: var(--card); box-shadow: none; }
+html:is([data-theme="basic"], [data-theme="dark"]) :is(#journal-panel, #journal-modal) .jr-spine { background: linear-gradient(var(--line), var(--line)) center / 1px 100% no-repeat; }
+html:is([data-theme="basic"], [data-theme="dark"]) #journal-panel .jr-margin { border-width: 1px 0; }
+
+/* ---------- tidying ---------- */
+html:is([data-theme="basic"], [data-theme="dark"]) #course-link-status:empty { display: none; }
+html:is([data-theme="basic"], [data-theme="dark"]) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea) { border-radius: 5px; }
+html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .jr-pad-screen .attendance-table-wrap { border: 0 !important; }
+html:is([data-theme="basic"], [data-theme="dark"]) .roster-table tbody td .roster-notes-input:not(:hover, :focus) { background: transparent; border-color: transparent; }
+html:is([data-theme="basic"], [data-theme="dark"]) #roster-panel > .panel-toolbar { margin-bottom: 14px; }
+html:is([data-theme="basic"], [data-theme="dark"]) #email-collect-status:empty { display: none; }
+html:is([data-theme="basic"], [data-theme="dark"]) .attendance-student-cell > .unseated-classnumber { padding-left: 0; background: none; color: var(--ink-soft); }
+html:is([data-theme="basic"], [data-theme="dark"]) .cmq-warn { color: var(--marker) !important; }
+/* a settings page already has its name at the top of its screen: keep only the Save button of the second heading */
+html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section#course-detail-section :is(#attendance-panel, #seating-panel, #scoring-panel .sg-host:not(.sg-bare)) .jr-pad-screen .attendance-settings .attendance-settings-header { background: none !important; padding: 0; margin: 0 0 4px; justify-content: flex-end; }
+html:is([data-theme="basic"], [data-theme="dark"]) :is(#attendance-panel, #seating-panel) .jr-pad-screen .attendance-settings .attendance-settings-header > h3 { visibility: hidden; }
+/* text on the main color (white by default, which Dark's cream can't carry) */
+html:is([data-theme="basic"], [data-theme="dark"]) :is(.cm-calnum, .pg-sb.on, .sc-qrspot.on, .nt-btn.on, #cm-bank .badge) { color: var(--on-main) !important; }
+html:is([data-theme="basic"], [data-theme="dark"]) :is(.pcp-secnum, .cmq-qnum, .pg-quadnum)[data-ac] { color: var(--on-main) !important; }
+/* small labels in a section's color were too faint to read: the colored edge and number already say which section it is */
+html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section :is(.ggo-gw-k, .ggo-qrm-countk, .pres-cs-label, .pres-qf th) { color: var(--ink-soft) !important; opacity: 1; }
+html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .btn.pres-qf-add { color: var(--ink) !important; }
+html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .pres-inuse-badge { color: var(--good) !important; }
+html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .btn.pres-ds-del { color: var(--bad) !important; }
+html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section .hint { opacity: 1; }
+html:is([data-theme="basic"], [data-theme="dark"]) #course-detail-section :is(.bank-empty, .bank-empty > *) { opacity: 1; }

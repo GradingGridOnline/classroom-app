@@ -13,7 +13,7 @@
   // What "match the current theme" looks like for each app theme.
   const MATCH = {
     default: PALETTES.bright,
-    basic: { bg: "#e6ebef", ink: "#1f2430", head: "#8f3009", soft: "#5b6472", line: "#6b7d8f" },
+    basic: { bg: "#f3f2f0", ink: "#1f1e1c", head: "#1f1e1c", soft: "#64605b", line: "#dedbd6" },
     cyberpunk: { bg: "#f1f4f7", ink: "#1c232b", head: "#08508f", soft: "#5a6672", line: "#c3cdd8" },
     "tron-legacy": { bg: "#0e1217", ink: "#d9faff", head: "#4de8ff", soft: "#5f8a95", line: "#0f3e4a" },
     dark: PALETTES.dark,

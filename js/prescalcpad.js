@@ -377,7 +377,7 @@
 
   const css = mk("style");
   css.textContent = `
-.pcp-host .jr-pad-screen, [data-theme] .pcp-host .jr-pad-screen { grid-template-columns:minmax(220px, 24%) 1fr !important; }
+.pcp-host .jr-pad-screen, [data-theme] .pcp-host .jr-pad-screen { grid-template-columns:minmax(220px, 24%) minmax(0, 1fr) !important; }
 /* the screen's sections look like the index: a thin category band (sticky while you scroll) over plain content */
 .pcp-host .pcp-body { padding:0 !important; }
 .pcp-host .pcp-body .pres-section { margin:0 !important; border:0 !important; border-radius:0 !important; background:none !important; box-shadow:none !important; overflow:visible; }
