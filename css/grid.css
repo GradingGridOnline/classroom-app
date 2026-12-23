@@ -352,8 +352,8 @@ table.source-grid.source-grid-over {
   --hl-blue: #8fa9bb; --hl-purple: #b595a8; --hl-pink: #dfa595; --hl-gray: #c1b79d;
 }
 [data-theme="cyberpunk"] {
-  --hl-red: #ff5c6c; --hl-orange: #ff9f43; --hl-yellow: #ffe94d; --hl-green: #4dff9a; --hl-teal: #19e6e6;
-  --hl-blue: #5cb8ff; --hl-purple: #c58bff; --hl-pink: #ff5cb0; --hl-gray: #a9bcc6;
+  --hl-red: #ff8f84; --hl-orange: #ffb57c; --hl-yellow: #f6df6e; --hl-green: #93dcae; --hl-teal: #7fdfe2;
+  --hl-blue: #97c8f2; --hl-purple: #cdb2e2; --hl-pink: #f7adc4; --hl-gray: #bcc7cb;
 }
 [data-theme="tron-legacy"] {
   --hl-red: #ff4d4d; --hl-orange: #ff9a3c; --hl-yellow: #ffe14d; --hl-green: #39ff88; --hl-teal: #19e6e6;

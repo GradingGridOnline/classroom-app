@@ -32,18 +32,18 @@
   --shade: 0 1px 2px rgba(0, 0, 0, .4);
   color-scheme: dark;
 }
-/* Cyberpunk starts from the same clean rules: solid black here; its white sheets, frames and lights are in css/cyber.css. */
+/* Cyberpunk starts from the same clean rules, in the grays of worn plating; its surfaces, frames and lights are in css/cyber.css. */
 [data-theme="cyberpunk"] {
-  --paper: #161616; --card: #0b0b0b; --field: #1d1d1d; --band: #232323;
-  --shell: #080808; --bar: #080808; --index: #080808; --head: #1c1c1c; --group: #1a1a1a; --tray: #101010; --alt: #131313;
-  --ink: #ffffff; --ink-soft: #b9b9b9;
-  --line: #353535; --edge: #8a8a8a;
-  --green: #ff2e63; --green-dark: #ffffff; --on-main: #000000; --main-hover: #ff6d92;
-  --marker: #1fe0ee; --tint: #0d3e42;
-  --good: #1fe0ee; --bad: #ff6b88;
-  --th-bg: #1c1c1c; --td-bg: #0b0b0b; --col-alt: #131313; --attendance-sep: #5a5a5a;
+  --paper: #ccd3d5; --card: #f7f9f9; --field: #ffffff; --band: #dbe1e2;
+  --shell: #e0e5e6; --bar: #d3dadc; --index: #e5eaeb; --head: #c7cfd2; --group: #d2d9db; --tray: #dfe5e6; --alt: #ecf0f0;
+  --ink: #10181b; --ink-soft: #445157;
+  --line: #b4bec1; --edge: #66757b;
+  --green: #bd3c08; --green-dark: #10181b; --on-main: #ffffff; --main-hover: #9c3005;
+  --marker: #006d7a; --tint: #c3eff4;
+  --good: #006d7a; --bad: #b3261e;
+  --th-bg: #c7cfd2; --td-bg: #f7f9f9; --col-alt: #ecf0f0; --attendance-sep: #87949a;
   --shade: none;
-  color-scheme: dark;
+  color-scheme: light;
 }
 :is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) {
   --font-heading: -apple-system, "Segoe UI", Roboto, sans-serif; --font-body: -apple-system, "Segoe UI", Roboto, sans-serif;
