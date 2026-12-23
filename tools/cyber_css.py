@@ -1,39 +1,37 @@
 """Writes css/cyber.css (the Cyberpunk theme). Glass edges and light tubes are small SVGs stretched with border-image;
 they are generated here so that sizes and colors stay in one place. Run from the repo root: python3 tools/cyber_css.py"""
 from urllib.parse import quote
-C, P = "#19e3ee", "#ff3d92"            # the two lights: cyan, pink
+C, P = "#5fdde6", "#ff6fa6"            # the two lights: cyan, pink
 def uri(w, h, body): return 'url("data:image/svg+xml,' + quote(f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" preserveAspectRatio="none">{body}</svg>', safe=" =:/,.()'-;<>") .replace('"', "'") + '")'
 def pts(p): return " ".join(f"{x:g},{y:g}" for x, y in p)
 def grad(i, *stops): return f"<linearGradient id='{i}' x1='0' y1='0' x2='.35' y2='1'>" + "".join(f"<stop offset='{o}' stop-color='{c}' stop-opacity='{a}'/>" for o, c, a in stops) + "</linearGradient>"
 def cutp(m, W, S, cut): return [(cut+m, m), (W-m, m), (W-m, S-cut-m), (W-cut-m, S-m), (m, S-m), (m, cut+m)]
 def halo(p, c, w): # a thin neon tube along an edge, with its glow
     q = f"points='{pts(p)}' fill='none' stroke-linejoin='round'"
-    return "".join(f"<polygon {q} stroke='{c}' stroke-opacity='{a}' stroke-width='{b}'/>" for b, a in ((15, .06), (10.5, .10), (7, .17), (4.4, .34))) + f"<polygon {q} stroke='{c}' stroke-width='{w}'/><polygon {q} stroke='#fff' stroke-opacity='.8' stroke-width='{w*.38:.2f}'/>"
+    return "".join(f"<polygon {q} stroke='{c}' stroke-opacity='{a}' stroke-width='{b}'/>" for b, a in ((17, .035), (13, .045), (9.5, .06), (6.5, .08), (4, .13))) + f"<polygon {q} stroke='{c}' stroke-opacity='.9' stroke-width='{w*.55:.2f}'/><polygon {q} stroke='#fff' stroke-opacity='.45' stroke-width='{w*.25:.2f}'/>"
 def glass(W, S, cut, m, tint, lit=None, body=.0, w=1.9): # a small pane: clear edge, a reflection in its upper half
-    p = cutp(m, W, S, cut); q = cutp(m+1.6, W, S, cut-.6); o = "<defs>" + grad("f", (0, "#fff", .20+body), (.46, "#fff", .07+body), (.47, "#fff", .025+body), (1, "#fff", .08+body)) + grad("e", (0, "#fff", .78), (.5, "#fff", .22), (1, "#fff", .42)) + "</defs>"
-    o += f"<polygon points='{pts(p)}' fill='#0c1012' fill-opacity='{tint}'/>" + (f"<polygon points='{pts(p)}' fill='{lit}' fill-opacity='.20'/>" if lit else "") + f"<polygon points='{pts(p)}' fill='url(#f)'/>"
-    return uri(W, S, o + (halo(p, lit, w) if lit else f"<polygon points='{pts(p)}' fill='none' stroke='url(#e)' stroke-width='1.1'/><polygon points='{pts(q)}' fill='none' stroke='#fff' stroke-opacity='.07' stroke-width='1'/>"))
+    p = cutp(m, W, S, cut); q = cutp(m+1.6, W, S, cut-.6); o = "<defs>" + grad("f", (0, "#fff", .115+body), (.5, "#fff", .055+body), (1, "#fff", .035+body)) + grad("e", (0, "#fff", .36), (.5, "#fff", .10), (1, "#fff", .17)) + "</defs>"
+    o += f"<polygon points='{pts(p)}' fill='#0c1012' fill-opacity='{tint}'/>" + (f"<polygon points='{pts(p)}' fill='{lit}' fill-opacity='.13'/>" if lit else "") + f"<polygon points='{pts(p)}' fill='url(#f)'/>"
+    return uri(W, S, o + (halo(p, lit, w) if lit else f"<polygon points='{pts(p)}' fill='none' stroke='url(#e)' stroke-width='1.1'/><polygon points='{pts(q)}' fill='none' stroke='#fff' stroke-opacity='.03' stroke-width='1'/>"))
 V = {
  "btn": glass(44, 44, 9, 4.5, .34), "btn-wall": glass(44, 44, 9, 4.5, .78), "btn-over": glass(44, 44, 9, 4.5, .30, C, .05), "btn-on": glass(44, 44, 9, 4.5, .30, C, .08, 2.2), "btn-main": glass(44, 44, 9, 4.5, .30, P, .05, 2.2), "btn-main-over": glass(44, 44, 9, 4.5, .22, P, .18, 2.4),
 }
-x = 0; bars = ""
-for w, g in zip((2,1,3,1,1,4,2,1,1,3,1,2,4,1,2,1,3,1,1,2,4,1,2,3,1), (2,3,2,1,3,2,2,1,4,2,2,3,2,1,2,3,2,1,3,2,2,3,1,2,0)): bars += f"<rect x='{x}' width='{w}' height='13'/>"; x += w + g
-V["bars"] = uri(x, 24, f"<g fill='#aeb8bc'>{bars}</g><path d='M0 18h{x-22}l6 5h16' stroke='#aeb8bc' fill='none'/><rect x='0' y='16' width='26' height='4' fill='{C}'/>")
 T = 'html[data-theme="cyberpunk"]'; D = T + " #course-detail-section"
 CUT = "polygon(22px 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%, 0 22px)"
 SMOKE, BEHIND = 'url("../img/cyber-smoke.webp") 0 0 / 900px', 'url("../img/cyber-wall-soft.webp") center top / cover fixed no-repeat'
-def smoked(a, b): return f"linear-gradient(168deg, rgba(255, 255, 255, .085), rgba(255, 255, 255, .02) 34%, rgba(255, 255, 255, 0) 34.2%), {SMOKE}, linear-gradient(rgba(15, 19, 21, {a}), rgba(11, 14, 16, {b})), {BEHIND}"
+def smoked(a, b): return f"linear-gradient(168deg, rgba(255, 255, 255, .055), rgba(255, 255, 255, 0) 45%), {SMOKE}, linear-gradient(rgba(15, 19, 21, {a}), rgba(11, 14, 16, {b})), {BEHIND}"
 def B(n): # a screen without a clip (menus may hang out of it): the tint is in the frame, the blurred wall behind it
     t, b = n != "slab-end", n != "slab-top"
     return f"border: 1px solid transparent !important; border-image: {IMG('frame-' + (n[5:] or 'slab'))} {72 if t else 2} 72 {72 if b else 2} 72 fill / {'36px' if t else '1px'} 36px {'36px' if b else '1px'} 36px stretch !important; background: {SMOKE}, {BEHIND} !important; background-clip: border-box !important; border-radius: 0 !important;"
 def IMG(n): return f'url("../img/cyber-{n}.webp")'
 DET, LONE = ".jr-pad-screen:has(> .jr-pad-list) > .jr-pad-detail", ".jr-pad-screen:not(:has(> .jr-pad-list)):not(.sg-bare > .sg-pad > .jr-pad-stack > .sg-screen)"
-NEON = lambda c: f"0 0 2px rgba(255, 255, 255, .55), 0 0 9px {c}, 0 0 20px {c}"
-cy, pk = "rgba(25, 227, 238, .75)", "rgba(255, 61, 146, .8)"
+NEON = lambda c: f"0 0 7px {c}, 0 0 22px {c}"
+cy, pk = "rgba(70, 205, 218, .55)", "rgba(255, 84, 146, .55)"
 css = f'''/* ===== Cyberpunk: screens of smoked glass on a concrete wall =====
    WRITTEN BY tools/cyber_css.py: change that file, not this one.
-   Behind everything: a stained concrete wall with neon tubes (drawn by tools/cyber_art.py). In front of it: panes of
-   smoked glass in worn steel frames with cut corners, with light lettering; buttons are small panes of clearer glass.
+   Behind everything: a concrete wall with neon tubes, a real 3D scene traced with Blender (tools/cyber_scene.py). In
+   front of it: panes of smoked glass in steel frames with cut corners, with light lettering; buttons are glass too.
+   Keep it quiet: thin edges, soft light, muted colors. Bright outlines and strong glows turn it into a cartoon.
    It starts from the clean rules shared with Light and Dark (css/plain.css holds its smoke grays). The blurred wall in
    the glass is a small ready-made picture fixed to the window, not a live blur, so scrolling stays light.
    Two lights: cyan = where you are, what you selected, what you point at; pink = the main action.
@@ -61,25 +59,25 @@ css = f'''/* ===== Cyberpunk: screens of smoked glass on a concrete wall =====
 {T} :is(.jr-pad-back, .jr-pad-new):not(#ggo-none) {{ padding: 4px 11px; }}
 {T} :is(.btn, .btn-ghost, .jr-pad-back, .jr-pad-new):not(:disabled):hover:not(#ggo-none):not(#ggo-nil) {{ border-image-source: var(--cy-btn-over) !important; color: #fff !important; }}
 {T} .btn:is(.cmq-danger, .pad-danger, .pres-ds-del):not(#ggo-none):not(#ggo-nil) {{ color: var(--bad) !important; }}
-{T} :is(.btn-primary, .session-present-btn):not(#ggo-none):not(#ggo-nil) {{ border-image-source: var(--cy-btn-main) !important; color: #fff !important; font-weight: 600; text-shadow: 0 0 7px {pk}, 0 0 15px {pk}, 0 1px 2px rgba(0, 0, 0, .6); }}
+{T} :is(.btn-primary, .session-present-btn):not(#ggo-none):not(#ggo-nil) {{ border-image-source: var(--cy-btn-main) !important; color: #fff !important; font-weight: 600; text-shadow: 0 0 10px {pk}, 0 1px 2px rgba(0, 0, 0, .6); }}
 {T} .btn-primary:not(:disabled):hover:not(#ggo-none):not(#ggo-nil) {{ border-image-source: var(--cy-btn-main-over) !important; }}
 /* a choice that is switched on is cyan, so that pink stays for actions */
-{T} :is(.jr-pinpill.on, .btn-primary:is([aria-pressed="true"], [aria-checked="true"])):not(#ggo-none):not(#ggo-nil):not(#ggo-off) {{ border-image-source: var(--cy-btn-on) !important; color: #fff !important; text-shadow: 0 0 7px {cy}, 0 0 15px {cy}, 0 1px 2px rgba(0, 0, 0, .6); }}
+{T} :is(.jr-pinpill.on, .btn-primary:is([aria-pressed="true"], [aria-checked="true"])):not(#ggo-none):not(#ggo-nil):not(#ggo-off) {{ border-image-source: var(--cy-btn-on) !important; color: #fff !important; text-shadow: 0 0 10px {cy}, 0 1px 2px rgba(0, 0, 0, .6); }}
 {T} :is(.module-save, .sg-headr .btn-primary, #roster-panel > .panel-toolbar .btn-primary, #journal-panel .panel-toolbar .btn-primary):not(#ggo-none) {{ font-family: var(--font-heading); }}
 {T} .cmq-warn {{ color: #ff8fbd !important; }}
-{T} :is(input, select, textarea):focus {{ outline: none; border-color: var(--cyan) !important; box-shadow: 0 0 0 1px var(--cyan), 0 0 12px rgba(25, 227, 238, .5); }}
+{T} :is(input, select, textarea):focus {{ outline: none; border-color: var(--cyan) !important; box-shadow: 0 0 0 1px var(--cyan), 0 0 12px rgba(70, 205, 218, .5); }}
 
 /* ---------- a course page ---------- */
 {T} main.card {{ border: 1px solid transparent; border-image: {IMG('frame')} 72 / 36px; background: {smoked(.64, .71)} !important; background-origin: border-box !important; border-radius: 0; box-shadow: none; padding: 26px 24px 24px; }}
 {T} main.card:not(:has(#course-detail-section:not([hidden]))) {{ clip-path: {CUT}; }}
 {T} main.card:has(#course-detail-section:not([hidden])) {{ border-image: none !important; background: none !important; padding: 0 0 8px; }}
 {D} > .section-header {{ margin-bottom: 8px !important; }}
-{T} #course-detail-title {{ font: 700 2.1rem/1.15 var(--font-heading); letter-spacing: .04em; color: #f2ffff !important; text-shadow: 0 0 3px #fff, 0 0 9px var(--cyan), 0 0 22px var(--cyan), 0 0 46px rgba(25, 227, 238, .8), 0 2px 4px rgba(0, 0, 0, .7); }}
+{T} #course-detail-title {{ font: 700 2.1rem/1.15 var(--font-heading); letter-spacing: .04em; color: #f2ffff !important; text-shadow: 0 0 5px rgba(150, 236, 242, .75), 0 0 18px rgba(70, 205, 218, .75), 0 0 52px rgba(70, 205, 218, .55), 0 2px 5px rgba(0, 0, 0, .75); }}
 /* the module menu: one screen, with a glass button for each module */
 {D} .main-tab-row {{ margin: 0 0 12px; padding: 17px 26px; gap: 8px 12px; justify-content: center; flex-wrap: wrap; box-shadow: none; {B("slab")} }}
 {D} .main-tab-row .tab-btn {{ margin: 0; padding: 9px 20px; border: 1px solid transparent; border-image: var(--cy-btn) 15 fill / 15px / 4px stretch; background: none; font: 600 1.04rem/1.2 var(--font-heading); letter-spacing: .02em; color: #eef4f5; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); animation: none; box-shadow: none; }}
 {D} .main-tab-row .tab-btn:hover {{ border-image-source: var(--cy-btn-over); color: #fff; }}
-{D} .main-tab-row .tab-btn-active, {D} .main-tab-row .tab-btn-active:hover {{ border-image-source: var(--cy-btn-on); filter: drop-shadow(0 0 7px rgba(25, 227, 238, .5)); background: none; color: #fff; text-shadow: {NEON(cy)}; }}
+{D} .main-tab-row .tab-btn-active, {D} .main-tab-row .tab-btn-active:hover {{ border-image-source: var(--cy-btn-on); filter: drop-shadow(0 0 7px rgba(70, 205, 218, .5)); background: none; color: #fff; text-shadow: {NEON(cy)}; }}
 /* a module's screens */
 {D} > .tab-panel {{ animation: none !important; background: none; }} /* the slide-in would shift the wall seen through the glass */
 {D} .jr-stage-head {{ margin: 0 0 12px !important; padding: 18px 26px 11px 30px !important; min-height: 54px; {B("slab")} }}
@@ -102,21 +100,24 @@ css = f'''/* ===== Cyberpunk: screens of smoked glass on a concrete wall =====
 {D} #journal-panel .jr-book::after {{ content: ""; position: absolute; inset: -10px; z-index: 6; pointer-events: none; border: 1px solid transparent; border-image: {IMG('frame')} 72 / 36px; }}
 {D} .sg-bare > .sg-pad > .jr-pad-stack > .sg-screen {{ border: 0 !important; }}
 {D} :is(.jr-pad-listhead, .jr-pad-dethead) {{ min-height: 46px; padding: 10px 26px 12px 30px; font-family: var(--font-heading); color: #fff; background: linear-gradient(rgba(255, 255, 255, .13), rgba(255, 255, 255, .05)) !important; border-bottom: 0 !important; box-shadow: inset 0 -1px 0 rgba(255, 255, 255, .22); }}
-{D} .jr-pad-dethead {{ text-shadow: 0 0 9px {cy}; box-shadow: inset 0 -2px 0 var(--cyan), inset 0 -16px 14px -12px rgba(25, 227, 238, .55); }}
+{D} .jr-pad-dethead {{ text-shadow: 0 0 9px {cy}; box-shadow: inset 0 -1px 0 rgba(95, 221, 230, .85), inset 0 -18px 16px -14px rgba(70, 205, 218, .38); }}
 {D} .jr-pad-cat {{ background: rgba(255, 255, 255, .10) !important; }}
 {D} :is(.jr-pad-row, .cmq-entry, .unseated-item):not(.on) {{ background-color: transparent; }}
-{D} .jr-stage-foot {{ margin-top: 10px; padding: 11px 22px; border: 1px solid transparent; border-image: {IMG('frame')} 72 / 20px; background: var(--cy-bars) 26px 50% no-repeat, linear-gradient(rgba(15, 19, 21, .62), rgba(11, 14, 16, .70)), {BEHIND}; background-origin: border-box; }}
+{D} .jr-stage-foot {{ margin-top: 10px; padding: 11px 22px; border: 1px solid transparent; border-image: {IMG('frame')} 72 / 20px; background: linear-gradient(rgba(15, 19, 21, .62), rgba(11, 14, 16, .70)), {BEHIND}; background-origin: border-box; }}
 {D} .jr-stage-foot .jr-pad-bar.on i {{ background: var(--cyan); box-shadow: 0 0 9px 1px var(--cyan); }}
 /* the selected item: lit from its edge */
-{D} .cmq-entry.on {{ border-left: 3px solid var(--cyan) !important; background: linear-gradient(90deg, rgba(25, 227, 238, .36), rgba(25, 227, 238, .10) 55%, rgba(25, 227, 238, .05)) !important; box-shadow: none !important; }}
-{D} .jr-pad-row.on:not(.cmq-entry > *) {{ background: linear-gradient(90deg, rgba(25, 227, 238, .36), rgba(25, 227, 238, .10) 55%, rgba(25, 227, 238, .05)) !important; box-shadow: inset 3px 0 0 var(--cyan) !important; }}
+{D} :is(.cmq-entry.on, .jr-pad-row.on) {{ --ink-soft: #e9f0f1; }}
+{D} .cmq-entry.on {{ border-left: 2px solid var(--cyan) !important; background: linear-gradient(90deg, rgba(70, 205, 218, .36), rgba(70, 205, 218, .15) 60%, rgba(70, 205, 218, .10)) !important; box-shadow: none !important; }}
+{D} .jr-pad-row.on:not(.cmq-entry > *) {{ background: linear-gradient(90deg, rgba(70, 205, 218, .36), rgba(70, 205, 218, .15) 60%, rgba(70, 205, 218, .10)) !important; box-shadow: inset 3px 0 0 var(--cyan) !important; }}
 /* sections inside a screen: a slightly clearer glass; the Bridge pink, the others steel */
 {D} :is(.pcp-sec, .cmq-pq, .pg-quad, .cmq-tab, .cmq-tabpanel):not(#ggo-none) {{ --sc: #9aa7ac; --qc: #9aa7ac; --cmq-edge: #9aa7ac; }}
 {D} :is(.pcp-sec-bridge, .pg-q-none):not(#ggo-none):not(#ggo-none) {{ --sc: var(--hot); --qc: var(--hot); --cmq-edge: var(--hot); }}
 {D} :is(.pcp-sec, .cmq-pq, .cmq-tabpanel, .pg-quad, .pres-section):not(#ggo-none) {{ background: rgba(255, 255, 255, .035) !important; }}
 {D} :is(.pcp-sechead, .pg-quadhead, .pres-section > .pres-section-head) {{ background: linear-gradient(rgba(255, 255, 255, .15), rgba(255, 255, 255, .07)) !important; }}
 {D} :is(.pg-stat, .dl-box, .bank-card) {{ background: rgba(255, 255, 255, .06) !important; }}
-{D} :is(.pcp-secnum, .cmq-qnum, .pg-quadnum, .cm-calnum) {{ border-radius: 0; clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px); font-family: var(--font-heading); color: #0c1012 !important; }}
+{D} :is(.pcp-secnum, .cmq-qnum, .pg-quadnum, .cm-calnum):not(#ggo-none) {{ border-radius: 0; font-family: var(--font-heading); font-weight: 600; background: rgba(255, 255, 255, .10) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); color: #eef4f5 !important; }}
+{D} :is(.pcp-sec-bridge .pcp-secnum, .pg-q-none .pg-quadnum):not(#ggo-none) {{ background: rgba(255, 84, 146, .20) !important; box-shadow: inset 0 0 0 1px rgba(255, 111, 166, .65); color: #ffd9e6 !important; }}
+{D} :is(.pcp-sec, .cmq-pq, .pg-quad) {{ border-left-width: 3px !important; }}
 /* tables: the name column stays solid, because the rest slides under it */
 {D} #attendance-table tbody td.attendance-session-cell {{ background: rgba(255, 255, 255, .03); }}
 {D} #attendance-table tbody td.attendance-session-cell:nth-child(2n + 7) {{ background: rgba(255, 255, 255, .055); }}
@@ -135,8 +136,8 @@ css = f'''/* ===== Cyberpunk: screens of smoked glass on a concrete wall =====
 {T} #settings-section .settings-block {{ background: rgba(255, 255, 255, .045); border-color: rgba(255, 255, 255, .26); }}
 {T} #settings-section .settings-block > h3 {{ background: rgba(255, 255, 255, .11) !important; }}
 {T} .theme-item-active, {T} .theme-item-active * {{ color: var(--cyan) !important; }}
-{T} #help-nav button.on {{ background: linear-gradient(90deg, rgba(25, 227, 238, .36), rgba(25, 227, 238, .08)); box-shadow: inset 3px 0 0 var(--cyan); }}
-{T} #help-nav button:hover:not(.on) {{ background: rgba(25, 227, 238, .14); }}
+{T} #help-nav button.on {{ background: linear-gradient(90deg, rgba(70, 205, 218, .36), rgba(70, 205, 218, .08)); box-shadow: inset 3px 0 0 var(--cyan); }}
+{T} #help-nav button:hover:not(.on) {{ background: rgba(70, 205, 218, .14); }}
 
 @media (max-width: 760px) {{
   {D} .main-tab-row {{ gap: 6px; padding: 15px 14px; }}
