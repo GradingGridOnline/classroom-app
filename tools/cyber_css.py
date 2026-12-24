@@ -143,10 +143,10 @@ css = f'''/* ===== Cyberpunk: one screen of smoked glass on a concrete wall, and
 /* tables */
 {T} :is(.attendance-table, .roster-table) thead th {{ font-family: var(--font-heading); letter-spacing: .03em; }}
 {D} :is(#attendance-table, .scoring-table) :is(.attendance-student-cell, .attendance-student-header, tr:first-child > th:first-child, td:first-child, .nt-col):not(#ggo-none) {{ background: {SOLID} !important; }}
-/* the header row stays at the top while the students slide under it: solid, a shade lighter than the glass, with a line of light below */
-{D} #attendance-table thead th:not(#ggo-none):not(#ggo-nil) {{ background: {wash(.13, .06)}, {SOLID} !important; background-clip: border-box !important; box-shadow: inset 0 -1px 0 rgba(200, 240, 245, .55), 0 8px 12px -6px rgba(0, 0, 0, .8); }}
-/* pinned: the solid color goes on above the row, so nothing shows over it while it catches up with a quick scroll */
-{D} #attendance-table thead.at-head-pinned th:not(#ggo-none):not(#ggo-nil) {{ box-shadow: inset 0 -1px 0 rgba(200, 240, 245, .55), 0 8px 12px -6px rgba(0, 0, 0, .8), 0 -30px 0 #1f272a; }}
+/* the header row stays at the top while the students slide under it: light on slightly see-through glass; what passes behind it is out of focus, so the dates stay easy to read */
+{D} #attendance-table thead th:not(#ggo-none):not(#ggo-nil) {{ background: {wash(.13, .06)}, linear-gradient(rgba(16, 21, 23, .74), rgba(16, 21, 23, .74)) !important; background-clip: border-box !important; box-shadow: inset 0 -1px 0 rgba(200, 240, 245, .55), 0 8px 12px -6px rgba(0, 0, 0, .8); }}
+{D} #attendance-table thead.at-head-pinned th:not(#ggo-none):not(#ggo-nil) {{ -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }}
+{D} #attendance-table thead th:first-child:not(#ggo-none):not(#ggo-nil) {{ background: {wash(.13, .06)}, linear-gradient(rgba(16, 21, 23, .9), rgba(16, 21, 23, .9)) !important; }}
 {D} #attendance-table tbody td.attendance-session-cell:nth-child(2n + 7) {{ background: rgba(190, 236, 242, .05); }}
 {D} :is(.cmq-notyet-table, .pm-scroll .roster-table, .att-sched-table) thead th:not(#ggo-none) {{ background: {SOLID} !important; }}
 {D} #roster-panel > .roster-table {{ background: none; border: 1px solid var(--line); }}

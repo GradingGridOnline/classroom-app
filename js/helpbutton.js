@@ -148,7 +148,7 @@
 <p>To keep a student out of the chart, use the <b>Seating</b> toggle beside their name on the Attendance tab.</p>`);
 
   add("attendance", "Course tabs", "Attendance", `
-<p>{{The bars along the bottom|The tabs along the top of the register}} switch between <b>Table</b>, <b>Seating Grid</b> and <b>Settings</b>. <b>Save Attendance</b> is {{in the top screen|on the leather strip at the top|at the top}}. The table opens scrolled to the latest class held (dated today or earlier), next to the student names, and can scroll until the last class sits there.</p>
+<p>{{The bars along the bottom|The tabs along the top of the register}} switch between <b>Table</b>, <b>Seating Grid</b> and <b>Settings</b>. <b>Save Attendance</b> is {{in the top screen|on the leather strip at the top|at the top}}. The table opens scrolled to the latest class held (dated today or earlier), next to the student names, and can scroll until the last class sits there. When you scroll sideways, a class that stops close to the names slides right up to them; stop near the middle of a class to leave it half shown.</p>
 <h4>Two views</h4>
 <ul>
 <li><b>Table</b> — one row per student, one column per class session. For each class pick a participation code, an infraction if any, and type a memo.{{| Click the empty line at the top of a cell for the codes, <b>INFRACTION</b> for the infractions, and write on <b>MEMO</b>.}}</li>

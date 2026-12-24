@@ -198,6 +198,25 @@
     thead.querySelectorAll("th").forEach((th) => { if (th.style.transform !== v) th.style.transform = v; });
     thead.classList.toggle("at-head-pinned", shift > 0);
   }
+  // Light snapping: when sideways scrolling stops with a column's edge near the student column, the column slides
+  // right up to it. Stopped nearer to the middle of a column, the table stays where it was put. (The browser's own
+  // "scroll-snap: proximity" pulls from much farther away, so a half-shown column wouldn't be possible.)
+  const SNAP = 0.3; // how near, as a part of the column's width
+  let snapT = 0, snapX = tableWrap.scrollLeft, snapHeld = false;
+  function snapColumn() {
+    if (snapHeld || !atTable || tableWrap.hidden) return;
+    const row = atTable.querySelector("thead tr:last-child"), cells = row ? [...row.children] : [];
+    if (cells.length < 2 || tableWrap.scrollLeft < 1) return;
+    const edge = cells[0].getBoundingClientRect().right;
+    let best = null;
+    cells.slice(1).forEach((c) => { const r = c.getBoundingClientRect(), d = r.left - edge; if (Math.abs(d) <= r.width * SNAP && (best === null || Math.abs(d) < Math.abs(best))) best = d; });
+    if (best === null || Math.abs(best) < 1) return;
+    tableWrap.scrollTo({ left: tableWrap.scrollLeft + best, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }
+  const snapSoon = () => { clearTimeout(snapT); snapT = setTimeout(snapColumn, 170); };
+  tableWrap.addEventListener("scroll", () => { if (Math.abs(tableWrap.scrollLeft - snapX) < 0.5) return; snapX = tableWrap.scrollLeft; snapSoon(); }, { passive: true });
+  tableWrap.addEventListener("touchstart", () => { snapHeld = true; clearTimeout(snapT); }, { passive: true });
+  ["touchend", "touchcancel"].forEach((ev) => tableWrap.addEventListener(ev, (e) => { if (e.touches.length) return; snapHeld = false; snapSoon(); }, { passive: true }));
   const pinSoon = () => { if (!headRaf) headRaf = requestAnimationFrame(pinHead); };
   document.addEventListener("scroll", pinSoon, { capture: true, passive: true });
   window.addEventListener("resize", pinSoon);
