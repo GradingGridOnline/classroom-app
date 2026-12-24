@@ -333,6 +333,8 @@ table.source-grid.source-grid-over {
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
 }
 #attendance-table thead th:first-child { z-index: 6; }
+/* Safari leaves the left edge of these cells unpainted while the classes slide under them: covered with the cell's own color */
+#attendance-table :is(td, th):first-child::before { content: ""; position: absolute; left: -2px; top: 0; bottom: 0; width: 3px; background: inherit; pointer-events: none; }
 
 /* Highlight palette — the shade follows the theme */
 :root {

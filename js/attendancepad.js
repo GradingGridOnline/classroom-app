@@ -194,7 +194,7 @@
     if (!thead) return;
     const r = atTable.getBoundingClientRect(), h = thead.getBoundingClientRect().height;
     const shift = Math.max(0, Math.min(-r.top, r.height - h - 40));
-    const v = shift > 0 ? `translateY(${Math.round(shift)}px)` : "";
+    const v = shift > 0 ? `translateY(${Math.max(0, Math.floor(shift) - 1)}px)` : "";
     thead.querySelectorAll("th").forEach((th) => { if (th.style.transform !== v) th.style.transform = v; });
     thead.classList.toggle("at-head-pinned", shift > 0);
   }
