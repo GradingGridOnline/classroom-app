@@ -965,6 +965,7 @@ html[data-textsize="large"] { font-size: 118%; }
 [data-theme="tron-legacy"] .pres-dataset-inuse td {
   background: rgba(69, 216, 238, 0.14);
 }
+[data-theme="dark"] .pres-inuse-badge, [data-theme="dark"] .pres-qr-open, [data-theme="cyberpunk"] .pres-qr-open,
 [data-theme="tron-legacy"] .pres-inuse-badge,
 [data-theme="tron-legacy"] .pres-qr-open {
   color: #6ff0a6;
@@ -1259,6 +1260,7 @@ html[data-textsize="large"] { font-size: 118%; }
 /* Presentation Calc 6 QR Forms: each kind of form (Teacher, Audience, Peer evaluation) is one field in its own colour —
    its heading, Counted by, settings, every form with all its settings shown (no Control Settings button) and New QR Form */
 .pres-qf-quiz { --qf: #1d7fb0; } .pres-qf-teacher { --qf: #0f8f7a; } .pres-qf-audience { --qf: #7c4dd6; } .pres-qf-peer { --qf: #c8611a; }
+[data-theme="dark"] .pres-qf-quiz { --qf: #7cc0ee; } [data-theme="dark"] .pres-qf-teacher { --qf: #5fcfb6; } [data-theme="dark"] .pres-qf-audience { --qf: #bba4f5; } [data-theme="dark"] .pres-qf-peer { --qf: #f3a36c; }
 [data-theme="tron-legacy"] .pres-qf-quiz { --qf: #5cc8ff; } [data-theme="tron-legacy"] .pres-qf-teacher { --qf: #2ee6c4; } [data-theme="tron-legacy"] .pres-qf-audience { --qf: #b48cff; } [data-theme="tron-legacy"] .pres-qf-peer { --qf: #ff9a5c; }
 :is(html, [data-theme]) .cmq-host .pres-section.pres-qf.pres-qf {
   --sc: var(--qf);
@@ -1307,8 +1309,8 @@ html[data-textsize="large"] { font-size: 118%; }
 .pres-login-st.sent { background: rgba(22, 163, 74, 0.15); color: #15803d; }
 .pres-login-st.out { background: rgba(148, 163, 184, 0.18); color: var(--ink-soft, #64748b); }
 .pres-login-st.none { color: var(--ink-soft, #64748b); font-weight: 400; font-style: italic; }
-[data-theme="tron-legacy"] .pres-login-st.in { background: rgba(92, 200, 255, 0.16); color: #7dd3fc; }
-[data-theme="tron-legacy"] .pres-login-st.sent { background: rgba(74, 222, 128, 0.15); color: #86efac; }
+:is([data-theme="tron-legacy"], [data-theme="dark"], [data-theme="cyberpunk"]) .pres-login-st.in { background: rgba(92, 200, 255, 0.16); color: #7dd3fc; }
+:is([data-theme="tron-legacy"], [data-theme="dark"], [data-theme="cyberpunk"]) .pres-login-st.sent { background: rgba(74, 222, 128, 0.15); color: #86efac; }
 .pres-dataset-table .pres-ds-datarow > td { padding: 4px 14px 14px; }
 .pres-dataset-table .pres-ds-datarow .pres-cs-data { width: 100%; }
 .pres-logins { margin: 4px 0 18px; }

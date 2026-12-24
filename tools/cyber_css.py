@@ -16,7 +16,7 @@ V = {
  "btn": light(48, 48, 8, 5, W_, .06, .46), "btn-wall": light(48, 48, 8, 5, W_, .05, .5, .72), "btn-over": light(48, 48, 8, 5, C, .17, .95), "btn-on": light(48, 48, 8, 5, C, .30, 1.), "btn-main": light(48, 48, 8, 5, P, .24, 1.), "btn-main-over": light(48, 48, 8, 5, P, .42, 1.),
  "menu": light(64, 64, 11, 2, W_, .03, .6, .95),
 }
-T = 'html[data-theme="cyberpunk"]'; D = T + " #course-detail-section"
+T = 'html[data-theme="cyberpunk"]'; D = T + " :is(#course-detail-section, .pcc)"  # a course page, and the full-screen Consoles
 CUT = "polygon(22px 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%, 0 22px)"
 SMOKE, BEHIND = 'url("../img/cyber-smoke.webp") 0 0 / 900px', 'url("../img/cyber-wall-soft.webp") center top / cover fixed no-repeat'
 def smoked(a, b): return f"linear-gradient(168deg, rgba(255, 255, 255, .055), rgba(255, 255, 255, 0) 45%), {SMOKE}, linear-gradient(rgba(15, 19, 21, {a}), rgba(11, 14, 16, {b})), {BEHIND}"
@@ -140,6 +140,41 @@ css = f'''/* ===== Cyberpunk: one screen of smoked glass on a concrete wall, and
 {D} .pcp-sec-bridge .pcp-sechead:not(#ggo-none), {D} .pg-q-none .pg-quadhead:not(#ggo-none) {{ background: linear-gradient(90deg, rgba(255, 90, 150, .26), rgba(255, 90, 150, .05)), {SOLID} !important; }}
 {D} :is(.pcp-secnum, .cmq-qnum, .pg-quadnum, .cm-calnum):not(#ggo-none) {{ border-radius: 0; font-family: var(--font-heading); font-weight: 600; background: rgba(200, 240, 245, .10) !important; box-shadow: inset 0 0 0 1px rgba(200, 240, 245, .55); color: #f0fbfc !important; }}
 {D} :is(.pcp-sec-bridge .pcp-secnum, .pg-q-none .pg-quadnum):not(#ggo-none) {{ background: rgba(255, 84, 146, .20) !important; box-shadow: inset 0 0 0 1px rgba(255, 111, 166, .8); color: #ffd9e6 !important; }}
+/* who the answers come from: their color as light (the Console, the QR forms) */
+{T} .pres-qf-quiz {{ --qf: #7cc7ff; }} {T} .pres-qf-teacher {{ --qf: #62e4c9; }} {T} .pres-qf-audience {{ --qf: #9dbcff; }} {T} .pres-qf-peer {{ --qf: #ffb274; }}
+/* the full-screen Console: one framed screen that fills the window, on the same wall; its windows are areas of light */
+{T} .pcc {{ padding: 20px 24px; background: url("../img/cyber-wall.webp") center top / cover no-repeat #1b2022; isolation: isolate; font-weight: 500; }}
+{T} .pcc::before {{ content: ""; position: absolute; inset: 11px; z-index: -2; pointer-events: none; clip-path: {CUT}; background: linear-gradient(rgba(6, 9, 10, .74), rgba(6, 9, 10, .74)), {SMOKE}, {BEHIND}; }}
+{T} .pcc::after {{ content: ""; position: absolute; inset: 8px; z-index: -1; pointer-events: none; border: 1px solid #1b2022; border-image: {IMG('frame')} 72 / 40px stretch; }}
+{T} .pcc-bar:not(#ggo-none) {{ padding: 12px 16px 14px; border: 0; box-shadow: none; background: {line("bottom")}; }}
+{T} .pcc-title {{ font: 600 1.35rem/1.2 var(--font-heading); letter-spacing: .04em; color: #f2ffff; text-shadow: 0 0 6px rgba(150, 236, 242, .7), 0 0 20px rgba(70, 205, 218, .65); }}
+{T} .pcc :is(.pcc-project, .pcc-auto) {{ background-color: rgba(190, 236, 242, .07); border-color: rgba(200, 240, 245, .48); }}
+{T} .pcc-body {{ margin: 0 0 8px; padding: 16px 16px 28px; }} {T} .pcc-body.pcc-fit {{ padding-bottom: 12px; }}
+{T} .pcc-sec:not(#ggo-none) {{ --cl: #d5f1f4; border: 1px solid rgba(200, 240, 245, .24); border-radius: 0; background: rgba(190, 236, 242, .03); }}
+{T} .pcc-sec.pcc-field:not(#ggo-none) {{ --cl: var(--qf, #d5f1f4); border-left: 2px solid var(--cl); }}
+{T} .pcc-sec > .pcc-sechead:not(#ggo-none) {{ padding: 9px 14px; font: 600 1.1rem/1.25 var(--font-heading); color: color-mix(in srgb, var(--cl) 55%, #fff); background: linear-gradient(90deg, color-mix(in srgb, var(--cl) 26%, transparent), color-mix(in srgb, var(--cl) 5%, transparent)); border-bottom: 1px solid color-mix(in srgb, var(--cl) 60%, transparent); }}
+{T} .pcc-sec.shut > .pcc-sechead:not(#ggo-none) {{ border-bottom-color: transparent; }}
+{T} .pcc-sec > .pcc-secbody {{ padding-top: 12px; }}
+{T} .pcc :is(.pcc-chev, .pcc-secextra) {{ color: #d3e2e5; font-family: var(--font-body); }} {T} .pcc-live .pcc-secextra {{ color: color-mix(in srgb, var(--cl) 55%, #fff) !important; }}
+{T} .pcc-sec.pg-q-none:not(#ggo-none):not(#ggo-nil) {{ --qf: var(--hot); }}
+{T} .pcc-emptytile:not(#ggo-none) {{ border-style: dashed; }}
+{T} .pcc .btn.pcc-danger {{ color: var(--bad); }}
+{T} .pcc-laypanel:not(#ggo-none) {{ --card: #1a1f21; --paper: #22292c; top: 74px; right: 36px; padding: 16px 18px; border: 10px solid #1b2022; border-radius: 0; border-image: {IMG('frame')} 72 / 34px; background: linear-gradient(#171c1e, #14191b) padding-box; box-shadow: none; }}
+{T} .pcc-laychoice {{ border: 1px solid rgba(200, 240, 245, .3); border-radius: 0; }} {T} .pcc-laychoice:hover {{ border-color: var(--cyan); }}
+{T} .pcc-laychoice.on {{ border-color: var(--cyan); background: rgba(70, 205, 218, .16); box-shadow: 0 0 12px rgba(70, 205, 218, .4); color: #fff; }}
+{T} .pcc-minicell {{ border-radius: 0; }} {T} .pcc-mini.big {{ border-radius: 0; }}
+{T} .pcc-mini-manual, {T} .pcc-mini-scores {{ background: rgba(213, 241, 244, .55) !important; }} {T} .pcc-mini-teacher {{ background: rgba(98, 228, 201, .6) !important; }} {T} .pcc-mini-audience {{ background: rgba(157, 188, 255, .6) !important; }} {T} .pcc-mini-peer {{ background: rgba(255, 178, 116, .65) !important; }}
+{T} .pcc :is(.pres-section, .pcc-sec-scores .attendance-settings):not(#ggo-none) {{ border: 0 !important; border-radius: 0; padding-left: 0; padding-right: 0; }}
+/* small marks in tables and sections: light, not solid labels */
+{T} .pres-inuse-badge:not(#ggo-none) {{ background: none; border: 0; color: #8df0b4 !important; font-weight: 700; }}
+{T} :is(.pres-peer-switch, .pres-peer-exbtn):not(#ggo-none) {{ border-radius: 0; border: 1px solid rgba(255, 150, 190, .6); background: rgba(255, 90, 150, .08); color: #ffd3e4; }}
+{T} :is(.pres-peer-switch, .pres-peer-exbtn).on:not(#ggo-none) {{ border-color: #ff8fbd; background: rgba(255, 90, 150, .30); color: #fff; box-shadow: 0 0 8px rgba(255, 90, 150, .35); }}
+{T} .ggo-qrm {{ border-left-width: 2px !important; border-top-width: 1px !important; border-radius: 0 !important; }}
+{T} .pres-qf:not(.pcc-sec) {{ border-width: 1px !important; border-left-width: 2px !important; border-radius: 0 !important; }}
+{T} .pres-login-st {{ border-radius: 0; }}
+{T} .pcc-sechead.fixed .pcc-chev {{ display: none; }}
+{T} .vp-state {{ border-radius: 0; background: rgba(255, 90, 150, .3); box-shadow: inset 0 0 0 1px #ff8fbd; }} {T} .vp-state:is(.vp-error, .vp-idle, .vp-ended) {{ background: rgba(190, 236, 242, .14); box-shadow: inset 0 0 0 1px rgba(200, 240, 245, .5); }}
+{T} .pcc .vp-form {{ border-left: 2px solid var(--hot); border-radius: 0; }} {T} .pcc .vp-bar {{ border-radius: 0; background: rgba(255, 90, 150, .09); border-color: rgba(255, 111, 166, .5); }}
 /* tables */
 {T} :is(.attendance-table, .roster-table) thead th {{ font-family: var(--font-heading); letter-spacing: .03em; }}
 {D} :is(#attendance-table, .scoring-table) :is(.attendance-student-cell, .attendance-student-header, tr:first-child > th:first-child, td:first-child, .nt-col):not(#ggo-none) {{ background: {SOLID} !important; }}
@@ -166,10 +201,11 @@ css = f'''/* ===== Cyberpunk: one screen of smoked glass on a concrete wall, and
 
 /* ---------- dialogs: the same framed glass, a little darker, in front of the dimmed page ---------- */
 {T} {OV} {{ background: rgba(5, 8, 9, .62) !important; }}
-{T} {OV} > :first-child:not(#ggo-none) {{ --card: #1a1f21; --paper: #22292c; border: 10px solid transparent !important; border-radius: 0 !important; border-image: {IMG('frame')} 72 / 36px !important; background: {smoked(.80, .86)} !important; background-clip: border-box !important; background-origin: border-box !important; clip-path: {CUT}; box-shadow: none !important; }}
+/* no clip-path here: Safari then leaves out the frame of a box that scrolls (Help, Layout). The frame picture has the cut corners itself. */
+{T} {OV} > :first-child:not(#ggo-none) {{ --card: #1a1f21; --paper: #22292c; border: 10px solid transparent !important; border-radius: 0 !important; border-image: {IMG('frame')} 72 / 36px !important; background: {smoked(.80, .86)} !important; background-clip: padding-box !important; background-origin: border-box !important; box-shadow: none !important; }}
 {T} {OV} > :first-child > :is(h2, h3):first-child {{ padding-left: 16px; }}
 {T} {OV} :is(h2, h3) {{ font-family: var(--font-heading); text-shadow: 0 0 10px {cy}; }}
-{T} :is(#help-box > header, #admin-box > header, #cm-setup .cs-head, .omr-box > .omr-bar, .ggo-dlg-big > div > div:first-child):not(#ggo-none) {{ padding-left: 24px !important; background: linear-gradient(rgba(255, 255, 255, .10), rgba(255, 255, 255, .04)) !important; border-bottom: 1px solid rgba(95, 221, 230, .75) !important; }}
+{T} :is(#help-box > header, #admin-box > header, #cm-setup .cs-head, .omr-box > .omr-bar, .ggo-dlg-big > div > div:first-child):not(#ggo-none) {{ padding-left: 24px !important; background: linear-gradient(rgba(255, 255, 255, .10), rgba(255, 255, 255, .04)) !important; clip-path: polygon(13px 0, 100% 0, 100% 100%, 0 100%, 0 13px); border-bottom: 1px solid rgba(95, 221, 230, .75) !important; }}
 {T} #help-nav {{ background: rgba(255, 255, 255, .035) !important; }}
 {T} #qg-setup .qg-btn {{ border: 1px solid transparent; border-radius: 0; border-image: var(--cy-btn) 16 fill / 16px / 5px stretch; background: none; color: #f1f6f7; }}
 {T} #qg-setup .qg-btn:hover {{ border-image-source: var(--cy-btn-over); }}
