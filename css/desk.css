@@ -134,9 +134,9 @@ html[data-structure="desk"] #attendance-panel .jr-pad-dethead .at-sub { color: v
 html[data-structure="desk"] #attendance-table { border-collapse: separate; border-spacing: 0; }
 html[data-structure="desk"] #attendance-table tbody td { border-bottom: 2px solid #7b97a6; border-top: 0; } /* between students: heavier than the lines inside a cell */
 html[data-structure="desk"] #attendance-table tbody tr:last-child td { border-bottom-width: 0; }
-html[data-structure="desk"] #attendance-table thead th { border-top: 0; border-bottom: 4px double var(--pencil); box-shadow: none; font-size: .9rem; }
-html[data-structure="desk"] #attendance-table :is(th, td):first-child { border-right: 4px double var(--pencil); }
-html[data-structure="desk"] #attendance-table tfoot td { border-top: 4px double var(--pencil); }
+html[data-structure="desk"] #attendance-table thead th { border-top: 0; border-bottom: var(--dbl, 4px) double var(--pencil); box-shadow: none; font-size: .9rem; }
+html[data-structure="desk"] #attendance-table :is(th, td):first-child { border-right: var(--dbl, 4px) double var(--pencil); }
+html[data-structure="desk"] #attendance-table tfoot td { border-top: var(--dbl, 4px) double var(--pencil); }
 html[data-structure="desk"] #attendance-table :is(tbody td.attendance-session-cell, thead th.session-header-cell):nth-child(2n + 7) { background: #f3ebd0; }
 html[data-structure="desk"] #attendance-table td :is(select, input):not([class*="att-hl-"]) { color: var(--ink-blue); }
 /* the boxes in a cell are lines of the register, not boxes */
@@ -275,10 +275,10 @@ html[data-structure="desk"] #scoring-panel .jr-pad-dethead .sg-sub { color: var(
 html[data-structure="desk"] #scoring-panel .attendance-table-wrap { border: 0; border-radius: 0; background: none; }
 html[data-structure="desk"] #scoring-panel table.scoring-table { --line: #a9bfc9; --attendance-sep: #a9bfc9; border-collapse: separate; border-spacing: 0; }
 html[data-structure="desk"] #scoring-panel .scoring-table > * > tr > :is(th, td) { background: var(--ledger); border-top: 0; border-left: 0; box-shadow: none; }
-html[data-structure="desk"] #scoring-panel .scoring-table > thead > tr:last-child > th, html[data-structure="desk"] #scoring-panel .scoring-table thead th[rowspan] { border-bottom: 4px double var(--pencil); }
+html[data-structure="desk"] #scoring-panel .scoring-table > thead > tr:last-child > th, html[data-structure="desk"] #scoring-panel .scoring-table thead th[rowspan] { border-bottom: var(--dbl, 4px) double var(--pencil); }
 html[data-structure="desk"] #scoring-panel .scoring-table > tbody > tr > td { border-bottom: 1px solid var(--rule-blue); }
 html[data-structure="desk"] #scoring-panel .scoring-table:not(:has(.tracker-sub-row)) > tbody > tr:nth-child(even) > td { background: #f3ebd0; }
-html[data-structure="desk"] #scoring-panel .scoring-table > tfoot > tr > td { border-top: 4px double var(--pencil); }
+html[data-structure="desk"] #scoring-panel .scoring-table > tfoot > tr > td { border-top: var(--dbl, 4px) double var(--pencil); }
 html[data-structure="desk"] #scoring-panel .scoring-table .scoring-score-input { border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--ink-blue); font-weight: 700; font-size: 1.05rem; }
 html[data-structure="desk"] #scoring-panel .scoring-table .scoring-score-input:focus { background: #fffbe9; outline: 2px solid var(--ink-blue); outline-offset: -2px; }
 
@@ -289,7 +289,7 @@ html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-detbody { overflow: 
 
 /* names and columns */
 html[data-structure="desk"] #scoring-panel .scoring-table .unseated-classnumber { background: none; padding: 0; font-size: .95rem; font-weight: 700; color: var(--green-dark); }
-html[data-structure="desk"] #scoring-panel .scoring-table:not(:has(td.tracker-id-cell)) > thead > tr:first-child > :first-child:not(.nt-col), html[data-structure="desk"] #scoring-panel .scoring-table:not(:has(td.tracker-id-cell)) > tbody > tr > :first-child:not(.nt-col), html[data-structure="desk"] #scoring-panel .scoring-table:not(:has(td.tracker-id-cell)) > tfoot > tr > :first-child:not(.nt-col), html[data-structure="desk"] #scoring-panel .scoring-table:has(td.tracker-id-cell:nth-child(3)) > thead > tr:first-child > :nth-child(3), html[data-structure="desk"] #scoring-panel .scoring-table:has(td.tracker-id-cell:nth-child(3)) > tbody > tr:not(.tracker-sub-row) > :nth-child(3), html[data-structure="desk"] #scoring-panel .scoring-table:has(td.tracker-id-cell:nth-child(3)) > tfoot > tr > :nth-child(3) { border-right: 4px double var(--pencil); }
+html[data-structure="desk"] #scoring-panel .scoring-table:not(:has(td.tracker-id-cell)) > thead > tr:first-child > :first-child:not(.nt-col), html[data-structure="desk"] #scoring-panel .scoring-table:not(:has(td.tracker-id-cell)) > tbody > tr > :first-child:not(.nt-col), html[data-structure="desk"] #scoring-panel .scoring-table:not(:has(td.tracker-id-cell)) > tfoot > tr > :first-child:not(.nt-col), html[data-structure="desk"] #scoring-panel .scoring-table:has(td.tracker-id-cell:nth-child(3)) > thead > tr:first-child > :nth-child(3), html[data-structure="desk"] #scoring-panel .scoring-table:has(td.tracker-id-cell:nth-child(3)) > tbody > tr:not(.tracker-sub-row) > :nth-child(3), html[data-structure="desk"] #scoring-panel .scoring-table:has(td.tracker-id-cell:nth-child(3)) > tfoot > tr > :nth-child(3) { border-right: var(--dbl, 4px) double var(--pencil); }
 html[data-structure="desk"] #scoring-panel .scoring-table .cat-start { border-left: 2px solid var(--ink-blue) !important; }
 html[data-structure="desk"] #scoring-panel .scoring-table .score-toggle-btn { white-space: nowrap; font-size: .74rem; text-transform: none; letter-spacing: 0; }
 html[data-structure="desk"] #scoring-panel .scoring-table .attendance-score-cell { font-weight: 700; font-size: 1.02rem; color: #1d140a; }
@@ -398,9 +398,9 @@ html[data-structure="desk"] #seating-panel .bank-card { background: #fffdf3; bor
 html[data-structure="desk"] #seating-panel .bank-card.bank-empty { background: #efe3c0; }
 /* Group Assignments: a ruled list */
 html[data-structure="desk"] #seating-panel .group-list-table { border-collapse: separate; border-spacing: 0; --th-bg: transparent; --td-bg: transparent; }
-html[data-structure="desk"] #seating-panel .group-list-table th { color: var(--ink); border-bottom: 4px double var(--pencil); }
+html[data-structure="desk"] #seating-panel .group-list-table th { color: var(--ink); border-bottom: var(--dbl, 4px) double var(--pencil); }
 html[data-structure="desk"] #seating-panel .group-list-table td { border-bottom: 1px solid var(--rule-blue); }
-html[data-structure="desk"] #seating-panel .group-list-table tfoot td { border-top: 4px double var(--pencil); border-bottom: 0; }
+html[data-structure="desk"] #seating-panel .group-list-table tfoot td { border-top: var(--dbl, 4px) double var(--pencil); border-bottom: 0; }
 html[data-structure="desk"] #seating-panel h4 { font-family: var(--font-heading); font-size: 1.05rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--green-dark); }
 
 /* ---------- the class register (Roster): a black account book with red corners ---------- */
@@ -413,13 +413,13 @@ html[data-structure="desk"] #roster-panel .pad-readout :is(.count-badge, .pad-re
 html[data-structure="desk"] #roster-panel > :is(#email-collect-status, #roster-status):not(:empty) { color: var(--on-desk); margin: 8px 12px; }
 html[data-structure="desk"] #roster-panel > table.roster-table { --th-bg: var(--ledger); --td-bg: var(--ledger); --c: 50px; border-collapse: separate; border-spacing: 0; border: 13px solid transparent; border-radius: 6px; padding: 6px 14px 18px; margin: 0; box-shadow: 0 0 0 1px #15130f, inset 0 0 0 1px #15130f, var(--lift);
   background: linear-gradient(var(--ledger), var(--ledger)) padding-box, linear-gradient(135deg, #8c2a20 50%, transparent 50.5%) 0 0 / var(--c) var(--c) no-repeat border-box, linear-gradient(225deg, #8c2a20 50%, transparent 50.5%) 100% 0 / var(--c) var(--c) no-repeat border-box, linear-gradient(45deg, #8c2a20 50%, transparent 50.5%) 0 100% / var(--c) var(--c) no-repeat border-box, linear-gradient(315deg, #8c2a20 50%, transparent 50.5%) 100% 100% / var(--c) var(--c) no-repeat border-box, linear-gradient(#2e2b27, #2e2b27) border-box; }
-html[data-structure="desk"] #roster-panel .roster-table thead th { overflow-wrap: normal; word-break: normal; color: var(--ink); border: 0; border-bottom: 4px double var(--pencil); font-size: .88rem; vertical-align: bottom; }
+html[data-structure="desk"] #roster-panel .roster-table thead th { overflow-wrap: normal; word-break: normal; color: var(--ink); border: 0; border-bottom: var(--dbl, 4px) double var(--pencil); font-size: .88rem; vertical-align: bottom; }
 html[data-structure="desk"] #roster-panel .roster-table tbody td, html[data-structure="desk"] #roster-panel .roster-table tbody td:has(> input) { border: 0; border-bottom: 1px solid var(--rule-blue); }
 html[data-structure="desk"] #roster-panel .roster-table tbody tr:nth-child(even) td { background: #f3ebd0; }
 html[data-structure="desk"] #roster-panel .roster-table tbody td + td { border-left: 1px solid var(--rule-blue); }
-html[data-structure="desk"] #roster-panel .roster-table tbody td:first-child { border-right: 4px double var(--pencil); }
+html[data-structure="desk"] #roster-panel .roster-table tbody td:first-child { border-right: var(--dbl, 4px) double var(--pencil); }
 html[data-structure="desk"] #roster-panel .roster-table tbody td:nth-child(2) { border-left: 0; }
-html[data-structure="desk"] #roster-panel .roster-table tfoot td { border-top: 4px double var(--pencil); border-bottom: 0; }
+html[data-structure="desk"] #roster-panel .roster-table tfoot td { border-top: var(--dbl, 4px) double var(--pencil); border-bottom: 0; }
 html[data-structure="desk"] #roster-panel table.roster-table td > input:not([type="checkbox"]), html[data-structure="desk"] #roster-panel .roster-notes-input { border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--ink-blue); }
 html[data-structure="desk"] #roster-panel table.roster-table td:nth-child(2) > input { font-weight: 700; color: var(--ink); font-size: 1rem; }
 html[data-structure="desk"] #roster-panel .roster-table .btn { white-space: nowrap; }
@@ -654,3 +654,28 @@ html[data-structure="desk"] .qts-toast { background: #fff3bf; color: var(--ink);
   html[data-structure="desk"] #classmaterial-panel :is(.jr-pad-list, .jr-pad-detail) { padding-left: 4px; padding-right: 4px; }
   html[data-structure="desk"] .main-tab-row { flex-wrap: wrap; }
 }
+/* on an ordinary (not Retina) screen Safari fuses a 4px double line in a table into one thick line; 3px stays double */
+@media (max-resolution: 1.4dppx) { html[data-structure="desk"] { --dbl: 3px; } }
+
+/* ---------- the seating pop-out (popout.html): the same plan as in the Seating Chart, on its board, lying on the desk ---------- */
+html[data-structure="desk"]:has(.popout-wrap) { --popout-room-h: 178; --popout-room-w: 64;
+  --graph: #f7f5e6; --graph-line: rgba(110,150,170,.26); --graph-line2: rgba(90,130,155,.42); }
+html[data-structure="desk"] .popout-wrap { position: relative; padding: 26px 18px 12px; border: 12px solid #b98a55; border-radius: 5px; margin-top: 26px;
+  background: linear-gradient(var(--graph-line2) 1px, transparent 1px) 0 0 / 100px 100px, linear-gradient(90deg, var(--graph-line2) 1px, transparent 1px) 0 0 / 100px 100px, linear-gradient(var(--graph-line) 1px, transparent 1px) 0 0 / 20px 20px, linear-gradient(90deg, var(--graph-line) 1px, transparent 1px) 0 0 / 20px 20px, var(--graph);
+  box-shadow: 0 0 0 1px #6d4a26, inset 0 0 0 1px #6d4a26, var(--lift); }
+/* the class: a brass plate that holds the paper on the board, like a clip */
+html[data-structure="desk"] .popout-header { position: absolute; left: 0; right: 0; top: -34px; margin: 0; }
+html[data-structure="desk"] .popout-header h1 { font-size: 1.35rem; line-height: 1.2; color: #33240a; padding: 8px 46px 9px; border-radius: 4px; text-shadow: 0 1px 0 rgba(255,240,200,.55); border: 1px solid var(--brass-dark);
+  background: radial-gradient(circle at 16px 50%, #5f4414 0 3px, transparent 3.6px), radial-gradient(circle at calc(100% - 16px) 50%, #5f4414 0 3px, transparent 3.6px), linear-gradient(#e3c27a, #c9a04e 45%, #b48a3a); box-shadow: inset 0 0 0 2px rgba(255,240,200,.35), 0 3px 6px rgba(0,0,0,.45); }
+html[data-structure="desk"] .popout-wrap > .front-label { width: fit-content; margin: 0 auto 10px; padding: 4px 54px 5px; background: radial-gradient(ellipse at 30% 40%, rgba(255,255,255,.09), transparent 60%), #2f4a3b; color: #f1eedd; border: 4px solid #8a5a34; border-radius: 2px; box-shadow: 0 2px 5px rgba(0,0,0,.35); font-family: var(--font-heading); font-size: .85rem; letter-spacing: .06em; }
+/* the seats: name cards with a red line along the top; a group's card in its color */
+html[data-structure="desk"] #popout-grid .desk { border-radius: 2px; }
+html[data-structure="desk"] #popout-grid .desk-name { font-family: var(--font-body); font-weight: 700; color: #231a10; }
+html[data-structure="desk"] #popout-grid .desk-occupied { border: 1px solid #b9a56f; background: linear-gradient(transparent 0 6px, #c9503e 6px 7px, transparent 7px), #fffdf3; box-shadow: 0 1px 2px rgba(60,36,19,.35), 0 3px 7px rgba(60,36,19,.25); }
+html[data-structure="desk"] #popout-grid .desk-empty { background: rgba(255,255,255,.28); border: 1.5px dashed #6f6a5c; }
+html[data-structure="desk"] #popout-grid .desk-occupied.desk-grouped { border: 2px solid hsl(var(--group-hue), 45%, 42%); background: linear-gradient(transparent 0 6px, hsla(var(--group-hue), 45%, 35%, .7) 6px 7px, transparent 7px), hsl(var(--group-hue), 52%, 84%); }
+html[data-structure="desk"] #popout-grid .desk-empty.desk-grouped { border: 2px dashed hsl(var(--group-hue), 45%, 42%); background: hsla(var(--group-hue), 52%, 80%, .55); }
+html[data-structure="desk"] .popout-group-badge { top: 9%; color: hsl(var(--group-hue), 50%, 26%); }
+html[data-structure="desk"] .popout-status { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; }
+html[data-structure="desk"] .popout-status:not(:empty) { position: static; }
+html[data-structure="desk"] #popout-qr { background: #fffdf3; border: 1px solid #b9a56f; border-radius: 3px; box-shadow: var(--lift); font-family: var(--font-body); }

@@ -48,6 +48,7 @@ function render() {
   if (look === "bright" || look === "dark") root.removeAttribute("data-theme");
   root.classList.toggle("look-bright", look === "bright");
   root.classList.toggle("look-dark", look === "dark");
+  if (root.getAttribute("data-theme") === "vintage") root.setAttribute("data-structure", "desk"); else root.removeAttribute("data-structure"); // Vintage's materials (css/desk.css)
   let outline = "thin";
   try { outline = (opener.SeatingLook && opener.SeatingLook.getOutline && opener.SeatingLook.getOutline()) || localStorage.getItem("ggo-seat-outline") || "thin"; } catch (e) {}
   root.classList.toggle("outline-medium", outline === "medium");
@@ -67,10 +68,12 @@ function render() {
   // rectangular (2:1 width:height) rather than square, since a square
   // grid didn't suit the screen's own rectangular shape.
   const DESK_ASPECT = 2 / 1;
-  const reservedHeight = 80;
+  // a theme that puts the plan on a sheet or board says how much room that takes (css: --popout-room-h / --popout-room-w)
+  const room = (name, other) => { const v = parseFloat(getComputedStyle(root).getPropertyValue(name)); return Number.isFinite(v) ? v : other; };
+  const reservedHeight = room("--popout-room-h", 80);
   // minus the page's padding (8px each side) and the 4px gaps between desks, so the edge desks aren't cut off
   const qr = drawCheckinQr(opener); // the room the check-in QR code takes, beside or above / below the desks
-  const availableWidth = window.innerWidth * 0.99 - 16 - qr.w - (seating.cols - 1) * 4;
+  const availableWidth = window.innerWidth * 0.99 - 16 - room("--popout-room-w", 0) - qr.w - (seating.cols - 1) * 4;
   const availableHeight = window.innerHeight - reservedHeight - qr.h - (seating.rows - 1) * 4;
   // Convert the width budget into an equivalent height budget (at the
   // target aspect ratio) so both constraints can be compared directly,

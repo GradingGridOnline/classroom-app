@@ -200,3 +200,13 @@ html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) :is
 html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #course-detail-section .jr-pad-screen > .jr-pad-list { --paper: var(--head); }
 html:is([data-theme="basic"], [data-theme="dark"], [data-theme="cyberpunk"]) #classmaterial-panel :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea) { background-color: var(--field) !important; }
 .wall-behind { display: none; } /* only Cyberpunk shows it (cyber.css) */
+/* Drop-down lists, every theme: our own arrow, in the color of the text. Safari can otherwise paint its own box over the theme's colors
+   (in Tron the text was gone). Left out: Cyberpunk (has its own, cyber.css) and the printed boxes of Vintage's attendance (desk.css). */
+html:not([data-theme="cyberpunk"]) select:not([multiple], [size]):not(html[data-structure="desk"] :is(.att-seat-card, td.attendance-session-cell) select) {
+  -webkit-appearance: none; appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%) !important;
+  background-position: right 10px center, right 6px center !important; background-size: 4px 4px !important; background-repeat: no-repeat !important;
+  padding-right: 19px !important;
+}
+:where(html:not([data-theme="cyberpunk"]) select:not([multiple], [size])) { padding-left: 5px; }
+[data-theme="tron-legacy"] { color-scheme: dark; } /* visible checkboxes and calendar icons on the dark screens */
