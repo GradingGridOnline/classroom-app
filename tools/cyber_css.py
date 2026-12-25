@@ -214,10 +214,26 @@ css = f'''/* ===== Cyberpunk: one screen of smoked glass on a concrete wall, and
 /* grading: the box the keyboard writes to is lit cyan; full screen is one large pane */
 {T} .pg-rate.pg-kb {{ border: 1px solid rgba(95, 221, 230, .75); border-radius: 0; box-shadow: 0 0 14px rgba(70, 205, 218, .28), inset 0 0 16px rgba(70, 205, 218, .07); }}
 {T} .pg-rate.pg-kb .pg-rub.pg-kbrub {{ border-color: var(--cyan) !important; box-shadow: 0 0 12px rgba(70, 205, 218, .45); }}
-{T} .pg-fullrate.pg-kb {{ border: 0; box-shadow: inset 0 0 0 2px rgba(95, 221, 230, .6), inset 0 0 24px rgba(70, 205, 218, .16) !important; }}
+{T} .pg-fullrate.pg-kb {{ border: 0; box-shadow: none !important; }} {T} .pg-fullrate.pg-kb .pg-fb-rubrics {{ outline: 1px solid rgba(95, 221, 230, .75); outline-offset: 7px; box-shadow: 0 0 0 7px rgba(70, 205, 218, .05), 0 0 22px 7px rgba(70, 205, 218, .20); }}
 {T} .pg-reqon {{ background: rgba(70, 205, 218, .22) !important; color: #dffafc !important; border-color: rgba(95, 221, 230, .7) !important; }}
 {T} .pg-rate.pg-kb .pg-kbhint {{ color: #a9e9ee; }}
-{T} .pg-host.pg-fullmode, {T} .pg-host.pg-fullmode:fullscreen {{ --card: #1c2123; --paper: #22292c; --band: #2f363a; --field: #0f1315; background: {smoked(.78, .86)}; }}
+/* full-screen grading: like a Console, one framed screen that fills the window */
+{T} .pg-host.pg-fullmode:not(#ggo-none):not(#ggo-nil) {{ padding: 20px 24px !important; border: 0; background: url("../img/cyber-wall.webp") center top / cover no-repeat #1b2022 !important; isolation: isolate; font-weight: 500; }}
+{T} .pg-host.pg-fullmode::before {{ content: ""; position: absolute; inset: 11px; z-index: -2; pointer-events: none; clip-path: {CUT}; background: linear-gradient(rgba(6, 9, 10, .74), rgba(6, 9, 10, .74)), {SMOKE}, {BEHIND}; }}
+{T} .pg-host.pg-fullmode::after {{ content: ""; position: absolute; inset: 8px; z-index: -1; pointer-events: none; border: 1px solid #1b2022; border-image: {IMG('frame')} 72 / 40px stretch; }}
+{T} .pg-fullrate:not(#ggo-none) {{ border: 0; background: none; }}
+{T} .pg-fbar {{ padding: 12px 18px 14px; border: 0; background: {line("bottom")}; }}
+{T} .pg-fbar .pg-name {{ color: #f2ffff; text-shadow: 0 0 6px rgba(150, 236, 242, .7), 0 0 20px rgba(70, 205, 218, .65); }}
+{T} .pg-who .pg-total {{ color: #a8f3f7; }}
+{T} .pg-col-left {{ border-right: 1px solid rgba(200, 240, 245, .24); }} {T} .pg-col {{ gap: 20px; }}
+{T} .pg-fblkhead {{ padding: 8px 12px; font: 600 1.05rem/1.25 var(--font-heading); letter-spacing: .02em; text-transform: none; color: #eefbfc; background: linear-gradient(90deg, rgba(213, 241, 244, .22), rgba(213, 241, 244, .04)); border-bottom: 1px solid rgba(213, 241, 244, .55); }}
+/* rating: rubrics parted by thin light; the score given is lit */
+{T} .pg-rub {{ border-radius: 0; border-color: rgba(200, 240, 245, .24); background: rgba(190, 236, 242, .03); }}
+{T} .pg-sb {{ border-radius: 0; border-color: rgba(200, 240, 245, .42); background: rgba(190, 236, 242, .06); color: #eef6f7; }} {T} .pg-sb:hover {{ border-color: var(--cyan); }}
+{T} .pg-sb.on:not(#ggo-none):not(#ggo-nil) {{ border-color: #8df1f6; background: rgba(70, 205, 218, .34) !important; color: #fff !important; box-shadow: 0 0 11px rgba(70, 205, 218, .55); }}
+{T} .pg-typed {{ border: 0; border-left: 2px solid rgba(213, 241, 244, .6); border-radius: 0; background: rgba(8, 12, 13, .35); color: #f4fafb; }}
+{T} .pg-photobox img {{ border-radius: 0; border-color: rgba(200, 240, 245, .4); }}
+{T} .pg-warn {{ color: #ffc27a; }} {T} .pg-short {{ color: #ff9c94; }}
 /* marks: colored light on the glass, brighter at its left edge; the letter in the same light. (The lists you pick a color from stay solid.) */
 {MARKS}
 {D} .attendance-stat-cell {{ --hl-red: rgba(255, 92, 84, .34); --hl-orange: rgba(255, 158, 70, .32); }}

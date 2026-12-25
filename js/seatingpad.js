@@ -57,7 +57,19 @@
   const dlabel = mk("span", "jr-pad-dlabel", "Seating arrangement"), dhint = mk("span", "sc-dethint", "Click a student in the index, then a desk. Click a seated desk to unseat.");
   dhint.title = dhint.textContent;
   const done = mk("button", "btn btn-primary btn-small sc-done"); done.type = "button"; done.hidden = true;
-  dh.append(dlabel, dhint, vb, done);
+  // the unseated list can be put away: the arrangement then takes the full width (kept for next time)
+  let listOff = false; try { listOff = localStorage.getItem("ggo-seat-list") === "off"; } catch (e) {}
+  const lb = mk("button", "btn btn-ghost btn-small sc-listbtn"); lb.type = "button";
+  const howTo = () => (listOff ? "Show the unseated students to seat one. Click a seated desk to unseat." : "Click a student in the index, then a desk. Click a seated desk to unseat.");
+  function paintList() {
+    const n = parseInt((ucount || {}).textContent, 10) || 0;
+    screen.classList.toggle("sc-nolist", listOff);
+    lb.textContent = listOff ? `▸ Show unseated (${n})` : "◂ Hide unseated";
+    lb.title = listOff ? "Show the list of unseated students beside the chart" : "Hide the list of unseated students: the chart gets the full width";
+    lb.setAttribute("aria-expanded", String(!listOff));
+  }
+  lb.addEventListener("click", () => { listOff = !listOff; try { localStorage.setItem("ggo-seat-list", listOff ? "off" : "on"); } catch (e) {} paintList(); toolMode(); });
+  dh.append(lb, dlabel, dhint, vb, done);
   const db = mk("div", "jr-pad-detbody sc-body");
   // messages (Auto-Fill, Save, Memory Banks…) get their own strip under the header, never on top of the desks
   const sbar = mk("div", "sc-statusbar"); sbar.hidden = true;
@@ -226,7 +238,7 @@
       [grid, front].forEach((x) => { if (x) x.hidden = !!t; });
       vb.hidden = !!t; done.hidden = !t;
       dlabel.textContent = t ? t[1] : "Seating arrangement";
-      dhint.textContent = t ? t[2] : "Click a student in the index, then a desk. Click a seated desk to unseat.";
+      dhint.textContent = t ? t[2] : howTo(); dhint.title = dhint.textContent;
       if (t) done.textContent = t[3];
       det.classList.toggle("sc-tooling", !!t);
       fitSoon();
@@ -244,6 +256,7 @@
   function readouts() {
     const seated = parseInt(($("seated-count") || {}).textContent, 10) || 0, un = parseInt((ucount || {}).textContent, 10) || 0; // "3 / 30"
     headR.textContent = `${seated} seated · ${un} unseated`;
+    paintList();
     try { autoSetup(); } catch (e) {}
     footR.textContent = `${seated + un} student${seated + un === 1 ? "" : "s"}`;
   }
@@ -357,6 +370,9 @@
   css.textContent = `
 .sc-host .sc-pad .jr-pad-cmd .panel-toolbar { margin:0; }
 .sc-host .jr-pad-screen.sc-screen { grid-template-columns:minmax(220px, 24%) 1fr; }
+.sc-host .jr-pad-screen.sc-screen.sc-nolist:not(#ggo-none):not(#ggo-nil):not(#ggo-off) { grid-template-columns:minmax(0, 1fr) !important; grid-template-rows:minmax(0, 1fr) !important; }
+.sc-host .sc-screen.sc-nolist > .jr-pad-list:not(#ggo-none):not(#ggo-nil) { display:none !important; }
+.sc-host .jr-pad-dethead > .sc-listbtn { flex:none !important; text-transform:none; letter-spacing:normal; padding:3px 9px; font-size:.75rem; margin-right:4px; }
 .sc-host .jr-pad-listhead > .count-badge { margin-left:auto; flex:none !important; width:auto; }
 .sc-host .sc-dethint { font-weight:400; font-size:.75rem; color:var(--ink-soft); text-transform:none; letter-spacing:normal; font-family:inherit; }
 .sc-host .sc-rows .unseated-list { list-style:none; margin:0; padding:0; max-height:none; }
