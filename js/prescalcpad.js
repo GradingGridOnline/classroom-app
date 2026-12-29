@@ -330,23 +330,12 @@
     new MutationObserver(() => { if (q) return; q = true; requestAnimationFrame(() => { q = false; if (list.isConnected) applyFold(list); }); }).observe(list, { childList: true, subtree: true });
   }
 
-  // ---------- the pad fits the window (like the journal's and the Quizzes pad) ----------
+  // ---------- the pad's length ----------
   function fitOne(host) {
     const wrap = host.querySelector(".pcp-pad"), screen = wrap && wrap.querySelector(".jr-pad-stack > .jr-pad-screen");
     if (!screen || !wrap.offsetHeight) return;
-    if (document.documentElement.dataset.structure === "desk") { screen.style.height = ""; return; } // Vintage: as long as its contents, only the page scrolls
-    const ring = 8, top = wrap.getBoundingClientRect().top + window.scrollY, rest = wrap.offsetHeight - screen.offsetHeight;
-    let end = 0;
-    for (const el of document.body.children) {
-      const cs = getComputedStyle(el); if (cs.display === "none" || cs.position === "fixed" || cs.position === "absolute") continue;
-      end = Math.max(end, el.getBoundingClientRect().bottom + window.scrollY + (parseFloat(cs.marginBottom) || 0));
-    }
-    end += parseFloat(getComputedStyle(document.body).paddingBottom) || 0;
-    const below = Math.max(0, end - (top + wrap.offsetHeight));
-    let h = window.innerHeight - top - rest - below - ring;
-    if (h < 360) h = window.innerHeight - rest - ring * 2 - 12; // starts too low on the page: fill the window instead
-    h = Math.max(360, Math.floor(h));
-    if (Math.abs(screen.offsetHeight - h) > 1) screen.style.height = `${h}px`;
+    if (host.classList.contains("pcp-v-full")) { screen.style.height = screen.style.minHeight = ""; return; } // full screen: scrolls inside
+    PadGrow.fit(wrap); // down to the bottom of the window, longer when there's more; only the page scrolls
   }
   let fitQ = false;
   function fitSoon() { if (fitQ) return; fitQ = true; requestAnimationFrame(() => { fitQ = false; hosts.forEach((h) => { if (!h.isConnected) hosts.delete(h); else fitOne(h); }); }); }

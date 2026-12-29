@@ -71,11 +71,11 @@ html[data-structure="datapad"] #classmaterial-panel .jr-pad-screen > .jr-pad-det
 html[data-structure="datapad"] #scoring-panel .sg-host.sg-bare > .sg-pad > .jr-pad-stack > .sg-screen,
 html[data-structure="datapad"] #scoring-panel .sg-host.sg-bare > .sg-pad > .jr-pad-stack > .sg-screen > .jr-pad-detail { border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; overflow: visible !important; }
 /* a page that covers the others (Stats, Settings…) starts under the top screen, whose buttons stay in reach */
-html[data-structure="datapad"] #course-detail-section .jr-pad-stack:has(> .jr-pad-alt):not(#classmaterial-panel *) { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; }
-html[data-structure="datapad"] #course-detail-section .jr-pad-stack:has(> .jr-pad-alt):not(#classmaterial-panel *) > .jr-pad-cmd { grid-row: 1; visibility: visible !important; }
-html[data-structure="datapad"] #course-detail-section .jr-pad-stack:has(> .jr-pad-alt):not(#classmaterial-panel *) > .jr-pad-screen:not(.jr-pad-alt) { grid-area: 2 / 1; }
-html[data-structure="datapad"] #course-detail-section .jr-pad-stack:has(> .jr-pad-alt):not(#classmaterial-panel *) > .jr-pad-ctl { grid-area: 3 / 1; }
-html[data-structure="datapad"] #course-detail-section .jr-pad-stack:not(#classmaterial-panel *) > .jr-pad-alt { grid-area: 2 / 1 / 4 / 2; position: relative !important; inset: auto !important; height: 0 !important; min-height: 100% !important; }
+html[data-structure="datapad"] #course-detail-section .jr-pad-stack:has(> .jr-pad-alt):not(:is(#classmaterial-panel, #scoring-panel) *) { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; }
+html[data-structure="datapad"] #course-detail-section .jr-pad-stack:has(> .jr-pad-alt):not(:is(#classmaterial-panel, #scoring-panel) *) > .jr-pad-cmd { grid-row: 1; visibility: visible !important; }
+html[data-structure="datapad"] #course-detail-section .jr-pad-stack:has(> .jr-pad-alt):not(:is(#classmaterial-panel, #scoring-panel) *) > .jr-pad-screen:not(.jr-pad-alt) { grid-area: 2 / 1; }
+html[data-structure="datapad"] #course-detail-section .jr-pad-stack:has(> .jr-pad-alt):not(:is(#classmaterial-panel, #scoring-panel) *) > .jr-pad-ctl { grid-area: 3 / 1; }
+html[data-structure="datapad"] #course-detail-section .jr-pad-stack:not(:is(#classmaterial-panel, #scoring-panel) *) > .jr-pad-alt { grid-area: 2 / 1 / 4 / 2; position: relative !important; inset: auto !important; height: 0 !important; min-height: 100% !important; }
 
 /* ---------- the page bars: a slim screen of their own ---------- */
 html[data-structure="datapad"] #course-detail-section .jr-stage-foot { margin: var(--gl-gap) 0 6px !important; padding: 8px 20px !important; border: 1px solid var(--gl-edge); border-radius: var(--gl-r); background: var(--gl-bg); box-shadow: var(--gl-in), var(--gl-lift); }

@@ -1461,20 +1461,15 @@
     }
   }
 
-  // ---------- fit the pad to the window (like Presentation Calc's) ----------
+  // ---------- the pad's length ----------
   function fitOne(host) {
     const wrap = host.querySelector(".pg-pad"), screen = wrap && wrap.querySelector(".jr-pad-stack > .jr-pad-screen");
-    if (!screen || !wrap.offsetHeight) return;
-    if (document.documentElement.dataset.structure === "desk") { screen.style.height = ""; return; } // Vintage: as long as its contents, only the page scrolls
-    const top = wrap.getBoundingClientRect().top + window.scrollY, rest = wrap.offsetHeight - screen.offsetHeight;
-    let h = Math.floor(window.innerHeight - top - rest - 12);
-    if (h < 380) h = Math.floor(window.innerHeight - rest - 24);
-    h = Math.max(380, h);
-    if (Math.abs(screen.offsetHeight - h) > 1) screen.style.height = `${h}px`;
+    if (screen) PadGrow.fit(wrap); // down to the bottom of the window, longer when there's more; only the page scrolls
   }
   let fq = false;
-  function fitSoon() { if (fq) return; fq = true; requestAnimationFrame(() => { fq = false; hosts.forEach((h) => { if (!h.isConnected) hosts.delete(h); else if (h.offsetParent) fitOne(h); }); }); }
+  function fitSoon() { if (fq) return; fq = true; requestAnimationFrame(() => { fq = false; hosts.forEach((h) => { if (!h.isConnected) hosts.delete(h); else if (h.offsetHeight) fitOne(h); }); }); }
   window.addEventListener("resize", fitSoon);
+  document.addEventListener("fullscreenchange", fitSoon);
 
   SCORING_TOOL_RENDERERS.paper = (tool, container) => { render(tool, container); };
 

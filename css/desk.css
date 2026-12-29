@@ -235,7 +235,6 @@ html[data-structure="desk"] #classmaterial-panel:is([data-section="slides"], [da
   background: linear-gradient(90deg, transparent calc(50% - 16px), rgba(70,40,10,.2) calc(50% - 5px), rgba(255,255,255,.3) calc(50% - 1px), rgba(70,40,10,.42) 50%, rgba(255,255,255,.24) calc(50% + 2px), rgba(70,40,10,.14) calc(50% + 6px), transparent calc(50% + 16px)), var(--card-stock) !important; }
 html[data-structure="desk"] #classmaterial-panel:is([data-section="slides"], [data-section="worksheets"]) .cmq-pad .jr-pad-screen:not(.cmf-alt):not(.jr-pad-alt):not(.cmq-pagemode)::before { display: none; }
 html[data-structure="desk"] #classmaterial-panel:is([data-section="slides"], [data-section="worksheets"]) .cmq-pad .jr-pad-screen:not(.cmf-alt):not(.jr-pad-alt):not(.cmq-pagemode) > :is(.jr-pad-list, .jr-pad-detail) { position: relative; background: #fbf4de; padding: 10px 6px 24px; min-height: 300px; box-shadow: 0 1px 2px rgba(50,25,0,.5), 0 5px 10px rgba(50,25,0,.28), 3px 3px 0 -1px #efe3c2, 3px 3px 1px rgba(50,25,0,.35); }
-html[data-structure="desk"] #classmaterial-panel:is([data-section="slides"], [data-section="worksheets"]) .cmq-pad .jr-pad-screen:not(.cmf-alt):not(.jr-pad-alt):not(.cmq-pagemode) > .jr-pad-detail.cm-stick { position: sticky; }
 html[data-structure="desk"] #classmaterial-panel:is([data-section="slides"], [data-section="worksheets"]) .cmq-pad .jr-pad-screen:not(.cmf-alt):not(.jr-pad-alt):not(.cmq-pagemode) > :is(.jr-pad-list, .jr-pad-detail)::before { content: ""; position: absolute; top: -14px; right: 26px; width: 22px; height: 58px; z-index: 2; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='58' viewBox='0 0 22 58' fill='none' stroke-linecap='round'%3E%3Cpath d='M6 16v28a5 5 0 0 0 10 0V11a7.5 7.5 0 0 0-15 0v32' stroke='%23000' stroke-opacity='.25' stroke-width='2.6' transform='translate(2.5 3)'/%3E%3Cpath d='M6 16v28a5 5 0 0 0 10 0V11a7.5 7.5 0 0 0-15 0v32' stroke='%238b8f94' stroke-width='2.4' transform='translate(1.5 1.5)'/%3E%3Cpath d='M6 16v28a5 5 0 0 0 10 0V11a7.5 7.5 0 0 0-15 0v32' stroke='%23e6e8ea' stroke-width='.8' transform='translate(1.2 1.3)'/%3E%3C/svg%3E") no-repeat; }
 html[data-structure="desk"] #classmaterial-panel:is([data-section="slides"], [data-section="worksheets"]) .cmq-pad .jr-pad-screen:not(.cmf-alt):not(.jr-pad-alt):not(.cmq-pagemode) > :is(.jr-pad-list, .jr-pad-detail) > :is(.jr-pad-listhead, .jr-pad-dethead) { padding-right: 44px; }
 html[data-structure="desk"] #classmaterial-panel:is([data-section="slides"], [data-section="worksheets"]) .cmq-pad .jr-pad-screen:not(.cmf-alt):not(.jr-pad-alt):not(.cmq-pagemode) .jr-pad-cat { background: #fbf4de; }
@@ -305,11 +304,13 @@ html[data-structure="desk"] #scoring-panel .sg-page-settings .attendance-setting
 /* a tool's own settings, under the book: an index card */
 html[data-structure="desk"] #scoring-panel .sg-host.sg-bare .scoring-tool-view > .attendance-settings { margin: 18px 10px 0; padding: 10px 18px 12px; border: 1px solid #b49a63; border-radius: 3px; background: #fbf4de; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
 
+/* Quiz Game's Find lies above the book as well (the index can be long) */
+html[data-structure="desk"] #classmaterial-panel .cmq-pad .jr-pad-stack > .jr-pad-ctl { order: 0; margin: 0 10px 18px; }
 /* ring-bound: the index leaf, the rings, the page */
 html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-stack > .jr-pad-screen { background: linear-gradient(90deg, #efe2bd calc(var(--leaf) - 26px), rgba(60,46,24,.28) calc(var(--leaf) - 1px), rgba(40,30,14,.55) var(--leaf), rgba(60,46,24,.22) calc(var(--leaf) + 2px), transparent calc(var(--leaf) + 26px)), var(--ledger) !important; --leaf: max(25%, 230px); }
 html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-stack > .jr-pad-screen::after { content: ""; position: absolute; z-index: 4; pointer-events: none; top: 22px; bottom: 22px; left: calc(var(--leaf) - 17px); width: 34px; display: block;
   background: radial-gradient(circle at 5px 50%, #4b3f2c 0 3.5px, transparent 4px), radial-gradient(circle at 29px 50%, #4b3f2c 0 3.5px, transparent 4px), linear-gradient(transparent calc(50% - 4px), #8d8778 calc(50% - 4px), #f4f1e6 calc(50% - 1px), #a39d8c calc(50% + 2px), #5d5849 calc(50% + 4px), transparent calc(50% + 4px)) 5px 0 / 24px 100% no-repeat; background-size: 34px 190px, 34px 190px, 24px 190px; background-repeat: repeat-y; }
-html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-list { position: sticky; top: 6px; max-height: calc(100vh - 12px); overflow: auto; padding: 6px 24px 20px 4px; }
+html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-list { padding: 6px 24px 20px 4px; }
 html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-detail { padding: 6px 4px 22px 26px; }
 html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-rows { padding: 0 12px; overflow: visible; height: auto; }
 html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-listhead { margin: 0 12px; }
@@ -336,6 +337,8 @@ html[data-structure="desk"] #scoring-panel .sb-head { background: none; color: v
 html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-cmd { order: -2; }
 html[data-structure="desk"] #scoring-panel .cmq-pad .jr-stage-foot:has(.jr-pad-bar) { order: -1; justify-content: flex-end; margin: 0 12px 18px; padding: 0; }
 html[data-structure="desk"] #scoring-panel .cmq-pad .jr-stage-foot:has(.jr-pad-bar) > span:not(.jr-pad-bars) { display: none; }
+html[data-structure="desk"] #scoring-panel .cmq-pad .jr-stage-foot:has(.jr-pad-bar) { pointer-events: none; } /* (it lies over the strip's empty end) */
+html[data-structure="desk"] #scoring-panel .cmq-pad .jr-stage-foot:has(.jr-pad-bar) .jr-pad-bar { pointer-events: auto; }
 html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-bars { margin: 0; gap: 8px; }
 html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-bar { clip-path: none; padding: 4px 12px; font-size: .8rem; border-radius: 4px; background: var(--page); color: var(--ink); border: 1px solid #a98f5a; box-shadow: 0 1px 2px rgba(0,0,0,.4); }
 html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-bar.on { padding: 4px 12px; background: linear-gradient(#e6c987, #cfa956); color: #33240a; border-color: var(--brass-dark); }
@@ -647,7 +650,7 @@ html[data-structure="desk"] .qts-toast { background: #fff3bf; color: var(--ink);
   html[data-structure="desk"] #classmaterial-panel[data-section="game"] .cmq-pad .jr-pad-screen:not(.cmf-alt):not(.jr-pad-alt):not(.cmq-pagemode)::before { display: none; }
   html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-stack > .jr-pad-screen { grid-template-columns: minmax(0, 1fr) !important; background: var(--ledger) !important; }
   html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-stack > .jr-pad-screen::after { display: none; }
-  html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-list { position: static; max-height: none; padding-right: 4px; }
+  html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-list { padding-right: 4px; }
   html[data-structure="desk"] #scoring-panel .cmq-pad .jr-pad-detail { padding-left: 4px; }
   html[data-structure="desk"] #classmaterial-panel div:has(> .cm-lesson) { grid-template-columns: minmax(0, 1fr); }
   html[data-structure="desk"] #classmaterial-panel .cmq-pad .jr-pad-screen { grid-template-columns: minmax(0, 1fr) !important; background: radial-gradient(ellipse 120% 90% at 50% 40%, #f9efd4, var(--page) 60%, #ead9ae) !important; }

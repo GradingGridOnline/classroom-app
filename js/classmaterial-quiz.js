@@ -1422,21 +1422,7 @@
     const host = hostEl; if (!host || !host.isConnected) return;
     const wrap = host.querySelector(".cmq-pad"), screen = wrap && wrap.querySelector(".jr-pad-stack > .jr-pad-screen:not(.jr-pad-alt)");
     if (wrap && host.closest("#classmaterial-panel")) { CMX.fitGrow(wrap); return; } // Class Material → Quiz Game: full length, only the page scrolls
-    if (!screen || !wrap.offsetHeight) return;
-    if (document.documentElement.dataset.structure === "desk") { screen.style.height = ""; return; } // Vintage: as long as its contents, only the page scrolls
-    if (screen.classList.contains("cmq-pagemode")) { screen.style.height = "auto"; return; } // a quiz's page: full length, the page scrolls
-    const ring = 8, top = wrap.getBoundingClientRect().top + window.scrollY, rest = wrap.offsetHeight - screen.offsetHeight;
-    let end = 0;
-    for (const el of document.body.children) {
-      const cs = getComputedStyle(el); if (cs.display === "none" || cs.position === "fixed" || cs.position === "absolute") continue;
-      end = Math.max(end, el.getBoundingClientRect().bottom + window.scrollY + (parseFloat(cs.marginBottom) || 0));
-    }
-    end += parseFloat(getComputedStyle(document.body).paddingBottom) || 0;
-    const below = Math.max(0, end - (top + wrap.offsetHeight));
-    let h = window.innerHeight - top - rest - below - ring;
-    if (h < 300) h = window.innerHeight - rest - ring * 2 - 12; // starts too low on the page: fill the window instead
-    h = Math.max(300, Math.floor(h));
-    if (Math.abs(screen.offsetHeight - h) > 1) screen.style.height = `${h}px`;
+    if (screen) PadGrow.fit(wrap); // Scoring → Quiz Bank: the same
   }
   let fitQ = false;
   function fitSoon() { if (fitQ) return; fitQ = true; requestAnimationFrame(() => { fitQ = false; fit(); }); }

@@ -109,6 +109,7 @@
       // observer below and run this again on the next frame (for ever: parts of the page flicker)
       setText(dlabel, entry && entryPage === "settings" ? "Scoring Settings" : entry && entryPage === "report" ? "Report Card" : m.name);
       setText(dsub, entry && entryPage !== "scores" ? "" : m.sub ? `· ${m.sub}` : "");
+      fitScores();
       const course = window.CoursesModule && window.RosterModule ? CoursesModule.find(RosterModule.currentCourseId) : null;
       setText(footR, (course && course.name) || "");
       if (inner) { // a datapad tool: the selector replaces its title; Save goes on its right
@@ -124,6 +125,9 @@
     } finally { busy = false; }
   }
   function setText(n, t) { if (n.textContent !== t) n.textContent = t; }
+  /** Main Scores and the trackers reach the bottom of the window too (a tool with its own pad sizes itself). */
+  function fitScores() { if (host.classList.contains("sg-bare")) { if (screen.style.minHeight) screen.style.minHeight = ""; wrap.classList.remove("pad-grow"); } else if (!panel.hidden && window.PadGrow) PadGrow.fit(wrap); }
+  window.addEventListener("resize", () => requestAnimationFrame(fitScores));
   function soon() { if (q) return; q = true; requestAnimationFrame(() => { q = false; sync(); }); }
   new MutationObserver(soon).observe(panel, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
   const orig = window.showScoringMode;

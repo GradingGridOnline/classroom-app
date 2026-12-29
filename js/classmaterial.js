@@ -211,12 +211,11 @@
 #classmaterial-panel .cmf-host .jr-pad-screen.cmf-alt { display:flex !important; flex-direction:column; grid-template-columns:none !important; }
 #classmaterial-panel .cmf-host .cmf-alt > .jr-pad-dethead { flex:none; }
 #classmaterial-panel .cmf-host .cmf-alt > .cmf-altbody { flex:1; min-height:0; overflow:auto; }
-/* every section's pad (Quiz Game's too): as tall as what's in it, no scroll bars of its own */
+/* every section's pad (Quiz Game's too): as tall as what's in it, no scroll bars of its own (see padgrow.js) */
 #classmaterial-panel .cmq-pad, #classmaterial-panel .cmq-pad .jr-pad-stack, #classmaterial-panel .cmq-pad .jr-pad-screen { height:auto !important; max-height:none !important; }
 #classmaterial-panel .cmq-pad .jr-pad-screen { overflow:clip !important; }
 #classmaterial-panel .cmq-pad .jr-pad-list, #classmaterial-panel .cmq-pad .jr-pad-detail { height:auto !important; max-height:none !important; }
 #classmaterial-panel .cmq-pad .jr-pad-rows, #classmaterial-panel .cmq-pad .jr-pad-detbody, #classmaterial-panel .cmq-pad .jr-pad-alt-body { flex:1 0 auto !important; height:auto !important; max-height:none !important; overflow:visible !important; }
-#classmaterial-panel .cmq-pad .jr-pad-detail { align-self:start; } #classmaterial-panel .cmq-pad .jr-pad-detail.cm-stick { position:sticky; top:8px; }
 /* a page covering the screen (Games played) takes its place instead of lying over it */
 #classmaterial-panel .cmq-pad .jr-pad-screen.jr-pad-alt { position:relative !important; inset:auto !important; }
 #classmaterial-panel .cmq-pad .jr-pad-stack.jr-pad-alt-on > :not(.jr-pad-alt) { display:none !important; }
@@ -420,28 +419,8 @@
     host.appendChild(wrap);
     fitSoon();
   }
-  // Every section's pad is as tall as what's in it — at least down to the bottom of the window — and only the page
-  // scrolls. The information beside a long index stays in view while it fits the window (cm-stick).
-  function fitGrow(wrap) {
-    const screen = [...wrap.querySelectorAll(".jr-pad-stack > .jr-pad-screen")].pop(); // (the last: a page covering the others)
-    if (!screen || !wrap.offsetHeight || panel.hidden) return;
-    const ring = 8, top = wrap.getBoundingClientRect().top + window.scrollY, rest = wrap.offsetHeight - screen.offsetHeight;
-    const h = `${Math.max(340, Math.floor(window.innerHeight - top - rest - ring - 8))}px`;
-    if (screen.style.minHeight !== h) screen.style.minHeight = h;
-    const det = screen.querySelector(":scope > .jr-pad-detail");
-    if (!det) return;
-    stick(det);
-    if (window.ResizeObserver && !det._ro) { det._ro = new ResizeObserver(() => { if (det.isConnected) stick(det); else det._ro.disconnect(); }); det._ro.observe(det); } // e.g. a preview arrived
-  }
-  function stick(det) {
-    const on = det.offsetHeight <= window.innerHeight - 16;
-    det.classList.toggle("cm-stick", on);
-    // too tall to stay in view, and its top is off the screen just after picking something: go up to it
-    if (!on && Date.now() - pickedAt < 20000 && det.getBoundingClientRect().top < 0) { pickedAt = 0; setTimeout(() => { if (det.isConnected) window.scrollTo({ top: Math.max(0, det.getBoundingClientRect().top + window.scrollY - 8) }); }, 60); }
-  }
-  let pickedAt = 0; // when an index row was last clicked (and the page not scrolled by hand since)
-  panel.addEventListener("click", (e) => { if (e.target.closest(".jr-pad-row")) pickedAt = Date.now(); }, true);
-  ["wheel", "touchmove"].forEach((t) => window.addEventListener(t, () => { pickedAt = 0; }, { passive: true }));
+  // Every section's pad reaches the bottom of the window and grows with its contents; only the page scrolls (padgrow.js)
+  function fitGrow(wrap) { if (!panel.hidden) PadGrow.fit(wrap); }
   function fit() { const wrap = panel.querySelector(".cmf-pad"); if (wrap) fitGrow(wrap); }
   let fitQ = false;
   function fitSoon() { fit(); if (fitQ) return; fitQ = true; requestAnimationFrame(() => { fitQ = false; fit(); }); }
