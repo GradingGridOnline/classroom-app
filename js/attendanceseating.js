@@ -183,9 +183,8 @@
   // ----- tablet mode: the whole room on one screen, one button per student -----
   // Every desk of the arrangement fits the window, like the printed seating chart. A desk is one button: "In turn"
   // moves it to the next code with each tap; with a code picked in the row above, a tap gives that code (a second tap
-  // takes it off). The switch is in the grid's heading (attendancepad.js puts it there) and remembered on this device.
-  const KEY = "ggo-att-whole";
-  let want = false; try { want = localStorage.getItem(KEY) === "1"; } catch (e) {}
+  // takes it off). The switch is in the grid's heading (attendancepad.js puts it there).
+  let want = false; // always starts on the desk cards: Whole room hides GGO's menus, so it only opens when it's pressed
   let pen = null; // null = in turn, "" = clear, else a code (this visit only)
   let now = null; // what's drawn: { grid, rows, gaps }
   let pick = null; // the switch, with the row of codes beside it (whole room)
@@ -206,7 +205,7 @@
       pick = el("span", "aw-pick"); pick.setAttribute("role", "group"); pick.setAttribute("aria-label", "View");
       [[false, "Desk cards", "A card per desk, with the code, infractions and memo"], [true, "Whole room", "Every desk on one screen: tap a student to mark"]].forEach(([v, t, tip]) => {
         const b = el("button", "", t); b.type = "button"; b.title = tip; b._v = v;
-        b.addEventListener("click", () => { if (want === v) return; want = v; try { localStorage.setItem(KEY, v ? "1" : "0"); } catch (e) {} paintPick(); renderAttendanceSeatingView(); });
+        b.addEventListener("click", () => { if (want === v) return; want = v; paintPick(); renderAttendanceSeatingView(); window.scrollTo(0, 0); });
         pick.appendChild(b);
       });
     }
@@ -314,6 +313,9 @@
 .attendance-seating-toolbar.aw-bar:not(:has(.at-recorded)) { display:none; }
 /* whole room: the desks get the height. The top keeps Class, Date, Mark and Save on one line; the rest is on Desk cards */
 ${W} .jr-stage-head, ${W} .jr-pad-dlabel, ${W} .jr-pad-cmdhead, ${W} .pad-readout, ${W} .panel-toolbar > .pad-group:is([data-label="Arrangement"], [data-label="LMS"]) { display:none !important; }
+/* ...and GGO's own menus are away: only attendance and the views are left. "Desk cards" brings them back */
+#course-detail-section:has(#attendance-panel.aw-on:not([hidden]) .at-body.at-page-main > #attendance-seating-view:not([hidden])) > :is(#tablet-bar, .main-tab-row, #course-link-status):not(#ggo-none):not(#ggo-nil) { display:none !important; }
+html[data-structure="datapad"] #course-detail-section ${W} .jr-pad-cmd:not(#ggo-none) { border-top:1px solid var(--gl-edge) !important; border-radius:var(--gl-r) !important; }
 ${W} .jr-pad-cmd > .panel-toolbar { padding-top:5px !important; padding-bottom:5px !important; row-gap:8px !important; align-items:center !important; }
 ${W} .jr-pad-cmd > .panel-toolbar > .pad-group { padding-top:0 !important; padding-bottom:0 !important; }
 ${W} .jr-pad-cmd > .panel-toolbar > .pad-group::before { display:none !important; }
@@ -339,8 +341,8 @@ html[data-structure="desk"] main.card:has(#attendance-panel.aw-on:not([hidden]))
 .aw-who { flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center; overflow:hidden; line-height:1.15; pointer-events:none; }
 .aw-l1 { display:flex; align-items:baseline; gap:6px; min-width:0; white-space:nowrap; overflow:hidden; }
 .aw-num { font-size:clamp(.8rem, 22cqh, 1.35rem); color:var(--green-dark); }
-.aw-pron { font-size:.68rem; opacity:.8; overflow:hidden; text-overflow:ellipsis; }
-.aw-name { font-weight:700; font-size:clamp(.74rem, min(9.5cqi, 24cqh), 1.15rem); overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow-wrap:anywhere; }
+.aw-pron { font-size:clamp(.66rem, 14cqh, .82rem); opacity:.8; overflow:hidden; text-overflow:ellipsis; }
+.aw-name { font-weight:700; font-size:clamp(.74rem, min(10.6cqi, 24cqh), 1.25rem); overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow-wrap:anywhere; }
 .aw-code { flex:none; width:clamp(36px, 32cqi, 74px); display:flex; align-items:center; justify-content:center; border-radius:6px; font-size:clamp(1.15rem, min(46cqh, 22cqi), 2.3rem); font-weight:800; line-height:1; border:1px solid var(--line); pointer-events:none; }
 .aw-blank .aw-code { border-style:dashed; opacity:.75; }
 #attendance-panel .aw-desk .aw-more:not(#ggo-none) { font-size:.68rem; line-height:1.1; padding:1px 4px; border-radius:3px; background:rgba(0,0,0,.72); color:#fff !important; }

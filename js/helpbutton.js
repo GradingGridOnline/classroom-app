@@ -157,7 +157,7 @@
 </ul>
 <h4>Seating Grid details</h4>
 <ul>
-<li><b>Desk cards / Whole room</b> (in tablet mode, above the desks) — <b>Whole room</b> fits every desk on one screen, and each student is one button. With <b>In turn</b>, each tap moves to the next code (P, A, your own codes, E, blank). Tap a code in the row above the desks, and a tap on a student gives that code; a second tap takes it off. The numbers in that row count the marks. Infractions, memos, Record arrangement and Export to LMS are on <b>Desk cards</b>.</li>
+<li><b>Desk cards / Whole room</b> (in tablet mode, above the desks) — <b>Whole room</b> fits every desk on one screen, and each student is one button. GGO's menus are out of the way until you press <b>Desk cards</b>. With <b>In turn</b>, each tap moves to the next code (P, A, your own codes, E, blank). Tap a code in the row above the desks, and a tap on a student gives that code; a second tap takes it off. The numbers in that row count the marks. Infractions, memos, Record arrangement and Export to LMS are on <b>Desk cards</b>.</li>
 <li><b>Record arrangement</b> (at the top) saves the desk arrangement in the Seating Chart tab with the chosen class; taking attendance doesn't save it by itself. Classes with a recorded arrangement show ▦ in the Class list. <b>Re-record</b> replaces it. The <b>As recorded / Current</b> toggle shows either that class's recorded arrangement or today's chart.</li>
 <li>A desk turns <b>orange</b> when a student reaches the absence limit and <b>red</b> when over it.</li>
 <li>Students not at a desk appear under <b>Not seated</b> or <b>Excluded Students</b>, so they can still be marked.</li>
