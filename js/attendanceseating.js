@@ -312,7 +312,7 @@
 .attendance-seating-toolbar.aw-bar .at-recinfo { display:none !important; }
 .attendance-seating-toolbar.aw-bar:not(:has(.at-recorded)) { display:none; }
 /* whole room: the desks get the height. The top keeps Class, Date, Mark and Save on one line; the rest is on Desk cards */
-${W} .jr-stage-head, ${W} .jr-pad-dlabel, ${W} .jr-pad-cmdhead, ${W} .pad-readout, ${W} .panel-toolbar > .pad-group:is([data-label="Arrangement"], [data-label="LMS"]) { display:none !important; }
+${W} .jr-stage-head, ${W} .jr-stage-foot, ${W} .jr-pad-dlabel, ${W} .jr-pad-cmdhead, ${W} .pad-readout, ${W} .panel-toolbar > .pad-group:is([data-label="Arrangement"], [data-label="LMS"]) { display:none !important; }
 /* ...and GGO's own menus are away: only attendance and the views are left. "Desk cards" brings them back */
 #course-detail-section:has(#attendance-panel.aw-on:not([hidden]) .at-body.at-page-main > #attendance-seating-view:not([hidden])) > :is(#tablet-bar, .main-tab-row, #course-link-status):not(#ggo-none):not(#ggo-nil) { display:none !important; }
 html[data-structure="datapad"] #course-detail-section ${W} .jr-pad-cmd:not(#ggo-none) { border-top:1px solid var(--gl-edge) !important; border-radius:var(--gl-r) !important; }
