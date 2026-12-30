@@ -153,10 +153,11 @@
 <h4>Two views</h4>
 <ul>
 <li><b>Table</b> — one row per student, one column per class session. For each class pick a participation code, an infraction if any, and type a memo.{{| Click the empty line at the top of a cell for the codes, <b>INFRACTION</b> for the infractions, and write on <b>MEMO</b>.}}</li>
-<li><b>Seating Grid</b> — your seating chart, with a card on each desk. Choose the <b>Class</b> and <b>Date</b> {{in the top screen|on the leather strip at the top|at the top}}, then mark each card{{|: click <b>MARK</b> for the code, <b>INFRACTION</b> for an infraction, and write on the <b>MEMO</b> line}}. <b>Mark all present (P)</b> does everyone at once; its <b>▾</b> marks everyone with another code (A, L, E…) or clears them. <b>Export to LMS</b> is there too.</li>
+<li><b>Seating Grid</b> — your seating chart, with a card on each desk. Choose the <b>Class</b> and <b>Date</b> {{in the top screen|on the leather strip at the top|at the top}}, then mark each card{{|: click <b>MARK</b> for the code, <b>INFRACTION</b> for an infraction, and write on the <b>MEMO</b> line}}. <b>Mark all present (P)</b> does everyone at once; its <b>▾</b> marks everyone with another code (A, L, E…) or clears them. <b>Mark all blank (P)</b>, under it, marks only the students without a code yet, so you can mark the absences first; its <b>▾</b> has the other codes. <b>Export to LMS</b> is there too.</li>
 </ul>
 <h4>Seating Grid details</h4>
 <ul>
+<li><b>Desk cards / Whole room</b> (in tablet mode, above the desks) — <b>Whole room</b> fits every desk on one screen, and each student is one button. With <b>In turn</b>, each tap moves to the next code (P, A, your own codes, E, blank). Tap a code in the row above the desks, and a tap on a student gives that code; a second tap takes it off. The numbers in that row count the marks. Infractions, memos, Record arrangement and Export to LMS are on <b>Desk cards</b>.</li>
 <li><b>Record arrangement</b> (at the top) saves the desk arrangement in the Seating Chart tab with the chosen class; taking attendance doesn't save it by itself. Classes with a recorded arrangement show ▦ in the Class list. <b>Re-record</b> replaces it. The <b>As recorded / Current</b> toggle shows either that class's recorded arrangement or today's chart.</li>
 <li>A desk turns <b>orange</b> when a student reaches the absence limit and <b>red</b> when over it.</li>
 <li>Students not at a desk appear under <b>Not seated</b> or <b>Excluded Students</b>, so they can still be marked.</li>

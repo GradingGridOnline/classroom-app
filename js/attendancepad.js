@@ -88,39 +88,47 @@
     if (seatDate) gClass.append(lab("Date", seatDate));
     panel.querySelectorAll('label[for="att-seating-session"], label[for="att-seating-date"]').forEach((x) => x.remove());
     const gMark = grp("Mark");
-    const split = mk("span", "split-btn");
-    const caret = mk("button", "btn btn-ghost split-caret", "▾"); caret.type = "button"; caret.title = "Mark everyone with another code"; caret.setAttribute("aria-haspopup", "true");
-    let menu = null;
-    const closeMenu = () => { if (menu) { menu.remove(); menu = null; } };
-    const markAll = (code) => {
-      const sid = typeof attendanceSeatingSessionId !== "undefined" ? attendanceSeatingSessionId : null;
-      if (!sid) return;
-      holdPlace(split);
-      if (code === "P") AttendanceModule.markAllPresent(sid, RosterModule.students.map((x) => x.id));
-      else RosterModule.students.forEach((x) => AttendanceModule.setRecord(x.id, sid, { code }));
-      renderAttendance();
+    const typeName = (c) => { const l = AttendanceModule.typeLabel ? AttendanceModule.typeLabel(c) : ""; return l ? ` (${l.toLowerCase()})` : ""; };
+    let menu = null, menuOf = null;
+    const closeMenu = () => { if (menu) { menu.remove(); menu = menuOf = null; } };
+    /** A Mark button for code P with a ▾ for the other codes. onlyBlank: marks just the students without a code. */
+    const splitBtn = (main, onlyBlank) => {
+      const split = mk("span", "split-btn");
+      const caret = mk("button", "btn btn-ghost split-caret", "▾"); caret.type = "button"; caret.setAttribute("aria-haspopup", "true");
+      caret.title = onlyBlank ? "Mark everyone without a code with another code" : "Mark everyone with another code"; caret.setAttribute("aria-label", caret.title);
+      const mark = (code) => {
+        const sid = typeof attendanceSeatingSessionId !== "undefined" ? attendanceSeatingSessionId : null;
+        if (!sid) return;
+        const ids = RosterModule.students.map((x) => x.id);
+        holdPlace(split);
+        if (onlyBlank) AttendanceModule.markAllBlank(sid, ids, code);
+        else if (code === "P") AttendanceModule.markAllPresent(sid, ids);
+        else ids.forEach((id) => AttendanceModule.setRecord(id, sid, { code }));
+        renderAttendance();
+      };
+      // redraws every desk card: keep the page where it was (Safari otherwise jumps)
+      if (onlyBlank) main.addEventListener("click", () => mark("P")); else main.addEventListener("click", () => holdPlace(split), true);
+      caret.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const again = menuOf === split; closeMenu(); if (again) return;
+        menu = mk("div", "split-menu"); menuOf = split;
+        const item = (text, act) => { const x = mk("button", "btn btn-ghost btn-small", text); x.type = "button"; x.addEventListener("click", (ev) => { ev.stopPropagation(); closeMenu(); act(); }); menu.appendChild(x); };
+        ((AttendanceModule.settings && AttendanceModule.settings.participationTypes) || ["P", "A"]).forEach((c) => item(`Mark all${onlyBlank ? " blank" : ""} ${c}${typeName(c)}`, () => mark(c)));
+        if (!onlyBlank) item("Clear all (not recorded)", () => { if (confirm("Clear everyone's code for this class? Infractions and memos stay.")) mark(""); });
+        document.body.appendChild(menu);
+        const r = split.getBoundingClientRect();
+        menu.style.top = `${Math.max(8, Math.min(r.bottom + 4, window.innerHeight - menu.offsetHeight - 8))}px`;
+        menu.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - menu.offsetWidth - 8))}px`;
+      });
+      split.append(main, caret);
+      return split;
     };
-    // Mark all present redraws every desk card: keep the page where it was (Safari otherwise jumps)
-    presentBtn.addEventListener("click", () => holdPlace(split), true);
-    caret.addEventListener("click", (e) => {
-      e.stopPropagation();
-      if (menu) { closeMenu(); return; }
-      menu = mk("div", "split-menu");
-      const codes = (AttendanceModule.settings && AttendanceModule.settings.participationTypes) || ["P", "A"];
-      codes.forEach((c) => { const x = mk("button", "btn btn-ghost btn-small", `Mark all ${c}${c === "P" ? " (present)" : c === "A" ? " (absent)" : ""}`); x.type = "button"; x.addEventListener("click", (ev) => { ev.stopPropagation(); closeMenu(); markAll(c); }); menu.appendChild(x); });
-      const clr = mk("button", "btn btn-ghost btn-small", "Clear all (not recorded)"); clr.type = "button";
-      clr.addEventListener("click", (ev) => { ev.stopPropagation(); closeMenu(); if (confirm("Clear everyone's code for this class? Infractions and memos stay.")) markAll(""); });
-      menu.appendChild(clr);
-      document.body.appendChild(menu);
-      const r = split.getBoundingClientRect();
-      menu.style.top = `${r.bottom + 4}px`;
-      menu.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - menu.offsetWidth - 8))}px`;
-    });
     document.addEventListener("click", (e) => { if (menu && !menu.contains(e.target)) closeMenu(); });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
     window.addEventListener("scroll", closeMenu, true);
-    split.append(presentBtn, caret);
-    gMark.appendChild(split);
+    const marks = mk("div", "at-marks"); marks.append(splitBtn(presentBtn, false));
+    const blankBtn = $("att-seating-blank-btn"); if (blankBtn) marks.append(splitBtn(blankBtn, true));
+    gMark.appendChild(marks);
     const recBtn = panel.querySelector(".at-recbtn");
     if (recBtn) grp("Arrangement").appendChild(recBtn);
     if (exportBtn) grp("LMS").appendChild(exportBtn);
@@ -159,7 +167,11 @@
     const A = window.AttendanceModule, n = A && A.sessions ? A.sessions.length : 0, people = ((window.RosterModule && RosterModule.students) || []).length;
     nClasses.textContent = String(n);
     headR.textContent = `${n} class${n === 1 ? "" : "es"} · ${people} student${people === 1 ? "" : "s"}`;
-    dsub.textContent = page === "settings" ? "" : page === "seating" ? "· one class at a time, by desk" : "· every class";
+    // tablet mode: the Seating Grid's heading has the switch between the cards and the whole room (attendanceseating.js)
+    const pick = page === "seating" && window.AttendanceWhole ? AttendanceWhole.switcher() : null;
+    if (pick) { if (dsub.firstChild !== pick) dsub.replaceChildren(pick); }
+    else dsub.textContent = page === "settings" ? "" : page === "seating" ? "· one class at a time, by desk" : "· every class";
+    dsub.classList.toggle("at-pick", !!pick);
     const course = window.CoursesModule && window.RosterModule ? CoursesModule.find(RosterModule.currentCourseId) : null;
     footR.textContent = (course && course.name) || "";
     requestAnimationFrame(() => { sizeTail(); scrollToLatest(false); });
@@ -263,6 +275,7 @@
   if (atTable) new MutationObserver(() => requestAnimationFrame(() => { sizeTail(); scrollToLatest(false); })).observe(atTable, { childList: true, subtree: true });
   new MutationObserver(() => { if (panel.hidden) scrolledFor = null; }).observe(panel, { attributes: true, attributeFilter: ["hidden"] }); // each visit to Attendance starts at the latest class
   window.addEventListener("resize", () => requestAnimationFrame(sizeTail));
+  window.addEventListener("resize", () => { if (!panel.hidden) soon(); }); // (tablet mode switched on or off)
   let q = false;
   const soon = () => { if (q) return; q = true; requestAnimationFrame(() => { q = false; sync(); }); };
   new MutationObserver(soon).observe(tableWrap, { childList: true, subtree: true });
@@ -293,6 +306,8 @@
 #attendance-panel .at-host .at-recbtn { white-space:nowrap; }
 
 #attendance-panel .at-host .jr-pad-cmd .split-btn .btn { white-space:nowrap; }
+#attendance-panel .at-host .at-marks { display:flex; flex-direction:column; gap:5px; align-items:stretch; }
+#attendance-panel .at-host .at-marks .split-btn > .btn:first-child { flex:1; }
 /* the pages */
 #attendance-panel .at-body.at-page-main > .attendance-settings { display:none !important; }
 #attendance-panel .at-body.at-page-settings > :not(.attendance-settings) { display:none !important; }

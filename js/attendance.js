@@ -251,6 +251,11 @@ const AttendanceModule = {
     studentIds.filter((id) => this.isEligible(id)).forEach((id) => this.setRecord(id, sessionId, { code: "P" }));
   },
 
+  /** "Mark all blank" — gives a code to everyone who has none yet for one session; codes already marked stay. */
+  markAllBlank(sessionId, studentIds, code) {
+    studentIds.filter((id) => this.isEligible(id) && !this.getRecord(id, sessionId).code).forEach((id) => this.setRecord(id, sessionId, { code }));
+  },
+
   // ----- General per-student notes -----
 
   getNote(studentId) {

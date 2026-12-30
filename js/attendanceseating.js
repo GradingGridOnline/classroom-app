@@ -108,11 +108,17 @@
     }
 
     // Which arrangement to draw
+    const whole = wholeOn();
+    document.getElementById("attendance-panel").classList.toggle("aw-on", whole); // less above the desks (styles below)
+    grid.classList.toggle("aw-grid", whole); unseatedBox.classList.toggle("aw-unseated", whole); toolbar.classList.toggle("aw-bar", whole);
     const useSaved = modeOf(session) === "recorded" && session.seating;
     const arr = useSaved
       ? { rows: session.seating.rows, cols: session.seating.cols, active: session.seating.active || {}, seats: session.seating.seats || {} }
       : { rows: SeatingModule.rows, cols: SeatingModule.cols, active: SeatingModule.active, seats: SeatingModule.seats };
     const keyOf = (r, c) => SeatingModule.key(r, c);
+    if (whole) { drawWhole(grid, unseatedBox, session, arr, keyOf); return; }
+    penBar.hidden = true;
+    grid.style.height = grid.style.gridTemplateRows = "";
 
     grid.style.gridTemplateColumns = `repeat(${arr.cols}, minmax(170px, 1fr))`;
     const seatedIds = new Set();
@@ -173,6 +179,181 @@
     if (abs >= limit) card.title = `${abs} absence(s) — limit is ${limit}`;
     else card.removeAttribute("title");
   }
+
+  // ----- tablet mode: the whole room on one screen, one button per student -----
+  // Every desk of the arrangement fits the window, like the printed seating chart. A desk is one button: "In turn"
+  // moves it to the next code with each tap; with a code picked in the row above, a tap gives that code (a second tap
+  // takes it off). The switch is in the grid's heading (attendancepad.js puts it there) and remembered on this device.
+  const KEY = "ggo-att-whole";
+  let want = false; try { want = localStorage.getItem(KEY) === "1"; } catch (e) {}
+  let pen = null; // null = in turn, "" = clear, else a code (this visit only)
+  let now = null; // what's drawn: { grid, rows, gaps }
+  let pick = null; // the switch, with the row of codes beside it (whole room)
+  const penBar = document.createElement("span"); penBar.className = "aw-pens"; penBar.hidden = true;
+  const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
+  const tablet = () => !!(window.TabletMode ? TabletMode.isOn() : document.documentElement.hasAttribute("data-tablet"));
+  const wholeOn = () => want && tablet();
+  const types = () => AttendanceModule.settings.participationTypes || ["P", "A"];
+  /** The order for "In turn": present, absent, your own codes, exempt. */
+  const turn = () => { const t = types(); return ["", ...t.filter((c) => c !== "E"), ...t.filter((c) => c === "E")]; };
+  const nameOf = (c) => (AttendanceModule.typeLabel ? AttendanceModule.typeLabel(c) : "") || "";
+  const codeOf = (st, session) => AttendanceModule.getRecord(st.id, session.id).code || "";
+
+  let top = null;
+  function switcher() {
+    if (!tablet()) return null;
+    if (!pick) {
+      pick = el("span", "aw-pick"); pick.setAttribute("role", "group"); pick.setAttribute("aria-label", "View");
+      [[false, "Desk cards", "A card per desk, with the code, infractions and memo"], [true, "Whole room", "Every desk on one screen: tap a student to mark"]].forEach(([v, t, tip]) => {
+        const b = el("button", "", t); b.type = "button"; b.title = tip; b._v = v;
+        b.addEventListener("click", () => { if (want === v) return; want = v; try { localStorage.setItem(KEY, v ? "1" : "0"); } catch (e) {} paintPick(); renderAttendanceSeatingView(); });
+        pick.appendChild(b);
+      });
+    }
+    paintPick();
+    if (!top) { top = el("span", "aw-top"); top.append(penBar, pick); }
+    return top;
+  }
+  const paintPick = () => { if (pick) [...pick.children].forEach((b) => { const on = b._v === want; b.className = "btn btn-small " + (on ? "btn-primary" : "btn-ghost"); b.setAttribute("aria-pressed", String(on)); }); };
+
+  const eligible = () => RosterModule.students.filter((s) => !s.excludeFromSeating);
+  function drawPens(session) {
+    penBar.hidden = false;
+    if (pen && !types().includes(pen)) pen = null;
+    penBar.textContent = "";
+    penBar.appendChild(el("span", "aw-penslabel", "A tap marks"));
+    const n = {}; eligible().forEach((s) => { const c = codeOf(s, session); n[c] = (n[c] || 0) + 1; });
+    const add = (v, label, tip, count) => {
+      const b = el("button", "aw-pen"); b.type = "button"; b.title = tip; b.setAttribute("aria-pressed", String(pen === v));
+      const k = el("b", "", label); if (v) applyAttendanceCodeColor(k, v); b.appendChild(k);
+      if (count != null) b.appendChild(el("i", "", String(count)));
+      b.addEventListener("click", () => { pen = pen === v ? null : v; drawPens(session); });
+      penBar.appendChild(b);
+    };
+    add(null, "In turn", `Each tap moves on: ${turn().slice(1).join(", ")}, blank`);
+    turn().slice(1).forEach((c) => add(c, c, `A tap marks ${c}${nameOf(c) ? ` (${nameOf(c)})` : ""}; a second tap takes it off`, n[c] || 0));
+    add("", "Blank", "A tap takes the mark off", n[""] || 0);
+  }
+
+  /** One student's desk: a single button. */
+  function desk(st, session) {
+    const b = el("button", "att-seat-card aw-desk"); b.type = "button"; b.dataset.studentId = st.id;
+    const who = el("span", "aw-who"), l1 = el("span", "aw-l1");
+    if (st.classNumber) l1.appendChild(el("b", "aw-num", st.classNumber));
+    if (st.pronunciation) l1.appendChild(el("span", "aw-pron", st.pronunciation));
+    const code = el("span", "aw-code"), more = el("span", "aw-more"); // more: infractions and a memo (made on the desk cards)
+    l1.appendChild(more);
+    who.append(l1, el("span", "aw-name", st.name || "(unnamed)"));
+    b.append(who, code);
+    const paint = () => {
+      const rec = AttendanceModule.getRecord(st.id, session.id), c = rec.code || "";
+      code.textContent = c; applyAttendanceCodeColor(code, c); b.classList.toggle("aw-blank", !c);
+      const inf = AttendanceModule.settings.useInfractions === false ? [] : AttendanceModule.infractionsOf(rec), ic = AttendanceModule.infractionCodes ? AttendanceModule.infractionCodes() : {};
+      more.textContent = [...inf.map((x) => ic[x] || x), rec.memo ? "✎" : ""].filter(Boolean).join(" ");
+      colorCard(b, st.id);
+      b.title = [b.title, ...inf, rec.memo].filter(Boolean).join(" · ");
+      b.setAttribute("aria-label", `${st.classNumber ? `#${st.classNumber} ` : ""}${st.name || "unnamed"}: ${c ? nameOf(c) || c : "blank"}`);
+    };
+    b.addEventListener("click", () => {
+      const cur = codeOf(st, session), seq = turn();
+      const next = pen === null ? seq[(seq.indexOf(cur) + 1) % seq.length] : cur === pen ? "" : pen;
+      AttendanceModule.setRecord(st.id, session.id, { code: next });
+      paint(); refreshAttendanceStatsRow(st.id); drawPens(session);
+    });
+    paint();
+    return b;
+  }
+
+  function drawWhole(grid, box, session, arr, keyOf) {
+    drawPens(session);
+    // rows and columns without any desk: none at the edges, a narrow aisle between
+    const used = (n, test) => { const u = Array.from({ length: n }, (_, i) => test(i)); const a = u.indexOf(true), z = u.lastIndexOf(true); return a < 0 ? [] : u.slice(a, z + 1).map((on, i) => ({ i: a + i, on })); };
+    const range = (n) => [...Array(n).keys()];
+    const rows = used(arr.rows, (r) => range(arr.cols).some((c) => arr.active[keyOf(r, c)])), cols = used(arr.cols, (c) => range(arr.rows).some((r) => arr.active[keyOf(r, c)]));
+    grid.style.gridTemplateColumns = cols.map((c) => (c.on ? "minmax(0, 1fr)" : "12px")).join(" ");
+    grid.style.gridTemplateRows = rows.map((r) => (r.on ? "minmax(0, 1fr)" : "10px")).join(" ");
+    const seated = new Set(), byId = new Map(RosterModule.students.map((s) => [s.id, s]));
+    rows.forEach((r) => cols.forEach((c) => {
+      const k = keyOf(r.i, c.i), st = arr.active[k] && arr.seats[k] ? byId.get(arr.seats[k]) : null;
+      if (st) { seated.add(st.id); grid.appendChild(desk(st, session)); }
+      else grid.appendChild(el("div", arr.active[k] ? "att-seat-card att-seat-empty aw-empty" : "att-seat-gap"));
+    }));
+    if (!rows.length) grid.appendChild(el("p", "hint", "No desks yet: set them up in Seating Chart."));
+    const rest = eligible().filter((s) => !seated.has(s.id));
+    if (rest.length) { box.appendChild(el("h4", "", "Not seated")); const row = el("div", "att-seat-unseated-row"); rest.forEach((s) => row.appendChild(desk(s, session))); box.appendChild(row); }
+    now = { grid, rows: rows.filter((r) => r.on).length, gaps: rows.filter((r) => !r.on).length };
+    fitWhole(); requestAnimationFrame(fitWhole);
+  }
+  /** The desks share the height that's left in the window (at least a finger's height each). */
+  function fitWhole() {
+    if (!now || !wholeOn() || !now.grid.classList.contains("aw-grid") || !now.grid.offsetWidth || !now.rows) return;
+    const top = now.grid.getBoundingClientRect().top + window.scrollY, n = now.rows + now.gaps;
+    const least = now.rows * 40 + now.gaps * 10 + (n - 1) * 5;
+    const h = `${Math.max(least, Math.floor(window.innerHeight - top - (window.PadGrow ? PadGrow.below(now.grid) : 90)))}px`;
+    if (now.grid.style.height !== h) now.grid.style.height = h;
+    const over = document.documentElement.scrollHeight - window.innerHeight; // margins that reach outside: no scroll bar for a few pixels
+    if (over > 0 && over <= 40 && parseFloat(h) - over >= least) now.grid.style.height = `${parseFloat(h) - over}px`;
+  }
+  window.addEventListener("resize", () => requestAnimationFrame(() => {
+    const grid = document.getElementById("attendance-seating-grid");
+    if (attendanceView === "seating" && grid && grid.offsetWidth && grid.classList.contains("aw-grid") !== wholeOn()) renderAttendanceSeatingView();
+    fitWhole();
+  }));
+  new MutationObserver(() => { requestAnimationFrame(fitWhole); setTimeout(fitWhole, 120); }).observe(document.getElementById("attendance-panel"), { attributes: true, attributeFilter: ["hidden"] });
+  window.AttendanceWhole = { switcher };
+
+  const W = "#attendance-panel.aw-on .at-host:has(.at-body.at-page-main > #attendance-seating-view:not([hidden]))";
+  const awStyle = el("style");
+  awStyle.textContent = `
+#attendance-panel .at-host .at-sub.at-pick { opacity:1; margin-left:14px; }
+.aw-top { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 14px; }
+.aw-pick { display:inline-flex; gap:6px; }
+#attendance-panel .at-host .aw-pick .btn.btn-small:not(#ggo-none) { min-height:38px; padding:4px 13px; font-size:.88rem; }
+.attendance-seating-toolbar.aw-bar { margin:0 0 8px; }
+.attendance-seating-toolbar.aw-bar .at-recinfo { display:none !important; }
+.attendance-seating-toolbar.aw-bar:not(:has(.at-recorded)) { display:none; }
+/* whole room: the desks get the height. The top keeps Class, Date, Mark and Save on one line; the rest is on Desk cards */
+${W} .jr-stage-head, ${W} .jr-pad-dlabel, ${W} .jr-pad-cmdhead, ${W} .pad-readout, ${W} .panel-toolbar > .pad-group:is([data-label="Arrangement"], [data-label="LMS"]) { display:none !important; }
+${W} .jr-pad-cmd > .panel-toolbar { padding-top:5px !important; padding-bottom:5px !important; row-gap:8px !important; align-items:center !important; }
+${W} .jr-pad-cmd > .panel-toolbar > .pad-group { padding-top:0 !important; padding-bottom:0 !important; }
+${W} .jr-pad-cmd > .panel-toolbar > .pad-group::before { display:none !important; }
+${W} .at-marks { flex-direction:row; flex-wrap:wrap; gap:8px; }
+${W} .jr-pad-cmd > .panel-toolbar :is(.pad-group, .pad-save) { padding-left:6px !important; padding-right:6px !important; margin-left:0; margin-right:0; border:0 !important; }
+${W} .jr-pad-cmd > .panel-toolbar .pad-save { margin-left:auto !important; }
+${W} .jr-pad-cmd .btn:not(#ggo-none) { padding-left:10px; padding-right:10px; font-size:.86rem; letter-spacing:.02em; }
+${W} .at-cmdfield select, ${W} #att-seating-session { max-width:215px; }
+${W} .jr-pad-dethead .at-sub.at-pick:not(#ggo-none) { flex:1 1 auto !important; margin:0; font-size:1rem; }
+${W} .jr-pad-dethead { padding-top:5px; padding-bottom:5px; height:auto; }
+${W} .at-body { padding:8px 12px 8px !important; }
+${W} .jr-pad-cmd:not(#ggo-none):not(#ggo-nil) { padding-top:5px; padding-bottom:5px; margin-bottom:10px; }
+html[data-structure="desk"] main.card:has(#attendance-panel.aw-on:not([hidden])):not(#ggo-none) { padding-bottom:6px; }
+.aw-pens { color:var(--ink); display:flex; align-items:center; flex-wrap:wrap; gap:6px; } .aw-pens[hidden] { display:none; }
+.aw-penslabel { font-size:.85rem; margin-right:2px; }
+.aw-pen { display:inline-flex; align-items:center; gap:7px; min-height:40px; padding:3px 11px; border:1px solid var(--line); border-radius:8px; background:transparent; color:inherit; font:inherit; font-size:.95rem; cursor:pointer; }
+.aw-pen > b { min-width:1.5em; padding:1px 6px; border-radius:5px; text-align:center; }
+.aw-pen > i { font-style:normal; opacity:.8; font-variant-numeric:tabular-nums; }
+.aw-pen[aria-pressed="true"] { outline:3px solid var(--aw-on, var(--green)); outline-offset:-1px; }
+#attendance-panel .at-body .aw-grid { gap:5px; overflow:visible; }
+#attendance-panel .at-host .at-body .aw-desk.att-seat-card:not(#ggo-none) { container-type:size; position:relative; display:flex; flex-direction:row; align-items:stretch; gap:4px; width:100%; min-width:0; min-height:0; height:100%; padding:3px 4px 3px 7px; margin:0; overflow:hidden; text-align:left; font:inherit; color:inherit; cursor:pointer; touch-action:manipulation; -webkit-user-select:none; user-select:none; }
+#attendance-panel .at-host .at-body .aw-empty.att-seat-card:not(#ggo-none) { min-height:0; padding:0; opacity:.45; }
+.aw-who { flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center; overflow:hidden; line-height:1.15; pointer-events:none; }
+.aw-l1 { display:flex; align-items:baseline; gap:6px; min-width:0; white-space:nowrap; overflow:hidden; }
+.aw-num { font-size:clamp(.8rem, 22cqh, 1.35rem); color:var(--green-dark); }
+.aw-pron { font-size:.68rem; opacity:.8; overflow:hidden; text-overflow:ellipsis; }
+.aw-name { font-weight:700; font-size:clamp(.74rem, min(9.5cqi, 24cqh), 1.15rem); overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow-wrap:anywhere; }
+.aw-code { flex:none; width:clamp(36px, 32cqi, 74px); display:flex; align-items:center; justify-content:center; border-radius:6px; font-size:clamp(1.15rem, min(46cqh, 22cqi), 2.3rem); font-weight:800; line-height:1; border:1px solid var(--line); pointer-events:none; }
+.aw-blank .aw-code { border-style:dashed; opacity:.75; }
+#attendance-panel .aw-desk .aw-more:not(#ggo-none) { font-size:.68rem; line-height:1.1; padding:1px 4px; border-radius:3px; background:rgba(0,0,0,.72); color:#fff !important; }
+.aw-more:empty { display:none; }
+@container (max-width:124px) and (min-height:76px) {
+  .aw-who { position:absolute; inset:4px 6px 44% 7px; justify-content:flex-start; } .aw-code { position:absolute; left:5px; right:5px; bottom:5px; top:58%; width:auto; font-size:clamp(1.15rem, 30cqh, 2.3rem); }
+}
+#attendance-panel .aw-unseated:not(:empty) { display:flex; align-items:center; gap:10px; margin-top:8px; }
+#attendance-panel .aw-unseated h4 { margin:0; font-size:.85rem; }
+#attendance-panel .aw-unseated .att-seat-unseated-row { flex:1; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:5px; grid-auto-rows:50px; }
+`;
+  document.head.appendChild(awStyle);
+
   const origCard = window.buildAttendanceSeatCard;
   window.buildAttendanceSeatCard = function (student, session) {
     const card = origCard.apply(this, arguments);

@@ -120,5 +120,5 @@ html[data-theme="cyberpunk"] ${P} > .jr-stage-foot:has(.jr-pad-bar) { --foot-bg:
   const add = () => document.head.appendChild(css);
   if (document.readyState === "complete") add(); else { add(); window.addEventListener("load", add); } // last, after the modules' own styles
 
-  window.PadGrow = { fit };
+  window.PadGrow = { fit, below };
 })();
